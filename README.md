@@ -479,6 +479,12 @@ The GPU machine's firewall must allow TCP 7835 (hive) and 8080–8099 (workers) 
 queen. Keep that limited to your tailnet or LAN; without `RBEE_TOKEN`, anyone who can
 reach those ports can run jobs.
 
+To start everything at boot, use the systemd user units in
+[`deploy/systemd/`](deploy/systemd/): `rbee-queen` on the queen machine, `rbee-hive`
+plus one `rbee-worker@<name>` per always-on model on each GPU machine. Each unit file
+lists its install steps; `loginctl enable-linger $USER` makes user units start without
+a login.
+
 ### IDE Configuration
 ```bash
 # Zed IDE

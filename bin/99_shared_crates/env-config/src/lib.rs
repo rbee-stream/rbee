@@ -191,10 +191,22 @@ pub fn bind_addr(port: u16) -> std::net::SocketAddr {
 
 /// Address for worker processes to listen on.
 ///
-/// Workers are only called by the hive and queen on the same machine, so they default
-/// to loopback. Set `RBEE_WORKER_BIND_ADDR` to override.
+/// `RBEE_WORKER_BIND_ADDR`, else the hive's `RBEE_BIND_ADDR` (a queen that reaches the
+/// hive must also reach its workers), else loopback.
 pub fn worker_bind_addr(port: u16) -> std::net::SocketAddr {
-    std::net::SocketAddr::new(bind_ip_from("RBEE_WORKER_BIND_ADDR"), port)
+    let key = if env::var_os("RBEE_WORKER_BIND_ADDR").is_some() { "RBEE_WORKER_BIND_ADDR" } else { "RBEE_BIND_ADDR" };
+    std::net::SocketAddr::new(bind_ip_from(key), port)
+}
+
+/// Bearer token a worker requires: `LLORCH_API_TOKEN`, else the shared `RBEE_TOKEN`.
+/// Empty means no auth.
+pub fn worker_api_token() -> String {
+    env::var("LLORCH_API_TOKEN")
+        .ok()
+        .map(|t| t.trim().to_string())
+        .filter(|t| !t.is_empty())
+        .or_else(shared_token)
+        .unwrap_or_default()
 }
 
 // ============================================================

@@ -495,18 +495,12 @@ async fn get_capabilities(
 
 /// Settings that workers spawned by this hive inherit from its environment.
 ///
-/// - Workers listen where the hive listens (`RBEE_BIND_ADDR`) unless
-///   `RBEE_WORKER_BIND_ADDR` says otherwise, so a queen that can reach the hive can
-///   also reach its workers.
-/// - `RBEE_TOKEN` becomes the workers' API token (`LLORCH_API_TOKEN`).
+/// Workers already default to the hive's `RBEE_BIND_ADDR` and `RBEE_TOKEN`
+/// (see `env_config::worker_bind_addr` / `worker_api_token`); this only makes an
+/// explicit `RBEE_TOKEN` win over a stale `LLORCH_API_TOKEN` in the hive's environment.
 ///
 /// Runs before anything else starts, so no other thread reads the environment yet.
 fn configure_worker_env() {
-    if std::env::var_os("RBEE_WORKER_BIND_ADDR").is_none() {
-        if let Some(addr) = std::env::var_os("RBEE_BIND_ADDR") {
-            std::env::set_var("RBEE_WORKER_BIND_ADDR", addr);
-        }
-    }
     if let Some(token) = env_config::shared_token() {
         std::env::set_var("LLORCH_API_TOKEN", token);
     }

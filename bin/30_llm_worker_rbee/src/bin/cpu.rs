@@ -89,10 +89,10 @@ async fn main() -> Result<()> {
     let addr = env_config::worker_bind_addr(args.port);
 
     // Load API token for authentication
-    let expected_token = std::env::var("LLORCH_API_TOKEN").unwrap_or_else(|_| {
-        tracing::info!("⚠️  LLORCH_API_TOKEN not set - using dev mode (no auth)");
-        String::new()
-    });
+    let expected_token = env_config::worker_api_token();
+    if expected_token.is_empty() {
+        tracing::info!("⚠️  No RBEE_TOKEN / LLORCH_API_TOKEN set - requests are not authenticated");
+    }
 
     if !expected_token.is_empty() {
         tracing::info!("✅ API token loaded (authentication enabled)");

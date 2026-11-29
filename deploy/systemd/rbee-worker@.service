@@ -1,0 +1,32 @@
+# rbee LLM worker that runs permanently, one instance per model.
+#
+# The hive finds running workers by their command line, so a worker started here
+# shows up in `rbee status` and receives requests like one spawned through the hive.
+#
+#   cp deploy/systemd/rbee-worker@.service ~/.config/systemd/user/
+#   cp deploy/systemd/worker.env.example ~/.config/rbee/worker-qwen.env   # edit, chmod 600
+#   systemctl --user enable --now rbee-worker@qwen
+#
+# Use ports 8090-8099 here: the hive hands out 8080 upwards to workers it spawns.
+
+[Unit]
+Description=rbee LLM worker %i
+After=rbee-hive.service network-online.target
+Wants=network-online.target
+
+[Service]
+EnvironmentFile=%h/.config/rbee/hive.env
+EnvironmentFile=%h/.config/rbee/worker-%i.env
+Environment=LD_LIBRARY_PATH=/usr/local/cuda/lib64
+ExecStart=%h/.local/bin/llm-worker-rbee-cuda \
+    --worker-id %i-${PORT} \
+    --model ${MODEL_PATH} \
+    --model-ref hf:${MODEL_ID} \
+    --port ${PORT} \
+    --cuda-device ${CUDA_DEVICE} \
+    --hive-url http://${RBEE_BIND_ADDR}:7835
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

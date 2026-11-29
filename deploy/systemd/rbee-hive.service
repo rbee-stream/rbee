@@ -1,0 +1,30 @@
+# rbee hive: manages models and workers on this machine (port 7835)
+#
+# Install as a user service (starts at boot when lingering is enabled):
+#   install -m 755 target/release/rbee-hive target/release/llm-worker-rbee-cuda ~/.local/bin/
+#   cp deploy/systemd/rbee-hive.service ~/.config/systemd/user/
+#   cp deploy/systemd/hive.env.example ~/.config/rbee/hive.env   # then edit, chmod 600
+#   loginctl enable-linger "$USER"
+#   systemctl --user enable --now rbee-hive
+#
+# A user service cannot wait for tailscaled (a system service). If the bind address
+# is not up yet at boot, the hive exits and systemd retries until it is.
+
+[Unit]
+Description=rbee hive (models and workers on this machine)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+EnvironmentFile=%h/.config/rbee/hive.env
+# Workers the hive spawns are found in ~/.local/bin and need the CUDA libraries
+Environment=PATH=%h/.local/bin:/usr/local/cuda/bin:/usr/local/bin:/usr/bin:/bin
+Environment=LD_LIBRARY_PATH=/usr/local/cuda/lib64
+ExecStart=%h/.local/bin/rbee-hive
+# Workers spawned through the hive outlive hive restarts; the hive re-finds them
+KillMode=process
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

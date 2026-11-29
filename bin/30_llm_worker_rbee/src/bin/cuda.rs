@@ -50,6 +50,15 @@ async fn main() -> Result<()> {
 
     let args = Args::parse();
 
+    // Candle's q8_1 CUDA matmul kernels (used for prompts longer than 8 tokens) give
+    // wrong results for some GGUF quantizations: with Qwen2.5 Q4_K_M (Q5_0/Q4_K/Q6_K
+    // tensors) the first token is right and every later one is garbage, in upstream
+    // Candle 0.9.2 too. Dequantize + regular matmul is correct, so it is the default;
+    // RBEE_CUDA_FORCE_DMMV=0 opts back in to the faster kernels.
+    let force_dmmv = std::env::var("RBEE_CUDA_FORCE_DMMV").map_or(true, |v| v != "0");
+    candle_core::quantized::cuda::set_force_dmmv(force_dmmv);
+    tracing::info!(force_dmmv, "Quantized matmul path selected");
+
     tracing::info!(
         worker_id = %args.worker_id,
         model = %args.model,

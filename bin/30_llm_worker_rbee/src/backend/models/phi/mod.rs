@@ -67,8 +67,9 @@ impl crate::backend::models::ModelTrait for PhiModel {
 
     #[inline]
     fn reset_cache(&mut self) -> Result<()> {
-        // Phi manages cache internally, no reset needed
-        tracing::debug!("Phi manages cache internally, no reset needed");
+        // Phi keeps its KV cache between calls; without clearing it a new request
+        // would continue the previous one's context.
+        self.model.clear_kv_cache();
         Ok(())
     }
     

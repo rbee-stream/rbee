@@ -59,9 +59,8 @@ impl crate::backend::models::ModelTrait for QwenModel {
     }
 
     fn reset_cache(&mut self) -> Result<()> {
-        // Qwen cache reset not yet implemented
-        // Return error instead of silent failure
-        anyhow::bail!("Cache reset not yet implemented for Qwen")
+        self.model.clear_kv_cache();
+        Ok(())
     }
     
     #[inline]

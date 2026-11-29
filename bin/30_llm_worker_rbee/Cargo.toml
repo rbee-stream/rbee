@@ -210,6 +210,8 @@ env-config = { path = "../99_shared_crates/env-config" }
 
 # TEAM-353: Operations contract for job-based architecture
 operations-contract = { path = "../97_contracts/operations-contract" }
+minijinja = { version = "2", features = ["json", "loop_controls"] }
+minijinja-contrib = { version = "2", features = ["pycompat"] }
 
 [dev-dependencies]
 # Testing utilities

@@ -8,6 +8,8 @@
 //! Modified by: (added GGUF tokenizer extraction)
 //! Modified by: (made `gguf_tokenizer` public for testing)
 
+pub mod chat_template;
+pub mod generate;
 pub mod gguf_tokenizer;
 mod inference;
 pub mod models;

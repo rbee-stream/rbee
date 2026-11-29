@@ -39,7 +39,7 @@ impl DeepSeekModel {
             serde_json::from_value(config_json).context("Failed to parse DeepSeek config")?;
 
         // Use helper to create VarBuilder
-        let vb = create_varbuilder(&safetensor_files, device)?;
+        let vb = create_varbuilder(&safetensor_files, device, dtype)?;
 
         // Build model
         let model = DeepSeekV2::new(&config, vb).context("Failed to load DeepSeek model")?;

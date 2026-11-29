@@ -6,7 +6,7 @@ mod loader;
 pub use components::LlamaModel;
 
 use anyhow::{Context, Result};
-use candle_core::{DType, Tensor};
+use candle_core::Tensor;
 use candle_transformers::models::llama::{Cache, LlamaEosToks};
 
 impl LlamaModel {
@@ -65,7 +65,8 @@ impl LlamaModel {
     }
 
     pub fn reset_cache(&mut self) -> Result<()> {
-        let dtype = DType::F32;
+        // The cache must use the same dtype as the weights
+        let dtype = self.capabilities.dtype;
         self.cache = Cache::new(true, dtype, &self.config, &self.device)
             .context("Failed to recreate cache")?;
         tracing::debug!("Cache reset complete - ready for new request");

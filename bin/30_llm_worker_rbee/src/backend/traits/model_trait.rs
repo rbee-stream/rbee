@@ -28,6 +28,14 @@ impl EosTokens {
     }
 
     /// Get the primary EOS token (for backward compatibility)
+    /// All EOS token ids
+    pub fn ids(&self) -> Vec<u32> {
+        match self {
+            EosTokens::Single(eos) => vec![*eos],
+            EosTokens::Multiple(eos_list) => eos_list.clone(),
+        }
+    }
+
     pub fn primary(&self) -> u32 {
         match self {
             EosTokens::Single(eos) => *eos,

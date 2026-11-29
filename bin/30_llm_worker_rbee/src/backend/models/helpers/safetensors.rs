@@ -90,12 +90,13 @@ pub fn load_config<T: serde::de::DeserializeOwned>(
 
 /// Create VarBuilder from safetensors files
 ///
-/// Always uses F32 dtype (Metal F16 causes forward pass failures)
+/// `dtype` defaults to F32 when not given.
 pub fn create_varbuilder<'a>(
     safetensor_files: &[PathBuf],
     device: &'a Device,
+    dtype: Option<DType>,
 ) -> Result<VarBuilder<'a>> {
-    let dtype = DType::F32; // F32 for all backends
+    let dtype = dtype.unwrap_or(DType::F32);
     tracing::debug!(dtype = ?dtype, device = ?device, "Creating VarBuilder");
 
     unsafe { VarBuilder::from_mmaped_safetensors(safetensor_files, dtype, device) }

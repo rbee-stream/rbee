@@ -19,6 +19,9 @@ use candle_transformers::models::mixtral::Model as MixtralCandle;
 /// - Based on Mistral architecture with MoE layers
 pub struct MixtralModel {
     pub(super) model: MixtralCandle,
+    /// Kept to rebuild the model, which is how its KV cache is cleared
+    pub(super) config: candle_transformers::models::mixtral::Config,
+    pub(super) safetensor_files: Vec<std::path::PathBuf>,
     pub(super) eos_token_id: u32,
     pub(super) vocab_size: usize,
     pub(super) num_experts: usize,
@@ -33,8 +36,11 @@ impl MixtralModel {
     /// Create a new MixtralModel instance
     ///
     /// Constructor for internal use by loader
+    #[allow(clippy::too_many_arguments)]
     pub(super) fn new(
         model: MixtralCandle,
+        config: candle_transformers::models::mixtral::Config,
+        safetensor_files: Vec<std::path::PathBuf>,
         eos_token_id: u32,
         vocab_size: usize,
         num_experts: usize,
@@ -44,6 +50,8 @@ impl MixtralModel {
     ) -> Self {
         Self {
             model,
+            config,
+            safetensor_files,
             eos_token_id,
             vocab_size,
             num_experts,

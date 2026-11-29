@@ -65,12 +65,12 @@ async fn execute_infer(
         temperature: req.temperature,
         top_p: req.top_p.unwrap_or(0.9),
         top_k: req.top_k.unwrap_or(50),
-        repetition_penalty: 1.1, // Not in InferRequest, use default
-        repeat_last_n: 128, // Default context window for repeat penalty
-        min_p: 0.0,              // Not in InferRequest, use default (disabled)
+        repetition_penalty: req.repetition_penalty.unwrap_or(1.0),
+        repeat_last_n: 64,
+        min_p: 0.0,
         stop_sequences: vec![],
-        stop_strings: vec![],    // Not in InferRequest
-        seed: 42,                // Not in InferRequest, use default
+        stop_strings: req.stop,
+        seed: req.seed.unwrap_or_else(random_seed),
         max_tokens: req.max_tokens,
     };
 
@@ -78,6 +78,7 @@ async fn execute_infer(
     let generation_request = GenerationRequest {
         request_id: job_id.clone(),
         prompt: req.prompt,
+        messages: req.messages,
         config,
         response_tx,
     };
@@ -93,4 +94,10 @@ async fn execute_infer(
         job_id: job_id.clone(),
         sse_url: format!("/v1/jobs/{}/stream", job_id),
     })
+}
+
+/// A fresh random seed (std's hasher keys are randomly initialised per instance)
+fn random_seed() -> u64 {
+    use std::hash::{BuildHasher, Hasher};
+    std::collections::hash_map::RandomState::new().build_hasher().finish()
 }

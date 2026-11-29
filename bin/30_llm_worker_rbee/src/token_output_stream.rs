@@ -1,5 +1,3 @@
-// Audited 2025-10-18 - ✅ CLEAN - Token streaming implementation
-
 //! Token output stream for proper space handling
 //!
 //! This wrapper ensures tokens are decoded with proper spacing.
@@ -14,21 +12,15 @@ use anyhow::Result;
 pub struct TokenOutputStream<'a> {
     tokenizer: &'a tokenizers::Tokenizer,
     tokens: Vec<u32>,
+    /// Start of the window that is decoded together (so spacing is right)
     prev_index: usize,
+    /// End of the text that has already been returned, as a token index
     current_index: usize,
-    /// Cache of decoded text to avoid redundant decode() calls
-    cached_text: String,
 }
 
 impl<'a> TokenOutputStream<'a> {
     pub fn new(tokenizer: &'a tokenizers::Tokenizer) -> Self {
-        Self {
-            tokenizer,
-            tokens: Vec::new(),
-            prev_index: 0,
-            current_index: 0,
-            cached_text: String::new(), // Initialize cache
-        }
+        Self { tokenizer, tokens: Vec::new(), prev_index: 0, current_index: 0 }
     }
 
     fn decode(&self, tokens: &[u32]) -> Result<String> {
@@ -38,49 +30,41 @@ impl<'a> TokenOutputStream<'a> {
         }
     }
 
-    /// Get next token text with proper spacing
+    /// Add a token; returns the new text once it ends in a complete word.
     ///
-    /// Returns Some(text) when a complete word/token is ready,
-    /// None if we need more tokens to form a complete unit.
-    ///
-    /// Optimized to use cached_text, avoiding redundant decode() calls
+    /// The window `prev_index..` is decoded as a whole and compared with the text already
+    /// returned for `prev_index..current_index`, so spaces and multi-byte characters that
+    /// span tokens come out right.
     pub fn next_token(&mut self, token: u32) -> Result<Option<String>> {
-        let prev_text_len = self.cached_text.len();
-
+        let prev_text = if self.tokens.is_empty() {
+            String::new()
+        } else {
+            self.decode(&self.tokens[self.prev_index..self.current_index])?
+        };
         self.tokens.push(token);
-
-        // Decode once and cache the result
-        self.cached_text = self.decode(&self.tokens[self.prev_index..])?;
-
-        if self.cached_text.len() > prev_text_len
-            && self.cached_text.chars().last().unwrap().is_alphanumeric()
-        {
-            let result = self.cached_text[prev_text_len..].to_string();
+        let text = self.decode(&self.tokens[self.prev_index..])?;
+        if text.len() > prev_text.len() && text.chars().last().is_some_and(char::is_alphanumeric) {
+            let new_text = text[prev_text.len()..].to_string();
             self.prev_index = self.current_index;
             self.current_index = self.tokens.len();
-            // Clear cache for next iteration
-            self.cached_text.clear();
-            Ok(Some(result))
+            Ok(Some(new_text))
         } else {
             Ok(None)
         }
     }
 
-    /// Decode any remaining tokens
-    ///
-    /// Optimized to avoid redundant decode() calls
+    /// Text decoded since the last returned piece, at the end of generation
     pub fn decode_rest(&self) -> Result<Option<String>> {
-        if self.tokens.is_empty() || self.prev_index >= self.tokens.len() {
-            return Ok(None);
-        }
-
-        // Only decode once
-        let text = self.decode(&self.tokens[self.prev_index..])?;
-
-        if text.is_empty() {
-            Ok(None)
+        let prev_text = if self.tokens.is_empty() {
+            String::new()
         } else {
-            Ok(Some(text))
+            self.decode(&self.tokens[self.prev_index..self.current_index])?
+        };
+        let text = self.decode(&self.tokens[self.prev_index..])?;
+        if text.len() > prev_text.len() {
+            Ok(Some(text[prev_text.len()..].to_string()))
+        } else {
+            Ok(None)
         }
     }
 
@@ -88,6 +72,5 @@ impl<'a> TokenOutputStream<'a> {
         self.tokens.clear();
         self.prev_index = 0;
         self.current_index = 0;
-        self.cached_text.clear(); // Clear cache
     }
 }

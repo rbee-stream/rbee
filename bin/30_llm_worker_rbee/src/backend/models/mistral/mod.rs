@@ -59,9 +59,8 @@ impl crate::backend::models::ModelTrait for MistralModel {
     }
 
     fn reset_cache(&mut self) -> Result<()> {
-        // Mistral cache reset not yet implemented
-        // Return error instead of silent failure
-        anyhow::bail!("Cache reset not yet implemented for Mistral")
+        self.model.clear_kv_cache();
+        Ok(())
     }
     
     #[inline]

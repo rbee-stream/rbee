@@ -26,7 +26,7 @@ impl GemmaModel {
         let config: Config = load_config(&parent, "Gemma")?;
 
         // Use helper to create VarBuilder
-        let vb = create_varbuilder(&safetensor_files, device)?;
+        let vb = create_varbuilder(&safetensor_files, device, dtype)?;
 
         // Enable flash attention when available (CUDA builds)
         let use_flash_attn = cfg!(feature = "flash-attn");

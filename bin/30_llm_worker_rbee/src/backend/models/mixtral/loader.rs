@@ -65,7 +65,7 @@ impl MixtralModel {
             serde_json::from_value(config_json).context("Failed to parse Mixtral config")?;
 
         // Use helper to create VarBuilder
-        let vb = create_varbuilder(&safetensor_files, device)?;
+        let vb = create_varbuilder(&safetensor_files, device, dtype)?;
 
         // Create Mixtral model
         let model = MixtralCandle::new(&config, vb).context("Failed to create Mixtral model")?;
@@ -91,6 +91,8 @@ impl MixtralModel {
 
         Ok(Self::new(
             model,
+            config,
+            safetensor_files,
             eos_token_id,
             vocab_size,
             num_experts,

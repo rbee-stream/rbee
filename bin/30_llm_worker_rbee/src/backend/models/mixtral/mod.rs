@@ -24,6 +24,7 @@ pub use components::MixtralModel;
 
 use anyhow::Result;
 use candle_core::Tensor;
+use candle_transformers::models::mixtral::Model as MixtralCandle;
 
 impl MixtralModel {
     /// Forward pass through the model
@@ -59,8 +60,16 @@ impl MixtralModel {
     ///
     /// Mixtral doesn't support cache clearing in candle's implementation
     /// Returns error to indicate this is not supported
+    /// Candle's Mixtral has no way to clear its KV cache, so rebuild the model from the
+    /// memory-mapped weights. Slower than a real reset, but correct.
     pub fn reset_cache(&mut self) -> Result<()> {
-        anyhow::bail!("Mixtral does not support cache reset")
+        let vb = crate::backend::models::helpers::create_varbuilder(
+            &self.safetensor_files,
+            &self.device,
+            Some(self.capabilities.dtype),
+        )?;
+        self.model = MixtralCandle::new(&self.config, vb)?;
+        Ok(())
     }
 }
 

@@ -16,8 +16,11 @@ pub struct GenerationRequest {
     /// Unique request ID (`job_id` from HTTP request)
     pub request_id: String,
 
-    /// Input prompt to generate from
+    /// Input prompt to generate from (used when `messages` is `None`)
     pub prompt: String,
+
+    /// Chat messages, rendered with the model's chat template when present
+    pub messages: Option<Vec<operations_contract::ChatMessage>>,
 
     /// Sampling configuration (temperature, `top_p`, etc.)
     pub config: SamplingConfig,

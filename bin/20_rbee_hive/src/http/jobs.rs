@@ -147,6 +147,9 @@ pub async fn handle_stream_job(
                     let json = serde_json::to_string(&d).unwrap_or_else(|_| "{}".to_string());
                     yield Ok(Event::default().event("data").data(&json));
                 }
+                SseEvent::Token { text } => {
+                    yield Ok(Event::default().event("token").data(&text));
+                }
                 SseEvent::Done => {
                     // Job marked as done
                     break;

@@ -37,13 +37,15 @@ pub async fn submit_and_stream_job(target_url: &str, operation: Operation) -> Re
     // Wrap SSE streaming with timeout
     // Model downloads can take several minutes, use longer timeout
     // Worker installation (cargo build) can take 10-15 minutes
+    // Inference streams for as long as the model keeps generating; the queen enforces an
+    // idle timeout on the worker, and Ctrl-C cancels. Other operations get a hard limit.
     let timeout_secs = match operation_name {
-        "model_download" => 600,  // 10 minutes for model downloads
-        "worker_install" => 900,  // 15 minutes for worker builds (cargo can be slow)
-        _ => 30,  // 30 seconds for other operations
+        "infer" => None,
+        "model_download" => Some(600), // 10 minutes for model downloads
+        "worker_install" => Some(900), // 15 minutes for worker builds (cargo can be slow)
+        _ => Some(30),
     };
-    
-    // Simpler approach - spawn streaming task, get job_id via channel
+
     let (job_id_tx, job_id_rx) = tokio::sync::oneshot::channel();
     let target_url_clone = target_url.to_string();
     
@@ -62,13 +64,21 @@ pub async fn submit_and_stream_job(target_url: &str, operation: Operation) -> Re
     let job_id = job_id_rx.await.map_err(|_| anyhow::anyhow!("Failed to get job_id"))?;
     
     // Make cancellable with Ctrl+C
-    let timeout_future = TimeoutEnforcer::new(Duration::from_secs(timeout_secs))
-        .with_label("Streaming job results")
-        .silent() // Don't show countdown - narration provides feedback
-        .enforce(async { stream_task.await? });
-    
+    let stream_future = async {
+        match timeout_secs {
+            Some(secs) => {
+                TimeoutEnforcer::new(Duration::from_secs(secs))
+                    .with_label("Streaming job results")
+                    .silent() // Don't show countdown - narration provides feedback
+                    .enforce(async { stream_task.await? })
+                    .await
+            }
+            None => stream_task.await?,
+        }
+    };
+
     tokio::select! {
-        result = timeout_future => result,
+        result = stream_future => result,
         _ = tokio::signal::ctrl_c() => {
             // Send cancel request to server
             n!("job_cancelling", "🛑 Cancelling operation...");
@@ -110,39 +120,70 @@ async fn submit_and_stream_with_id_callback(
     // Use shared JobClient for submission and streaming
     let job_client = JobClient::new(queen_url);
 
+    let mut printer = StreamPrinter::default();
     let (job_id, stream_future) = job_client
-        .submit_and_stream(operation, {
-            // Move captured variables into closure
-            let mut job_failed = false; // Track job failures to show proper final status
-            move |line| {
-                // Just print the data directly without wrapping in narration
-                println!("{}", line);
-
-                // Track if the job failed
-                if line.contains("failed:") || (line.contains("Job") && line.contains("failed")) {
-                    job_failed = true;
-                }
-
-                // Check for [DONE] marker
-                if line.contains("[DONE]") {
-                    // Show ❌ Failed for failures, ✅ Complete for successes
-                    if job_failed {
-                        n!("job_complete", "❌ Failed: {}", operation_name);
-                    } else {
-                        n!("job_complete", "✅ Complete: {}", operation_name);
-                    }
-                }
-
-                Ok(())
-            }
+        .submit_and_stream(operation, move |line| {
+            printer.print(line);
+            Ok(())
         })
         .await?;
 
-    // Send job_id immediately via channel
     let _ = job_id_tx.send(job_id);
 
     // Await the stream future
-    stream_future.await?;
+    let result = stream_future.await;
+    match &result {
+        Ok(()) => n!("job_complete", "✅ Complete: {}", operation_name),
+        Err(e) => n!("job_complete", "❌ Failed: {}: {}", operation_name, e),
+    }
+    result
+}
 
-    Ok(())
+/// Renders a job's SSE lines for the terminal.
+///
+/// Queen sends JSON events: tokens are printed inline as they arrive, narration as one
+/// line each, data as pretty JSON. Hives send plain text, which is printed as-is.
+/// Completion markers are not printed; the caller reports the outcome.
+#[derive(Default)]
+struct StreamPrinter {
+    mid_line: bool,
+}
+
+impl StreamPrinter {
+    fn print(&mut self, line: &str) {
+        use std::io::Write;
+
+        if line == "[DONE]" || line == "[CANCELLED]" || line.starts_with("[ERROR]") {
+            self.end_line();
+            return;
+        }
+
+        let event: Option<serde_json::Value> = serde_json::from_str(line).ok();
+        match event.as_ref().and_then(|e| e.get("type")?.as_str().map(|t| (t, e))) {
+            Some(("token", e)) => {
+                print!("{}", e["text"].as_str().unwrap_or_default());
+                let _ = std::io::stdout().flush();
+                self.mid_line = true;
+            }
+            Some(("narration", e)) => {
+                self.end_line();
+                println!("{}", e["formatted"].as_str().unwrap_or_default());
+            }
+            Some(("data", e)) => {
+                self.end_line();
+                println!("{}", serde_json::to_string_pretty(&e["payload"]).unwrap_or_default());
+            }
+            _ => {
+                self.end_line();
+                println!("{}", line);
+            }
+        }
+    }
+
+    fn end_line(&mut self) {
+        if self.mid_line {
+            println!();
+            self.mid_line = false;
+        }
+    }
 }

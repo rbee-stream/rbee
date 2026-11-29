@@ -1,5 +1,5 @@
 // Scheduler types
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 
 /// Job request for scheduling
 ///
@@ -29,6 +29,8 @@ pub struct JobRequest {
 /// Result of scheduling decision
 #[derive(Debug, Clone)]
 pub struct ScheduleResult {
+    /// Hive the worker runs on
+    pub hive_id: String,
     /// Selected worker ID
     pub worker_id: String,
     /// Worker base URL (e.g., "http://localhost:9001")
@@ -42,23 +44,6 @@ pub struct ScheduleResult {
 }
 
 /// Worker inference request payload (sent to worker)
-#[derive(Debug, Serialize)]
-pub struct WorkerInferenceRequest {
-    /// Prompt text
-    pub prompt: String,
-    /// Maximum tokens to generate
-    pub max_tokens: u32,
-    /// Temperature for sampling
-    pub temperature: f32,
-    /// Top-p for nucleus sampling
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub top_p: Option<f32>,
-    /// Top-k for top-k sampling
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub top_k: Option<u32>,
-}
-
-/// Worker job creation response
 #[derive(Debug, Deserialize)]
 pub struct WorkerJobResponse {
     /// Job ID created by worker
@@ -103,6 +88,12 @@ pub enum SchedulerError {
     StreamReadError(String),
 
     /// Generic error
+    #[error("Worker sent no data for {0:?}")]
+    IdleTimeout(std::time::Duration),
+
+    #[error("Worker reported an error: {0}")]
+    GenerationFailed(String),
+
     #[error("{0}")]
     Other(String),
 }

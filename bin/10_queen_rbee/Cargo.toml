@@ -34,6 +34,7 @@ shadow-rs = { version = "0.35", default-features = false }
 
 # Time and streaming
 chrono = { version = "0.4", features = ["serde"] }
+uuid = { workspace = true }
 futures = "0.3"
 async-stream = "0.3" # TEAM-288: For async stream! macro in heartbeat_stream
 reqwest-eventsource = "0.6" # TEAM-373: SSE client for hive subscriptions

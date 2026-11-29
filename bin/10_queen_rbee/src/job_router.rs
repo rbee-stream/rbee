@@ -141,9 +141,10 @@ async fn route_operation(
             }
 
             n!("status_result", "Live Status ({} worker(s))", online_workers.len());
-            println!(
-                "{}",
-                serde_json::to_string_pretty(&serde_json::Value::Array(all_rows)).unwrap()
+            observability_narration_core::sse_sink::emit_data(
+                &job_id,
+                "status",
+                serde_json::Value::Array(all_rows),
             );
         }
 
@@ -176,13 +177,22 @@ async fn route_operation(
                 .await
                 .map_err(|e| anyhow::anyhow!("Scheduling failed: {}", e))?;
 
-            let line_handler = |line: &str| -> Result<(), queen_rbee_scheduler::SchedulerError> {
-                println!("{}", line);
-                Ok(())
-            };
-
+            // Tokens go to the client on the job's SSE stream. send_token waits for room,
+            // and fails once the client is gone, which stops the worker request.
+            let token_job_id = job_id.clone();
             scheduler
-                .execute_job(schedule_result, job_request, line_handler)
+                .execute_job(schedule_result, job_request, |text| {
+                    let job_id = token_job_id.clone();
+                    async move {
+                        if observability_narration_core::sse_sink::send_token(&job_id, text).await {
+                            Ok(())
+                        } else {
+                            Err(queen_rbee_scheduler::SchedulerError::Other(
+                                "client disconnected".to_string(),
+                            ))
+                        }
+                    }
+                })
                 .await
                 .map_err(|e| anyhow::anyhow!("Job execution failed: {}", e))?;
 

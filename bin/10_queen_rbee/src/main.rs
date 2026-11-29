@@ -159,6 +159,11 @@ fn create_router(
         .route("/v1/jobs/{job_id}/stream", get(http::handle_stream_job))
         .with_state(job_state.clone())
         .route("/v1/jobs/{job_id}", delete(http::handle_cancel_job))
+        .with_state(job_state.clone())
+        // OpenAI-compatible API
+        .route("/v1/models", get(http::handle_list_models))
+        .with_state(job_state.clone())
+        .route("/v1/chat/completions", post(http::handle_chat_completions))
         .with_state(job_state);
 
     // Development proxy - forwards /dev/* to Vite dev server (port 7834)

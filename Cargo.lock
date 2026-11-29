@@ -5176,6 +5176,7 @@ dependencies = [
  "tracing",
  "url",
  "urlencoding",
+ "uuid",
  "worker-contract",
 ]
 
@@ -5187,6 +5188,7 @@ dependencies = [
  "async-trait",
  "futures",
  "observability-narration-core",
+ "operations-contract",
  "queen-rbee-telemetry-registry",
  "reqwest 0.12.28",
  "serde",
@@ -5195,6 +5197,7 @@ dependencies = [
  "tempfile",
  "thiserror 1.0.69",
  "tokio",
+ "url",
 ]
 
 [[package]]

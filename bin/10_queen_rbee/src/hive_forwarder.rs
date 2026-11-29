@@ -143,10 +143,7 @@ pub async fn forward_to_hive(job_id: &str, operation: Operation) -> Result<()> {
 
     n!("forward_start", "Forwarding {} operation to localhost hive", operation_name);
 
-    // Hardcoded localhost URL (no config needed)
-    let hive_url = "http://localhost:9000";
-
-    // Skip ensure_hive_running (no lifecycle management in localhost-only mode)
+    let hive_url = env_config::hive_url();
 
     n!("forward_connect", "Connecting to hive at {}", hive_url);
 
@@ -165,14 +162,18 @@ async fn stream_from_hive(_job_id: &str, hive_url: &str, operation: Operation) -
     // Use shared JobClient for submission and streaming
     let client = JobClient::new(hive_url);
 
-    #[allow(unused_must_use)] // Future IS awaited, compiler false positive
-    client
+    let (_hive_job_id, stream) = client
         .submit_and_stream(operation, |line| {
-            // Forward each line to client via narration
-            n!("forward_data", "{}", line);
+            // Completion markers are handled by JobClient; forward everything else.
+            if line != "[DONE]" && line != "[CANCELLED]" && !line.starts_with("[ERROR]") {
+                n!("forward_data", "{}", line);
+            }
             Ok(())
         })
         .await?;
+
+    // The hive only runs the job once its stream is read, so this must be awaited.
+    stream.await?;
 
     Ok(())
 }

@@ -130,6 +130,11 @@ pub enum SseEvent {
     Narration(NarrationEvent),
     /// Structured data for UI consumption
     Data(DataEvent),
+    /// Generated text, e.g. one LLM token
+    Token {
+        /// Token text
+        text: String,
+    },
     /// Job completion marker
     Done,
 }
@@ -361,6 +366,10 @@ impl SseChannelRegistry {
     /// Check if a job channel exists.
     ///
     /// Returns `true` if a channel has been created for this job_id and not yet removed.
+    fn sender(&self, job_id: &str) -> Option<mpsc::Sender<SseEvent>> {
+        self.senders.lock().unwrap().get(job_id).cloned()
+    }
+
     pub fn has_job_channel(&self, job_id: &str) -> bool {
         self.senders.lock().unwrap().contains_key(job_id)
     }
@@ -445,6 +454,17 @@ pub fn send(fields: &NarrationFields) {
 pub fn emit_data(job_id: &str, action: impl Into<String>, payload: serde_json::Value) {
     let data = DataEvent { action: action.into(), payload };
     SSE_CHANNEL_REGISTRY.send_data_to_job(job_id, data);
+}
+
+/// Send generated text to a job's SSE stream.
+///
+/// Unlike narration, tokens are never dropped: this waits while the channel is full.
+/// Returns `false` if the job has no channel or its client has gone away.
+pub async fn send_token(job_id: &str, text: String) -> bool {
+    match SSE_CHANNEL_REGISTRY.sender(job_id) {
+        Some(tx) => tx.send(SseEvent::Token { text }).await.is_ok(),
+        None => false,
+    }
 }
 
 /// Try to send a narration event to job-specific channel (returns success/failure).

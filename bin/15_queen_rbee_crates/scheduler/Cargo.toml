@@ -26,6 +26,8 @@ stdext = "0.3" # TEAM-380: Required by n!() macro
 
 # TEAM-374: Telemetry registry for finding workers
 queen-rbee-telemetry-registry = { path = "../telemetry-registry" }
+operations-contract = { path = "../../97_contracts/operations-contract" }
+url = "2.5"
 
 # TODO M2: Add Rhai for programmable scheduler
 # rhai = "1.16"

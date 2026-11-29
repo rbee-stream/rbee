@@ -15,9 +15,6 @@ use job_server::JobRegistry;
 use observability_narration_core::sse_sink;
 use std::{convert::Infallible, sync::Arc};
 
-// The receiver being taken and eventually dropped provides natural cleanup.
-// When the receiver drops, the sender's try_send will fail gracefully.
-
 /// State for HTTP job endpoints
 #[derive(Clone)]
 pub struct SchedulerState {
@@ -83,83 +80,61 @@ pub async fn handle_cancel_job(
 
 /// GET /v1/jobs/{job_id}/stream - Stream job results via SSE
 ///
-/// Subscribe to JOB-SPECIFIC channel (not global!)
-/// Proper error handling instead of panic
-/// Natural cleanup - receiver drop triggers sender cleanup
-///
-/// This handler:
-/// 1. Takes the job-specific SSE receiver (MPSC - can only be done once)
-/// 2. Triggers job execution (which emits narrations)
-/// 3. Streams narration events to the client
-/// 4. Also streams token results (for inference operations)
-/// 5. Sends \[DONE\] marker when complete
-/// 6. When receiver drops, sender fails gracefully (natural cleanup)
-///
-/// Client connects here, which triggers job execution and streams results.
+/// Opening the stream starts the job. Every event on the job's channel (narration,
+/// data and tokens) is sent as JSON with a `type` field. When the job finishes its
+/// channel closes, and the stream ends with `[DONE]`, `[ERROR] <message>` or
+/// `[CANCELLED]` depending on how the job ended.
 pub async fn handle_stream_job(
     Path(job_id): Path<String>,
     State(state): State<SchedulerState>,
 ) -> Sse<impl Stream<Item = Result<Event, Infallible>>> {
     // Take the receiver (can only be done once per job)
     let sse_rx_opt = sse_sink::take_job_receiver(&job_id);
+    let registry = state.registry.clone();
 
-    // Trigger job execution (spawns in background) - do this even if channel missing
-    let _token_stream = crate::job_router::execute_job(job_id.clone(), state.into()).await;
+    // Only start the job if this is the first stream for it; otherwise the job would
+    // run without anyone receiving its output.
+    if sse_rx_opt.is_some() {
+        let _ = crate::job_router::execute_job(job_id.clone(), state.into()).await;
+    }
 
-    // Single stream that handles both error and success cases
-    let job_id_for_stream = job_id.clone();
-    let combined_stream = async_stream::stream! {
-        // Check if channel exists
+    let stream = async_stream::stream! {
         let Some(mut sse_rx) = sse_rx_opt else {
-            yield Ok(Event::default().data("ERROR: Job channel not found. This may indicate a race condition or job creation failure."));
+            yield Ok(Event::default().data(format!("[ERROR] Job {job_id} not found or already being streamed")));
             return;
         };
 
-        let mut last_event_time = std::time::Instant::now();
-        let completion_timeout = std::time::Duration::from_millis(2000);
-        let mut received_first_event = false;
+        // Forget the job when the stream ends, including when the client disconnects early.
+        let _cleanup = JobCleanup { registry: registry.clone(), job_id: job_id.clone() };
 
-        loop {
-            // Wait for either a narration event or timeout
-            let timeout_fut = tokio::time::sleep(completion_timeout);
-            tokio::pin!(timeout_fut);
-
-            tokio::select! {
-                // MPSC recv() returns Option<T> (simpler than broadcast's Result)
-                event_opt = sse_rx.recv() => {
-                    match event_opt {
-                        Some(event) => {
-                            received_first_event = true;
-                            last_event_time = std::time::Instant::now();
-                            // Send JSON for frontend parsing (not formatted text)
-                            // Frontend needs structured data to display in UI
-                            let json = serde_json::to_string(&event)
-                                .unwrap_or_else(|_| format!("{{\"type\":\"error\",\"message\":\"Failed to serialize event\"}}"));
-                            yield Ok(Event::default().data(&json));
-                        }
-                        None => {
-                            // Sender dropped (job completed)
-                            if received_first_event {
-                                yield Ok(Event::default().data("[DONE]"));
-                            }
-                            break;
-                        }
-                    }
-                }
-                // Timeout: if no events for 2 seconds after first event, we're done
-                _ = &mut timeout_fut, if received_first_event => {
-                    if last_event_time.elapsed() >= completion_timeout {
-                        yield Ok(Event::default().data("[DONE]"));
-                        break;
-                    }
-                }
-            }
+        // The sender is removed when the job finishes, which ends this loop.
+        while let Some(event) = sse_rx.recv().await {
+            let json = serde_json::to_string(&event).unwrap_or_else(|_| {
+                r#"{"type":"error","message":"Failed to serialize event"}"#.to_string()
+            });
+            yield Ok(Event::default().data(json));
         }
 
-        // Cleanup - remove sender from HashMap to prevent memory leak
-        // Receiver is already dropped by moving out of this scope
-        sse_sink::remove_job_channel(&job_id_for_stream);
+        let signal = match registry.get_job_state(&job_id) {
+            Some(job_server::JobState::Failed(err)) => format!("[ERROR] {err}"),
+            Some(job_server::JobState::Cancelled) => "[CANCELLED]".to_string(),
+            _ => "[DONE]".to_string(),
+        };
+        yield Ok(Event::default().data(signal));
     };
 
-    Sse::new(combined_stream)
+    Sse::new(stream)
+}
+
+/// Removes a job and its SSE channel when dropped
+struct JobCleanup {
+    registry: Arc<JobRegistry<String>>,
+    job_id: String,
+}
+
+impl Drop for JobCleanup {
+    fn drop(&mut self) {
+        self.registry.remove_job(&self.job_id);
+        sse_sink::remove_job_channel(&self.job_id);
+    }
 }

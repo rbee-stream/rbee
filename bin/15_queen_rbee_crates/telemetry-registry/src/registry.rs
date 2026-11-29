@@ -4,7 +4,7 @@
 
 use hive_contract::{HiveHeartbeat, HiveInfo};
 use std::collections::HashMap;
-use std::sync::RwLock;
+use std::sync::{Arc, Mutex, RwLock};
 
 // Worker telemetry storage
 use rbee_hive_monitor::ProcessStats;
@@ -48,12 +48,37 @@ pub struct TelemetryRegistry {
 
     // Worker telemetry storage (hive_id -> workers)
     workers: RwLock<HashMap<String, Vec<ProcessStats>>>,
+
+    /// Requests currently being served, keyed by `"{hive_id}/{port}"`
+    in_flight: Arc<Mutex<HashMap<String, usize>>>,
+}
+
+/// Decrements a worker's in-flight count when dropped
+pub struct InFlightGuard {
+    key: String,
+    in_flight: Arc<Mutex<HashMap<String, usize>>>,
+}
+
+impl Drop for InFlightGuard {
+    fn drop(&mut self) {
+        let mut map = self.in_flight.lock().unwrap();
+        if let Some(n) = map.get_mut(&self.key) {
+            *n = n.saturating_sub(1);
+            if *n == 0 {
+                map.remove(&self.key);
+            }
+        }
+    }
 }
 
 impl TelemetryRegistry {
     /// Create a new empty registry
     pub fn new() -> Self {
-        Self { hives: RwLock::new(HashMap::new()), workers: RwLock::new(HashMap::new()) }
+        Self {
+            hives: RwLock::new(HashMap::new()),
+            workers: RwLock::new(HashMap::new()),
+            in_flight: Arc::new(Mutex::new(HashMap::new())),
+        }
     }
 
     /// Register hive when SSE connection opens
@@ -76,7 +101,9 @@ impl TelemetryRegistry {
     /// No timeout needed - connection state is the source of truth.
     ///
     /// Returns true if hive was removed, false if not found.
+    /// Remove a hive and its workers, so they can no longer be scheduled
     pub fn remove_hive(&self, hive_id: &str) -> bool {
+        self.workers.write().unwrap().remove(hive_id);
         let mut hives = self.hives.write().unwrap();
         hives.remove(hive_id).is_some()
     }
@@ -153,13 +180,31 @@ impl TelemetryRegistry {
     /// 1. Must have the model loaded
     /// 2. Must be idle (gpu_util_pct == 0.0)
     /// 3. Prefers worker with lowest load
-    pub fn find_best_worker_for_model(&self, model: &str) -> Option<ProcessStats> {
-        self.find_idle_workers().into_iter().find(|w| w.model.as_deref() == Some(model))
+    /// Pick a worker serving `model`, returning its hive id and stats.
+    ///
+    /// Prefers the worker with the fewest requests in flight, then one whose GPU
+    /// was idle at the last telemetry sample.
+    pub fn find_best_worker_for_model(&self, model: &str) -> Option<(String, ProcessStats)> {
+        let workers = self.workers.read().unwrap();
+        let in_flight = self.in_flight.lock().unwrap();
+        workers
+            .iter()
+            .flat_map(|(hive_id, ws)| ws.iter().map(move |w| (hive_id, w)))
+            .filter(|(_, w)| w.model.as_deref() == Some(model))
+            .min_by_key(|(hive_id, w)| {
+                let busy = in_flight.get(&worker_key(hive_id, &w.instance)).copied().unwrap_or(0);
+                (busy, w.gpu_util_pct > 0.0)
+            })
+            .map(|(hive_id, w)| (hive_id.clone(), w.clone()))
     }
 
-    /// List online workers (compatibility method)
-    ///
-    /// Returns ProcessStats for all workers (not WorkerInfo)
+    /// Count a request against a worker until the returned guard is dropped
+    pub fn begin_request(&self, hive_id: &str, instance: &str) -> InFlightGuard {
+        let key = worker_key(hive_id, instance);
+        *self.in_flight.lock().unwrap().entry(key.clone()).or_insert(0) += 1;
+        InFlightGuard { key, in_flight: self.in_flight.clone() }
+    }
+
     pub fn list_online_workers(&self) -> Vec<ProcessStats> {
         self.get_all_workers()
     }
@@ -181,6 +226,10 @@ impl TelemetryRegistry {
     pub fn update_hive(&self, hive_info: HiveInfo) {
         self.register_hive(hive_info);
     }
+}
+
+fn worker_key(hive_id: &str, instance: &str) -> String {
+    format!("{hive_id}/{instance}")
 }
 
 impl Default for TelemetryRegistry {
@@ -322,4 +371,55 @@ mod tests {
         assert!(removed);
         assert_eq!(registry.list_online_hives().len(), 1);
     }
+
+    fn worker(port: &str, model: &str, gpu_util_pct: f64) -> ProcessStats {
+        ProcessStats {
+            pid: 1,
+            group: "llm".into(),
+            instance: port.into(),
+            cpu_pct: 0.0,
+            rss_mb: 0,
+            io_r_mb_s: 0.0,
+            io_w_mb_s: 0.0,
+            uptime_s: 0,
+            gpu_util_pct,
+            vram_mb: 0,
+            total_vram_mb: 0,
+            model: Some(model.into()),
+        }
+    }
+
+    #[test]
+    fn best_worker_prefers_fewest_in_flight_then_idle_gpu() {
+        let registry = TelemetryRegistry::new();
+        registry.update_workers("a", vec![worker("8080", "llama", 0.0), worker("8081", "other", 0.0)]);
+        registry.update_workers("b", vec![worker("8090", "llama", 50.0)]);
+
+        let (hive, w) = registry.find_best_worker_for_model("llama").unwrap();
+        assert_eq!((hive.as_str(), w.instance.as_str()), ("a", "8080"));
+
+        // With a request in flight on a/8080, the busy-GPU worker on b wins.
+        let guard = registry.begin_request("a", "8080");
+        let (hive, w) = registry.find_best_worker_for_model("llama").unwrap();
+        assert_eq!((hive.as_str(), w.instance.as_str()), ("b", "8090"));
+
+        drop(guard);
+        let (hive, _) = registry.find_best_worker_for_model("llama").unwrap();
+        assert_eq!(hive, "a");
+
+        assert!(registry.find_best_worker_for_model("missing").is_none());
+    }
+
+    #[test]
+    fn removing_a_hive_drops_its_workers() {
+        let registry = TelemetryRegistry::new();
+        registry.register_hive(create_hive("a", OperationalStatus::Ready));
+        registry.update_workers("a", vec![worker("8080", "llama", 0.0)]);
+
+        registry.remove_hive("a");
+
+        assert!(registry.find_best_worker_for_model("llama").is_none());
+        assert!(registry.get_all_workers().is_empty());
+    }
+
 }

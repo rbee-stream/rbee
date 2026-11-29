@@ -1,0 +1,286 @@
+//! End-to-end inference through the queen: client → queen job API → scheduler → worker.
+//!
+//! The worker is a small fake HTTP server that speaks the real worker protocol
+//! (`POST /v1/jobs` with an `Operation`, then an SSE stream of token events).
+
+use axum::{
+    extract::{Path, State},
+    response::sse::{Event, Sse},
+    routing::{get, post},
+    Json, Router,
+};
+use futures::stream::{self, Stream};
+use hive_contract::{HealthStatus, HiveInfo, OperationalStatus};
+use job_server::JobRegistry;
+use operations_contract::{InferRequest, Operation};
+use queen_rbee::http::{
+    handle_chat_completions, handle_create_job, handle_list_models, handle_stream_job, SchedulerState,
+};
+use queen_rbee_telemetry_registry::TelemetryRegistry;
+use rbee_hive_monitor::ProcessStats;
+use std::convert::Infallible;
+use std::sync::{Arc, Mutex};
+use tokio::net::TcpListener;
+
+const MODEL: &str = "test-model";
+
+#[derive(Clone)]
+struct FakeWorker {
+    /// Prompts received, to check the queen sent a well-formed Operation
+    prompts: Arc<Mutex<Vec<String>>>,
+    /// SSE `data:` payloads the stream sends, in order
+    events: Vec<String>,
+}
+
+async fn worker_create_job(
+    State(worker): State<FakeWorker>,
+    Json(payload): Json<serde_json::Value>,
+) -> Result<Json<serde_json::Value>, (axum::http::StatusCode, String)> {
+    // Real workers reject anything that doesn't parse as an Operation.
+    let operation: Operation = serde_json::from_value(payload)
+        .map_err(|e| (axum::http::StatusCode::BAD_REQUEST, e.to_string()))?;
+    let Operation::Infer(req) = operation else {
+        return Err((axum::http::StatusCode::BAD_REQUEST, "expected infer".into()));
+    };
+    worker.prompts.lock().unwrap().push(req.prompt);
+    Ok(Json(serde_json::json!({"job_id": "w-1", "sse_url": "/v1/jobs/w-1/stream"})))
+}
+
+async fn worker_stream(
+    Path(_job_id): Path<String>,
+    State(worker): State<FakeWorker>,
+) -> Sse<impl Stream<Item = Result<Event, Infallible>>> {
+    Sse::new(stream::iter(worker.events.into_iter().map(|e| Ok(Event::default().data(e)))))
+}
+
+async fn serve(router: Router) -> String {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
+    format!("http://{addr}")
+}
+
+/// Start a fake worker and a queen whose registry knows about it
+async fn setup(events: Vec<&str>) -> (String, FakeWorker) {
+    let worker = FakeWorker {
+        prompts: Arc::new(Mutex::new(Vec::new())),
+        events: events.into_iter().map(String::from).collect(),
+    };
+    let worker_url = serve(
+        Router::new()
+            .route("/v1/jobs", post(worker_create_job))
+            .route("/v1/jobs/{job_id}/stream", get(worker_stream))
+            .with_state(worker.clone()),
+    )
+    .await;
+    let worker_port = worker_url.rsplit(':').next().unwrap().to_string();
+
+    let telemetry = Arc::new(TelemetryRegistry::new());
+    telemetry.register_hive(HiveInfo {
+        id: "localhost".into(),
+        hostname: "http://127.0.0.1:7835".into(),
+        port: 7835,
+        operational_status: OperationalStatus::Ready,
+        health_status: HealthStatus::Healthy,
+        version: "test".into(),
+    });
+    telemetry.update_workers(
+        "localhost",
+        vec![ProcessStats {
+            pid: 1,
+            group: "llm".into(),
+            instance: worker_port,
+            cpu_pct: 0.0,
+            rss_mb: 0,
+            io_r_mb_s: 0.0,
+            io_w_mb_s: 0.0,
+            uptime_s: 0,
+            gpu_util_pct: 0.0,
+            vram_mb: 0,
+            total_vram_mb: 0,
+            model: Some(MODEL.into()),
+        }],
+    );
+
+    let state = SchedulerState { registry: Arc::new(JobRegistry::new()), hive_registry: telemetry };
+    let queen_url = serve(
+        Router::new()
+            .route("/v1/jobs", post(handle_create_job))
+            .route("/v1/jobs/{job_id}/stream", get(handle_stream_job))
+            .route("/v1/models", get(handle_list_models))
+            .route("/v1/chat/completions", post(handle_chat_completions))
+            .with_state(state),
+    )
+    .await;
+
+    (queen_url, worker)
+}
+
+fn infer(model: &str, prompt: &str) -> Operation {
+    Operation::Infer(InferRequest {
+        hive_id: "localhost".into(),
+        model: model.into(),
+        prompt: prompt.into(),
+        max_tokens: 16,
+        temperature: 0.0,
+        top_p: None,
+        top_k: None,
+        device: None,
+        worker_id: None,
+        stream: true,
+    })
+}
+
+/// Run an operation through the queen; returns (token text, raw lines, result)
+async fn run(queen_url: &str, op: Operation) -> (String, Vec<String>, anyhow::Result<()>) {
+    let lines = Arc::new(Mutex::new(Vec::<String>::new()));
+    let sink = lines.clone();
+    let client = job_client::JobClient::new(queen_url);
+    let (_job_id, stream) = client
+        .submit_and_stream(op, move |line| {
+            sink.lock().unwrap().push(line.to_string());
+            Ok(())
+        })
+        .await
+        .unwrap();
+    let result = tokio::time::timeout(std::time::Duration::from_secs(10), stream)
+        .await
+        .expect("stream did not finish");
+
+    let lines = lines.lock().unwrap().clone();
+    let tokens = lines
+        .iter()
+        .filter_map(|l| serde_json::from_str::<serde_json::Value>(l).ok())
+        .filter(|e| e["type"] == "token")
+        .map(|e| e["text"].as_str().unwrap().to_string())
+        .collect();
+    (tokens, lines, result)
+}
+
+#[tokio::test]
+async fn tokens_stream_from_worker_to_client() {
+    let (queen_url, worker) = setup(vec![
+        r#"{"type":"started","job_id":"w-1","model":"m","started_at":"0"}"#,
+        r#"{"type":"token","t":"Hello","i":0}"#,
+        r#"{"type":"token","t":",","i":1}"#,
+        r#"{"type":"token","t":" world","i":2}"#,
+        "[DONE]",
+    ])
+    .await;
+
+    let (tokens, lines, result) = run(&queen_url, infer(MODEL, "Say hello")).await;
+
+    result.unwrap();
+    assert_eq!(tokens, "Hello, world");
+    assert_eq!(lines.last().map(String::as_str), Some("[DONE]"));
+    assert_eq!(*worker.prompts.lock().unwrap(), vec!["Say hello".to_string()]);
+}
+
+#[tokio::test]
+async fn worker_error_fails_the_job() {
+    let (queen_url, _worker) = setup(vec![
+        r#"{"type":"token","t":"partial","i":0}"#,
+        r#"{"type":"error","code":"GENERATION_ERROR","message":"out of memory"}"#,
+        "[DONE]",
+    ])
+    .await;
+
+    let (tokens, _lines, result) = run(&queen_url, infer(MODEL, "hi")).await;
+
+    assert_eq!(tokens, "partial");
+    let err = result.unwrap_err().to_string();
+    assert!(err.contains("out of memory"), "unexpected error: {err}");
+}
+
+#[tokio::test]
+async fn unknown_model_fails_with_error_marker() {
+    let (queen_url, worker) = setup(vec!["[DONE]"]).await;
+
+    let (_tokens, lines, result) = run(&queen_url, infer("no-such-model", "hi")).await;
+
+    assert!(result.is_err());
+    assert!(lines.last().unwrap().starts_with("[ERROR]"), "lines: {lines:?}");
+    assert!(worker.prompts.lock().unwrap().is_empty());
+}
+
+const HELLO_WORLD: [&str; 4] = [
+    r#"{"type":"token","t":"Hello","i":0}"#,
+    r#"{"type":"token","t":",","i":1}"#,
+    r#"{"type":"token","t":" world","i":2}"#,
+    "[DONE]",
+];
+
+fn chat_body(stream: bool) -> serde_json::Value {
+    serde_json::json!({
+        "model": MODEL,
+        "stream": stream,
+        "messages": [{"role": "user", "content": "Say hello"}],
+    })
+}
+
+#[tokio::test]
+async fn openai_lists_models() {
+    let (queen_url, _worker) = setup(vec!["[DONE]"]).await;
+
+    let body: serde_json::Value =
+        reqwest::get(format!("{queen_url}/v1/models")).await.unwrap().json().await.unwrap();
+
+    assert_eq!(body["data"][0]["id"], MODEL);
+}
+
+#[tokio::test]
+async fn openai_chat_completion() {
+    let (queen_url, worker) = setup(HELLO_WORLD.to_vec()).await;
+
+    let body: serde_json::Value = reqwest::Client::new()
+        .post(format!("{queen_url}/v1/chat/completions"))
+        .json(&chat_body(false))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+
+    assert_eq!(body["object"], "chat.completion");
+    assert_eq!(body["choices"][0]["message"]["content"], "Hello, world");
+    assert_eq!(*worker.prompts.lock().unwrap(), vec!["user: Say hello\nassistant:".to_string()]);
+}
+
+#[tokio::test]
+async fn openai_chat_completion_streams_chunks() {
+    let (queen_url, _worker) = setup(HELLO_WORLD.to_vec()).await;
+
+    let text = reqwest::Client::new()
+        .post(format!("{queen_url}/v1/chat/completions"))
+        .json(&chat_body(true))
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+
+    let data: Vec<&str> = text.lines().filter_map(|l| l.strip_prefix("data: ")).collect();
+    assert_eq!(data.last(), Some(&"[DONE]"));
+    let chunks: Vec<serde_json::Value> =
+        data[..data.len() - 1].iter().map(|d| serde_json::from_str(d).unwrap()).collect();
+    let content: String =
+        chunks.iter().filter_map(|c| c["choices"][0]["delta"]["content"].as_str()).collect();
+    assert_eq!(content, "Hello, world");
+    assert_eq!(chunks.last().unwrap()["choices"][0]["finish_reason"], "stop");
+}
+
+#[tokio::test]
+async fn openai_unknown_model_is_404() {
+    let (queen_url, _worker) = setup(vec!["[DONE]"]).await;
+
+    let response = reqwest::Client::new()
+        .post(format!("{queen_url}/v1/chat/completions"))
+        .json(&serde_json::json!({"model": "nope", "messages": [{"role": "user", "content": "hi"}]}))
+        .send()
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), 404);
+}

@@ -12,7 +12,7 @@
 #![warn(clippy::all)]
 
 mod registry;
-pub use registry::TelemetryRegistry;
+pub use registry::{InFlightGuard, TelemetryRegistry};
 
 // Legacy types for backward compatibility
 mod types;

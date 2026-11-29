@@ -89,9 +89,10 @@ pub fn worker_catalog_port() -> u16 {
     get_port_or_default("WORKER_CATALOG_PORT", 8787)
 }
 
-/// Get worker catalog URL (default: http://localhost:8787)
+/// Get worker catalog URL (default: https://gwc.rbee.stream, the public catalog).
+/// For the local catalog dev server, set `WORKER_CATALOG_URL=http://localhost:7811`.
 pub fn worker_catalog_url() -> String {
-    get_env_or_default("WORKER_CATALOG_URL", "http://localhost:8787")
+    get_env_or_default("WORKER_CATALOG_URL", "https://gwc.rbee.stream")
 }
 
 // ============================================================
@@ -183,7 +184,7 @@ mod tests {
     fn test_default_urls() {
         assert_eq!(queen_url(), "http://localhost:7833");
         assert_eq!(hive_url(), "http://localhost:7835");
-        assert_eq!(worker_catalog_url(), "http://localhost:8787");
+        assert_eq!(worker_catalog_url(), "https://gwc.rbee.stream");
     }
 
     #[test]

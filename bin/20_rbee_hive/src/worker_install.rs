@@ -250,10 +250,9 @@ pub async fn install_worker(
 
 /// Fetch worker metadata from catalog
 async fn fetch_worker_metadata(worker_id: &str) -> Result<WorkerMetadata> {
-    let catalog_url = std::env::var("WORKER_CATALOG_URL")
-        .unwrap_or_else(|_| "http://localhost:8787".to_string());
+    let catalog_url = env_config::worker_catalog_url();
 
-    let url = format!("{}/workers/{}", catalog_url, worker_id);
+    let url = format!("{}/workers/{}", catalog_url.trim_end_matches('/'), worker_id);
     n!("fetch_url", "📡 Fetching from: {}", url);
 
     // TEAM-378: Add 10-second timeout for catalog requests
@@ -349,12 +348,11 @@ fn check_platform_compatibility(worker: &WorkerMetadata, variant: Option<&Worker
 /// Download PKGBUILD from catalog: the variant's PKGBUILD if it names one, else
 /// `/workers/{id}/PKGBUILD`.
 async fn download_pkgbuild(worker_id: &str, variant_path: Option<&str>) -> Result<String> {
-    let catalog_url = std::env::var("WORKER_CATALOG_URL")
-        .unwrap_or_else(|_| "http://localhost:8787".to_string());
+    let catalog_url = env_config::worker_catalog_url();
 
     let url = match variant_path {
         Some(path) => format!("{}/{}", catalog_url.trim_end_matches('/'), path.trim_start_matches('/')),
-        None => format!("{}/workers/{}/PKGBUILD", catalog_url, worker_id),
+        None => format!("{}/workers/{}/PKGBUILD", catalog_url.trim_end_matches('/'), worker_id),
     };
     n!("pkgbuild_url", "📡 Fetching from: {}", url);
 

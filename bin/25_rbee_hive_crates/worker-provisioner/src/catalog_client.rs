@@ -50,10 +50,9 @@ impl std::fmt::Debug for CatalogClient {
 impl CatalogClient {
     /// Create a new catalog client
     ///
-    /// Uses `WORKER_CATALOG_URL` environment variable or defaults to `http://localhost:8787`
+    /// Uses `WORKER_CATALOG_URL`, or the public catalog at `https://gwc.rbee.stream`
     pub fn new() -> Result<Self> {
-        let base_url = std::env::var("WORKER_CATALOG_URL")
-            .unwrap_or_else(|_| "http://localhost:8787".to_string());
+        let base_url = env_config::worker_catalog_url();
         
         let client = reqwest::Client::builder()
             .timeout(Duration::from_secs(10))
@@ -155,7 +154,7 @@ mod tests {
     #[test]
     fn test_client_creation_with_default_url() {
         let client = CatalogClient::new().unwrap();
-        assert_eq!(client.base_url, "http://localhost:8787");
+        assert_eq!(client.base_url, "https://gwc.rbee.stream");
     }
     
     #[test]

@@ -136,10 +136,10 @@ pub enum Operation {
     // Worker Lifecycle
     // ───────────────────────────────────────────────────────────────────────
     /// List available workers from catalog server (Hono)
-    /// TEAM-388: Queries http://localhost:8787/workers
+    /// TEAM-388: Queries the worker catalog (WORKER_CATALOG_URL, default https://gwc.rbee.stream)
     WorkerCatalogList(WorkerCatalogListRequest),
     /// Get worker details from catalog server (Hono)
-    /// TEAM-388: Queries http://localhost:8787/workers/:id
+    /// TEAM-388: Queries the worker catalog at /workers/:id
     WorkerCatalogGet(WorkerCatalogGetRequest),
     /// List installed worker binaries on hive (from worker catalog)
     WorkerListInstalled(WorkerListInstalledRequest),

@@ -78,11 +78,11 @@ async fn handle_worker_catalog_list(request: &operations_contract::WorkerCatalog
     let hive_id = &request.hive_id;
     n!("worker_catalog_list_start", "📋 Listing available workers from catalog (hive '{}')", hive_id);
     
-    // Query Hono catalog server
-    let catalog_url = "http://localhost:8787/workers";
+    // Query the worker catalog (WORKER_CATALOG_URL, default https://gwc.rbee.stream)
+    let catalog_url = format!("{}/workers", env_config::worker_catalog_url().trim_end_matches('/'));
     n!("worker_catalog_query", "🌐 Querying Hono catalog at {}", catalog_url);
     
-    match reqwest::get(catalog_url).await {
+    match reqwest::get(&catalog_url).await {
         Ok(response) => {
             match response.json::<serde_json::Value>().await {
                 Ok(catalog_data) => {
@@ -133,7 +133,7 @@ async fn handle_worker_catalog_get(request: &operations_contract::WorkerCatalogG
     n!("worker_catalog_get_start", "🔍 Getting worker '{}' from catalog (hive '{}')", worker_id, hive_id);
     
     // Query Hono catalog server for specific worker
-    let catalog_url = format!("http://localhost:8787/workers/{}", worker_id);
+    let catalog_url = format!("{}/workers/{}", env_config::worker_catalog_url().trim_end_matches('/'), worker_id);
     n!("worker_catalog_get_query", "🌐 Querying Hono catalog at {}", catalog_url);
     
     match reqwest::get(&catalog_url).await {

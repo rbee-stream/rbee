@@ -27,6 +27,7 @@ serde_json = "1.0"
 artifacts-contract = { path = "../../97_contracts/artifacts-contract" }
 rbee-hive-artifact-catalog = { path = "../artifact-catalog" }
 observability-narration-core = { path = "../../99_shared_crates/narration-core" }
+env-config = { path = "../../99_shared_crates/env-config" }
 stdext = "0.3"  # Required for n!() macro (function_name!())
 
 # Utilities

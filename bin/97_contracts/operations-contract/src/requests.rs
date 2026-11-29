@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 
 /// Request to list available workers from catalog server
 /// 
-/// TEAM-388: Lists workers from Hono catalog (http://localhost:8787/workers)
+/// TEAM-388: Lists workers from the worker catalog (WORKER_CATALOG_URL, default https://gwc.rbee.stream)
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct WorkerCatalogListRequest {
     /// Hive ID (for routing)
@@ -21,7 +21,7 @@ pub struct WorkerCatalogListRequest {
 
 /// Request to get worker details from catalog server
 /// 
-/// TEAM-388: Gets worker details from Hono catalog (http://localhost:8787/workers/:id)
+/// TEAM-388: Gets worker details from the worker catalog (/workers/:id)
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct WorkerCatalogGetRequest {
     /// Hive ID (for routing)

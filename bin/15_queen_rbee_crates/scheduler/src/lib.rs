@@ -78,7 +78,7 @@ pub use types::{JobRequest, ScheduleResult, SchedulerError};
 /// # Example
 ///
 /// ```rust,no_run
-/// use queen_rbee_scheduler::{SimpleScheduler, JobRequest};
+/// use queen_rbee_scheduler::{JobRequest, JobScheduler, SimpleScheduler};
 /// use queen_rbee_telemetry_registry::TelemetryRegistry; // TEAM-374
 /// use std::sync::Arc;
 ///

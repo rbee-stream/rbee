@@ -36,8 +36,7 @@
 //!
 //! ## Example
 //! ```rust,no_run
-//! use remote_daemon_lifecycle::{RebuildConfig, SshConfig};
-//! use daemon_lifecycle::HttpDaemonConfig;
+//! use lifecycle_ssh::{rebuild_daemon, HttpDaemonConfig, RebuildConfig, SshConfig};
 //!
 //! # async fn example() -> anyhow::Result<()> {
 //! let ssh = SshConfig::new("192.168.1.100".to_string(), "vince".to_string(), 22);

@@ -36,17 +36,14 @@
 //!
 //! ## Example
 //! ```rust,no_run
-//! use remote_daemon_lifecycle::{RebuildConfig, SshConfig};
-//! use daemon_lifecycle::HttpDaemonConfig;
+//! use lifecycle_local::{rebuild_daemon, HttpDaemonConfig, RebuildConfig};
 //!
 //! # async fn example() -> anyhow::Result<()> {
-//! let ssh = SshConfig::new("192.168.1.100".to_string(), "vince".to_string(), 22);
-//! let daemon_config = HttpDaemonConfig::new("rbee-hive", "http://192.168.1.100:7835")
+//! let daemon_config = HttpDaemonConfig::new("rbee-hive", "http://localhost:7835")
 //!     .with_args(vec!["--port".to_string(), "7835".to_string()]);
 //!
 //! let config = RebuildConfig {
 //!     daemon_name: "rbee-hive".to_string(),
-//!     ssh_config: ssh,
 //!     daemon_config,
 //!     job_id: None,
 //! };

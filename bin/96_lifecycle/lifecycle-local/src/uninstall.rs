@@ -31,14 +31,12 @@
 //!
 //! ## Example
 //! ```rust,no_run
-//! use remote_daemon_lifecycle::{UninstallConfig, SshConfig};
+//! use lifecycle_local::{uninstall_daemon, UninstallConfig};
 //!
 //! # async fn example() -> anyhow::Result<()> {
-//! let ssh = SshConfig::new("192.168.1.100".to_string(), "vince".to_string(), 22);
 //! let config = UninstallConfig {
 //!     daemon_name: "rbee-hive".to_string(),
-//!     ssh_config: ssh,
-//!     health_url: Some("http://192.168.1.100:7835".to_string()),
+//!     health_url: Some("http://localhost:7835".to_string()),
 //!     health_timeout_secs: Some(2),
 //!     job_id: None,
 //! };

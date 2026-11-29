@@ -30,8 +30,7 @@ pub use shared_contract::{HEARTBEAT_INTERVAL_SECS, HEARTBEAT_TIMEOUT_SECS};
 /// # Example
 ///
 /// ```
-/// use worker_contract::{WorkerInfo, WorkerStatus, WorkerHeartbeat};
-/// use chrono::Utc;
+/// use worker_contract::{HeartbeatTimestamp, WorkerHeartbeat, WorkerInfo, WorkerStatus};
 ///
 /// let worker = WorkerInfo {
 ///     id: "worker-abc123".to_string(),
@@ -45,7 +44,7 @@ pub use shared_contract::{HEARTBEAT_INTERVAL_SECS, HEARTBEAT_TIMEOUT_SECS};
 ///
 /// let heartbeat = WorkerHeartbeat {
 ///     worker,
-///     timestamp: Utc::now(),
+///     timestamp: HeartbeatTimestamp::now(),
 /// };
 ///
 /// // Serialize to JSON

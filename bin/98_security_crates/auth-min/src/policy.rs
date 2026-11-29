@@ -120,8 +120,12 @@ fn is_ipv6_loopback_no_port(addr: &str) -> bool {
 /// std::env::remove_var("LLORCH_API_TOKEN");
 /// assert!(enforce_startup_bind_policy("0.0.0.0:8080").is_err());
 ///
-/// // Non-loopback with token - OK
+/// // Non-loopback with a token shorter than 16 characters - rejected
 /// std::env::set_var("LLORCH_API_TOKEN", "test-token");
+/// assert!(enforce_startup_bind_policy("0.0.0.0:8080").is_err());
+///
+/// // Non-loopback with a token of at least 16 characters - OK
+/// std::env::set_var("LLORCH_API_TOKEN", "test-token-0123456789");
 /// assert!(enforce_startup_bind_policy("0.0.0.0:8080").is_ok());
 /// std::env::remove_var("LLORCH_API_TOKEN");
 /// ```
@@ -130,6 +134,7 @@ fn is_ipv6_loopback_no_port(addr: &str) -> bool {
 ///
 /// Returns `AuthError::BindPolicyViolation` if:
 /// - Binding to non-loopback address without LLORCH_API_TOKEN set
+/// - Binding to non-loopback address with LLORCH_API_TOKEN shorter than 16 characters
 pub fn enforce_startup_bind_policy(bind_addr: &str) -> Result<()> {
     // Validate bind address format
     if bind_addr.is_empty() || bind_addr.len() > 256 {

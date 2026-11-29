@@ -130,6 +130,10 @@ impl PortAssigner {
     /// Makes the port available for future assignments.
     /// If the port was not assigned, this is a no-op.
     ///
+    /// Assignment is round-robin, so a released port is not handed out
+    /// again straight away: `assign` keeps moving forward through the range
+    /// and only comes back to the released port after it wraps around.
+    ///
     /// # Arguments
     /// * `port` - Port number to release
     ///
@@ -141,9 +145,12 @@ impl PortAssigner {
     /// let port = assigner.assign().unwrap();
     /// assigner.release(port);
     ///
-    /// // Port is now available for reuse
-    /// let reused_port = assigner.assign().unwrap();
-    /// assert_eq!(port, reused_port);
+    /// // The port is free again
+    /// assert!(!assigner.is_assigned(port));
+    ///
+    /// // The next assignment moves on to the following port
+    /// let next_port = assigner.assign().unwrap();
+    /// assert_eq!(next_port, port + 1);
     /// ```
     pub fn release(&self, port: u16) {
         let mut state = self.state.lock().unwrap();

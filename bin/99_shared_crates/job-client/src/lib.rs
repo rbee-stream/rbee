@@ -17,14 +17,15 @@
 //! use operations_contract::Operation;
 //!
 //! # async fn example() -> anyhow::Result<()> {
-//! let client = JobClient::new("http://localhost:8500");
+//! let client = JobClient::new("http://localhost:7833");
 //!
-//! let operation = Operation::HiveList;
+//! let operation = Operation::Status;
 //!
-//! client.submit_and_stream(operation, |line| {
+//! let (_job_id, stream) = client.submit_and_stream(operation, |line| {
 //!     println!("{}", line);
 //!     Ok(())
 //! }).await?;
+//! stream.await?;
 //! # Ok(())
 //! # }
 //! ```
@@ -163,6 +164,11 @@ impl JobClient {
     ///
     /// # Example
     /// ```rust,no_run
+    /// # use job_client::JobClient;
+    /// # use operations_contract::Operation;
+    /// # async fn example() -> anyhow::Result<()> {
+    /// # let client = JobClient::new("http://localhost:7833");
+    /// # let operation = Operation::Status;
     /// let (job_id, stream_fut) = client.submit_and_stream(operation, |line| {
     ///     println!("{}", line);
     ///     Ok(())
@@ -170,6 +176,8 @@ impl JobClient {
     ///
     /// // Can now cancel with: DELETE /v1/jobs/{job_id}
     /// stream_fut.await?;
+    /// # Ok(())
+    /// # }
     /// ```
     pub async fn submit_and_stream<F>(
         &self,

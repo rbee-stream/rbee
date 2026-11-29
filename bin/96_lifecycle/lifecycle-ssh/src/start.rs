@@ -42,15 +42,19 @@
 //!
 //! ## Example
 //! ```rust,no_run
-//! use remote_daemon_lifecycle::{start_daemon, SshConfig};
-//! use daemon_lifecycle::HttpDaemonConfig;
+//! use lifecycle_ssh::{start_daemon, HttpDaemonConfig, SshConfig, StartConfig};
 //!
 //! # async fn example() -> anyhow::Result<()> {
 //! let ssh = SshConfig::new("192.168.1.100".to_string(), "vince".to_string(), 22);
 //! let config = HttpDaemonConfig::new("rbee-hive", "http://192.168.1.100:7835")
 //!     .with_args(vec!["--port".to_string(), "7835".to_string()]);
 //!
-//! let pid = start_daemon(ssh, config).await?;
+//! let start_config = StartConfig {
+//!     ssh_config: ssh,
+//!     daemon_config: config,
+//!     job_id: None,
+//! };
+//! let pid = start_daemon(start_config).await?;
 //! println!("Started daemon with PID: {}", pid);
 //! # Ok(())
 //! # }

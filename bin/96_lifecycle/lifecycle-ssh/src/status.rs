@@ -25,11 +25,12 @@
 //!
 //! ## Example
 //! ```rust,no_run
-//! use remote_daemon_lifecycle::check_daemon_status;
+//! use lifecycle_ssh::{check_daemon_health, SshConfig};
 //!
 //! # async fn example() -> anyhow::Result<()> {
-//! let is_running = check_daemon_status("http://192.168.1.100:7835/health").await?;
-//! if is_running {
+//! let ssh = SshConfig::new("192.168.1.100".to_string(), "vince".to_string(), 22);
+//! let status = check_daemon_health("http://192.168.1.100:7835/health", "rbee-hive", &ssh).await;
+//! if status.is_running {
 //!     println!("Daemon is running");
 //! } else {
 //!     println!("Daemon is not running");

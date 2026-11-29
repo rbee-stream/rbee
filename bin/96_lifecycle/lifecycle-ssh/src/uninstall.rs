@@ -31,7 +31,7 @@
 //!
 //! ## Example
 //! ```rust,no_run
-//! use remote_daemon_lifecycle::{UninstallConfig, SshConfig};
+//! use lifecycle_ssh::{uninstall_daemon, SshConfig, UninstallConfig};
 //!
 //! # async fn example() -> anyhow::Result<()> {
 //! let ssh = SshConfig::new("192.168.1.100".to_string(), "vince".to_string(), 22);

@@ -33,11 +33,18 @@
 //!
 //! ## Example
 //! ```rust,no_run
-//! use remote_daemon_lifecycle::{stop_daemon, SshConfig};
+//! use lifecycle_ssh::{stop_daemon, SshConfig, StopConfig};
 //!
 //! # async fn example() -> anyhow::Result<()> {
 //! let ssh = SshConfig::new("192.168.1.100".to_string(), "vince".to_string(), 22);
-//! stop_daemon(ssh, "rbee-hive", "http://192.168.1.100:7835").await?;
+//! let config = StopConfig {
+//!     daemon_name: "rbee-hive".to_string(),
+//!     shutdown_url: "http://192.168.1.100:7835/v1/shutdown".to_string(),
+//!     health_url: "http://192.168.1.100:7835/health".to_string(),
+//!     ssh_config: ssh,
+//!     job_id: None,
+//! };
+//! stop_daemon(config).await?;
 //! # Ok(())
 //! # }
 //! ```

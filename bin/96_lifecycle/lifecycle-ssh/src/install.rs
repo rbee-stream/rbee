@@ -34,19 +34,33 @@
 //!
 //! ## Example
 //! ```rust,no_run
-//! use remote_daemon_lifecycle::{install_daemon, SshConfig};
+//! use lifecycle_ssh::{install_daemon, InstallConfig, SshConfig};
 //! use std::path::PathBuf;
 //!
 //! # async fn example() -> anyhow::Result<()> {
 //! let ssh = SshConfig::new("192.168.1.100".to_string(), "vince".to_string(), 22);
 //!
 //! // Option 1: Build and install
-//! install_daemon("rbee-hive", ssh.clone(), None).await?;
+//! install_daemon(InstallConfig {
+//!     daemon_name: "rbee-hive".to_string(),
+//!     ssh_config: ssh.clone(),
+//!     local_binary_path: None,
+//!     job_id: None,
+//!     force_reinstall: false,
+//! })
+//! .await?;
 //!
 //! // Option 2: Install pre-built binary
-//! // TEAM-341: Path depends on build mode (debug or release)
-//! let binary = PathBuf::from("target/release/rbee-hive");  // or target/debug/rbee-hive
-//! install_daemon("rbee-hive", ssh, Some(binary)).await?;
+//! // Path depends on build mode (debug or release)
+//! let binary = PathBuf::from("target/release/rbee-hive"); // or target/debug/rbee-hive
+//! install_daemon(InstallConfig {
+//!     daemon_name: "rbee-hive".to_string(),
+//!     ssh_config: ssh,
+//!     local_binary_path: Some(binary),
+//!     job_id: None,
+//!     force_reinstall: false,
+//! })
+//! .await?;
 //! # Ok(())
 //! # }
 //! ```

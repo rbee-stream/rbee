@@ -37,8 +37,7 @@
 //! # Example
 //!
 //! ```no_run
-//! use worker_contract::{WorkerInfo, WorkerStatus, WorkerHeartbeat};
-//! use chrono::Utc;
+//! use worker_contract::{HeartbeatTimestamp, WorkerHeartbeat, WorkerInfo, WorkerStatus};
 //!
 //! // Worker creates its info
 //! let worker = WorkerInfo {
@@ -54,7 +53,7 @@
 //! // Worker sends heartbeat to queen
 //! let heartbeat = WorkerHeartbeat {
 //!     worker: worker.clone(),
-//!     timestamp: Utc::now(),
+//!     timestamp: HeartbeatTimestamp::now(),
 //! };
 //!
 //! // Send to queen: POST http://queen:8500/v1/worker-heartbeat

@@ -16,7 +16,11 @@ use operations_contract::{Operation, ModelDownloadRequest, WorkerSpawnRequest};
 ///
 /// # Example
 /// ```no_run
+/// # use rbee_keeper::handlers::auto_run_model;
+/// # async fn example() -> anyhow::Result<()> {
 /// auto_run_model("meta-llama/Llama-3.2-1B".to_string(), "localhost".to_string()).await?;
+/// # Ok(())
+/// # }
 /// ```
 pub async fn auto_run_model(model_id: String, hive_id: String) -> Result<()> {
     println!("🚀 Auto-running model: {}", model_id);
@@ -66,7 +70,11 @@ pub async fn auto_run_model(model_id: String, hive_id: String) -> Result<()> {
 ///
 /// # Example
 /// ```no_run
+/// # use rbee_keeper::handlers::auto_run_worker;
+/// # async fn example() -> anyhow::Result<()> {
 /// auto_run_worker("cpu".to_string(), "localhost".to_string()).await?;
+/// # Ok(())
+/// # }
 /// ```
 pub async fn auto_run_worker(worker_type: String, hive_id: String) -> Result<()> {
     println!("🚀 Auto-running worker: {}", worker_type);

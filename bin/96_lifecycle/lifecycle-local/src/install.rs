@@ -40,6 +40,7 @@
 //!     daemon_name: "rbee-hive".to_string(),
 //!     local_binary_path: None,
 //!     job_id: None,
+//!     force_reinstall: false,
 //! };
 //! install_daemon(config).await?;
 //!
@@ -49,6 +50,7 @@
 //!     daemon_name: "rbee-hive".to_string(),
 //!     local_binary_path: Some(binary),
 //!     job_id: None,
+//!     force_reinstall: false,
 //! };
 //! install_daemon(config).await?;
 //! # Ok(())

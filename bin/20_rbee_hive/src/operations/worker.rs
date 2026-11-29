@@ -16,7 +16,9 @@ use anyhow::Result;
 use observability_narration_core::n;
 use operations_contract::Operation;
 use rbee_hive_artifact_catalog::{Artifact, ArtifactCatalog}; // TEAM-388: Needed for trait methods
-use rbee_hive_worker_catalog::WorkerCatalog;
+use rbee_hive_model_catalog::ModelCatalog;
+use rbee_hive_worker_catalog::{Platform, WorkerBinary, WorkerCatalog, WorkerType};
+use std::path::PathBuf;
 use std::sync::Arc;
 use tokio_util::sync::CancellationToken;
 
@@ -27,6 +29,7 @@ use tokio_util::sync::CancellationToken;
 pub async fn handle_worker_operation(
     operation: &Operation,
     worker_catalog: Arc<WorkerCatalog>,
+    model_catalog: Arc<ModelCatalog>,
     port_assigner: &port_assigner::PortAssigner,
     job_id: &str,
     get_cancel_token: impl FnOnce() -> Option<CancellationToken>,
@@ -51,7 +54,8 @@ pub async fn handle_worker_operation(
             handle_worker_list_installed(request, worker_catalog).await
         }
         Operation::WorkerSpawn(request) => {
-            handle_worker_spawn(request, worker_catalog, port_assigner, job_id).await
+            let cancel_token = get_cancel_token().unwrap_or_default();
+            handle_worker_spawn(request, worker_catalog, model_catalog, port_assigner, job_id, cancel_token).await
         }
         Operation::WorkerProcessList(request) => {
             handle_worker_process_list(request).await
@@ -280,11 +284,12 @@ async fn handle_worker_list_installed(
 async fn handle_worker_spawn(
     request: &operations_contract::WorkerSpawnRequest,
     worker_catalog: Arc<WorkerCatalog>,
+    model_catalog: Arc<ModelCatalog>,
     port_assigner: &port_assigner::PortAssigner,
     job_id: &str,
+    cancel_token: CancellationToken,
 ) -> Result<()> {
     use lifecycle_local::{start_daemon, HttpDaemonConfig, StartConfig};
-    use rbee_hive_worker_catalog::{Platform, WorkerType};
 
     n!(
         "worker_spawn_start",
@@ -303,16 +308,21 @@ async fn handle_worker_spawn(
         _ => return Err(anyhow::anyhow!("Unsupported worker type: {}", request.worker)),
     };
 
-    // Find worker binary in catalog
-    let _worker_binary = worker_catalog
-        .find_by_type_and_platform(worker_type, Platform::current())
-        .ok_or_else(|| {
+    // The worker loads the model file the hive downloaded
+    let model_path = model_catalog
+        .get(&request.model)
+        .map(|m| m.path().to_path_buf())
+        .map_err(|_| {
             anyhow::anyhow!(
-                "Worker binary not found for {:?}. \
-                 Worker binaries must be installed via worker-catalog first!",
-                worker_type
+                "Model '{}' is not downloaded on this machine. Download it first (model_download).",
+                request.model
             )
         })?;
+
+    // Install the worker binary first if this machine has none for this backend
+    let worker_binary = ensure_worker_binary(worker_type, &request.worker, worker_catalog, cancel_token).await?;
+    let binary_path = worker_binary.path().to_path_buf();
+    n!("worker_spawn_binary", "🔧 Using worker binary {}", binary_path.display());
 
     // TEAM-XXX: Allocate port dynamically using PortAssigner
     let port = port_assigner.assign()
@@ -320,29 +330,16 @@ async fn handle_worker_spawn(
     
     n!("worker_spawn_port", "📍 Assigned port {} to worker", port);
     
-    let queen_url = "http://localhost:7833".to_string();
     let worker_id = format!("worker-{}-{}", request.worker, port);
-
-    // Build worker arguments
-    let args = vec![
-        "--worker-id".to_string(),
-        worker_id.clone(),
-        "--model".to_string(),
-        request.model.clone(),
-        "--device".to_string(),
-        request.device.to_string(),
-        "--port".to_string(),
-        port.to_string(),
-        "--queen-url".to_string(),
-        queen_url,
-    ];
+    let args = worker_args(&binary_path, &worker_id, &model_path, &request.model, &request.worker, request.device, port);
 
     // Start worker with monitoring
     let base_url = format!("http://localhost:{}", port);
-    let daemon_config = HttpDaemonConfig::new(&worker_id, &base_url)
+    let mut daemon_config = HttpDaemonConfig::new(&worker_id, format!("{}/health", base_url))
         .with_args(args)
         .with_monitor_group("llm")
         .with_monitor_instance(port.to_string());
+    daemon_config.binary_path = Some(binary_path);
     
     let config = StartConfig {
         daemon_config,
@@ -359,6 +356,140 @@ async fn handle_worker_spawn(
         port
     );
     Ok(())
+}
+
+/// Catalog id of the LLM worker in the global worker catalog
+const LLM_WORKER_CATALOG_ID: &str = "llm-worker-rbee";
+
+/// Find the worker binary for `worker_type`, installing it if missing: first a binary
+/// already on this machine (e.g. built with cargo), else the worker catalog's build.
+async fn ensure_worker_binary(
+    worker_type: WorkerType,
+    backend: &str,
+    worker_catalog: Arc<WorkerCatalog>,
+    cancel_token: CancellationToken,
+) -> Result<WorkerBinary> {
+    if let Some(binary) = worker_catalog
+        .find_by_type_and_platform(worker_type, Platform::current())
+        .filter(|b| b.path().exists())
+    {
+        return Ok(binary);
+    }
+
+    n!("worker_spawn_install", "📦 No {} worker installed on this machine yet. Installing it first...", backend);
+
+    if let Some(path) = find_local_worker_binary(backend) {
+        n!("worker_spawn_found_local", "✓ Found {} on this machine", path.display());
+        let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
+        let id = format!("{}-{}-local-{:?}", LLM_WORKER_CATALOG_ID, backend, Platform::current()).to_lowercase();
+        let binary = WorkerBinary::new(id, worker_type, Platform::current(), path, size, "local".to_string());
+        worker_catalog.add(binary.clone())?;
+        n!("worker_spawn_install_ok", "✅ {} worker registered", backend);
+        return Ok(binary);
+    }
+
+    crate::worker_install::install_worker(LLM_WORKER_CATALOG_ID, backend, worker_catalog.clone(), cancel_token)
+        .await
+        .map_err(|e| anyhow::anyhow!("Could not install the {} worker: {}", backend, e))?;
+
+    worker_catalog
+        .find_by_type_and_platform(worker_type, Platform::current())
+        .ok_or_else(|| anyhow::anyhow!("Worker install finished but no {} worker is in the catalog", backend))
+}
+
+/// Look for an already-built LLM worker binary for `backend`: `llm-worker-rbee-<backend>`
+/// (or `llm-worker-rbee` for cpu) in ~/.local/bin, /usr/local/bin, PATH, and the cargo
+/// target directory next to this hive binary.
+fn find_local_worker_binary(backend: &str) -> Option<PathBuf> {
+    let mut names = vec![format!("{}-{}", LLM_WORKER_CATALOG_ID, backend)];
+    if backend == "cpu" {
+        names.push(LLM_WORKER_CATALOG_ID.to_string());
+    }
+
+    let mut dirs: Vec<PathBuf> = Vec::new();
+    if let Ok(home) = std::env::var("HOME") {
+        dirs.push(PathBuf::from(home).join(".local").join("bin"));
+    }
+    dirs.push(PathBuf::from("/usr/local/bin"));
+    if let Some(path) = std::env::var_os("PATH") {
+        dirs.extend(std::env::split_paths(&path));
+    }
+    // Dev: target/debug/rbee-hive next to target/debug/llm-worker-rbee-cpu
+    if let Some(exe_dir) = std::env::current_exe().ok().and_then(|e| e.parent().map(PathBuf::from)) {
+        dirs.push(exe_dir.clone());
+        if let Some(target) = exe_dir.parent() {
+            dirs.push(target.join("release"));
+            dirs.push(target.join("debug"));
+        }
+    }
+
+    names
+        .iter()
+        .flat_map(|name| dirs.iter().map(move |dir| dir.join(name)))
+        .find(|p| p.is_file())
+}
+
+/// Command-line arguments for the worker binary (see bin/30_llm_worker_rbee/src/bin/*.rs
+/// and src/main.rs; each binary takes a slightly different set).
+fn worker_args(
+    binary_path: &std::path::Path,
+    worker_id: &str,
+    model_path: &std::path::Path,
+    model_ref: &str,
+    backend: &str,
+    device: u32,
+    port: u16,
+) -> Vec<String> {
+    let binary_name = binary_path.file_name().and_then(|n| n.to_str()).unwrap_or_default();
+    let mut args = vec![
+        "--worker-id".to_string(),
+        worker_id.to_string(),
+        "--model".to_string(),
+        model_path.display().to_string(),
+        "--port".to_string(),
+        port.to_string(),
+        "--hive-url".to_string(),
+        env_config::hive_url(),
+    ];
+    let model_ref = format!("hf:{}", model_ref);
+    match binary_name {
+        n if n.ends_with("-cuda") => args.extend(["--cuda-device".to_string(), device.to_string()]),
+        n if n.ends_with("-metal") => args.extend(["--metal-device".to_string(), device.to_string()]),
+        n if n.ends_with("-cpu") => args.extend(["--model-ref".to_string(), model_ref]),
+        // Multi-backend llm-worker-rbee
+        _ => args.extend([
+            "--model-ref".to_string(),
+            model_ref,
+            "--backend".to_string(),
+            backend.to_string(),
+            "--device".to_string(),
+            device.to_string(),
+        ]),
+    }
+    args
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::Path;
+
+    #[test]
+    fn worker_args_match_each_binary() {
+        let model = Path::new("/models/q.gguf");
+        let cpu = worker_args(Path::new("/bin/llm-worker-rbee-cpu"), "w", model, "Qwen/X", "cpu", 0, 8080);
+        assert!(cpu.windows(2).any(|w| w == ["--model-ref", "hf:Qwen/X"]));
+        assert!(cpu.windows(2).any(|w| w == ["--model", "/models/q.gguf"]));
+        assert!(!cpu.contains(&"--queen-url".to_string()));
+
+        let cuda = worker_args(Path::new("/bin/llm-worker-rbee-cuda"), "w", model, "Qwen/X", "cuda", 1, 8080);
+        assert!(cuda.windows(2).any(|w| w == ["--cuda-device", "1"]));
+        assert!(!cuda.contains(&"--model-ref".to_string()));
+
+        let generic = worker_args(Path::new("/bin/llm-worker-rbee"), "w", model, "Qwen/X", "cpu", 0, 8080);
+        assert!(generic.windows(2).any(|w| w == ["--backend", "cpu"]));
+        assert!(generic.windows(2).any(|w| w == ["--device", "0"]));
+    }
 }
 
 // ============================================================================

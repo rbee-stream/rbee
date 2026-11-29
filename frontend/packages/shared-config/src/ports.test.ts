@@ -50,8 +50,8 @@ describe('@rbee/shared-config', () => {
 
     it('should have hive ports', () => {
       expect(PORTS.hive.dev).toBe(7845)
-      expect(PORTS.hive.prod).toBe(7834)
-      expect(PORTS.hive.backend).toBe(7834)
+      expect(PORTS.hive.prod).toBe(7835)
+      expect(PORTS.hive.backend).toBe(7835)
     })
 
     it('should have worker ports', () => {
@@ -108,7 +108,7 @@ describe('@rbee/shared-config', () => {
       expect(origins).toContain('http://localhost:7844') // queen dev
       expect(origins).toContain('http://localhost:7833') // queen prod
       expect(origins).toContain('http://localhost:7845') // hive dev
-      expect(origins).toContain('http://localhost:7834') // hive prod
+      expect(origins).toContain('http://localhost:7835') // hive prod
       expect(origins).toContain('http://localhost:7837') // llm worker dev
       expect(origins).toContain('http://localhost:8080') // llm worker prod
       expect(origins).toContain('http://localhost:5174') // sd worker dev
@@ -129,7 +129,7 @@ describe('@rbee/shared-config', () => {
       const origins = getAllowedOrigins(true)
 
       expect(origins).toContain('https://localhost:7833') // queen prod
-      expect(origins).toContain('https://localhost:7834') // hive prod
+      expect(origins).toContain('https://localhost:7835') // hive prod
       expect(origins).toContain('https://localhost:8080') // llm worker prod
       expect(origins).toContain('https://localhost:8081') // sd worker prod
       expect(origins).toContain('https://localhost:8188') // comfy worker prod
@@ -187,7 +187,7 @@ describe('@rbee/shared-config', () => {
 
     it('should return prod URL for hive', () => {
       const url = getIframeUrl('hive', false)
-      expect(url).toBe('http://localhost:7834')
+      expect(url).toBe('http://localhost:7835')
     })
 
     // Note: 'worker' is not a valid ServiceName since workers are nested
@@ -255,7 +255,7 @@ describe('@rbee/shared-config', () => {
     })
 
     it('should return wildcard for hive prod port', () => {
-      const origin = getParentOrigin(7834)
+      const origin = getParentOrigin(7835)
       expect(origin).toBe('*')
     })
 
@@ -313,7 +313,7 @@ describe('@rbee/shared-config', () => {
 
       it('should return hive prod URL', () => {
         const url = getServiceUrl('hive', 'prod')
-        expect(url).toBe('http://localhost:7834')
+        expect(url).toBe('http://localhost:7835')
       })
 
       // Note: 'worker' is not a valid ServiceName

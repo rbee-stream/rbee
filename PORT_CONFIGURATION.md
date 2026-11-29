@@ -40,12 +40,24 @@ This document is the **single source of truth** for all port assignments in the 
 | Service | Dev Port | Prod Port | Production URL | Description |
 |---------|----------|-----------|----------------|-------------|
 | **queen-rbee** | 7844 (UI) | 7833 | {localhost}:7833 | Orchestrator API + UI |
-| **rbee-hive** | 7845 (UI) | 7834 | {localhost/remote host}:7834 | Worker manager API + UI |
+| **rbee-hive** | 7845 (UI) | 7835 | {localhost/remote host}:7835 | Worker manager API + UI |
 
 **Notes:**
 - Dev ports are Vite dev servers
 - Prod ports serve embedded UI from backend
 - Workers are dynamically assigned ports by hive (starting from 7855)
+
+---
+
+### Known drift (not yet reconciled)
+
+The hive listens on **7835** (`bin/99_shared_crates/env-config`, `HIVE_PORT`). These still disagree
+with this file and should be fixed separately:
+
+- `bin/10_queen_rbee/src/hive_forwarder.rs` forwards to a hard-coded `http://localhost:9000`.
+- `bin/99_shared_crates/env-config` dev-port defaults: keeper 5173, queen UI 7834, hive UI 7836
+  (this file: 7843 / 7844 / 7845). The hive's `/dev` proxy targets 7836.
+- `port-assigner` hands workers 8080-9999, not 7855-7899.
 
 ---
 
@@ -110,7 +122,7 @@ This document is the **single source of truth** for all port assignments in the 
 | 7843-7845 | Vite dev servers |
 | 6006-6007 | Storybooks |
 | 7822-7825 | Frontend apps (Nextjs) |
-| 7833-7834 | Backend services + worker dev ports |
+| 7833-7835 | Backend services (queen 7833, hive 7835) |
 | 7855-7899 | Dynamic worker assignments (production) |
 | 7811 | Hono Cloudflare Workers dev |
 
@@ -133,7 +145,7 @@ This document is the **single source of truth** for all port assignments in the 
 | Service | URL | Type |
 |---------|-----|------|
 | **Queen API** | http://localhost:7833 | Backend |
-| **Hive API** | http://localhost:7834 | Backend |
+| **Hive API** | http://localhost:7835 | Backend |
 | **Workers** | Dynamic (7855-7899) | Backend |
 
 ---
@@ -174,8 +186,8 @@ VITE_HONO_CATALOG_PORT=7811
 VITE_QUEEN_PORT=7833
 VITE_QUEEN_UI_DEV_PORT=7844
 
-# Hive (7834 prod, 7845 dev UI)
-VITE_HIVE_PORT=7834
+# Hive (7835 prod, 7845 dev UI)
+VITE_HIVE_PORT=7835
 VITE_HIVE_UI_DEV_PORT=7845
 ```
 

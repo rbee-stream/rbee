@@ -19,7 +19,7 @@ use shadow_rs::shadow;
 shadow!(build);
 
 use observability_narration_core::n;
-use tower_http::cors::{Any, CorsLayer}; // TEAM-374: CORS support for web UI
+use tower_http::cors::{AllowOrigin, CorsLayer}; // TEAM-374: CORS support for web UI
 
 use axum::{
     extract::{Query, State}, // TEAM-365: Query for queen_url parameter, State for HiveState
@@ -137,6 +137,13 @@ async fn main() -> anyhow::Result<()> {
         hive_info: hive_info.clone(),
     });
 
+    // Browser pairing and origin policy (see http/auth.rs)
+    let auth_state = Arc::new(http::auth::AuthState::new(
+        hive_id.clone(),
+        http::auth::OriginPolicy::from_env(),
+        http::auth::AuthState::default_store_path(),
+    ));
+
     // TEAM-372: Create broadcast channel for SSE heartbeat stream
     // Capacity of 100 events - if clients are slow, old events are dropped
     let (heartbeat_tx, _) = broadcast::channel::<http::heartbeat_stream::HiveHeartbeatEvent>(100);
@@ -223,6 +230,13 @@ async fn main() -> anyhow::Result<()> {
         .route("/v1/jobs/{job_id}", delete(http::jobs::handle_cancel_job)) // TEAM-305-FIX: Cancel job endpoint
         .with_state(job_state);
 
+    // Browser pairing: POST /v1/pair trades the printed code for a bearer token
+    let pair_router = Router::new()
+        .route("/v1/pair", post(http::auth::handle_pair).delete(http::auth::handle_unpair))
+        .route("/v1/pair/code", get(http::auth::handle_pair_code))
+        .with_state(auth_state.clone());
+    app = app.merge(pair_router);
+
     // TEAM-378: Development proxy - Extract Vite dev server URL from queen_url
     // For remote hives, proxy to the dev machine (where queen is running)
     // CRITICAL: Axum requires {*path} syntax for wildcard capture, NOT *path
@@ -260,11 +274,38 @@ async fn main() -> anyhow::Result<()> {
     let static_router = http::create_static_router();
     app = app.merge(static_router);
 
+    // Token check for website callers on /v1/jobs, /v1/shutdown, /v1/capabilities.
+    // Non-browser clients (keeper CLI, queen) and the hive's own UI are unaffected.
+    app = app.layer(axum::middleware::from_fn_with_state(
+        auth_state.clone(),
+        http::auth::require_token,
+    ));
+
     // TEAM-381: Add CORS layer AFTER all router merges to ensure it applies to ALL routes
+    // CORS answers only allow-listed origins (rbee.stream, its localhost dev server, the
+    // Tauri keeper, and rbee's UI dev servers in debug builds). It is the outermost layer
+    // so preflights and 401/403 responses carry CORS headers.
+    let cors_policy = auth_state.policy().clone();
     let cors = CorsLayer::new()
-        .allow_origin(Any) // Allow any origin for development
-        .allow_methods(Any) // Allow any HTTP method
-        .allow_headers(Any); // Allow any headers
+        .allow_origin(AllowOrigin::predicate(move |origin, _parts| {
+            origin.to_str().map(|o| cors_policy.cors_allows(o)).unwrap_or(false)
+        }))
+        .allow_methods([
+            axum::http::Method::GET,
+            axum::http::Method::POST,
+            axum::http::Method::DELETE,
+            axum::http::Method::OPTIONS,
+        ])
+        .allow_headers([
+            axum::http::header::AUTHORIZATION,
+            axum::http::header::CONTENT_TYPE,
+            axum::http::header::ACCEPT,
+            axum::http::header::CACHE_CONTROL,
+            axum::http::HeaderName::from_static("last-event-id"),
+        ])
+        // Chrome Private Network Access: https://rbee.stream → http://localhost
+        .allow_private_network(true)
+        .max_age(std::time::Duration::from_secs(600));
 
     app = app.layer(cors);
 
@@ -281,6 +322,9 @@ async fn main() -> anyhow::Result<()> {
     // TEAM-202: Narrate ready state
     // TEAM-340: Migrated to n!() macro
     n!("ready", "✅ Hive ready");
+
+    // One-time code for pairing a browser (rbee.stream) with this hive
+    auth_state.announce_code();
 
     // TEAM-365: Start heartbeat task with discovery (exponential backoff)
     // TEAM-366: EDGE CASE #1 - Pass running_flag to prevent duplicate tasks

@@ -22,28 +22,93 @@ use std::sync::Arc;
 use tokio_util::sync::CancellationToken; // TEAM-388: For cancellable operations
 
 /// Worker metadata from catalog
+///
+/// The catalog (bin/80-global-worker-catalog) lists one entry per worker with a build
+/// variant per backend; older entries had platforms/architectures at the top level.
 #[derive(Debug, serde::Deserialize)]
 struct WorkerMetadata {
     #[allow(dead_code)]  // TEAM-420: Deserialized but not used
     id: String,
     name: String,
     version: String,
+    #[serde(default)]
     platforms: Vec<String>,
+    #[serde(default)]
     architectures: Vec<String>,
     #[serde(default)]
     depends: Vec<String>,
+    #[serde(default)]
+    variants: Vec<WorkerVariant>,
     // Ignore other fields we don't need
+}
+
+/// One backend build of a worker (cpu, cuda, metal, rocm)
+#[derive(Debug, Clone, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct WorkerVariant {
+    backend: String,
+    #[serde(default)]
+    platforms: Vec<String>,
+    #[serde(default)]
+    architectures: Vec<String>,
+    #[serde(default)]
+    depends: Vec<String>,
+    /// Catalog-relative PKGBUILD path, e.g. "/pkgbuilds/arch/llm-worker-rbee-bin.PKGBUILD"
+    pkgbuild_url: Option<String>,
+    /// Name of the installed binary
+    binary_name: Option<String>,
+}
+
+/// Backends a worker id may end with (`llm-worker-rbee-cuda`)
+const BACKENDS: [&str; 4] = ["cpu", "cuda", "metal", "rocm"];
+
+/// Split `llm-worker-rbee-cuda` into (`llm-worker-rbee`, Some("cuda")).
+fn split_backend(worker_id: &str) -> (&str, Option<&'static str>) {
+    for backend in BACKENDS {
+        if let Some(base) = worker_id.strip_suffix(&format!("-{}", backend)) {
+            return (base, Some(backend));
+        }
+    }
+    (worker_id, None)
+}
+
+/// Worker type for a backend name
+fn worker_type_for_backend(backend: &str) -> Result<rbee_hive_worker_catalog::WorkerType> {
+    use rbee_hive_worker_catalog::WorkerType;
+    match backend {
+        "cpu" => Ok(WorkerType::Cpu),
+        "cuda" => Ok(WorkerType::Cuda),
+        "metal" => Ok(WorkerType::Metal),
+        other => anyhow::bail!("Backend '{}' is not supported by this hive", other),
+    }
 }
 
 /// Handle worker installation operation
 ///
 /// TEAM-378: Full implementation with PKGBUILD download and execution
 /// TEAM-388: Added cancellation token support for cancellable builds
+///
+/// `worker_id` is a catalog id, optionally with a backend suffix
+/// (`llm-worker-rbee`, `llm-worker-rbee-cuda`). Without a suffix the CPU build is installed.
 pub async fn handle_worker_install(
     worker_id: String,
     worker_catalog: Arc<WorkerCatalog>,
     cancel_token: CancellationToken,
 ) -> Result<()> {
+    let (catalog_id, backend) = split_backend(&worker_id);
+    install_worker(catalog_id, backend.unwrap_or("cpu"), worker_catalog, cancel_token).await
+}
+
+/// Install the `backend` build of catalog worker `catalog_id` and register it in the
+/// worker catalog. Narrates every step.
+pub async fn install_worker(
+    catalog_id: &str,
+    backend: &str,
+    worker_catalog: Arc<WorkerCatalog>,
+    cancel_token: CancellationToken,
+) -> Result<()> {
+    let worker_id = catalog_id.to_string();
+    let worker_type = worker_type_for_backend(backend)?;
     // TEAM-388: Check cancellation before starting
     if cancel_token.is_cancelled() {
         n!("install_cancelled", "❌ Installation cancelled before start");
@@ -59,14 +124,21 @@ pub async fn handle_worker_install(
         worker.version
     );
 
+    // 1.5 Pick the build variant for the requested backend
+    let variant = select_variant(&worker, backend)?;
+    if let Some(v) = &variant {
+        n!("select_variant", "✓ Backend: {}", v.backend);
+    }
+
     // 2. Check platform compatibility
     n!("check_platform", "🔍 Checking platform compatibility...");
-    check_platform_compatibility(&worker)?;
+    check_platform_compatibility(&worker, variant.as_ref())?;
     n!("check_platform_ok", "✓ Platform compatible");
 
     // 3. Download PKGBUILD
     n!("download_pkgbuild", "📄 Downloading PKGBUILD...");
-    let pkgbuild_content = download_pkgbuild(&worker_id).await?;
+    let pkgbuild_content =
+        download_pkgbuild(&worker_id, variant.as_ref().and_then(|v| v.pkgbuild_url.as_deref())).await?;
     n!(
         "download_pkgbuild_ok",
         "✓ PKGBUILD downloaded ({} bytes)",
@@ -85,7 +157,7 @@ pub async fn handle_worker_install(
 
     // 5. Check dependencies
     n!("check_deps", "🔧 Checking dependencies...");
-    check_dependencies(&worker)?;
+    check_dependencies(&worker, variant.as_ref())?;
     n!("check_deps_ok", "✓ All dependencies satisfied");
 
     // 6. Create temp directories
@@ -149,14 +221,17 @@ pub async fn handle_worker_install(
 
     // 9. Install binary
     n!("install_binary", "💾 Installing binary...");
-    let binary_path = install_binary(&temp_dir, &pkgbuild, &install_dir)?;
+    let binary_path = install_binary(
+        &temp_dir,
+        &pkgbuild,
+        variant.as_ref().and_then(|v| v.binary_name.as_deref()),
+        &install_dir,
+    )?;
     n!("install_binary_ok", "✓ Binary installed to: {}", binary_path.display());
 
     // 10. Add to worker catalog
     n!("catalog_add", "📝 Adding to worker catalog...");
-    eprintln!("[worker_install] About to call add_to_catalog for worker_id={}", worker_id);
-    add_to_catalog(&worker_id, &pkgbuild, &binary_path, &worker_catalog)?;
-    eprintln!("[worker_install] add_to_catalog returned successfully");
+    add_to_catalog(&format!("{}-{}", worker_id, backend), worker_type, &pkgbuild, &binary_path, &worker_catalog)?;
     n!("catalog_add_ok", "✓ Added to catalog");
 
     // 11. Update capabilities (placeholder - actual implementation depends on capabilities system)
@@ -215,25 +290,52 @@ async fn fetch_worker_metadata(worker_id: &str) -> Result<WorkerMetadata> {
     Ok(metadata)
 }
 
+/// Pick the variant for `backend`. `Ok(None)` for old catalog entries without variants.
+fn select_variant(worker: &WorkerMetadata, backend: &str) -> Result<Option<WorkerVariant>> {
+    if worker.variants.is_empty() {
+        return Ok(None);
+    }
+    worker
+        .variants
+        .iter()
+        .find(|v| v.backend.eq_ignore_ascii_case(backend))
+        .cloned()
+        .map(Some)
+        .ok_or_else(|| {
+            let available: Vec<&str> = worker.variants.iter().map(|v| v.backend.as_str()).collect();
+            anyhow::anyhow!(
+                "Worker '{}' has no '{}' build. Available: {}",
+                worker.name,
+                backend,
+                available.join(", ")
+            )
+        })
+}
+
 /// Check platform compatibility
-fn check_platform_compatibility(worker: &WorkerMetadata) -> Result<()> {
+fn check_platform_compatibility(worker: &WorkerMetadata, variant: Option<&WorkerVariant>) -> Result<()> {
     let current_os = std::env::consts::OS;
     let current_arch = std::env::consts::ARCH;
+    let (platforms, architectures) = match variant {
+        Some(v) if !v.platforms.is_empty() => (&v.platforms, &v.architectures),
+        _ => (&worker.platforms, &worker.architectures),
+    };
 
-    // Check OS
-    if !worker.platforms.iter().any(|p| p == current_os) {
+    // Check OS ("macos" and "darwin" are the same platform)
+    let os_matches = |p: &String| p == current_os || (current_os == "macos" && p == "darwin");
+    if !platforms.iter().any(os_matches) {
         anyhow::bail!(
             "Platform incompatible. Worker requires: {:?}, Current platform: {}",
-            worker.platforms,
+            platforms,
             current_os
         );
     }
 
     // Check architecture
-    if !worker.architectures.iter().any(|a| a == current_arch) {
+    if !architectures.is_empty() && !architectures.iter().any(|a| a == current_arch) {
         anyhow::bail!(
             "Architecture incompatible. Worker requires: {:?}, Current architecture: {}",
-            worker.architectures,
+            architectures,
             current_arch
         );
     }
@@ -244,12 +346,16 @@ fn check_platform_compatibility(worker: &WorkerMetadata) -> Result<()> {
     Ok(())
 }
 
-/// Download PKGBUILD from catalog
-async fn download_pkgbuild(worker_id: &str) -> Result<String> {
+/// Download PKGBUILD from catalog: the variant's PKGBUILD if it names one, else
+/// `/workers/{id}/PKGBUILD`.
+async fn download_pkgbuild(worker_id: &str, variant_path: Option<&str>) -> Result<String> {
     let catalog_url = std::env::var("WORKER_CATALOG_URL")
         .unwrap_or_else(|_| "http://localhost:8787".to_string());
 
-    let url = format!("{}/workers/{}/PKGBUILD", catalog_url, worker_id);
+    let url = match variant_path {
+        Some(path) => format!("{}/{}", catalog_url.trim_end_matches('/'), path.trim_start_matches('/')),
+        None => format!("{}/workers/{}/PKGBUILD", catalog_url, worker_id),
+    };
     n!("pkgbuild_url", "📡 Fetching from: {}", url);
 
     n!("pkgbuild_http_start", "🌐 Creating HTTP client...");
@@ -288,10 +394,14 @@ async fn download_pkgbuild(worker_id: &str) -> Result<String> {
 }
 
 /// Check dependencies
-fn check_dependencies(worker: &WorkerMetadata) -> Result<()> {
+fn check_dependencies(worker: &WorkerMetadata, variant: Option<&WorkerVariant>) -> Result<()> {
     // For now, just log the dependencies
     // TODO: Implement actual dependency checking (which, dpkg -l, etc.)
-    for dep in &worker.depends {
+    let depends = match variant {
+        Some(v) if !v.depends.is_empty() => &v.depends,
+        _ => &worker.depends,
+    };
+    for dep in depends {
         n!("dep_check", "  Dependency: {}", dep);
     }
 
@@ -348,24 +458,24 @@ fn determine_install_directory() -> Result<PathBuf> {
 fn install_binary(
     temp_dir: &PathBuf, 
     pkgbuild: &crate::pkgbuild_parser::PkgBuild,
+    variant_binary: Option<&str>,
     install_dir: &PathBuf,
 ) -> Result<PathBuf> {
-    let pkg_dir = temp_dir.join("pkg");
-    let binary_name = &pkgbuild.pkgname;
+    let bin_dir = temp_dir.join("pkg").join("usr").join("local").join("bin");
 
-    // Find binary in pkg directory
-    let binary_src = pkg_dir
-        .join("usr")
-        .join("local")
-        .join("bin")
-        .join(binary_name);
-
-    if !binary_src.exists() {
+    // The binary is named by the catalog variant, or after the package without its
+    // -bin/-git suffix (llm-worker-rbee-bin installs llm-worker-rbee), or the package.
+    let pkgname = pkgbuild.pkgname.as_str();
+    let stripped = pkgname.strip_suffix("-bin").or_else(|| pkgname.strip_suffix("-git"));
+    let candidates: Vec<&str> = variant_binary.into_iter().chain(stripped).chain([pkgname]).collect();
+    let Some(binary_name) = candidates.iter().copied().find(|name| bin_dir.join(name).exists()) else {
         anyhow::bail!(
-            "Binary '{}' not found in package directory",
-            binary_src.display()
+            "No binary named {} found in {}",
+            candidates.join(" or "),
+            bin_dir.display()
         );
-    }
+    };
+    let binary_src = bin_dir.join(binary_name);
 
     let binary_dest = install_dir.join(binary_name);
 
@@ -400,27 +510,15 @@ fn install_binary(
 /// TEAM-384: Use shared catalog instance instead of creating new one
 fn add_to_catalog(
     worker_id: &str, 
+    worker_type: rbee_hive_worker_catalog::WorkerType,
     pkgbuild: &crate::pkgbuild_parser::PkgBuild, 
     binary_path: &PathBuf,
     catalog: &WorkerCatalog,
 ) -> Result<()> {
-    use rbee_hive_worker_catalog::{WorkerBinary, WorkerType, Platform};
+    use rbee_hive_worker_catalog::{WorkerBinary, Platform};
     use rbee_hive_artifact_catalog::catalog::ArtifactCatalog;
     
-    eprintln!("[add_to_catalog] worker_id={}, binary_path={}", worker_id, binary_path.display());
-    
-    // Determine worker type from worker_id
-    // TEAM-404: Updated to use simplified WorkerType enum
-    let worker_type = if worker_id.contains("cpu") {
-        WorkerType::Cpu
-    } else if worker_id.contains("cuda") {
-        WorkerType::Cuda
-    } else if worker_id.contains("metal") {
-        WorkerType::Metal
-    } else {
-        anyhow::bail!("Unknown worker type for worker_id: {}", worker_id);
-    };
-    eprintln!("[add_to_catalog] Determined worker_type: {:?}", worker_type);
+    eprintln!("[add_to_catalog] worker_id={}, type={:?}, binary_path={}", worker_id, worker_type, binary_path.display());
     
     // Get current platform
     let platform = Platform::current();
@@ -458,4 +556,45 @@ fn cleanup_temp_directories(temp_dir: &PathBuf) -> Result<()> {
         std::fs::remove_dir_all(temp_dir).context("Failed to cleanup temp directories")?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn splits_backend_suffix() {
+        assert_eq!(split_backend("llm-worker-rbee-cuda"), ("llm-worker-rbee", Some("cuda")));
+        assert_eq!(split_backend("llm-worker-rbee"), ("llm-worker-rbee", None));
+    }
+
+    #[test]
+    fn parses_current_catalog_entry_and_picks_variant() {
+        let json = serde_json::json!({
+            "id": "llm-worker-rbee",
+            "name": "LLM Worker rbee",
+            "version": "0.1.0",
+            "variants": [
+                {"backend": "cpu", "platforms": ["linux", "macos"], "architectures": ["x86_64", "aarch64"],
+                 "depends": ["gcc"], "pkgbuildUrl": "/pkgbuilds/arch/llm-worker-rbee-bin.PKGBUILD",
+                 "binaryName": "llm-worker-rbee"},
+                {"backend": "cuda", "platforms": ["linux"], "architectures": ["x86_64"]}
+            ]
+        });
+        let worker: WorkerMetadata = serde_json::from_value(json).unwrap();
+        let cpu = select_variant(&worker, "cpu").unwrap().unwrap();
+        assert_eq!(cpu.pkgbuild_url.as_deref(), Some("/pkgbuilds/arch/llm-worker-rbee-bin.PKGBUILD"));
+        assert_eq!(cpu.binary_name.as_deref(), Some("llm-worker-rbee"));
+        assert!(select_variant(&worker, "rocm").is_err());
+    }
+
+    #[test]
+    fn parses_legacy_catalog_entry() {
+        let json = serde_json::json!({
+            "id": "llm-worker-rbee-cpu", "name": "x", "version": "0.1.0",
+            "platforms": ["linux"], "architectures": ["x86_64"]
+        });
+        let worker: WorkerMetadata = serde_json::from_value(json).unwrap();
+        assert!(select_variant(&worker, "cpu").unwrap().is_none());
+    }
 }

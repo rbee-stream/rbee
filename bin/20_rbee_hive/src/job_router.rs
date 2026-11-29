@@ -155,6 +155,7 @@ async fn execute_operation(
             rbee_hive::operations::handle_worker_operation(
                 &operation,
                 state.worker_catalog.clone(),
+                state.model_catalog.clone(),
                 &state.port_assigner,  // TEAM-XXX: Pass port assigner
                 &job_id,
                 || state.registry.get_cancellation_token(&job_id),

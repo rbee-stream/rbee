@@ -89,46 +89,118 @@ impl Default for HuggingFaceVendor {
     }
 }
 
+/// GGUF quantizations to auto-pick, best default first.
+const PREFERRED_QUANTS: [&str; 6] = ["Q4_K_M", "Q5_K_M", "Q4_0", "Q5_0", "Q8_0", "F16"];
+
+/// Pick the GGUF file to download from a repository's file list.
+///
+/// Quant names are matched case-insensitively and as whole tokens, so
+/// `qwen2.5-0.5b-instruct-q4_k_m.gguf` matches `Q4_K_M` but `model-Q4_0_4_4.gguf`
+/// does not match `Q4_0`. Split files (`-00001-of-00003.gguf`) are skipped because
+/// only one file is downloaded. When several files share a quant, the shortest
+/// path wins (top-level files over ones in subfolders). With no preferred quant,
+/// a repository holding exactly one single-file GGUF gets that file.
+pub(crate) fn pick_gguf_file<S: AsRef<str>>(files: &[S]) -> Option<String> {
+    let ggufs: Vec<&str> = files
+        .iter()
+        .map(AsRef::as_ref)
+        .filter(|f| f.to_ascii_lowercase().ends_with(".gguf"))
+        .filter(|f| !is_split_part(f))
+        .collect();
+
+    for quant in PREFERRED_QUANTS {
+        let best = ggufs
+            .iter()
+            .filter(|f| has_quant_token(f, quant))
+            .min_by_key(|f| (f.len(), f.to_string()));
+        if let Some(f) = best {
+            return Some((*f).to_string());
+        }
+    }
+
+    match ggufs.as_slice() {
+        [only] => Some((*only).to_string()),
+        _ => None,
+    }
+}
+
+/// True when `file` names `quant` as a token: bounded by start, `-`, `_`, `.` or `/`
+/// before it, and by `.` or `-` after it.
+fn has_quant_token(file: &str, quant: &str) -> bool {
+    let file = file.to_ascii_lowercase();
+    let quant = quant.to_ascii_lowercase();
+    let bytes = file.as_bytes();
+    let mut from = 0;
+    while let Some(pos) = file[from..].find(&quant) {
+        let start = from + pos;
+        let end = start + quant.len();
+        let before_ok = start == 0 || matches!(bytes[start - 1], b'-' | b'_' | b'.' | b'/');
+        let after_ok = end < bytes.len() && matches!(bytes[end], b'.' | b'-');
+        if before_ok && after_ok {
+            return true;
+        }
+        from = start + 1;
+    }
+    false
+}
+
+/// True for one part of a split GGUF, e.g. `model-Q4_K_M-00001-of-00002.gguf`.
+fn is_split_part(file: &str) -> bool {
+    let lower = file.to_ascii_lowercase();
+    let stem = lower.trim_end_matches(".gguf");
+    let mut parts = stem.rsplitn(4, '-');
+    let (Some(total), Some(of), Some(index)) = (parts.next(), parts.next(), parts.next()) else {
+        return false;
+    };
+    of == "of"
+        && !total.is_empty()
+        && !index.is_empty()
+        && total.bytes().all(|b| b.is_ascii_digit())
+        && index.bytes().all(|b| b.is_ascii_digit())
+}
+
 impl HuggingFaceVendor {
-    /// Find GGUF file in repository
+    /// Find the GGUF file to download from a repository
     ///
-    /// Tries common GGUF quantizations in order of popularity.
+    /// Lists the repository's files and picks one with [`pick_gguf_file`]
+    /// (case-insensitive quant match, Q4_K_M first).
     async fn find_gguf_file(&self, repo_id: &str, cancel_token: &CancellationToken) -> Result<String> {
         let api_clone = self.api.clone();
         let repo_id_clone = repo_id.to_string();
-        let cancel_token_clone = cancel_token.clone();
-        
+
+        if cancel_token.is_cancelled() {
+            return Err(anyhow::anyhow!("Download cancelled"));
+        }
+
         // TEAM-379: Use spawn_blocking for sync API
-        tokio::task::spawn_blocking(move || {
-            let repo = api_clone.model(repo_id_clone.clone());
-
-            // Common GGUF quantizations (from most to least common)
-            let common_quants = ["Q4_K_M", "Q5_K_M", "Q4_0", "Q5_0", "Q8_0", "F16"];
-
-            let base_name = repo_id_clone.split('/').next_back().unwrap_or(&repo_id_clone);
-
-            for quant in &common_quants {
-                // Check for cancellation before each attempt
-                if cancel_token_clone.is_cancelled() {
-                    return Err(anyhow::anyhow!("Download cancelled"));
-                }
-
-                let filename = format!("{}-{}.gguf", base_name, quant);
-                match repo.get(&filename) {
-                    Ok(_) => return Ok(filename),
-                    Err(_) => continue,
-                }
-            }
-
-            // If no common quant found, return error with helpful message
-            Err(anyhow::anyhow!(
-                "Could not find GGUF file in repository '{}'. \
-                 Please specify the exact filename (e.g., 'repo/model:file-Q4_K_M.gguf')",
-                repo_id_clone
-            ))
+        let files = tokio::task::spawn_blocking(move || {
+            api_clone
+                .model(repo_id_clone)
+                .info()
+                .map(|info| info.siblings.into_iter().map(|s| s.rfilename).collect::<Vec<_>>())
         })
         .await
         .map_err(|e| anyhow::anyhow!("Task join error: {}", e))?
+        .map_err(|e| anyhow::anyhow!("Could not list files in repository '{}': {}", repo_id, e))?;
+
+        pick_gguf_file(&files).ok_or_else(|| {
+            let ggufs: Vec<&str> = files
+                .iter()
+                .map(String::as_str)
+                .filter(|f| f.to_ascii_lowercase().ends_with(".gguf"))
+                .take(10)
+                .collect();
+            if ggufs.is_empty() {
+                anyhow::anyhow!("Repository '{}' has no GGUF files", repo_id)
+            } else {
+                anyhow::anyhow!(
+                    "Could not pick a GGUF file in repository '{}'. \
+                     Specify one as 'org/repo:file.gguf'. Files include: {}",
+                    repo_id,
+                    ggufs.join(", ")
+                )
+            }
+        })
     }
 }
 
@@ -267,6 +339,61 @@ impl VendorSource for HuggingFaceVendor {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // ========================================================================
+    // BEHAVIOR: GGUF auto-pick
+    // ========================================================================
+
+    #[test]
+    fn behavior_picks_lowercase_quant_names() {
+        // Qwen/Qwen2.5-0.5B-Instruct-GGUF uses lowercase quant names
+        let files = [
+            ".gitattributes",
+            "README.md",
+            "qwen2.5-0.5b-instruct-fp16.gguf",
+            "qwen2.5-0.5b-instruct-q2_k.gguf",
+            "qwen2.5-0.5b-instruct-q4_0.gguf",
+            "qwen2.5-0.5b-instruct-q4_k_m.gguf",
+            "qwen2.5-0.5b-instruct-q8_0.gguf",
+        ];
+        assert_eq!(pick_gguf_file(&files).as_deref(), Some("qwen2.5-0.5b-instruct-q4_k_m.gguf"));
+    }
+
+    #[test]
+    fn behavior_picks_uppercase_quant_names_in_preference_order() {
+        let files = ["llama-2-7b.Q8_0.gguf", "llama-2-7b.Q5_K_M.gguf", "llama-2-7b.Q4_0.gguf"];
+        assert_eq!(pick_gguf_file(&files).as_deref(), Some("llama-2-7b.Q5_K_M.gguf"));
+    }
+
+    #[test]
+    fn behavior_quant_must_be_a_whole_token() {
+        // Q4_0_4_4 is not Q4_0
+        let files = ["model-Q4_0_4_4.gguf", "model-Q8_0.gguf"];
+        assert_eq!(pick_gguf_file(&files).as_deref(), Some("model-Q8_0.gguf"));
+    }
+
+    #[test]
+    fn behavior_skips_split_files() {
+        let files = [
+            "big-Q4_K_M-00001-of-00002.gguf",
+            "big-Q4_K_M-00002-of-00002.gguf",
+            "big-Q8_0.gguf",
+        ];
+        assert_eq!(pick_gguf_file(&files).as_deref(), Some("big-Q8_0.gguf"));
+    }
+
+    #[test]
+    fn behavior_falls_back_to_the_only_gguf() {
+        assert_eq!(pick_gguf_file(&["README.md", "model-IQ3_XS.gguf"]).as_deref(), Some("model-IQ3_XS.gguf"));
+        assert_eq!(pick_gguf_file(&["a-IQ3_XS.gguf", "a-IQ2_M.gguf"]), None);
+        assert_eq!(pick_gguf_file(&["config.json", "model.safetensors"]), None);
+    }
+
+    #[test]
+    fn behavior_prefers_top_level_file_over_subfolder() {
+        let files = ["Q4_K_M/model-Q4_K_M.gguf", "model-Q4_K_M.gguf"];
+        assert_eq!(pick_gguf_file(&files).as_deref(), Some("model-Q4_K_M.gguf"));
+    }
 
     // ========================================================================
     // BEHAVIOR: Vendor ID Recognition

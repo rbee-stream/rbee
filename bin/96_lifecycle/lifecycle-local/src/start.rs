@@ -116,7 +116,8 @@ pub async fn start_daemon(start_config: StartConfig) -> Result<u32> {
 
     // TEAM-378: Phase 3 - Use smart check_binary_exists (prefers production, falls back to dev)
     use crate::utils::{check_binary_exists, CheckMode};
-    if !check_binary_exists(daemon_name, CheckMode::Any).await {
+    let explicit_binary = daemon_config.binary_path.as_ref().is_some_and(|p| p.exists());
+    if !explicit_binary && !check_binary_exists(daemon_name, CheckMode::Any).await {
         anyhow::bail!("Binary '{}' not found locally. Install it first with install_daemon()", daemon_name);
     }
 
@@ -124,7 +125,10 @@ pub async fn start_daemon(start_config: StartConfig) -> Result<u32> {
     use lifecycle_shared::BINARY_INSTALL_DIR;
     use std::path::PathBuf;
     
-    let binary_path = if let Ok(home) = std::env::var("HOME") {
+    // An explicit binary_path (e.g. a worker binary from the hive's worker catalog) wins
+    let binary_path = if let Some(path) = daemon_config.binary_path.clone().filter(|p| p.exists()) {
+        path
+    } else if let Ok(home) = std::env::var("HOME") {
         let installed_path = PathBuf::from(&home).join(BINARY_INSTALL_DIR).join(daemon_name);
         if installed_path.exists() {
             installed_path

@@ -110,17 +110,22 @@ impl ProcessMonitor {
 
         // Step 1: Create cgroup directory
         let cgroup_path = format!("/sys/fs/cgroup/rbee.slice/{}/{}", config.group, config.instance);
-        
-        // Create parent group if needed
-        let parent_path = format!("/sys/fs/cgroup/rbee.slice/{}", config.group);
-        if !std::path::Path::new(&parent_path).exists() {
-            fs::create_dir_all(&parent_path)
-                .context(format!("Failed to create parent cgroup: {}", parent_path))?;
-        }
 
-        // Create instance cgroup
-        fs::create_dir_all(&cgroup_path)
-            .context(format!("Failed to create cgroup: {}", cgroup_path))?;
+        // /sys/fs/cgroup/rbee.slice needs root (or a delegated cgroup). Without it, start
+        // the process unmonitored instead of refusing to start it at all.
+        if let Err(e) = fs::create_dir_all(&cgroup_path) {
+            tracing::warn!(
+                "Cannot create cgroup {} ({}); starting {} without resource monitoring",
+                cgroup_path,
+                e,
+                binary_path
+            );
+            eprintln!(
+                "⚠️  Cannot create cgroup {} ({}); starting without resource monitoring",
+                cgroup_path, e
+            );
+            return Self::spawn_fallback(config, binary_path, args).await;
+        }
 
         // Step 2: Apply resource limits (if specified)
         if let Some(cpu_limit) = &config.cpu_limit {
@@ -157,14 +162,15 @@ impl ProcessMonitor {
         let child = cmd.spawn().context("Failed to spawn process")?;
         let pid = child.id().context("Failed to get PID")?;
 
-        // Step 4: Move process to cgroup
-        let mut procs_file = fs::OpenOptions::new()
-            .write(true)
+        // Step 4: Move process to cgroup. The process is already running, so a failure
+        // here only loses monitoring; it must not report the start as failed.
+        let moved = fs::OpenOptions::new()
             .append(true)
             .open(format!("{}/cgroup.procs", cgroup_path))
-            .context("Failed to open cgroup.procs")?;
-        
-        writeln!(procs_file, "{}", pid).context("Failed to write PID to cgroup")?;
+            .and_then(|mut procs_file| writeln!(procs_file, "{}", pid));
+        if let Err(e) = moved {
+            tracing::warn!("Started PID {} but could not move it into {}: {}", pid, cgroup_path, e);
+        }
 
         Ok(pid)
     }
@@ -295,7 +301,7 @@ impl ProcessMonitor {
     // FALLBACK IMPLEMENTATION (macOS/Windows)
     // ========================================================================
 
-    #[cfg(not(target_os = "linux"))]
+    /// Plain spawn without cgroups (macOS/Windows, or Linux without cgroup access)
     async fn spawn_fallback(
         _config: MonitorConfig,
         binary_path: &str,

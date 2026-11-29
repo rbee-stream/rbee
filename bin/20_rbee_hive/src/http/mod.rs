@@ -6,6 +6,7 @@
 //! TEAM-374: Added dev proxy for Vite dev server
 //! TEAM-378: Added static file serving for production UI
 
+pub mod auth; // Browser pairing, bearer tokens, origin allow-list
 pub mod jobs;
 pub mod shutdown; // TEAM-339: Graceful shutdown endpoint
 pub mod heartbeat_stream; // TEAM-372: SSE heartbeat stream

@@ -3,13 +3,17 @@ import { fetchCivitAIModels, fetchHuggingFaceModels } from '@rbee/marketplace-co
 import type { Metadata } from 'next'
 import { ModelCatalog } from '@/components/site/ModelCatalog'
 import { type CatalogModel, FEATURED_MODELS, fromCivitAI, fromHuggingFace } from '@/lib/catalog'
+import { pageMetadata } from '@/lib/seo'
 
 export const revalidate = 3600
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: 'Models',
-  description: 'Chat, code and image models from HuggingFace and CivitAI, checked against your own GPUs.',
-}
+  description:
+    'Chat, code and image models from HuggingFace and CivitAI, checked against your own GPUs. Install GGUF models on your machines in one click.',
+  path: '/models',
+  image: 'models',
+})
 
 async function loadCatalog(): Promise<{ models: CatalogModel[]; failed: string[] }> {
   const failed: string[] = []

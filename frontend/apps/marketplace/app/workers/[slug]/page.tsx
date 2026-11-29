@@ -5,6 +5,7 @@ import { fetchGWCWorker, fetchGWCWorkerReadme } from '@rbee/marketplace-core'
 import { WorkerDetail } from '@rbee/ui/marketplace'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
+import { pageMetadata, snippet } from '@/lib/seo'
 
 // Cache for 1 hour
 export const revalidate = 3600
@@ -19,17 +20,16 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   try {
     const model = await fetchGWCWorker(slug)
 
-    return {
-      title: `${model.name} | AI Worker`,
-      description: model.description || `${model.name} - rbee stream AI Worker`,
-      openGraph: {
-        title: `${model.name} | AI Worker`,
-        description: model.description || `${model.name} - rbee stream AI Worker`,
-        images: model.imageUrl ? [{ url: model.imageUrl }] : undefined,
-      },
-    }
+    return pageMetadata({
+      title: model.name,
+      description: snippet(
+        model.description || `${model.name}, a worker that runs models on your own GPUs with rbee stream.`,
+      ),
+      path: `/workers/${encodeURIComponent(slug)}`,
+      image: 'workers',
+    })
   } catch {
-    return { title: 'Worker Not Found' }
+    return { title: 'Worker not found', robots: { index: false } }
   }
 }
 

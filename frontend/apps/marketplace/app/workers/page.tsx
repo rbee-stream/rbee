@@ -4,7 +4,17 @@
 import type { GWCListWorkersParams } from '@rbee/marketplace-core'
 import { WorkerListCard } from '@rbee/ui/marketplace'
 import { DevelopmentBanner } from '@rbee/ui/molecules'
+import type { Metadata } from 'next'
+import { pageMetadata } from '@/lib/seo'
 import { ModelPageContainer } from '../../components/ModelPageContainer'
+
+export const metadata: Metadata = pageMetadata({
+  title: 'Workers',
+  description:
+    'Workers are the programs that run models on your machines. Get one for CUDA, Metal, ROCm or CPU, for text or image models.',
+  path: '/workers',
+  image: 'workers',
+})
 
 export default async function WorkersPage({
   searchParams,

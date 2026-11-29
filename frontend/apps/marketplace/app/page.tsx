@@ -1,8 +1,38 @@
 // rbee.stream home: what rbee is, how to start, and a few models to try.
 import { Eye, Image as ImageIcon, MessageSquare, Mic } from 'lucide-react'
+import type { Metadata } from 'next'
 import Link from 'next/link'
 import { MachinesPreview } from '@/components/site/MachinesPreview'
 import { FEATURED_MODELS } from '@/lib/catalog'
+import { pageMetadata, SITE } from '@/lib/seo'
+
+export const metadata: Metadata = pageMetadata({
+  title: { absolute: SITE.homeTitle },
+  description: SITE.description,
+  path: '/',
+})
+
+// Structured data so search engines know the site and the software it is for.
+const JSON_LD = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    name: SITE.name,
+    url: SITE.url,
+    description: SITE.description,
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'SoftwareApplication',
+    name: SITE.name,
+    url: SITE.url,
+    description: SITE.description,
+    applicationCategory: 'DeveloperApplication',
+    operatingSystem: 'Linux, macOS',
+    license: 'https://www.gnu.org/licenses/gpl-3.0.html',
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+  },
+]
 
 const STEPS = [
   {
@@ -56,13 +86,21 @@ const KINDS = [
 const PROMISES = [
   { title: 'No relay server', body: 'The page sends jobs to rbee stream on your machine. We never see them.' },
   { title: 'Every GPU, one place', body: 'All your machines show up side by side, whatever GPU they have.' },
-  { title: 'Fit check before download', body: 'rbee stream compares a model to your GPU memory before you download it.' },
+  {
+    title: 'Fit check before download',
+    body: 'rbee stream compares a model to your GPU memory before you download it.',
+  },
   { title: 'Open source', body: 'Read the code, run it offline, keep it forever.' },
 ]
 
 export default function HomePage() {
   return (
     <>
+      <script
+        type="application/ld+json"
+        // biome-ignore lint/security/noDangerouslySetInnerHtml: static JSON we build above, with "<" escaped.
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(JSON_LD).replace(/</g, '\\u003c') }}
+      />
       <section className="mx-auto flex max-w-7xl flex-wrap items-center gap-14 px-4 pt-20 pb-20 sm:px-8 lg:pt-24">
         <div className="flex min-w-0 flex-[1_1_480px] flex-col gap-7">
           <span className="font-mono text-[13px] uppercase tracking-[0.06em] text-amber-400">

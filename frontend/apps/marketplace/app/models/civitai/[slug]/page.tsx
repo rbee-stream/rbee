@@ -6,6 +6,7 @@ import type { CivitAIModel } from '@rbee/marketplace-core'
 import { CivitAIModelDetail } from '@rbee/ui/marketplace'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
+import { pageMetadata, snippet } from '@/lib/seo'
 
 // Cache for 1 hour
 export const revalidate = 3600
@@ -42,27 +43,22 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     const modelId = slugToModelId(slug)
     const rawModel = await fetchCivitAIModelRaw(modelId)
 
-    const description = rawModel.description
-      ? rawModel.description
-          .replace(/<[^>]*>/g, ' ')
-          .replace(/\s+/g, ' ')
-          .trim()
-          .slice(0, 200)
-      : `${rawModel.name} - ${rawModel.stats.downloadCount.toLocaleString()} downloads`
+    // Built from the stats: creators' own descriptions are often promotion for their other models.
+    const base = rawModel.modelVersions?.[0]?.baseModel
+    const description = snippet(
+      `${rawModel.name}, ${base ? `a ${base} image model` : 'an image model'} with ` +
+        `${rawModel.stats.downloadCount.toLocaleString('en-US')} downloads on CivitAI. See its versions, files and sample images.`,
+    )
 
-    const primaryImage = rawModel.modelVersions?.[0]?.images?.[0]?.url
-
-    return {
-      title: `${rawModel.name} | CivitAI Model`,
+    // The share card is ours, not the model's first preview image, which may be NSFW.
+    return pageMetadata({
+      title: `${rawModel.name}: image model`,
       description,
-      openGraph: {
-        title: `${rawModel.name} | CivitAI Model`,
-        description,
-        images: primaryImage ? [{ url: primaryImage }] : undefined,
-      },
-    }
+      path: `/models/civitai/${modelId}`,
+      image: 'model-image',
+    })
   } catch {
-    return { title: 'Model Not Found' }
+    return { title: 'Model not found', robots: { index: false } }
   }
 }
 

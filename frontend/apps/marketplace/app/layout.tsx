@@ -1,5 +1,5 @@
 // rbee.stream: model catalog plus a manager for the user's own machines.
-import type { Metadata } from 'next'
+import type { Metadata, Viewport } from 'next'
 import type React from 'react'
 // App CSS first (Tailwind JIT for app files), then @rbee/ui's pre-built tokens and fonts.
 import './globals.css'
@@ -7,15 +7,34 @@ import '@rbee/ui/styles.css'
 import { ThemeProvider } from '@/components/providers/ThemeProvider'
 import { SiteFooter } from '@/components/site/SiteFooter'
 import { SiteNav } from '@/components/site/SiteNav'
+import { SITE } from '@/lib/seo'
 
+// Defaults only. Each page sets its own canonical URL and share card with pageMetadata(), so that
+// no page inherits another page's canonical.
 export const metadata: Metadata = {
-  metadataBase: new URL('https://rbee.stream'),
+  metadataBase: new URL(SITE.url),
   title: {
-    default: 'rbee: run AI models on your own GPUs',
-    template: '%s · rbee stream',
+    default: SITE.homeTitle,
+    template: `%s · ${SITE.name}`,
   },
-  description:
-    'Pick a model from HuggingFace or CivitAI and install it on the machines you already own. Your browser talks to them directly.',
+  description: SITE.description,
+  applicationName: SITE.name,
+  icons: {
+    icon: [{ url: '/favicon.svg', type: 'image/svg+xml' }],
+    apple: [{ url: '/apple-touch-icon.png', sizes: '180x180' }],
+  },
+  openGraph: {
+    type: 'website',
+    siteName: SITE.name,
+    locale: 'en_US',
+    images: [{ url: '/og/default.png', width: 1200, height: 630, alt: `${SITE.name}: ${SITE.tagline}` }],
+  },
+  twitter: { card: 'summary_large_image', images: ['/og/default.png'] },
+}
+
+export const viewport: Viewport = {
+  themeColor: '#0b1220',
+  colorScheme: 'dark',
 }
 
 export default function RootLayout({
@@ -25,9 +44,6 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <head>
-        <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-      </head>
       {/* font-sans: the shared Tailwind config defaults body text to IBM Plex Serif. */}
       <body className="flex min-h-screen flex-col bg-background font-sans text-foreground antialiased">
         <ThemeProvider attribute="class" forcedTheme="dark" disableTransitionOnChange>

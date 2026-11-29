@@ -10,6 +10,7 @@ import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { InstallPanel } from '@/components/site/InstallPanel'
 import { fetchGgufFiles } from '@/lib/gguf'
+import { pageMetadata, snippet } from '@/lib/seo'
 
 // Cache for 1 hour
 export const revalidate = 3600
@@ -47,18 +48,23 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
   try {
     const model = await fetchHuggingFaceModel(modelId)
+    const repo = model.id.split('/').pop() ?? model.id
+    const gguf = /gguf/i.test(model.id) || model.tags.includes('gguf')
 
-    return {
-      title: `${model.name} | HuggingFace Model`,
-      description: model.description || `${model.name} - ${model.downloads.toLocaleString()} downloads`,
-      openGraph: {
-        title: `${model.name} | HuggingFace Model`,
-        description: model.description || `${model.name} - ${model.downloads.toLocaleString()} downloads`,
-        images: model.imageUrl ? [{ url: model.imageUrl }] : undefined,
-      },
-    }
+    return pageMetadata({
+      // "Run X locally" is how people search for this.
+      title: `Run ${repo} locally`,
+      description: snippet(
+        `${repo} by ${model.author}, ${model.downloads.toLocaleString('en-US')} downloads on HuggingFace. ` +
+          (gguf
+            ? 'See which GGUF file fits your GPU and install it on your own machine.'
+            : 'Browse its files and run it on hardware you own.'),
+      ),
+      path: `/models/huggingface/${encodeURIComponent(model.id)}`,
+      image: 'model-text',
+    })
   } catch {
-    return { title: 'Model Not Found' }
+    return { title: 'Model not found', robots: { index: false } }
   }
 }
 

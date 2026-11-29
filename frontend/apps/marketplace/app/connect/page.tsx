@@ -1,10 +1,14 @@
 import type { Metadata } from 'next'
 import { ConnectFlow } from '@/components/site/ConnectFlow'
+import { pageMetadata } from '@/lib/seo'
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: 'Connect a machine',
-  description: 'Install rbee stream on a computer with a GPU and manage it from your browser.',
-}
+  description:
+    'Install rbee stream on a computer with a GPU and manage it from your browser. No account: the page talks to your machine directly.',
+  path: '/connect',
+  image: 'connect',
+})
 
 export default function ConnectPage() {
   return (

@@ -34,9 +34,10 @@ export const PORTS = {
  * Production URLs (defaults)
  */
 const PROD_URLS = {
-  commercial: 'https://rbee.dev',
-  marketplace: 'https://marketplace.rbee.dev',
-  docs: 'https://docs.rbee.dev',
+  // rbee.stream is one site: marketing, model catalog and machine manager.
+  commercial: 'https://rbee.stream',
+  marketplace: 'https://rbee.stream',
+  docs: 'https://docs.rbee.stream',
   github: 'https://github.com/rbee-keeper/rbee',
 } as const
 
@@ -79,8 +80,8 @@ export const env = {
   githubUrl: getUrl('github', 'NEXT_PUBLIC_GITHUB_URL'),
 
   // Contact emails (always production)
-  legalEmail: process.env.NEXT_PUBLIC_LEGAL_EMAIL || 'legal@rbee.dev',
-  supportEmail: process.env.NEXT_PUBLIC_SUPPORT_EMAIL || 'support@rbee.dev',
+  legalEmail: process.env.NEXT_PUBLIC_LEGAL_EMAIL || 'legal@rbee.stream',
+  supportEmail: process.env.NEXT_PUBLIC_SUPPORT_EMAIL || 'support@rbee.stream',
 
   // Environment flags
   isDev,
@@ -139,9 +140,9 @@ if (isDev && typeof globalThis !== 'undefined' && typeof (globalThis as Record<s
 
   // TEAM-XXX: Warn if .env.local contains production URLs in development
   const hasProductionUrls =
-    process.env.NEXT_PUBLIC_SITE_URL?.includes('rbee.dev') ||
-    process.env.NEXT_PUBLIC_MARKETPLACE_URL?.includes('rbee.dev') ||
-    process.env.NEXT_PUBLIC_DOCS_URL?.includes('rbee.dev')
+    /rbee\.(dev|stream)/.test(process.env.NEXT_PUBLIC_SITE_URL ?? '') ||
+    /rbee\.(dev|stream)/.test(process.env.NEXT_PUBLIC_MARKETPLACE_URL ?? '') ||
+    /rbee\.(dev|stream)/.test(process.env.NEXT_PUBLIC_DOCS_URL ?? '')
 
   if (hasProductionUrls) {
     console.warn('')

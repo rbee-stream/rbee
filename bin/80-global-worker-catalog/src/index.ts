@@ -49,9 +49,9 @@ app.use(
       'http://127.0.0.1:7843',
 
       // Production
-      'https://marketplace.rbee.dev',
-      'https://rbee.dev',
-      'https://docs.rbee.dev',
+      'https://rbee.stream',
+      'https://www.rbee.stream',
+      'https://docs.rbee.stream',
     ],
     allowMethods: ['GET', 'OPTIONS', 'HEAD'], // Read-only
     allowHeaders: ['Content-Type'],
@@ -67,7 +67,7 @@ app.use(
 
 // Redirect root to marketplace workers page
 app.get('/', (c) => {
-  return c.redirect('https://marketplace.rbee.dev/workers', 301)
+  return c.redirect('https://rbee.stream/workers', 301)
 })
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━

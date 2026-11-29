@@ -6,8 +6,8 @@ import type { GWCListWorkersParams, GWCListWorkersResponse, GWCWorker } from './
 /**
  * GWC API base URL
  * - Next.js Dev: http://localhost:7811 (global-worker-catalog dev port)
- * - Tauri: https://gwc.rbee.dev (Tauri can't access localhost)
- * - Prod: https://gwc.rbee.dev
+ * - Tauri: https://gwc.rbee.stream (Tauri can't access localhost)
+ * - Prod: https://gwc.rbee.stream
  * - Override: NEXT_PUBLIC_GWC_API_URL (Next.js) or VITE_GWC_API_URL (Tauri)
  *
  * TEAM_529: marketplace-core serves both Next.js backend and Tauri frontend
@@ -20,7 +20,7 @@ const GWC_API_BASE =
   process.env.VITE_GWC_API_URL ||
   (process.env.NODE_ENV === 'development' && typeof window !== 'undefined' && !(window as any).__TAURI__
     ? 'http://localhost:7811'
-    : 'https://gwc.rbee.dev')
+    : 'https://gwc.rbee.stream')
 
 /**
  * Convert GWC worker to MarketplaceModel

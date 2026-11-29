@@ -8,6 +8,8 @@ import { fetchHuggingFaceModel, fetchHuggingFaceModelReadme } from '@rbee/market
 import { HFModelDetail } from '@rbee/ui/marketplace'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
+import { InstallPanel } from '@/components/site/InstallPanel'
+import { fetchGgufFiles } from '@/lib/gguf'
 
 // Cache for 1 hour
 export const revalidate = 3600
@@ -67,7 +69,11 @@ export default async function HuggingFaceModelDetailPage({ params }: Props) {
   try {
     // TEAM-477: Use marketplace-core adapter (returns normalized MarketplaceModel)
     // TEAM-478: Fetch both model data and README in parallel
-    const [model, readme] = await Promise.all([fetchHuggingFaceModel(modelId), fetchHuggingFaceModelReadme(modelId)])
+    const [model, readme, ggufFiles] = await Promise.all([
+      fetchHuggingFaceModel(modelId),
+      fetchHuggingFaceModelReadme(modelId),
+      fetchGgufFiles(modelId).catch(() => []),
+    ])
 
     // TEAM-477: Convert MarketplaceModel to HFModelDetailData for template
     // TEAM-478: Include README in model data for 3-column layout
@@ -99,7 +105,8 @@ export default async function HuggingFaceModelDetailPage({ params }: Props) {
     }
 
     return (
-      <div className="container mx-auto px-4 py-8 max-w-7xl">
+      <div className="mx-auto flex max-w-7xl flex-col gap-8 px-4 py-8 sm:px-8">
+        <InstallPanel modelId={model.id} modelName={model.name} files={ggufFiles} />
         <HFModelDetail model={hfModelData} />
       </div>
     )

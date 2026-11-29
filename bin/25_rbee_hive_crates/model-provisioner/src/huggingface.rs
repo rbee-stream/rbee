@@ -43,7 +43,10 @@ use tokio_util::sync::CancellationToken;
 /// # }
 /// ```
 pub struct HuggingFaceVendor {
-    api: Arc<Api>, // Arc for clone in spawn_blocking
+    /// Uses the saved HF token, if any (needed for gated models)
+    api: Arc<Api>,
+    /// Sends no token; used when the saved token is rejected
+    anonymous_api: Arc<Api>,
 }
 
 impl std::fmt::Debug for HuggingFaceVendor {
@@ -62,7 +65,8 @@ impl HuggingFaceVendor {
     /// Returns error if HuggingFace API initialization fails.
     pub fn new() -> Result<Self> {
         let api = ApiBuilder::new().build()?;
-        Ok(Self { api: Arc::new(api) })
+        let anonymous_api = ApiBuilder::new().with_token(None).build()?;
+        Ok(Self { api: Arc::new(api), anonymous_api: Arc::new(anonymous_api) })
     }
 
     /// Create vendor with custom cache directory
@@ -160,12 +164,36 @@ fn is_split_part(file: &str) -> bool {
 }
 
 impl HuggingFaceVendor {
+    /// The API client to use for `repo_id`.
+    ///
+    /// A saved token that is expired or malformed makes Hugging Face answer 401 even for
+    /// public repositories, so if the authenticated client is rejected and an anonymous
+    /// one is not, the anonymous one is used.
+    async fn api_for(&self, repo_id: &str) -> Arc<Api> {
+        let (api, anonymous) = (self.api.clone(), self.anonymous_api.clone());
+        let repo = repo_id.to_string();
+        let use_anonymous = tokio::task::spawn_blocking(move || {
+            match api.model(repo.clone()).info() {
+                Err(e) if e.to_string().contains("401") => anonymous.model(repo).info().is_ok(),
+                _ => false,
+            }
+        })
+        .await
+        .unwrap_or(false);
+        if use_anonymous {
+            n!("hf_token_rejected", "⚠️  Saved Hugging Face token was rejected; downloading anonymously");
+            self.anonymous_api.clone()
+        } else {
+            self.api.clone()
+        }
+    }
+
     /// Find the GGUF file to download from a repository
     ///
     /// Lists the repository's files and picks one with [`pick_gguf_file`]
     /// (case-insensitive quant match, Q4_K_M first).
-    async fn find_gguf_file(&self, repo_id: &str, cancel_token: &CancellationToken) -> Result<String> {
-        let api_clone = self.api.clone();
+    async fn find_gguf_file(&self, api: Arc<Api>, repo_id: &str, cancel_token: &CancellationToken) -> Result<String> {
+        let api_clone = api;
         let repo_id_clone = repo_id.to_string();
 
         if cancel_token.is_cancelled() {
@@ -223,13 +251,12 @@ impl VendorSource for HuggingFaceVendor {
             (id, None)
         };
 
-        // Get the repository
-        // Determine filename
+        let api = self.api_for(repo_id).await;
         let filename = if let Some(f) = filename {
             f
         } else {
             n!("hf_find_gguf", "🔍 Looking for GGUF file in repository...");
-            self.find_gguf_file(repo_id, &cancel_token).await?
+            self.find_gguf_file(api.clone(), repo_id, &cancel_token).await?
         };
 
         n!("hf_download_file", "📥 Downloading file: {}", filename);
@@ -243,7 +270,7 @@ impl VendorSource for HuggingFaceVendor {
         let heartbeat_handle = tracker.start_heartbeat(filename.clone());
 
         // Download with real-time progress callback
-        let api_clone = self.api.clone();
+        let api_clone = api;
         let repo_id_clone = repo_id.to_string();
         let filename_clone = filename.clone();
         let tracker_clone = tracker.clone();

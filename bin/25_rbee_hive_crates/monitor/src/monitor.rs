@@ -155,8 +155,9 @@ impl ProcessMonitor {
         // Step 3: Spawn process
         let mut cmd = Command::new(binary_path);
         cmd.args(&args);
-        cmd.stdout(Stdio::null());
-        cmd.stderr(Stdio::null());
+        let (stdout, stderr) = Self::log_stdio(&config);
+        cmd.stdout(stdout);
+        cmd.stderr(stderr);
         cmd.stdin(Stdio::null());
 
         let child = cmd.spawn().context("Failed to spawn process")?;
@@ -239,15 +240,12 @@ impl ProcessMonitor {
         use std::fs;
 
         let base_path = "/sys/fs/cgroup/rbee.slice";
-        if !std::path::Path::new(base_path).exists() {
-            return Ok(Vec::new());
-        }
-
         let mut stats = Vec::new();
 
-        // Walk rbee.slice/{group}/{instance} (Critical Issue #7)
-        // Continue on errors - don't let one failed worker break entire collection
-        for group_entry in fs::read_dir(base_path)? {
+        // Walk rbee.slice/{group}/{instance}; a missing slice just means no cgrouped
+        // workers. Continue on errors so one bad worker doesn't hide the rest.
+        let group_entries: Vec<_> = fs::read_dir(base_path).map(|d| d.collect()).unwrap_or_default();
+        for group_entry in group_entries {
             let group_entry = match group_entry {
                 Ok(e) => e,
                 Err(e) => {
@@ -294,7 +292,97 @@ impl ProcessMonitor {
             }
         }
 
+        // Workers started without a cgroup (the hive is not root, or cgroups are
+        // unavailable) are found by their command line instead.
+        let known: std::collections::HashSet<u32> = stats.iter().map(|s| s.pid).collect();
+        for (pid, group, instance) in Self::find_uncgrouped_workers() {
+            if !known.contains(&pid) {
+                stats.push(Self::collect_stats_for_pid(pid, &group, &instance));
+            }
+        }
+
         Ok(stats)
+    }
+
+    /// Worker processes of this user, found via /proc: `(pid, group, port)`.
+    ///
+    /// A worker is a process whose executable name contains "worker-rbee" and that
+    /// has a `--port` argument. LLM workers go in group "llm", image workers in "sd".
+    #[cfg(target_os = "linux")]
+    fn find_uncgrouped_workers() -> Vec<(u32, String, String)> {
+        use std::os::unix::fs::MetadataExt;
+        let my_uid = match std::fs::metadata("/proc/self") {
+            Ok(m) => m.uid(),
+            Err(_) => return Vec::new(),
+        };
+        let Ok(entries) = std::fs::read_dir("/proc") else { return Vec::new() };
+        let mut found = Vec::new();
+        for entry in entries.flatten() {
+            let Some(pid) = entry.file_name().to_str().and_then(|n| n.parse::<u32>().ok()) else { continue };
+            if entry.metadata().map(|m| m.uid()).ok() != Some(my_uid) {
+                continue;
+            }
+            let Ok(cmdline) = std::fs::read(format!("/proc/{pid}/cmdline")) else { continue };
+            let args: Vec<String> = cmdline
+                .split(|b| *b == 0)
+                .filter(|a| !a.is_empty())
+                .map(|a| String::from_utf8_lossy(a).into_owned())
+                .collect();
+            if let Some((group, port)) = worker_identity(&args) {
+                found.push((pid, group, port));
+            }
+        }
+        found
+    }
+
+    /// Stats for a worker that is not in a cgroup (CPU and IO are not measured)
+    #[cfg(target_os = "linux")]
+    fn collect_stats_for_pid(pid: u32, group: &str, instance: &str) -> ProcessStats {
+        let rss_mb = std::fs::read_to_string(format!("/proc/{pid}/status"))
+            .ok()
+            .and_then(|status| {
+                status
+                    .lines()
+                    .find(|l| l.starts_with("VmRSS:"))
+                    .and_then(|l| l.split_whitespace().nth(1))
+                    .and_then(|kb| kb.parse::<u64>().ok())
+            })
+            .map_or(0, |kb| kb / 1024);
+        let (gpu_util_pct, vram_mb) = Self::query_nvidia_smi(pid).unwrap_or((0.0, 0));
+        ProcessStats {
+            pid,
+            group: group.to_string(),
+            instance: instance.to_string(),
+            cpu_pct: 0.0,
+            rss_mb,
+            io_r_mb_s: 0.0,
+            io_w_mb_s: 0.0,
+            uptime_s: Self::get_process_uptime(pid).unwrap_or(0),
+            gpu_util_pct,
+            vram_mb,
+            total_vram_mb: Self::query_total_gpu_vram().unwrap_or(0),
+            model: Self::extract_model_from_cmdline(pid).unwrap_or(None),
+        }
+    }
+
+    /// stdout/stderr for a spawned process: `$RBEE_LOG_DIR` or `~/.cache/rbee/logs`,
+    /// file `{group}-{instance}.log`. Falls back to discarding output.
+    fn log_stdio(config: &MonitorConfig) -> (Stdio, Stdio) {
+        let dir = std::env::var_os("RBEE_LOG_DIR")
+            .map(std::path::PathBuf::from)
+            .or_else(|| std::env::var_os("HOME").map(|h| std::path::Path::new(&h).join(".cache/rbee/logs")));
+        let file = dir.and_then(|dir| {
+            std::fs::create_dir_all(&dir).ok()?;
+            std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(dir.join(format!("{}-{}.log", config.group, config.instance)))
+                .ok()
+        });
+        match file.and_then(|f| f.try_clone().ok().map(|f2| (f, f2))) {
+            Some((out, err)) => (Stdio::from(out), Stdio::from(err)),
+            None => (Stdio::null(), Stdio::null()),
+        }
     }
 
     // ========================================================================
@@ -303,7 +391,7 @@ impl ProcessMonitor {
 
     /// Plain spawn without cgroups (macOS/Windows, or Linux without cgroup access)
     async fn spawn_fallback(
-        _config: MonitorConfig,
+        config: MonitorConfig,
         binary_path: &str,
         args: Vec<String>,
     ) -> Result<u32> {
@@ -312,8 +400,9 @@ impl ProcessMonitor {
         // Plain nohup spawn (no cgroups on macOS/Windows)
         let mut cmd = Command::new(binary_path);
         cmd.args(&args);
-        cmd.stdout(Stdio::null());
-        cmd.stderr(Stdio::null());
+        let (stdout, stderr) = Self::log_stdio(&config);
+        cmd.stdout(stdout);
+        cmd.stderr(stderr);
         cmd.stdin(Stdio::null());
 
         let child = cmd.spawn().context("Failed to spawn process")?;
@@ -407,12 +496,12 @@ impl ProcessMonitor {
         use std::process::Command;
         
         
-        // Query: nvidia-smi --query-compute-apps=pid,used_memory,sm --format=csv
-        // Use thread-based execution to prevent indefinite hangs
+        // Per-process GPU utilisation is not available from --query-compute-apps
+        // (asking for it makes nvidia-smi fail), so only VRAM is reported.
         let output = std::thread::spawn(move || {
             Command::new("nvidia-smi")
                 .args(&[
-                    "--query-compute-apps=pid,used_memory,sm",
+                    "--query-compute-apps=pid,used_memory",
                     "--format=csv,noheader,nounits"
                 ])
                 .output()
@@ -434,12 +523,11 @@ impl ProcessMonitor {
         let stdout = String::from_utf8_lossy(&output.stdout);
         for line in stdout.lines() {
             let parts: Vec<&str> = line.split(',').map(|s| s.trim()).collect();
-            if parts.len() >= 3 {
+            if parts.len() >= 2 {
                 if let Ok(proc_pid) = parts[0].parse::<u32>() {
                     if proc_pid == pid {
                         let vram_mb: u64 = parts[1].parse().unwrap_or(0);
-                        let gpu_util: f64 = parts[2].parse().unwrap_or(0.0);
-                        return Ok((gpu_util, vram_mb));
+                        return Ok((0.0, vram_mb));
                     }
                 }
             }
@@ -497,14 +585,7 @@ impl ProcessMonitor {
         // cmdline is null-separated: "llm-worker-rbee\0--model\0llama-3.2-1b\0--port\08080"
         let args: Vec<&str> = cmdline.split('\0').filter(|s| !s.is_empty()).collect();
         
-        // Find --model argument
-        for i in 0..args.len() {
-            if args[i] == "--model" && i + 1 < args.len() {
-                return Ok(Some(args[i + 1].to_string()));
-            }
-        }
-        
-        Ok(None)
+        Ok(model_from_args(&args))
     }
 
     #[cfg(target_os = "linux")]
@@ -538,5 +619,53 @@ impl ProcessMonitor {
         let uptime_s = system_uptime as u64 - process_start_secs;
         
         Ok(uptime_s)
+    }
+}
+
+/// `(group, port)` if `args` is the command line of an rbee worker
+fn worker_identity(args: &[String]) -> Option<(String, String)> {
+    let exe = std::path::Path::new(args.first()?).file_name()?.to_str()?;
+    if !exe.contains("worker-rbee") {
+        return None;
+    }
+    let port = args.windows(2).find(|w| w[0] == "--port").map(|w| w[1].clone())?;
+    let group = if exe.starts_with("sd-") { "sd" } else { "llm" };
+    Some((group.to_string(), port))
+}
+
+/// Model a worker serves: its `--model-ref` id (without the "hf:" prefix) if given,
+/// otherwise its `--model` path. The queen matches requests against this.
+fn model_from_args<S: AsRef<str>>(args: &[S]) -> Option<String> {
+    let value = |flag: &str| {
+        args.windows(2).find(|w| w[0].as_ref() == flag).map(|w| w[1].as_ref().to_string())
+    };
+    value("--model-ref")
+        .map(|r| r.strip_prefix("hf:").unwrap_or(&r).to_string())
+        .or_else(|| value("--model"))
+}
+
+#[cfg(test)]
+mod cmdline_tests {
+    use super::*;
+
+    fn args(s: &str) -> Vec<String> {
+        s.split(' ').map(String::from).collect()
+    }
+
+    #[test]
+    fn identifies_workers_by_executable_and_port() {
+        let w = args("/home/u/.local/bin/llm-worker-rbee-cuda --worker-id w --model /m.gguf --port 8081");
+        assert_eq!(worker_identity(&w), Some(("llm".into(), "8081".into())));
+        let sd = args("sd-worker-rbee-cpu --port 8090");
+        assert_eq!(worker_identity(&sd), Some(("sd".into(), "8090".into())));
+        assert_eq!(worker_identity(&args("llm-worker-rbee-cpu --model x")), None);
+        assert_eq!(worker_identity(&args("python server.py --port 8081")), None);
+    }
+
+    #[test]
+    fn model_prefers_model_ref() {
+        assert_eq!(model_from_args(&args("w --model /m.gguf --model-ref hf:Qwen/X")).as_deref(), Some("Qwen/X"));
+        assert_eq!(model_from_args(&args("w --model /m.gguf")).as_deref(), Some("/m.gguf"));
+        assert_eq!(model_from_args(&args("w --port 1")), None);
     }
 }

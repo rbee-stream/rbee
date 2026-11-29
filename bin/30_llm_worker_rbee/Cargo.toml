@@ -159,7 +159,7 @@ candle-flash-attn = { path = "../../deps/candle/candle-flash-attn", optional = t
 cudarc = { version = "0.11", optional = true, features = ["cuda-12050"] }
 
 # HuggingFace tokenizers (used by Candle examples)
-tokenizers = "0.15"
+tokenizers = { version = "0.20", default-features = false, features = ["onig"] }
 
 # CPU tensor operations (keep for conversion helpers and legacy code)
 ndarray = "0.15"

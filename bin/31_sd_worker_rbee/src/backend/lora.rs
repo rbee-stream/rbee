@@ -304,7 +304,7 @@ impl SimpleBackend for LoRABackend {
 /// ```no_run
 /// use sd_worker_rbee::backend::lora::{LoRAWeights, create_lora_varbuilder};
 /// use candle_nn::VarBuilder;
-/// use candle_core::Device;
+/// use candle_core::{DType, Device};
 ///
 /// let device = Device::Cpu;
 /// let base_vb = unsafe {

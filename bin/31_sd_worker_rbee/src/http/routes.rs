@@ -40,10 +40,10 @@ use tracing::Level;
 /// # Example
 /// ```no_run
 /// # use sd_worker_rbee::http::{backend::AppState, routes::create_router};
-/// # use std::sync::Arc;
-/// # use sd_worker_rbee::backend::inference::InferencePipeline;
-/// # fn example(pipeline: Arc<InferencePipeline>) {
-/// let state = AppState::new(pipeline, 10);
+/// # use sd_worker_rbee::backend::request_queue::RequestQueue;
+/// # fn example() {
+/// let (request_queue, _request_rx) = RequestQueue::new();
+/// let state = AppState::new(request_queue);
 /// let router = create_router(state);
 /// # }
 /// ```

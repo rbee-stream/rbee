@@ -36,7 +36,7 @@ impl AppState {
     /// # Correct Setup Pattern
     /// ```no_run
     /// # use std::sync::{Arc, Mutex};
-    /// # use sd_worker_rbee::backend::{RequestQueue, GenerationEngine};
+    /// # use sd_worker_rbee::backend::request_queue::RequestQueue;
     /// # use sd_worker_rbee::http::backend::AppState;
     /// # fn example() -> anyhow::Result<()> {
     /// // 1. Create queue and get receiver

@@ -101,14 +101,3 @@ pub async fn handle_stream_job(
 
     Ok(Sse::new(stream).keep_alive(KeepAlive::default()))
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_stream_endpoint_compiles() {
-        // Verify the endpoint signature is correct
-        // Actual testing requires full integration
-    }
-}

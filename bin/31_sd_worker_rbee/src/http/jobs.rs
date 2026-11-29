@@ -18,14 +18,3 @@ pub async fn handle_create_job(
         (StatusCode::INTERNAL_SERVER_ERROR, e.to_string())
     })
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_job_endpoint_compiles() {
-        // Verify the endpoint signature is correct
-        // Actual testing requires operations-contract integration
-    }
-}

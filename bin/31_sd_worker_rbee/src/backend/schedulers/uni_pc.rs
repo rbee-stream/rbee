@@ -986,13 +986,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore] // Optional integration test - step() is fully implemented and working
-    fn test_unipc_step() {
-        // Integration test for full denoising step
-        // Requires mock tensors - step() is production-ready
-    }
-
-    #[test]
     fn test_karras_schedule_defaults() {
         // TEAM-495: ✅ Test Karras schedule defaults
         let schedule = KarrasSigmaSchedule::default();

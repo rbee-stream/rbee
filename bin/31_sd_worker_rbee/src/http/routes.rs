@@ -76,17 +76,3 @@ pub fn create_router(state: AppState) -> Router {
         )
         .layer(CorsLayer::permissive())
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_router_creation() {
-        // We can't create a real AppState without a pipeline,
-        // but we can verify the router creation pattern compiles
-
-        // This would be tested in integration tests with a real pipeline
-        // For now, just verify the function signature is correct
-    }
-}

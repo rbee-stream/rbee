@@ -113,21 +113,5 @@ pub fn create_router(
     // .layer(middleware::from_fn(correlation_middleware))
 }
 
-#[cfg(test)]
-mod tests {
-    #[tokio::test]
-    async fn test_router_has_health_route() {
-        // This test verifies the router is configured correctly
-        // Full integration tests will be in tests/ directory
-
-        // We can't create a real ModelHandle without CUDA,
-        // so we just verify the router creation doesn't panic
-        // and has the expected structure
-
-        // Router creation is tested in integration tests
-        // where we can mock the CUDA dependencies
-    }
-}
-
 // ---
 // Built by Foundation-Alpha 🏗️

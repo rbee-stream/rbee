@@ -32,7 +32,9 @@ export function InstallPanel({
   files: GgufFile[]
 }) {
   const { machines, status } = useMachines()
-  const online = machines.filter((m) => status[m.id]?.online)
+  // Machines that are up and accept orders from this browser.
+  const online = machines.filter((m) => status[m.id]?.online && !status[m.id]?.pairing)
+  const unpaired = machines.filter((m) => status[m.id]?.online && status[m.id]?.pairing)
   const [chosenId, setChosenId] = useState<string | null>(null)
   const [chosenPath, setChosenPath] = useState<string | null>(null) // null = pick for the machine
   const [phase, setPhase] = useState<Phase>({ kind: 'idle' })
@@ -133,13 +135,24 @@ export function InstallPanel({
         )}
       </div>
 
-      {online.length === 0 ? (
+      {unpaired.length > 0 && (
         <p className="text-sm text-muted-foreground">
-          None of your machines are online right now.{' '}
+          {unpaired.map((m) => m.name).join(', ')} {unpaired.length === 1 ? 'needs' : 'need'} pairing first.{' '}
           <Link href="/machines" className="text-amber-400 hover:text-amber-300">
-            Check My machines
+            Pair on My machines
           </Link>
         </p>
+      )}
+
+      {online.length === 0 ? (
+        unpaired.length === 0 && (
+          <p className="text-sm text-muted-foreground">
+            None of your machines are online right now.{' '}
+            <Link href="/machines" className="text-amber-400 hover:text-amber-300">
+              Check My machines
+            </Link>
+          </p>
+        )
       ) : (
         <fieldset disabled={busy} className="flex flex-col gap-2.5">
           <legend className="mb-2.5 text-[13px] text-[#8794a8]">Machine</legend>

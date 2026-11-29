@@ -2,7 +2,16 @@
 
 import Link from 'next/link'
 import { useState } from 'react'
-import { checkHealth, DEFAULT_HIVE_URL, getDevices, type HiveDevice, normalizeHiveUrl } from '@/lib/hive'
+import {
+  checkHealth,
+  DEFAULT_HIVE_URL,
+  getDevices,
+  type HiveDevice,
+  HivePairingError,
+  needsPairing,
+  normalizeHiveUrl,
+  pairHive,
+} from '@/lib/hive'
 import { addMachine } from '@/lib/useMachines'
 
 type Os = 'linux' | 'mac' | 'windows'
@@ -63,18 +72,33 @@ export function ConnectFlow() {
   const [name, setName] = useState('')
   const [devices, setDevices] = useState<HiveDevice[]>([])
   const [copied, setCopied] = useState(false)
+  // Hives from before pairing existed answer without a code; newer ones need one.
+  const [needsCode, setNeedsCode] = useState(false)
+  const [code, setCode] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState<string | null>(null)
+  const [blocked, setBlocked] = useState(false)
 
   const lookFor = async (candidate: string) => {
     setChecking(true)
     setNotFound(false)
+    setBlocked(false)
+    setSaveError(null)
     const target = normalizeHiveUrl(candidate)
     const ok = await checkHealth(target)
     if (ok) {
       setUrl(target)
+      setNeedsCode(false)
       try {
         setDevices(await getDevices(target))
-      } catch {
+      } catch (error) {
         setDevices([])
+        if (needsPairing(error)) setNeedsCode(true)
+        else if (error instanceof HivePairingError) {
+          setBlocked(true)
+          setChecking(false)
+          return
+        }
       }
       const host = new URL(target).hostname
       setName(host === 'localhost' || host === '127.0.0.1' ? 'this-computer' : host)
@@ -83,6 +107,26 @@ export function ConnectFlow() {
       setNotFound(true)
     }
     setChecking(false)
+  }
+
+  const save = async () => {
+    setSaving(true)
+    setSaveError(null)
+    try {
+      if (needsCode) {
+        await pairHive(url, code)
+        try {
+          setDevices(await getDevices(url))
+        } catch {
+          setDevices([])
+        }
+      }
+      addMachine(name.trim() || 'my-machine', url)
+      setStep('done')
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : 'Pairing failed.')
+    }
+    setSaving(false)
   }
 
   const copy = async () => {
@@ -103,7 +147,7 @@ export function ConnectFlow() {
 
   return (
     <div className="flex flex-col gap-5">
-      <StepCard n={1} title="Install rbee" state={step === 'install' ? 'active' : 'done'}>
+      <StepCard n={1} title="Install rbee stream" state={step === 'install' ? 'active' : 'done'}>
         <div role="tablist" aria-label="Operating system" className="flex flex-wrap gap-1.5">
           {OS_TABS.map((t) => (
             <button
@@ -124,7 +168,7 @@ export function ConnectFlow() {
         </div>
         {os === 'windows' ? (
           <p className="leading-relaxed text-muted-foreground">
-            Windows support is on the way. Until then, install rbee inside WSL 2 with the Linux command; your NVIDIA GPU
+            Windows support is on the way. Until then, install rbee stream inside WSL 2 with the Linux command; your NVIDIA GPU
             works there too.
           </p>
         ) : (
@@ -159,7 +203,7 @@ export function ConnectFlow() {
                 disabled={checking}
                 className="min-h-11 rounded bg-primary px-4.5 font-semibold text-primary-foreground hover:bg-amber-400 disabled:opacity-60"
               >
-                {checking ? 'Looking…' : 'Find rbee on this computer'}
+                {checking ? 'Looking…' : 'Find rbee stream on this computer'}
               </button>
               <button
                 type="button"
@@ -216,24 +260,56 @@ export function ConnectFlow() {
                 </ul>
               </div>
             )}
+            {blocked && (
+              <p
+                role="alert"
+                className="rounded border border-[#5c2a2a] bg-[#2a1414] p-4 text-sm leading-relaxed text-red-200"
+              >
+                rbee stream is running there, but it doesn’t accept requests from this website. Update rbee stream on that machine and
+                try again.
+              </p>
+            )}
           </div>
         )}
       </StepCard>
 
-      <StepCard n={2} title="Name it" state={step === 'found' ? 'active' : step === 'done' ? 'done' : 'todo'}>
+      <StepCard
+        n={2}
+        title={needsCode ? 'Pair and name it' : 'Name it'}
+        state={step === 'found' ? 'active' : step === 'done' ? 'done' : 'todo'}
+      >
         {step === 'found' ? (
           <form
             onSubmit={(e) => {
               e.preventDefault()
-              addMachine(name.trim() || 'my-machine', url)
-              setStep('done')
+              void save()
             }}
             className="flex flex-col gap-4"
           >
             <span className="flex items-center gap-2.5 text-emerald-300">
               <span aria-hidden="true" className="size-2 rounded-full bg-emerald-500" />
-              Found rbee at {url.replace(/^https?:\/\//, '')}: {hardware}.
+              {needsCode
+                ? `Found rbee stream at ${url.replace(/^https?:\/\//, '')}.`
+                : `Found rbee stream at ${url.replace(/^https?:\/\//, '')}: ${hardware}.`}
             </span>
+            {needsCode && (
+              <label className="flex flex-col gap-2 text-[15px]">
+                Pairing code
+                <span className="text-sm text-muted-foreground">
+                  rbee-hive printed it when it started, like <code className="font-mono">JX6H-3KY4</code>. Lost it? On
+                  that machine, run <code className="font-mono">curl -s localhost:7835/v1/pair/code</code>.
+                </span>
+                <input
+                  value={code}
+                  onChange={(e) => setCode(e.target.value)}
+                  required
+                  autoComplete="off"
+                  spellCheck={false}
+                  placeholder="XXXX-XXXX"
+                  className="h-12 max-w-56 rounded border border-input bg-[#0a111e] px-3.5 font-mono text-xl uppercase tracking-[0.15em] outline-amber-500 placeholder:text-[#66738a]"
+                />
+              </label>
+            )}
             <label className="flex flex-col gap-2 text-[15px]">
               Name
               <input
@@ -242,16 +318,22 @@ export function ConnectFlow() {
                 className="h-11 max-w-80 rounded border border-input bg-[#0a111e] px-3.5 font-mono text-[15px] outline-amber-500"
               />
             </label>
+            {saveError && (
+              <p role="alert" className="rounded border border-[#5c2a2a] bg-[#2a1414] px-4 py-3 text-sm text-red-200">
+                {saveError}
+              </p>
+            )}
             <button
               type="submit"
-              className="min-h-11 self-start rounded bg-primary px-4.5 font-semibold text-primary-foreground hover:bg-amber-400"
+              disabled={saving}
+              className="min-h-11 self-start rounded bg-primary px-4.5 font-semibold text-primary-foreground hover:bg-amber-400 disabled:opacity-60"
             >
-              Save machine
+              {saving ? 'Pairing…' : needsCode ? 'Pair and save' : 'Save machine'}
             </button>
           </form>
         ) : (
           <p className="text-muted-foreground">
-            {step === 'done' ? `Saved as ${name}.` : 'Once rbee answers, give the machine a name you’ll recognise.'}
+            {step === 'done' ? `Saved as ${name}.` : 'Once rbee stream answers, give the machine a name you’ll recognise.'}
           </p>
         )}
       </StepCard>

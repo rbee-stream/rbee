@@ -3,13 +3,24 @@
 import Link from 'next/link'
 import { useCallback, useEffect, useState } from 'react'
 import { quantOf } from '@/lib/gguf'
-import { type HiveModel, listModels, spawnWorker, workerBackendFor } from '@/lib/hive'
+import { type HiveModel, listModels, needsPairing, spawnWorker, workerBackendFor } from '@/lib/hive'
 import { type Machine, type MachineStatus, removeMachine, useMachines } from '@/lib/useMachines'
+import { PairForm } from './PairForm'
 
 const formatGb = (bytes: number) => `${(bytes / 1024 ** 3).toFixed(1)} GB`
 
-function MachineCard({ machine, status }: { machine: Machine; status: MachineStatus | undefined }) {
-  const online = status?.online
+function MachineCard({
+  machine,
+  status,
+  onRefresh,
+}: {
+  machine: Machine
+  status: MachineStatus | undefined
+  onRefresh: () => void
+}) {
+  const pairing = status?.pairing
+  // "Online" here means online and willing to take orders from this browser.
+  const online = status?.online && !pairing
   const [models, setModels] = useState<HiveModel[] | null>(null)
   const [modelsError, setModelsError] = useState<string | null>(null)
   const [starting, setStarting] = useState<Record<string, 'starting' | 'started' | string>>({})
@@ -19,9 +30,10 @@ function MachineCard({ machine, status }: { machine: Machine; status: MachineSta
       setModels(await listModels(machine.url))
       setModelsError(null)
     } catch (error) {
-      setModelsError(error instanceof Error ? error.message : 'Could not list models.')
+      if (needsPairing(error)) onRefresh()
+      else setModelsError(error instanceof Error ? error.message : 'Could not list models.')
     }
-  }, [machine.url])
+  }, [machine.url, onRefresh])
 
   useEffect(() => {
     if (online) void loadModels()
@@ -57,7 +69,13 @@ function MachineCard({ machine, status }: { machine: Machine; status: MachineSta
             aria-hidden="true"
             className={`size-2 rounded-full ${online ? 'bg-emerald-500' : 'border-[1.5px] border-[#8794a8]'}`}
           />
-          {online === undefined || online === null ? 'Checking…' : online ? 'Online' : 'Offline'}
+          {pairing
+            ? 'Needs pairing'
+            : online === undefined || online === null
+              ? 'Checking…'
+              : online
+                ? 'Online'
+                : 'Offline'}
         </span>
       </div>
 
@@ -121,11 +139,21 @@ function MachineCard({ machine, status }: { machine: Machine; status: MachineSta
             })}
           </div>
         </>
+      ) : pairing ? (
+        <div className="px-5 pb-5">
+          {pairing === 'origin_not_allowed' ? (
+            <p className="text-sm leading-relaxed text-red-200">
+              This machine doesn’t accept requests from this website. Update rbee stream on it.
+            </p>
+          ) : (
+            <PairForm hiveUrl={machine.url} reason={pairing} onPaired={onRefresh} />
+          )}
+        </div>
       ) : (
         <div className="flex flex-col gap-2.5 px-5 pb-5 text-sm text-muted-foreground">
-          {online === false && (
+          {status?.online === false && (
             <>
-              <p className="leading-relaxed">Start rbee on this machine and it shows up here again.</p>
+              <p className="leading-relaxed">Start rbee stream on this machine and it shows up here again.</p>
               <code className="self-start rounded border border-[#1c2638] bg-[#0a111e] px-3 py-2 font-mono text-[13px] text-foreground">
                 rbee-hive
               </code>
@@ -138,7 +166,7 @@ function MachineCard({ machine, status }: { machine: Machine; status: MachineSta
         <button
           type="button"
           onClick={() => {
-            if (window.confirm(`Remove ${machine.name} from this browser? rbee on the machine keeps running.`)) {
+            if (window.confirm(`Remove ${machine.name} from this browser? rbee stream on the machine keeps running.`)) {
               removeMachine(machine.id)
             }
           }}
@@ -152,10 +180,10 @@ function MachineCard({ machine, status }: { machine: Machine; status: MachineSta
 }
 
 export function MachinesDashboard() {
-  const { machines, status, onlineCount } = useMachines()
+  const { machines, status, onlineCount, refresh } = useMachines()
 
   const totalGpuGb = machines
-    .filter((m) => status[m.id]?.online)
+    .filter((m) => status[m.id]?.online && !status[m.id]?.pairing)
     .flatMap((m) => status[m.id]?.devices ?? [])
     .filter((d) => d.device_type === 'gpu')
     .reduce((sum, d) => sum + (d.vram_gb ?? 0), 0)
@@ -166,7 +194,7 @@ export function MachinesDashboard() {
         <div className="flex flex-col gap-2">
           <h1 className="text-4xl font-semibold tracking-[-0.025em]">My machines</h1>
           <p className="text-[17px] text-muted-foreground">
-            Live from rbee on each machine. This page talks to them directly.
+            Live from rbee stream on each machine. This page talks to them directly.
           </p>
         </div>
         <div className="flex flex-wrap gap-2.5">
@@ -186,7 +214,7 @@ export function MachinesDashboard() {
         <div className="flex flex-col items-start gap-4 rounded-lg border border-dashed border-[#33425c] bg-muted p-10">
           <h2 className="text-xl font-semibold">No machines yet</h2>
           <p className="max-w-xl leading-relaxed text-muted-foreground">
-            Install rbee on a computer with a GPU, connect it here, and you can install and start models on it from any
+            Install rbee stream on a computer with a GPU, connect it here, and you can install and start models on it from any
             page of this site.
           </p>
           <Link
@@ -212,7 +240,7 @@ export function MachinesDashboard() {
           </dl>
           <div className="grid grid-cols-[repeat(auto-fill,minmax(340px,1fr))] items-start gap-5">
             {machines.map((m) => (
-              <MachineCard key={m.id} machine={m} status={status[m.id]} />
+              <MachineCard key={m.id} machine={m} status={status[m.id]} onRefresh={refresh} />
             ))}
           </div>
         </>

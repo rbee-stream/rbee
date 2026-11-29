@@ -5,7 +5,7 @@
 // status comes straight from each machine's rbee-hive.
 
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
-import { checkHealth, getDevices, type HiveDevice } from './hive'
+import { checkHealth, getDevices, type HiveDevice, HivePairingError, type HivePairingReason, unpairHive } from './hive'
 
 export interface Machine {
   id: string
@@ -17,6 +17,8 @@ export interface Machine {
 export interface MachineStatus {
   online: boolean | null // null = not checked yet
   devices: HiveDevice[]
+  /** Set when the machine is online but won't take orders from this browser until it pairs. */
+  pairing?: HivePairingReason
 }
 
 const STORAGE_KEY = 'rbee.machines.v1'
@@ -77,7 +79,10 @@ export function addMachine(name: string, url: string): Machine {
 }
 
 export function removeMachine(id: string) {
+  const machine = readMachines().find((m) => m.id === id)
   writeMachines(readMachines().filter((m) => m.id !== id))
+  // Revoke this browser's token on the machine too (best effort).
+  if (machine) void unpairHive(machine.url)
 }
 
 /** Saved machines, re-rendering when they change (in this tab or another). */
@@ -97,14 +102,16 @@ export function useMachines() {
       list.map(async (m) => {
         const online = await checkHealth(m.url)
         let devices: HiveDevice[] = []
+        let pairing: HivePairingReason | undefined
         if (online) {
           try {
             devices = await getDevices(m.url)
-          } catch {
+          } catch (error) {
             devices = []
+            if (error instanceof HivePairingError) pairing = error.reason
           }
         }
-        setStatus((prev) => ({ ...prev, [m.id]: { online, devices } }))
+        setStatus((prev) => ({ ...prev, [m.id]: { online, devices, ...(pairing ? { pairing } : {}) } }))
       }),
     )
   }, [])
@@ -116,5 +123,7 @@ export function useMachines() {
   }, [machines, refresh])
 
   const onlineCount = machines.filter((m) => status[m.id]?.online).length
-  return { machines, status, onlineCount, refresh: () => refresh(machines) }
+  // Stable between renders, so callers can list it as an effect dependency.
+  const refreshAll = useCallback(() => refresh(machines), [machines, refresh])
+  return { machines, status, onlineCount, refresh: refreshAll }
 }

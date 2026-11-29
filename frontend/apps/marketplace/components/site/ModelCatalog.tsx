@@ -35,7 +35,7 @@ export function ModelCatalog({ models, initialType }: { models: CatalogModel[]; 
   const capacity = useMemo(
     () =>
       machines
-        .filter((m) => status[m.id]?.online)
+        .filter((m) => status[m.id]?.online && !status[m.id]?.pairing)
         .map((m) => ({ name: m.name, gb: usableMemoryGb(status[m.id]?.devices ?? []).gb })),
     [machines, status],
   )

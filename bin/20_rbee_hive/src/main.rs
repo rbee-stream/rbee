@@ -59,6 +59,7 @@ struct Args {
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     let args = Args::parse();
+    configure_worker_env();
 
     // Handle --build-info flag
     if args.build_info {
@@ -490,4 +491,23 @@ async fn get_capabilities(
     n!("caps_response", "📤 Sending capabilities response ({} device(s))", devices.len());
 
     Json(CapabilitiesResponse { devices })
+}
+
+/// Settings that workers spawned by this hive inherit from its environment.
+///
+/// - Workers listen where the hive listens (`RBEE_BIND_ADDR`) unless
+///   `RBEE_WORKER_BIND_ADDR` says otherwise, so a queen that can reach the hive can
+///   also reach its workers.
+/// - `RBEE_TOKEN` becomes the workers' API token (`LLORCH_API_TOKEN`).
+///
+/// Runs before anything else starts, so no other thread reads the environment yet.
+fn configure_worker_env() {
+    if std::env::var_os("RBEE_WORKER_BIND_ADDR").is_none() {
+        if let Some(addr) = std::env::var_os("RBEE_BIND_ADDR") {
+            std::env::set_var("RBEE_WORKER_BIND_ADDR", addr);
+        }
+    }
+    if let Some(token) = env_config::shared_token() {
+        std::env::set_var("LLORCH_API_TOKEN", token);
+    }
 }

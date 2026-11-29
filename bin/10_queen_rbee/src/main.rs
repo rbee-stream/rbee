@@ -57,7 +57,7 @@ async fn main() -> Result<()> {
     // Use env-config for port with CLI override
     let port = args.port.unwrap_or_else(env_config::queen_port);
     
-    n!("start", "Queen-rbee starting on port {} (localhost-only mode)", port);
+    n!("start", "Queen-rbee starting on port {}", port);
 
     // No config loading (file-based config deprecated)
 
@@ -72,18 +72,15 @@ async fn main() -> Result<()> {
     // - beehive_registry (SQLite catalog + RAM registry)
     // - model_registry (SQLite catalog + RAM registry)
 
-    // Start hive discovery after 5s delay
-    // Use env-config for URL construction
-    let queen_url = env_config::queen_url();
-    tokio::spawn(async move {
-        if let Err(e) = discovery::discover_hives_on_startup(&queen_url).await {
-            n!("discovery_error", "❌ Hive discovery failed: {}", e);
-        }
-    });
+    // Heartbeat events for the web UI; hive subscriptions publish into it
+    let (event_tx, _) = tokio::sync::broadcast::channel(100);
+
+    // Remote hives from RBEE_HIVES
+    discovery::connect_configured_hives(telemetry.clone(), event_tx.clone());
 
     // Start HTTP server
     let addr = env_config::bind_addr(port);
-    let router = create_router(job_server, telemetry);
+    let router = create_router(job_server, telemetry, event_tx);
 
     n!("listen", "Listening on http://{}", addr);
 
@@ -103,16 +100,13 @@ async fn main() -> Result<()> {
 fn create_router(
     job_server: Arc<JobRegistry<String>>,
     telemetry: Arc<queen_rbee_telemetry_registry::TelemetryRegistry>,
+    event_tx: tokio::sync::broadcast::Sender<http::heartbeat::HeartbeatEvent>,
 ) -> axum::Router {
     // Create states for HTTP endpoints
     let job_state = http::SchedulerState {
         registry: job_server,
         hive_registry: telemetry.clone(),
     };
-
-    // Create broadcast channel for real-time heartbeat events
-    // Capacity of 100 events - if clients are slow, old events are dropped
-    let (event_tx, _) = tokio::sync::broadcast::channel(100);
 
     let heartbeat_state = http::HeartbeatState {
         worker_registry: telemetry.clone(),

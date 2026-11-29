@@ -73,7 +73,15 @@ impl SimpleScheduler {
                 repetition_penalty: request.repetition_penalty,
             });
 
-            let response = client.post(format!("{}/v1/jobs", worker_url)).json(&operation).send().await?;
+            // Workers spawned by a hive with RBEE_TOKEN require it
+            let token = env_config::shared_token();
+            let with_token = |request: reqwest::RequestBuilder| match &token {
+                Some(t) => request.bearer_auth(t),
+                None => request,
+            };
+
+            let response =
+                with_token(client.post(format!("{}/v1/jobs", worker_url))).json(&operation).send().await?;
             if !response.status().is_success() {
                 let status = response.status().as_u16();
                 let message = response.text().await.unwrap_or_default();
@@ -83,8 +91,7 @@ impl SimpleScheduler {
                 response.json().await.map_err(|e| SchedulerError::ParseError(e.to_string()))?;
 
             let stream_url = format!("{}{}", worker_url, worker_job.sse_url);
-            let stream_response = client
-                .get(&stream_url)
+            let stream_response = with_token(client.get(&stream_url))
                 .send()
                 .await
                 .map_err(|e| SchedulerError::StreamConnectionFailed(e.to_string()))?;

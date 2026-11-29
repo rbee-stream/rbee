@@ -452,6 +452,33 @@ rbee hive install gaming-pc
 # One command, fully automatic
 ```
 
+### Queen on one machine, GPUs on another
+
+Tested with the queen on a CPU-only box and the hive + CUDA workers on a GPU box,
+over Tailscale. Use one shared secret for all three components:
+
+```bash
+# Once: a shared token (copy the same value to every machine)
+head -c 32 /dev/urandom | base64 > ~/.config/rbee/token
+
+# GPU machine: listen on its Tailscale address, require the token.
+# Workers it spawns listen on the same address and require the same token.
+RBEE_BIND_ADDR=100.95.170.19 RBEE_TOKEN=$(cat ~/.config/rbee/token) rbee-hive
+
+# Queen machine: connect to that hive under the name "gpu"
+RBEE_HIVES=gpu=http://100.95.170.19:7835 RBEE_TOKEN=$(cat ~/.config/rbee/token) queen-rbee
+
+# Anywhere the CLI runs: worker/model commands go through the queen
+export RBEE_TOKEN=$(cat ~/.config/rbee/token)
+rbee model --hive gpu download --model Qwen/Qwen2.5-0.5B-Instruct-GGUF
+rbee hive-jobs --hive gpu worker-spawn --model Qwen/Qwen2.5-0.5B-Instruct-GGUF --worker cuda
+rbee infer --model Qwen/Qwen2.5-0.5B-Instruct-GGUF "Hello"
+```
+
+The GPU machine's firewall must allow TCP 7835 (hive) and 8080–8099 (workers) from the
+queen. Keep that limited to your tailnet or LAN; without `RBEE_TOKEN`, anyone who can
+reach those ports can run jobs.
+
 ### IDE Configuration
 ```bash
 # Zed IDE

@@ -197,6 +197,44 @@ pub fn worker_bind_addr(port: u16) -> std::net::SocketAddr {
     std::net::SocketAddr::new(bind_ip_from("RBEE_WORKER_BIND_ADDR"), port)
 }
 
+// ============================================================
+// Remote hives and shared auth
+// ============================================================
+
+/// Shared secret between queen, hives and workers (`RBEE_TOKEN`), if set.
+///
+/// When set, hives require it as `Authorization: Bearer <token>` from non-browser
+/// clients, workers spawned by a hive require it too, and rbee clients send it.
+/// Set it whenever a hive or worker listens on a non-loopback address.
+pub fn shared_token() -> Option<String> {
+    env::var("RBEE_TOKEN").ok().map(|t| t.trim().to_string()).filter(|t| !t.is_empty())
+}
+
+/// Remote hives the queen should use, from `RBEE_HIVES`.
+///
+/// Format: comma-separated `name=url`, e.g. `gpu=http://100.95.170.19:7835`.
+/// Malformed entries are skipped with a warning on stderr.
+pub fn configured_hives() -> Vec<(String, String)> {
+    parse_hives(&env::var("RBEE_HIVES").unwrap_or_default())
+}
+
+fn parse_hives(value: &str) -> Vec<(String, String)> {
+    value
+        .split(',')
+        .map(str::trim)
+        .filter(|entry| !entry.is_empty())
+        .filter_map(|entry| match entry.split_once('=') {
+            Some((name, url)) if !name.trim().is_empty() && url.trim().starts_with("http") => {
+                Some((name.trim().to_string(), url.trim().trim_end_matches('/').to_string()))
+            }
+            _ => {
+                eprintln!("warning: ignoring RBEE_HIVES entry {entry:?} (expected name=http://host:port)");
+                None
+            }
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -221,6 +259,18 @@ mod tests {
     fn test_external_urls() {
         assert_eq!(huggingface_base_url(), "https://huggingface.co");
         assert_eq!(github_releases_base_url(), "https://github.com");
+    }
+
+    #[test]
+    fn test_parse_hives() {
+        assert_eq!(
+            parse_hives(" gpu=http://100.95.170.19:7835/ , bad, mac=http://mac:7835"),
+            vec![
+                ("gpu".to_string(), "http://100.95.170.19:7835".to_string()),
+                ("mac".to_string(), "http://mac:7835".to_string()),
+            ]
+        );
+        assert!(parse_hives("").is_empty());
     }
 
     #[test]

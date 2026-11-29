@@ -1,142 +1,28 @@
-//! Queen hive discovery module
+//! Connect to the remote hives listed in `RBEE_HIVES`.
 //!
-//! Implements pull-based discovery: Queen reads SSH config and sends
-//! GET /capabilities?queen_url=X to all configured hives.
-//!
-//! This implements Scenario 1 from HEARTBEAT_ARCHITECTURE.md:
-//! - Queen waits 5 seconds for services to stabilize
-//! - Queen reads SSH config
-//! - Queen sends parallel GET /capabilities?queen_url=X to all hives
-//! - Hives respond with capabilities and start heartbeats
+//! The queen subscribes to each hive's telemetry stream itself, so a hive never needs
+//! to reach back to the queen. The local hive still announces itself through
+//! `POST /v1/hive/ready`.
 
-use anyhow::Result;
 use observability_narration_core::n;
-use ssh_config_parser::{get_default_ssh_config_path, parse_ssh_config, SshTarget};
-use std::collections::HashSet; // Deduplicate targets
-use std::time::Duration;
+use std::sync::Arc;
+use tokio::sync::broadcast;
 
-/// Discover all hives on Queen startup
-///
-/// Pull-based discovery (Scenario 1 from HEARTBEAT_ARCHITECTURE.md)
-///
-/// # Flow
-/// 1. Wait 5 seconds for services to stabilize
-/// 2. Read SSH config
-/// 3. Send parallel GET /capabilities?queen_url=X to all hives
-/// 4. Store capabilities in HiveRegistry (TODO: when implemented)
-///
-/// # Arguments
-/// * `queen_url` - URL of this Queen instance (e.g., "http://localhost:7833")
-pub async fn discover_hives_on_startup(queen_url: &str) -> Result<()> {
-    // EDGE CASE #6 - Validate queen_url before discovery
-    if queen_url.is_empty() {
-        n!("discovery_invalid_url", "❌ Cannot start discovery: empty queen_url");
-        anyhow::bail!("Cannot start discovery with empty queen_url");
+/// Start a telemetry subscription for every hive in `RBEE_HIVES`.
+/// Each subscription reconnects on its own if the hive goes away.
+pub fn connect_configured_hives(
+    hive_registry: Arc<queen_rbee_telemetry_registry::TelemetryRegistry>,
+    event_tx: broadcast::Sender<queen_rbee::http::heartbeat::HeartbeatEvent>,
+) {
+    let hives = env_config::configured_hives();
+    if hives.is_empty() {
+        return;
     }
-    
-    if let Err(e) = url::Url::parse(queen_url) {
-        n!("discovery_invalid_url", "❌ Cannot start discovery: invalid queen_url '{}': {}", queen_url, e);
-        anyhow::bail!("Invalid queen_url '{}': {}", queen_url, e);
+    if env_config::shared_token().is_none() {
+        n!("hives_no_token", "⚠️  RBEE_HIVES is set but RBEE_TOKEN is not; remote hives and workers will reject requests if they require a token");
     }
-    
-    n!("discovery_start", "🔍 Starting hive discovery (waiting 5s for services to stabilize)");
-    
-    // Wait for services to stabilize
-    tokio::time::sleep(Duration::from_secs(5)).await;
-    
-    // Read SSH config
-    let ssh_config_path = get_default_ssh_config_path();
-    let targets = match parse_ssh_config(&ssh_config_path) {
-        Ok(targets) => targets,
-        Err(e) => {
-            n!("discovery_no_config", "⚠️  No SSH config found: {}. Only localhost will be discovered.", e);
-            vec![]
-        }
-    };
-    
-    // EDGE CASE #7 - Deduplicate targets by hostname
-    let mut seen = HashSet::new();
-    let unique_targets: Vec<_> = targets
-        .into_iter()
-        .filter(|t| {
-            // EDGE CASE #8 - Skip invalid hostnames
-            if t.hostname.is_empty() {
-                n!("discovery_skip_invalid", "⚠️  Skipping target '{}': empty hostname", t.host);
-                return false;
-            }
-            
-            // EDGE CASE #7 - Skip duplicates
-            if !seen.insert(t.hostname.clone()) {
-                n!("discovery_skip_duplicate", "⚠️  Skipping duplicate target: {} ({})", t.host, t.hostname);
-                return false;
-            }
-            
-            true
-        })
-        .collect();
-    
-    n!("discovery_targets", "📋 Found {} unique SSH targets to discover", unique_targets.len());
-    
-    // Discover all hives in parallel
-    let mut tasks = vec![];
-    for target in unique_targets {
-        let queen_url = queen_url.to_string();
-        
-        tasks.push(tokio::spawn(async move {
-            discover_single_hive(&target, &queen_url).await
-        }));
+    for (name, url) in hives {
+        n!("hive_configured", "🔗 Connecting to hive '{}' at {}", name, url);
+        queen_rbee::hive_subscriber::start_hive_subscription(url, name, hive_registry.clone(), event_tx.clone());
     }
-    
-    // Wait for all discoveries
-    let mut success_count = 0;
-    let mut failure_count = 0;
-    
-    for task in tasks {
-        match task.await {
-            Ok(Ok(_)) => success_count += 1,
-            Ok(Err(_)) => failure_count += 1,
-            Err(_) => failure_count += 1,
-        }
-    }
-    
-    n!("discovery_complete", "✅ Discovery complete: {} successful, {} failed", success_count, failure_count);
-    
-    Ok(())
-}
-
-/// Discover a single hive
-///
-/// Send GET /capabilities?queen_url=X to hive
-///
-/// # Arguments
-/// * `target` - SSH target from config
-/// * `queen_url` - URL of this Queen instance
-async fn discover_single_hive(target: &SshTarget, queen_url: &str) -> Result<()> {
-    let url = format!(
-        "http://{}:7835/capabilities?queen_url={}",
-        target.hostname,
-        urlencoding::encode(queen_url)
-    );
-    
-    n!("discovery_hive", "🔍 Discovering hive: {} ({})", target.host, target.hostname);
-    
-    let client = reqwest::Client::new();
-    let response = client
-        .get(&url)
-        .timeout(Duration::from_secs(10))
-        .send()
-        .await?;
-    
-    if response.status().is_success() {
-        n!("discovery_success", "✅ Discovered hive: {}", target.host);
-        
-        // TODO: Store capabilities in HiveRegistry when implemented
-        // let capabilities: CapabilitiesResponse = response.json().await?;
-        // hive_registry.register_hive(target.host.clone(), capabilities);
-    } else {
-        n!("discovery_failed", "❌ Failed to discover hive {}: {}", target.host, response.status());
-        anyhow::bail!("Failed to discover hive {}: {}", target.host, response.status());
-    }
-    
-    Ok(())
 }

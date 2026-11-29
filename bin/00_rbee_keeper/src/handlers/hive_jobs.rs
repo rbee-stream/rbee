@@ -11,7 +11,6 @@
 
 use anyhow::Result;
 use clap::Subcommand;
-use job_client::JobClient;
 use operations_contract::{
     Operation, ModelDeleteRequest, ModelDownloadRequest, ModelGetRequest, ModelListRequest,
     WorkerProcessDeleteRequest, WorkerProcessGetRequest, WorkerProcessListRequest,
@@ -88,18 +87,27 @@ pub enum HiveJobsAction {
 /// 3. Print narration events to stdout
 /// 4. Wait for \[DONE\] marker
 pub async fn submit_hive_job(operation: Operation, hive_url: &str) -> Result<()> {
-    let client = JobClient::new(hive_url);
-    
-    let (_job_id, stream_future) = client.submit_and_stream(operation, |line| {
-        // Print narration events to stdout
-        println!("{}", line);
-        Ok(())
-    }).await?;
-    
-    // Await the stream future
-    stream_future.await?;
-    
-    Ok(())
+    crate::job_client::submit_and_stream_job(hive_url, operation).await
+}
+
+/// Where to send a hive operation: the queen, which forwards it to the named hive
+/// (local or remote, with the shared token), or the local hive directly when no
+/// queen is running.
+pub async fn hive_job_url(hive_id: &str) -> String {
+    let queen_url = crate::config::Config::load()
+        .map(|c| c.queen_url())
+        .unwrap_or_else(|_| "http://localhost:7833".to_string());
+    let queen_up = reqwest::Client::new()
+        .get(format!("{queen_url}/health"))
+        .timeout(std::time::Duration::from_secs(2))
+        .send()
+        .await
+        .is_ok_and(|r| r.status().is_success());
+    if queen_up {
+        queen_url
+    } else {
+        get_hive_url(hive_id)
+    }
 }
 
 /// Helper to get hive URL from alias
@@ -141,7 +149,7 @@ pub fn get_hive_url(alias: &str) -> String {
 ///
 /// Converts HiveJobsAction to Operation and submits via job-client
 pub async fn handle_hive_jobs(hive_id: String, action: HiveJobsAction) -> Result<()> {
-    let hive_url = get_hive_url(&hive_id);
+    let hive_url = hive_job_url(&hive_id).await;
 
     let operation = match action {
         HiveJobsAction::WorkerSpawn { model, worker, device } => {

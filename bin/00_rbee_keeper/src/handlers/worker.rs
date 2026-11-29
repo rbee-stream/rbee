@@ -10,7 +10,7 @@ use operations_contract::{
     WorkerProcessListRequest, WorkerRemoveRequest, WorkerSpawnRequest,
 };
 
-use crate::handlers::hive_jobs::get_hive_url;
+use crate::handlers::hive_jobs::hive_job_url;
 use crate::job_client::submit_and_stream_job_to_hive;
 
 #[derive(Subcommand)]
@@ -147,7 +147,7 @@ pub async fn handle_worker(hive_id: String, action: WorkerAction) -> Result<()> 
         },
     };
 
-    // Connect directly to hive (no queen)
-    let hive_url = get_hive_url(&hive_id);
+    // Through the queen when it runs (it knows remote hives), else straight to the hive
+    let hive_url = hive_job_url(&hive_id).await;
     submit_and_stream_job_to_hive(&hive_url, operation).await
 }

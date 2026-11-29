@@ -330,7 +330,10 @@ async fn handle_worker_spawn(
     let args = worker_args(&binary_path, &worker_id, &model_path, &request.model, &request.worker, request.device, port);
 
     // Start worker with monitoring
-    let base_url = format!("http://localhost:{}", port);
+    // Health-check the worker on the address it listens on (see RBEE_WORKER_BIND_ADDR)
+    let worker_ip = env_config::worker_bind_addr(port).ip();
+    let worker_host = if worker_ip.is_unspecified() { "127.0.0.1".to_string() } else { worker_ip.to_string() };
+    let base_url = format!("http://{}:{}", worker_host, port);
     let mut daemon_config = HttpDaemonConfig::new(&worker_id, format!("{}/health", base_url))
         .with_args(args)
         .with_monitor_group("llm")

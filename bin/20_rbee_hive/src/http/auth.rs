@@ -203,6 +203,8 @@ pub struct AuthState {
     code: Mutex<PairingCode>,
     tokens: RwLock<Vec<StoredToken>>,
     store_path: Option<PathBuf>,
+    /// `RBEE_TOKEN`: when set, non-browser callers (queen, CLI) must present it
+    shared_token_sha256: Option<String>,
 }
 
 impl AuthState {
@@ -220,6 +222,22 @@ impl AuthState {
             code: Mutex::new(PairingCode { code: generate_code(), failures: 0 }),
             tokens: RwLock::new(tokens),
             store_path,
+            shared_token_sha256: env_config::shared_token().map(|t| sha256_hex(&t)),
+        }
+    }
+
+    /// Require `token` from non-browser callers (`None` = no requirement)
+    pub fn with_shared_token(mut self, token: Option<&str>) -> Self {
+        self.shared_token_sha256 = token.map(sha256_hex);
+        self
+    }
+
+    /// True if no shared token is configured, or `token` is it.
+    /// Compares SHA-256 digests, so timing does not reveal the token.
+    fn shared_token_ok(&self, token: Option<&str>) -> bool {
+        match &self.shared_token_sha256 {
+            None => true,
+            Some(expected) => token.is_some_and(|t| sha256_hex(t) == *expected),
         }
     }
 
@@ -382,7 +400,15 @@ pub async fn require_token(State(auth): State<Arc<AuthState>>, req: Request, nex
         return next.run(req).await;
     }
     match auth.policy.classify(req.headers()) {
-        Caller::NonBrowser | Caller::SameOrigin | Caller::LocalApp => next.run(req).await,
+        // Queen, CLI and scripts: open unless RBEE_TOKEN is set, then they must send it
+        Caller::NonBrowser => {
+            if auth.shared_token_ok(request_token(&req).as_deref()) {
+                next.run(req).await
+            } else {
+                unauthorized("token_required", "This hive requires RBEE_TOKEN as a bearer token.")
+            }
+        }
+        Caller::SameOrigin | Caller::LocalApp => next.run(req).await,
         Caller::Website(_) => match request_token(&req) {
             Some(token) if auth.verify(&token) => next.run(req).await,
             Some(_) => unauthorized("invalid_token", "This browser's pairing token is not valid. Pair again."),
@@ -705,5 +731,16 @@ mod tests {
         assert_eq!(strip_port("[::1]:7835"), "[::1]");
         assert_eq!(strip_port("localhost:7835"), "localhost");
         assert_eq!(strip_port("localhost"), "localhost");
+    }
+
+    #[test]
+    fn shared_token_is_required_only_when_configured() {
+        let open = AuthState::new("h".into(), policy(false), None).with_shared_token(None);
+        assert!(open.shared_token_ok(None));
+
+        let locked = AuthState::new("h".into(), policy(false), None).with_shared_token(Some("s3cret"));
+        assert!(locked.shared_token_ok(Some("s3cret")));
+        assert!(!locked.shared_token_ok(Some("wrong")));
+        assert!(!locked.shared_token_ok(None));
     }
 }

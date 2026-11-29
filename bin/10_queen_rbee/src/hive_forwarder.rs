@@ -120,39 +120,46 @@ use operations_contract::Operation;
 ///
 /// Localhost-only mode (rbee-config removed)
 /// Context injected by job-server, no manual setup needed!
-pub async fn forward_to_hive(job_id: &str, operation: Operation) -> Result<()> {
-    // NO context setup needed! job-server already set it!
-    // Context propagates from job-server::execute_and_stream() via task-local storage
-    
-    // Extract metadata before moving operation
+pub async fn forward_to_hive(
+    job_id: &str,
+    operation: Operation,
+    hive_registry: &queen_rbee_telemetry_registry::TelemetryRegistry,
+) -> Result<()> {
     let operation_name = operation.name();
     let hive_id = operation
         .hive_id()
         .ok_or_else(|| anyhow::anyhow!("Operation does not target a hive"))?
         .to_string();
 
-    // Validate localhost only
-    if hive_id != "localhost" {
-        anyhow::bail!(
-            "Only localhost hive is supported. Remote hives are deprecated.\n\
-             Requested: '{}'\n\
-             Supported: 'localhost'",
-            hive_id
-        );
-    }
+    let hive_url = hive_url_for(&hive_id, hive_registry)?;
 
-    n!("forward_start", "Forwarding {} operation to localhost hive", operation_name);
+    n!("forward_start", "Forwarding {} to hive '{}' at {}", operation_name, hive_id, hive_url);
 
-    let hive_url = env_config::hive_url();
-
-    n!("forward_connect", "Connecting to hive at {}", hive_url);
-
-    // Forward to hive and stream responses
     stream_from_hive(job_id, &hive_url, operation).await?;
 
     n!("forward_complete", "Operation completed on hive '{}'", hive_id);
 
     Ok(())
+}
+
+/// URL of a hive: as registered (RBEE_HIVES or the hive's ready callback), or the
+/// local hive's default URL for "localhost"
+fn hive_url_for(
+    hive_id: &str,
+    hive_registry: &queen_rbee_telemetry_registry::TelemetryRegistry,
+) -> Result<String> {
+    if let Some(hive) = hive_registry.get_hive(hive_id) {
+        return Ok(hive.hostname.trim_end_matches('/').to_string());
+    }
+    if hive_id == "localhost" {
+        return Ok(env_config::hive_url());
+    }
+    let known: Vec<String> = hive_registry.list_online_hives().into_iter().map(|h| h.id).collect();
+    anyhow::bail!(
+        "Unknown hive '{}'. Connected hives: {}. Add remote hives with RBEE_HIVES=name=http://host:7835",
+        hive_id,
+        if known.is_empty() { "none".to_string() } else { known.join(", ") }
+    )
 }
 
 /// Stream responses from hive back to client

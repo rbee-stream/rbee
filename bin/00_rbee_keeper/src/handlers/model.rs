@@ -18,7 +18,7 @@ use operations_contract::{
 };
 
 use crate::job_client::submit_and_stream_job_to_hive;
-use crate::handlers::hive_jobs::get_hive_url;
+use crate::handlers::hive_jobs::hive_job_url;
 
 #[derive(Subcommand)]
 pub enum ModelAction {
@@ -121,8 +121,7 @@ pub async fn handle_model(hive_id: String, action: ModelAction) -> Result<()> {
         }
     };
     
-    // Connect directly to hive (no queen)
-    // Queen doesn't handle model operations anyway, it just forwards to hive
-    let hive_url = get_hive_url(&hive_id);
+    // Through the queen when it runs (it knows remote hives), else straight to the hive
+    let hive_url = hive_job_url(&hive_id).await;
     submit_and_stream_job_to_hive(&hive_url, operation).await
 }

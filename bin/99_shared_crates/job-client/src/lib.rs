@@ -113,6 +113,8 @@ use futures_util::stream::StreamExt;
 pub struct JobClient {
     base_url: String,
     client: reqwest::Client,
+    /// Sent as `Authorization: Bearer` when set (from `RBEE_TOKEN` by default)
+    token: Option<String>,
 }
 
 impl JobClient {
@@ -125,14 +127,28 @@ impl JobClient {
     /// let client = JobClient::new("http://localhost:8500");
     /// ```
     pub fn new(base_url: impl Into<String>) -> Self {
-        Self { base_url: base_url.into(), client: reqwest::Client::new() }
+        Self::with_client(base_url, reqwest::Client::new())
     }
 
     /// Create a new job client with a custom reqwest client
     ///
     /// Useful for setting timeouts, custom headers, etc.
     pub fn with_client(base_url: impl Into<String>, client: reqwest::Client) -> Self {
-        Self { base_url: base_url.into(), client }
+        Self { base_url: base_url.into(), client, token: shared_token_from_env() }
+    }
+
+    /// Use `token` as the bearer token instead of `RBEE_TOKEN`
+    pub fn with_token(mut self, token: Option<String>) -> Self {
+        self.token = token;
+        self
+    }
+
+    /// Attach the bearer token, if any
+    fn authed(&self, request: reqwest::RequestBuilder) -> reqwest::RequestBuilder {
+        match &self.token {
+            Some(token) => request.bearer_auth(token),
+            None => request,
+        }
     }
 
     /// Submit a job and get job_id + streaming future
@@ -192,9 +208,10 @@ impl JobClient {
         // 2. POST to /v1/jobs endpoint
         // Better error messages for connection failures
         let operation_name = operation.name();
-        let job_response: JobResponse = self
-            .client
-            .post(format!("{}/v1/jobs", self.base_url))
+        let job_response: JobResponse = self.authed(
+            self.client
+                .post(format!("{}/v1/jobs", self.base_url)),
+            )
             .json(&payload)
             .send()
             .await
@@ -227,9 +244,10 @@ impl JobClient {
         // 4. Connect to SSE stream
         // Better error messages for connection failures
         let stream_url = format!("{}/v1/jobs/{}/stream", self.base_url, job_id);
-        let response = self
-            .client
-            .get(&stream_url)
+        let response = self.authed(
+            self.client
+                .get(&stream_url),
+            )
             .send()
             .await
             .map_err(|e| make_connection_error(&self.base_url, operation_name, e))?;
@@ -321,9 +339,10 @@ impl JobClient {
 
         // Better error messages for connection failures
         let operation_name = operation.name();
-        let job_response: serde_json::Value = self
-            .client
-            .post(format!("{}/v1/jobs", self.base_url))
+        let job_response: serde_json::Value = self.authed(
+            self.client
+                .post(format!("{}/v1/jobs", self.base_url)),
+            )
             .json(&payload)
             .send()
             .await
@@ -363,4 +382,9 @@ mod tests {
         let stripped = line.strip_prefix("data: ").unwrap_or(line);
         assert_eq!(stripped, "Hello world");
     }
+}
+
+/// `RBEE_TOKEN`, if set and non-empty
+fn shared_token_from_env() -> Option<String> {
+    std::env::var("RBEE_TOKEN").ok().map(|t| t.trim().to_string()).filter(|t| !t.is_empty())
 }

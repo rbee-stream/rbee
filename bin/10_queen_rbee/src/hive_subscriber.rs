@@ -45,14 +45,18 @@ pub async fn subscribe_to_hive(
     n!("hive_subscribe_start", "📡 Subscribing to hive {} SSE stream: {}", hive_id, stream_url);
     
     loop {
-        let mut event_source = EventSource::get(&stream_url);
+        let mut request = reqwest::Client::new().get(&stream_url);
+        if let Some(token) = env_config::shared_token() {
+            request = request.bearer_auth(token);
+        }
+        let mut event_source = EventSource::new(request)?;
         
         // Register hive when connection opens
         use hive_contract::{HiveInfo, OperationalStatus, HealthStatus};
         let hive_info = HiveInfo {
             id: hive_id.clone(),
             hostname: hive_url.clone(),
-            port: 7835,
+            port: url::Url::parse(&hive_url).ok().and_then(|u| u.port_or_known_default()).unwrap_or(7835),
             operational_status: OperationalStatus::Ready,
             health_status: HealthStatus::Healthy,
             version: "0.1.0".to_string(),
@@ -66,7 +70,10 @@ pub async fn subscribe_to_hive(
                     // Parse telemetry event
                     if let Ok(hive_event) = serde_json::from_str::<HiveHeartbeatEvent>(&msg.data) {
                         match hive_event {
-                            HiveHeartbeatEvent::Telemetry { hive_id, workers, timestamp, .. } => {
+                            // Record workers under the name the queen knows this hive by; a
+                            // hive reports its own id ("localhost" by default) for itself.
+                            HiveHeartbeatEvent::Telemetry { workers, timestamp, .. } => {
+                                let hive_id = hive_id.clone();
                                 tracing::trace!("Received telemetry from hive {}: {} workers", hive_id, workers.len());
                                 
                                 // Parse workers (they're already ProcessStats JSON)

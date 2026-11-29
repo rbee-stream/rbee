@@ -8,8 +8,8 @@
     "start": "next start",
     "lint": "biome check .",
     "lint:fix": "biome check . --write",
-    "deploy": "pnpm build && wrangler pages deploy out --project-name=rbee-marketplace",
-    "preview": "pnpm build && wrangler pages dev out",
+    "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
+    "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
     "cf-typegen": "wrangler types --env-interface CloudflareEnv ./cloudflare-env.d.ts",
     "typecheck": "tsc --noEmit"
   },
@@ -40,6 +40,6 @@
     "postcss-nesting": "^13.0.2",
     "tailwindcss": "^4.1.17",
     "typescript": "^5.9.3",
-    "wrangler": "^4.47.0"
+    "wrangler": "^4.169.1"
   }
 }

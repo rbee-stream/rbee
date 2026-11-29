@@ -18,3 +18,28 @@
  */
 @source "../app/**/*.{ts,tsx}";
 @source "../components/**/*.{ts,tsx}";
+
+/**
+ * rbee.stream look (see the "rbee.stream redesign" canvas).
+ * The site runs in the dark theme only. These overrides brighten the
+ * brand amber for buttons and soften borders; everything else comes
+ * from @rbee/ui's theme tokens. `html.dark` outranks the `.dark` block in
+ * @rbee/ui/styles.css, which loads after this file.
+ */
+html.dark {
+  --background: #0b1220;
+  --card: #141c2a;
+  --muted: #0e1726;
+  --muted-foreground: #a9b4c5;
+  --primary: #f59e0b;
+  --primary-foreground: #0b1220;
+  --accent: #fbbf24;
+  --accent-foreground: #0b1220;
+  --border: #22304a;
+  --input: #496288;
+  --ring: #f59e0b;
+}
+
+html {
+  color-scheme: dark;
+}

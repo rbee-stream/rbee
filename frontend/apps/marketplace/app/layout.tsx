@@ -1,18 +1,21 @@
-// TEAM-476: Marketplace app layout with navigation
+// rbee.stream: model catalog plus a manager for the user's own machines.
 import type { Metadata } from 'next'
 import type React from 'react'
-// 🚨 TURBOREPO PATTERN: Import app CSS (with JIT scanning), then UI CSS (pre-built tokens)
-// ✅ App CSS: Enables arbitrary values like translate-y-[2rem] in app components
-// ✅ UI CSS: Provides design tokens and component styles
-// ✅ All fonts are loaded in @rbee/ui/styles.css (Geist Sans, Geist Mono, Source Serif 4)
+// App CSS first (Tailwind JIT for app files), then @rbee/ui's pre-built tokens and fonts.
 import './globals.css'
 import '@rbee/ui/styles.css'
-import { MarketplaceNav } from '@/components/MarketplaceNav'
 import { ThemeProvider } from '@/components/providers/ThemeProvider'
+import { SiteFooter } from '@/components/site/SiteFooter'
+import { SiteNav } from '@/components/site/SiteNav'
 
 export const metadata: Metadata = {
-  title: 'rbee Marketplace - AI Models & Workers',
-  description: 'Browse and download AI models from HuggingFace and CivitAI. Find workers for your rbee cluster.',
+  metadataBase: new URL('https://rbee.stream'),
+  title: {
+    default: 'rbee: run AI models on your own GPUs',
+    template: '%s · rbee',
+  },
+  description:
+    'Pick a model from HuggingFace or CivitAI and install it on the machines you already own. Your browser talks to them directly.',
 }
 
 export default function RootLayout({
@@ -25,10 +28,12 @@ export default function RootLayout({
       <head>
         <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
       </head>
-      <body className="bg-background text-foreground antialiased">
-        <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
-          <MarketplaceNav />
-          <main className="pt-16">{children}</main>
+      {/* font-sans: the shared Tailwind config defaults body text to IBM Plex Serif. */}
+      <body className="flex min-h-screen flex-col bg-background font-sans text-foreground antialiased">
+        <ThemeProvider attribute="class" forcedTheme="dark" disableTransitionOnChange>
+          <SiteNav />
+          <main className="flex-1">{children}</main>
+          <SiteFooter />
         </ThemeProvider>
       </body>
     </html>

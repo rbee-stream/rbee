@@ -1,13 +1,19 @@
+// rbee.stream: Next.js on Cloudflare Workers via @opennextjs/cloudflare.
+// Deploy with `pnpm run deploy` (builds .open-next/, then uploads). The custom domain
+// below makes Cloudflare create the DNS record and certificate for rbee.stream.
 {
-  "name": "rbee-marketplace",
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "rbee-site",
   "main": ".open-next/worker.js",
   "compatibility_date": "2025-03-01",
-  "compatibility_flags": [
-    "nodejs_compat",
-    "global_fetch_strictly_public"
-  ],
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "assets": {
     "binding": "ASSETS",
     "directory": ".open-next/assets"
-  }
+  },
+  "routes": [{ "pattern": "rbee.stream", "custom_domain": true }],
+  "observability": { "enabled": true },
+  // Off so esbuild doesn't wrap functions in __name(): next-themes inlines a function's source
+  // into a <script> tag, where __name is undefined.
+  "keep_names": false
 }

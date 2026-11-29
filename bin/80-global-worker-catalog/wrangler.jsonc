@@ -22,7 +22,7 @@
 	 */
 	"vars": {
 		"ENVIRONMENT": "production",
-		"CORS_ORIGIN": "https://marketplace.rbee.dev"
+		"CORS_ORIGIN": "https://rbee.stream"
 	},
 	/**
 	 * Environment-specific overrides

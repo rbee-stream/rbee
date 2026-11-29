@@ -552,6 +552,19 @@ async fn handle_worker_process_get(request: &operations_contract::WorkerProcessG
     Ok(())
 }
 
+/// True if `pid` is a running rbee worker (its executable name contains "worker-rbee").
+#[cfg(unix)]
+async fn is_worker_process(pid: i32) -> bool {
+    let Ok(output) = tokio::process::Command::new("ps")
+        .args(["-p", &pid.to_string(), "-o", "comm="])
+        .output()
+        .await
+    else {
+        return false;
+    };
+    output.status.success() && String::from_utf8_lossy(&output.stdout).contains("worker-rbee")
+}
+
 async fn handle_worker_process_delete(request: &operations_contract::WorkerProcessDeleteRequest) -> Result<()> {
     let hive_id = &request.hive_id;
     let pid = request.pid;
@@ -569,7 +582,16 @@ async fn handle_worker_process_delete(request: &operations_contract::WorkerProce
         use nix::sys::signal::{kill, Signal};
         use nix::unistd::Pid;
 
-        let pid_nix = Pid::from_raw(pid as i32);
+        // Only signal a single, real worker process. pid 0 and negative pids
+        // (u32 values above i32::MAX) would signal whole process groups.
+        let raw = i32::try_from(pid).ok().filter(|p| *p > 1).ok_or_else(|| {
+            anyhow::anyhow!("Refusing to kill PID {}: not a valid worker PID", pid)
+        })?;
+        if !is_worker_process(raw).await {
+            return Err(anyhow::anyhow!("Refusing to kill PID {}: not an rbee worker process", pid));
+        }
+
+        let pid_nix = Pid::from_raw(raw);
         match kill(pid_nix, Signal::SIGTERM) {
             Ok(_) => {
                 n!("worker_proc_del_sigterm", "Sent SIGTERM to PID {}", pid);

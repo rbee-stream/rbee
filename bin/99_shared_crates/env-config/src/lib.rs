@@ -167,6 +167,36 @@ pub fn use_https() -> bool {
         .unwrap_or(false)
 }
 
+// ============================================================
+// Network binding
+// ============================================================
+
+fn bind_ip_from(key: &str) -> std::net::IpAddr {
+    match env::var(key) {
+        Ok(s) => s.parse().unwrap_or_else(|_| {
+            eprintln!("warning: {key}={s:?} is not an IP address, binding to 127.0.0.1");
+            std::net::IpAddr::from([127, 0, 0, 1])
+        }),
+        Err(_) => std::net::IpAddr::from([127, 0, 0, 1]),
+    }
+}
+
+/// Address for queen and hive to listen on.
+///
+/// Defaults to loopback, so the unauthenticated job APIs are not reachable from the
+/// network. Set `RBEE_BIND_ADDR=0.0.0.0` to expose a daemon on purpose.
+pub fn bind_addr(port: u16) -> std::net::SocketAddr {
+    std::net::SocketAddr::new(bind_ip_from("RBEE_BIND_ADDR"), port)
+}
+
+/// Address for worker processes to listen on.
+///
+/// Workers are only called by the hive and queen on the same machine, so they default
+/// to loopback. Set `RBEE_WORKER_BIND_ADDR` to override.
+pub fn worker_bind_addr(port: u16) -> std::net::SocketAddr {
+    std::net::SocketAddr::new(bind_ip_from("RBEE_WORKER_BIND_ADDR"), port)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -191,6 +221,12 @@ mod tests {
     fn test_external_urls() {
         assert_eq!(huggingface_base_url(), "https://huggingface.co");
         assert_eq!(github_releases_base_url(), "https://github.com");
+    }
+
+    #[test]
+    fn test_bind_addr_defaults_to_loopback() {
+        assert!(bind_addr(7833).ip().is_loopback());
+        assert!(worker_bind_addr(8080).ip().is_loopback());
     }
 
     #[test]

@@ -30,7 +30,6 @@ use job_server::JobRegistry;
 use observability_narration_core::n;
 use tower_http::cors::{Any, CorsLayer}; // TEAM-288: CORS support for web UI
                                         // TEAM-290: DELETED rbee_config import (file-based config deprecated)
-use std::net::SocketAddr;
 use std::sync::Arc;
 
 // TEAM-192: Local narration factory for main.rs
@@ -95,7 +94,7 @@ async fn main() -> Result<()> {
     });
 
     // TEAM-152: Start HTTP server
-    let addr = SocketAddr::from(([0, 0, 0, 0], port));
+    let addr = env_config::bind_addr(port);
     let router = create_router(job_server, telemetry);
 
     n!("listen", "Listening on http://{}", addr);

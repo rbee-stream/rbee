@@ -12,7 +12,6 @@
 use anyhow::Result;
 use clap::Parser;
 use llm_worker_rbee::{backend::CandleInferenceBackend, setup_worker_with_backend, HttpServer};
-use std::net::SocketAddr;
 
 /// CLI arguments for CUDA worker daemon
 #[derive(Parser, Debug)]
@@ -97,7 +96,7 @@ async fn main() -> Result<()> {
     // ============================================================
     tracing::info!("Worker ready, starting HTTP server");
 
-    let addr = SocketAddr::from(([0, 0, 0, 0], args.port));
+    let addr = env_config::worker_bind_addr(args.port);
 
     // TEAM-102: Load API token for authentication
     let expected_token = std::env::var("LLORCH_API_TOKEN").unwrap_or_else(|_| {

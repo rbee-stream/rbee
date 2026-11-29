@@ -34,7 +34,6 @@ use rbee_hive_model_catalog::ModelCatalog; // TEAM-268: Model catalog
 use rbee_hive_model_provisioner::ModelProvisioner; // Model provisioner for downloads
 use rbee_hive_worker_catalog::WorkerCatalog; // TEAM-274: Worker catalog
 use serde::{Deserialize, Serialize}; // TEAM-365: Deserialize for CapabilitiesQuery
-use std::net::SocketAddr;
 use std::sync::atomic::{AtomicBool, Ordering}; // TEAM-365: Atomic for heartbeat control
 use std::sync::Arc;
 use tokio::sync::RwLock; // TEAM-365: RwLock for dynamic queen_url
@@ -309,9 +308,9 @@ async fn main() -> anyhow::Result<()> {
 
     app = app.layer(cors);
 
-    // TEAM-335: Bind to 0.0.0.0 to allow remote access (needed for remote hives)
-    // Localhost-only binding (127.0.0.1) would prevent health checks from remote machines
-    let addr = SocketAddr::from(([0, 0, 0, 0], port));
+    // Loopback by default: the job API has no auth for non-browser callers.
+    // A remote hive must opt in with RBEE_BIND_ADDR=0.0.0.0.
+    let addr = env_config::bind_addr(port);
 
     // TEAM-202: Narrate listen address
     // TEAM-340: Migrated to n!() macro

@@ -22,7 +22,16 @@ fn main() {
     // TEAM-350: REAL FIX - Build packages FIRST, then app
     // This allows cargo watch to rebuild everything without needing turbo dev server
 
-    // TEAM_527: Allow tests and CI to skip expensive UI build when RBEE_SKIP_UI_BUILD is set
+    // rust-embed fails to compile if the folder is missing, so always create it.
+    // Without a UI build the daemon still works; it just serves no web UI.
+    let _ = std::fs::create_dir_all(Path::new(&manifest_dir).join("ui/app/dist"));
+
+    if Command::new("pnpm").arg("--version").output().is_err() {
+        println!("cargo:warning=pnpm not found - building queen-rbee without its web UI");
+        return;
+    }
+
+    // Allow tests and CI to skip the UI build
     if std::env::var("RBEE_SKIP_UI_BUILD").is_ok() {
         println!("cargo:warning=⏭️  Skipping queen-rbee UI build (RBEE_SKIP_UI_BUILD set)");
         return;

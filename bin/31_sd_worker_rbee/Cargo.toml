@@ -112,6 +112,7 @@ serde_json = { workspace = true }
 # TEAM-396: Operations contract integration
 operations-contract = { path = "../97_contracts/operations-contract" }
 job-server = { path = "../99_shared_crates/job-server" }
+env-config = { path = "../99_shared_crates/env-config" }
 
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 # CLI & LOGGING

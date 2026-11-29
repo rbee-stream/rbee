@@ -49,34 +49,28 @@ impl<T: Artifact> FilesystemCatalog<T> {
         Ok(Self { catalog_dir, _phantom: std::marker::PhantomData })
     }
 
-    /// Sanitize artifact ID for filesystem use
+    /// Directory that holds one artifact.
     ///
-    /// Replaces / and : with - to prevent nested directories.
-    /// This ensures each artifact gets a single top-level directory.
-    ///
-    /// # TEAM-384: Critical for catalog listing
-    ///
-    /// Without sanitization, IDs like "org/model:file.gguf" create:
-    /// - catalog_dir/org/model:file.gguf/metadata.json (nested!)
-    ///
-    /// But list_ids() only reads top-level dirs, so it finds "org/"
-    /// and tries to load catalog_dir/org/metadata.json (doesn't exist).
-    ///
-    /// With sanitization, we get:
-    /// - catalog_dir/org-model-file.gguf/metadata.json (flat!)
-    fn sanitize_id(&self, id: &str) -> String {
-        id.replace('/', "-").replace(':', "-")
+    /// IDs like "org/model:file.gguf" are flattened to "org-model-file.gguf" so every
+    /// artifact gets one top-level directory (the model provisioner uses the same
+    /// layout for the model files). IDs that would resolve to the catalog root or its
+    /// parent are rejected, so a request can never point outside the catalog.
+    fn artifact_dir(&self, id: &str) -> Result<PathBuf> {
+        let safe_id = id.replace(['/', '\\', ':'], "-");
+        if safe_id.is_empty() || safe_id == "." || safe_id == ".." || safe_id.contains('\0') {
+            return Err(anyhow!("Invalid artifact id '{}'", id));
+        }
+        Ok(self.catalog_dir.join(safe_id))
     }
 
     /// Get path to artifact's metadata file
-    fn metadata_path(&self, id: &str) -> PathBuf {
-        let safe_id = self.sanitize_id(id);
-        self.catalog_dir.join(safe_id).join("metadata.json")
+    fn metadata_path(&self, id: &str) -> Result<PathBuf> {
+        Ok(self.artifact_dir(id)?.join("metadata.json"))
     }
 
     /// Load metadata from disk
     fn load_metadata(&self, id: &str) -> Result<ArtifactMetadata<T>> {
-        let path = self.metadata_path(id);
+        let path = self.metadata_path(id)?;
 
         if !path.exists() {
             return Err(anyhow!("Artifact '{}' not found in catalog", id));
@@ -90,17 +84,9 @@ impl<T: Artifact> FilesystemCatalog<T> {
 
     /// Save metadata to disk
     fn save_metadata(&self, id: &str, metadata: &ArtifactMetadata<T>) -> Result<()> {
-        let dir = self.catalog_dir.join(id);
-        eprintln!("[FilesystemCatalog::save_metadata] Creating directory: {}", dir.display());
-        std::fs::create_dir_all(&dir)?;
-
-        let path = self.metadata_path(id);
+        std::fs::create_dir_all(self.artifact_dir(id)?)?;
         let contents = serde_json::to_string_pretty(metadata)?;
-        eprintln!("[FilesystemCatalog::save_metadata] Writing to: {} ({} bytes)", path.display(), contents.len());
-        std::fs::write(&path, contents)?;
-        
-        eprintln!("[FilesystemCatalog::save_metadata] ✓ File written successfully");
-
+        std::fs::write(self.metadata_path(id)?, contents)?;
         Ok(())
     }
 
@@ -125,27 +111,12 @@ impl<T: Artifact> FilesystemCatalog<T> {
 impl<T: Artifact> ArtifactCatalog<T> for FilesystemCatalog<T> {
     fn add(&self, artifact: T) -> Result<()> {
         let id = artifact.id().to_string();
-        
-        // TEAM-384: Debug logging for catalog operations
-        eprintln!("[FilesystemCatalog::add] Adding artifact: id={}", id);
-        eprintln!("[FilesystemCatalog::add] Catalog dir: {}", self.catalog_dir.display());
 
-        // Check if already exists
         if self.contains(&id) {
-            eprintln!("[FilesystemCatalog::add] ERROR: Artifact already exists!");
             return Err(anyhow!("Artifact '{}' already exists in catalog", id));
         }
 
-        // Create metadata
-        let metadata = ArtifactMetadata::new(artifact);
-        eprintln!("[FilesystemCatalog::add] Metadata created, saving to disk...");
-
-        // Save to disk
-        self.save_metadata(&id, &metadata)?;
-        
-        eprintln!("[FilesystemCatalog::add] ✓ Metadata saved successfully to {}", self.metadata_path(&id).display());
-
-        Ok(())
+        self.save_metadata(&id, &ArtifactMetadata::new(artifact))
     }
 
     fn get(&self, id: &str) -> Result<T> {
@@ -159,32 +130,18 @@ impl<T: Artifact> ArtifactCatalog<T> for FilesystemCatalog<T> {
     }
 
     fn list(&self) -> Vec<T> {
-        // TEAM-384: Debug logging for list operations
-        eprintln!("[FilesystemCatalog::list] Listing from: {}", self.catalog_dir.display());
-        
-        let ids = self.list_ids();
-        eprintln!("[FilesystemCatalog::list] Found {} subdirectories: {:?}", ids.len(), ids);
-        
         let mut artifacts = Vec::new();
-
-        for id in ids {
+        for id in self.list_ids() {
             match self.load_metadata(&id) {
-                Ok(metadata) => {
-                    eprintln!("[FilesystemCatalog::list] ✓ Loaded: {}", id);
-                    artifacts.push(metadata.artifact);
-                }
-                Err(e) => {
-                    eprintln!("[FilesystemCatalog::list] ✗ Failed to load {}: {}", id, e);
-                }
+                Ok(metadata) => artifacts.push(metadata.artifact),
+                Err(e) => eprintln!("Skipping catalog entry {}: {}", id, e),
             }
         }
-        
-        eprintln!("[FilesystemCatalog::list] Returning {} artifacts", artifacts.len());
         artifacts
     }
 
     fn remove(&self, id: &str) -> Result<()> {
-        let dir = self.catalog_dir.join(id);
+        let dir = self.artifact_dir(id)?;
 
         if !dir.exists() {
             return Err(anyhow!("Artifact '{}' not found in catalog", id));
@@ -196,7 +153,7 @@ impl<T: Artifact> ArtifactCatalog<T> for FilesystemCatalog<T> {
     }
 
     fn contains(&self, id: &str) -> bool {
-        self.metadata_path(id).exists()
+        self.metadata_path(id).map(|p| p.exists()).unwrap_or(false)
     }
 
     fn len(&self) -> usize {
@@ -314,5 +271,31 @@ mod tests {
         catalog.add(artifact).unwrap();
 
         assert!(catalog.contains("test-1"));
+    }
+
+    #[test]
+    fn test_remove_nested_id_deletes_the_flattened_dir() {
+        let temp_dir = TempDir::new().unwrap();
+        let catalog = FilesystemCatalog::new(temp_dir.path().to_path_buf()).unwrap();
+
+        catalog.add(create_test_artifact("org/model:q4")).unwrap();
+        assert!(temp_dir.path().join("org-model-q4/metadata.json").exists());
+
+        catalog.remove("org/model:q4").unwrap();
+        assert!(!temp_dir.path().join("org-model-q4").exists());
+    }
+
+    #[test]
+    fn test_ids_cannot_escape_the_catalog() {
+        let temp_dir = TempDir::new().unwrap();
+        let catalog_dir = temp_dir.path().join("catalog");
+        let catalog = FilesystemCatalog::<TestArtifact>::new(catalog_dir.clone()).unwrap();
+
+        for id in ["..", ".", ""] {
+            assert!(catalog.remove(id).is_err(), "remove({id:?}) must fail");
+        }
+        // Slashes are flattened, so "../x" names a dir inside the catalog, not its parent.
+        assert!(catalog.remove("../catalog").is_err());
+        assert!(catalog_dir.exists());
     }
 }

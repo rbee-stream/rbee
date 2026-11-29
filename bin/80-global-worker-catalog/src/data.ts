@@ -20,11 +20,11 @@ export const WORKERS: GWCWorker[] = [
     availability: 'release',
     coverImage: 'https://backend.rbee.dev/images/llm-worker-rbee.png',
     readmeUrl:
-      'https://raw.githubusercontent.com/rbee-keeper/rbee/development/bin/30_llm_worker_rbee/README.md',
+      'https://raw.githubusercontent.com/rbee-stream/rbee/development/bin/30_llm_worker_rbee/README.md',
     buildSystem: 'cargo',
     source: {
       type: 'git',
-      url: 'https://github.com/rbee-keeper/rbee.git',
+      url: 'https://github.com/rbee-stream/rbee.git',
       branch: 'production--30_llm_worker_rbee',
       path: 'bin/30_llm_worker_rbee',
     },
@@ -141,11 +141,11 @@ export const WORKERS: GWCWorker[] = [
     license: 'GPL-3.0-or-later',
     availability: 'release',
     coverImage: 'https://backend.rbee.dev/images/sd-worker-rbee.png',
-    readmeUrl: 'https://raw.githubusercontent.com/rbee-keeper/rbee/development/bin/31_sd_worker_rbee/README.md',
+    readmeUrl: 'https://raw.githubusercontent.com/rbee-stream/rbee/development/bin/31_sd_worker_rbee/README.md',
     buildSystem: 'cargo',
     source: {
       type: 'git',
-      url: 'https://github.com/rbee-keeper/rbee.git',
+      url: 'https://github.com/rbee-stream/rbee.git',
       branch: 'production--31_sd_worker_rbee',
       path: 'bin/31_sd_worker_rbee',
     },
@@ -313,7 +313,7 @@ export const WORKERS: GWCWorker[] = [
     buildSystem: 'cargo',
     source: {
       type: 'git',
-      url: 'https://github.com/rbee-keeper/rbee.git',
+      url: 'https://github.com/rbee-stream/rbee.git',
       branch: 'development',
       path: 'bin/32_vllm_candle_worker_rbee',
     },
@@ -417,7 +417,7 @@ export const WORKERS: GWCWorker[] = [
     buildSystem: 'cmake',
     source: {
       type: 'git',
-      url: 'https://github.com/rbee-keeper/rbee.git',
+      url: 'https://github.com/rbee-stream/rbee.git',
       branch: 'development',
       path: 'bin/33_llamacpp_worker_rbee',
     },
@@ -521,7 +521,7 @@ export const WORKERS: GWCWorker[] = [
     buildSystem: 'cargo',
     source: {
       type: 'git',
-      url: 'https://github.com/rbee-keeper/rbee.git',
+      url: 'https://github.com/rbee-stream/rbee.git',
       branch: 'development',
       path: 'bin/34_multimodal_candle_worker_rbee',
     },
@@ -615,7 +615,7 @@ export const WORKERS: GWCWorker[] = [
     buildSystem: 'cargo',
     source: {
       type: 'git',
-      url: 'https://github.com/rbee-keeper/rbee.git',
+      url: 'https://github.com/rbee-stream/rbee.git',
       branch: 'development',
       path: 'bin/35_whisper_candle_worker_rbee',
     },

@@ -78,11 +78,11 @@ If you prefer manual setup or need admin access:
 
 2. **Set default branch:**
    ```bash
-   gh repo edit rbee-keeper/rbee --default-branch development
+   gh repo edit rbee-stream/rbee --default-branch development
    ```
 
 3. **Configure branch protection (via GitHub UI):**
-   - Go to: https://github.com/rbee-keeper/rbee/settings/branches
+   - Go to: https://github.com/rbee-stream/rbee/settings/branches
    - For `production`:
      - ✅ Require pull request before merging
      - ✅ Require approvals (1)
@@ -198,7 +198,7 @@ If you have admin access, you can use the GitHub API:
 
 ```bash
 # Production branch protection
-gh api repos/rbee-keeper/rbee/branches/production/protection \
+gh api repos/rbee-stream/rbee/branches/production/protection \
   --method PUT \
   -f required_pull_request_reviews[required_approving_review_count]=1 \
   -f required_pull_request_reviews[dismiss_stale_reviews]=true \
@@ -208,7 +208,7 @@ gh api repos/rbee-keeper/rbee/branches/production/protection \
   -f required_conversation_resolution=true
 
 # Development branch protection (lighter)
-gh api repos/rbee-keeper/rbee/branches/development/protection \
+gh api repos/rbee-stream/rbee/branches/development/protection \
   --method PUT \
   -f allow_force_pushes=true \
   -f allow_deletions=false

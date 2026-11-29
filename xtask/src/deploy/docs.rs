@@ -14,7 +14,7 @@ pub fn deploy(production: bool, dry_run: bool) -> Result<()> {
         custom_domain: Some("https://docs.rbee.dev"),
         env_vars: vec![
             ("NEXT_PUBLIC_SITE_URL", "https://docs.rbee.dev"),
-            ("NEXT_PUBLIC_GITHUB_URL", "https://github.com/rbee-keeper/rbee"),
+            ("NEXT_PUBLIC_GITHUB_URL", "https://github.com/rbee-stream/rbee"),
         ],
     };
 

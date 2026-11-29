@@ -56,7 +56,7 @@ source ~/.zshrc  # or ~/.bashrc
 
 # Clone repo
 cd ~/Projects
-git clone git@github.com:rbee-keeper/rbee.git
+git clone git@github.com:rbee-stream/rbee.git
 cd rbee
 
 # Install dependencies
@@ -167,10 +167,10 @@ curl -o actions-runner-osx-arm64.tar.gz -L \
 tar xzf ./actions-runner-osx-arm64.tar.gz
 
 # Get registration token (from your main machine)
-# gh api repos/rbee-keeper/rbee/actions/runners/registration-token | jq -r .token
+# gh api repos/rbee-stream/rbee/actions/runners/registration-token | jq -r .token
 
 # Configure
-./config.sh --url https://github.com/rbee-keeper/rbee --token <TOKEN>
+./config.sh --url https://github.com/rbee-stream/rbee --token <TOKEN>
 # Labels: macos,self-hosted,arm64
 
 # Install as service
@@ -207,11 +207,11 @@ pkgver=0.4.0
 pkgrel=1
 pkgdesc="Distributed LLM inference system"
 arch=('x86_64')
-url="https://github.com/rbee-keeper/rbee"
+url="https://github.com/rbee-stream/rbee"
 license=('GPL3')
 depends=('gcc-libs')
 makedepends=('rust' 'cargo' 'pnpm')
-source=("$pkgname-$pkgver.tar.gz::https://github.com/rbee-keeper/rbee/archive/v$pkgver.tar.gz")
+source=("$pkgname-$pkgver.tar.gz::https://github.com/rbee-stream/rbee/archive/v$pkgver.tar.gz")
 sha256sums=('SKIP')  # Will be generated
 
 build() {
@@ -330,7 +330,7 @@ source ~/.bashrc
 
 # Clone repo
 cd ~/Projects
-git clone git@github.com:rbee-keeper/rbee.git
+git clone git@github.com:rbee-stream/rbee.git
 cd rbee
 
 # Install dependencies
@@ -383,7 +383,7 @@ esac
 
 VERSION="${VERSION:-latest}"
 INSTALL_DIR="${INSTALL_DIR:-$HOME/.local/bin}"
-GITHUB_REPO="rbee-keeper/rbee"
+GITHUB_REPO="rbee-stream/rbee"
 
 echo "🐝 rbee Installer"
 echo "Platform: $PLATFORM-$ARCH"
@@ -441,13 +441,13 @@ echo "  rbee-keeper --help"
 # Create gh-pages branch
 git checkout --orphan gh-pages
 git rm -rf .
-echo "curl -fsSL https://raw.githubusercontent.com/rbee-keeper/rbee/production/install.sh | sh" > index.html
+echo "curl -fsSL https://raw.githubusercontent.com/rbee-stream/rbee/production/install.sh | sh" > index.html
 git add index.html
 git commit -m "Add install script redirect"
 git push origin gh-pages
 
 # Setup custom domain in GitHub repo settings
-# CNAME: install.rbee.dev → rbee-keeper.github.io
+# CNAME: install.rbee.dev → rbee-stream.github.io
 ```
 
 **Option 2: Cloudflare Pages**
@@ -459,7 +459,7 @@ git push origin gh-pages
 **Option 3: Simple redirect**
 ```bash
 # Just use raw GitHub URL
-curl -fsSL https://raw.githubusercontent.com/rbee-keeper/rbee/production/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/rbee-stream/rbee/production/install.sh | sh
 ```
 
 ---
@@ -541,7 +541,7 @@ yay -S rbee
 
 ### mac (macOS ARM64)
 - [ ] Install pnpm: `curl -fsSL https://get.pnpm.io/install.sh | sh -`
-- [ ] Clone repo: `git clone git@github.com:rbee-keeper/rbee.git`
+- [ ] Clone repo: `git clone git@github.com:rbee-stream/rbee.git`
 - [ ] Install deps: `pnpm install`
 - [ ] Setup GitHub Actions runner
 - [ ] Test build: `./scripts/build-macos.sh`
@@ -556,7 +556,7 @@ yay -S rbee
 ### workstation (Ubuntu - install.rbee.dev)
 - [ ] Install Rust: `curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh`
 - [ ] Install pnpm: `curl -fsSL https://get.pnpm.io/install.sh | sh -`
-- [ ] Clone repo: `git clone git@github.com:rbee-keeper/rbee.git`
+- [ ] Clone repo: `git clone git@github.com:rbee-stream/rbee.git`
 - [ ] Test build: `cargo build --release`
 - [ ] Setup install.rbee.dev hosting
 

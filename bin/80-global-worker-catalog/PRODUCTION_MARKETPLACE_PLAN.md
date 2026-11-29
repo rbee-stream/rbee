@@ -123,7 +123,7 @@ git push
 
 **Structure:**
 ```
-github.com/rbee-keeper/worker-catalog/
+github.com/rbee-stream/worker-catalog/
 ├── llm-worker-rbee-cpu/
 │   ├── PKGBUILD              ← Source build
 │   ├── PKGBUILD.bin          ← Binary build
@@ -143,7 +143,7 @@ github.com/rbee-keeper/worker-catalog/
 **Submission Process:**
 ```bash
 # 1. Fork worker-catalog repo
-gh repo fork rbee-keeper/worker-catalog
+gh repo fork rbee-stream/worker-catalog
 
 # 2. Create worker directory
 mkdir -p community/my-custom-worker
@@ -198,13 +198,13 @@ GET /v1/workers
       "id": "llm-worker-rbee-cpu",
       "version": "0.1.0",  // ← From Cargo.toml
       "source": "official",
-      "pkgbuild_url": "https://raw.githubusercontent.com/rbee-keeper/worker-catalog/main/llm-worker-rbee-cpu/PKGBUILD.bin"
+      "pkgbuild_url": "https://raw.githubusercontent.com/rbee-stream/worker-catalog/main/llm-worker-rbee-cpu/PKGBUILD.bin"
     },
     {
       "id": "my-custom-worker",
       "version": "1.0.0",
       "source": "community",
-      "pkgbuild_url": "https://raw.githubusercontent.com/rbee-keeper/worker-catalog/main/community/my-custom-worker/PKGBUILD.bin"
+      "pkgbuild_url": "https://raw.githubusercontent.com/rbee-stream/worker-catalog/main/community/my-custom-worker/PKGBUILD.bin"
     }
   ]
 }

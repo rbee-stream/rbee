@@ -195,7 +195,7 @@ pnpm dev
 ### **4. Verify External Links Still Work**
 
 External links (GitHub, Discord, Twitter) should still go to production:
-- GitHub → https://github.com/rbee-keeper/rbee ✅
+- GitHub → https://github.com/rbee-stream/rbee ✅
 - Discord → https://discord.gg/rbee ✅
 - Twitter → https://x.com/rbee ✅
 

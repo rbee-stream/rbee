@@ -1,4 +1,4 @@
-# rbee CLI Reference
+# rbee stream CLI Reference
 
 Complete command reference for the `rbee` CLI tool.
 
@@ -206,7 +206,7 @@ rbee logs --worker worker-abc123
       name: '--version',
       type: 'flag',
       required: false,
-      description: 'Show rbee version'
+      description: 'Show rbee stream version'
     },
     {
       name: '--config',
@@ -373,7 +373,7 @@ stream = true
       ```
       
       <Callout variant="info" title="Automatic Remote Setup">
-      Queen automatically SSH to remote nodes, installs rbee, and starts hive daemons.
+      Queen automatically SSH to remote nodes, installs rbee stream, and starts hive daemons.
       </Callout>
     </AccordionContent>
   </AccordionItem>
@@ -510,7 +510,7 @@ stream = true
 
 ### Scripting
 
-Use rbee in scripts with proper error handling:
+Use rbee stream in scripts with proper error handling:
 
 ```bash
 #!/bin/bash

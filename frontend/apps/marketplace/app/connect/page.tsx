@@ -3,7 +3,7 @@ import { ConnectFlow } from '@/components/site/ConnectFlow'
 
 export const metadata: Metadata = {
   title: 'Connect a machine',
-  description: 'Install rbee on a computer with a GPU and manage it from your browser.',
+  description: 'Install rbee stream on a computer with a GPU and manage it from your browser.',
 }
 
 export default function ConnectPage() {

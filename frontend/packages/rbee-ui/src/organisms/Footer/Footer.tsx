@@ -73,7 +73,7 @@ export function Footer() {
               { href: '/use-cases', text: 'Use Cases' },
               { href: '/compare', text: 'Compare' },
               {
-                href: 'https://github.com/rbee-keeper/rbee/releases',
+                href: 'https://github.com/rbee-stream/rbee/releases',
                 text: 'Changelog',
                 external: true,
               },

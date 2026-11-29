@@ -40,7 +40,7 @@ export default async function WorkersPage({
       <ModelPageContainer
         vendor="gwc"
         title="AI Workers"
-        subtitle="Browse and install AI workers for your rbee cluster"
+        subtitle="Browse and install AI workers for your rbee stream cluster"
         filters={filters}
       >
         {({ models, pagination }) => {

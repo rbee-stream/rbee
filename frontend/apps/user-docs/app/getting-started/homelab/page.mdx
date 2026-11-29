@@ -1,6 +1,6 @@
 # Homelab & Power Users
 
-This guide shows how to connect multiple machines into one unified rbee colony. Perfect for homelab enthusiasts who want to use their gaming PC, laptop, Mac, and home server as a single AI system.
+This guide shows how to connect multiple machines into one unified rbee stream colony. Perfect for homelab enthusiasts who want to use their gaming PC, laptop, Mac, and home server as a single AI system.
 
 ## What you'll build
 
@@ -14,7 +14,7 @@ A multi-machine colony where:
 
 ## Prerequisites
 
-- rbee installed on all machines (see [Installation](/docs/getting-started/installation))
+- rbee stream installed on all machines (see [Installation](/docs/getting-started/installation))
 - SSH access between machines
 - Network connectivity (same LAN or VPN)
 - At least one machine with a GPU
@@ -50,7 +50,7 @@ In a multi-machine setup:
 
 ## Step 1: Set up SSH access
 
-rbee uses SSH to manage remote hives. Configure passwordless SSH:
+rbee stream uses SSH to manage remote hives. Configure passwordless SSH:
 
 ```bash
 # Generate SSH key (if you don't have one)
@@ -103,9 +103,9 @@ ssh_user = "user"
 ssh_port = 22
 ```
 
-## Step 4: Install rbee on remote hives
+## Step 4: Install rbee stream on remote hives
 
-Use the queen to install rbee on each remote machine:
+Use the queen to install rbee stream on each remote machine:
 
 ```bash
 # Install on gaming PC

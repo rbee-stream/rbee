@@ -12,7 +12,7 @@ export const metadata: Metadata = {
   metadataBase: new URL('https://rbee.stream'),
   title: {
     default: 'rbee: run AI models on your own GPUs',
-    template: '%s · rbee',
+    template: '%s · rbee stream',
   },
   description:
     'Pick a model from HuggingFace or CivitAI and install it on the machines you already own. Your browser talks to them directly.',

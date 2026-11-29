@@ -90,7 +90,7 @@ export interface GWCWorker {
 - No overlap in model types
 
 **Cover Image:** `https://backend.rbee.dev/images/llm-worker-rbee.png`  
-**README:** `https://raw.githubusercontent.com/rbee-keeper/rbee/refs/heads/development/bin/30_llm_worker_rbee/README.md`
+**README:** `https://raw.githubusercontent.com/rbee-stream/rbee/refs/heads/development/bin/30_llm_worker_rbee/README.md`
 
 ---
 
@@ -126,7 +126,7 @@ export interface GWCWorker {
 - Both are compatible with Stable Diffusion architecture
 
 **Cover Image:** `https://backend.rbee.dev/images/sd-worker-rbee.png`  
-**README:** `https://github.com/rbee-keeper/rbee/blob/development/bin/31_sd_worker_rbee/README.md`
+**README:** `https://github.com/rbee-stream/rbee/blob/development/bin/31_sd_worker_rbee/README.md`
 
 ## Compatibility Matrix
 

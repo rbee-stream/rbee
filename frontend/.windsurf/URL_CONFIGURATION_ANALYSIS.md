@@ -108,14 +108,14 @@ links: [
 **Lines 44, 48, 57, 97, 102, 107, 113:**
 ```typescript
 <a href="https://docs.rbee.dev">Documentation</a>                    // ❌ Line 44
-<a href="https://github.com/rbee-keeper/rbee">Star on GitHub</a>    // ✅ OK (external)
+<a href="https://github.com/rbee-stream/rbee">Star on GitHub</a>    // ✅ OK (external)
 <a href="https://discord.gg/rbee">Join Discord</a>                  // ✅ OK (external)
 
 // Footer columns
 { href: 'https://docs.rbee.dev', text: 'Documentation' },           // ❌ Line 97
 { href: 'https://docs.rbee.dev/getting-started', text: 'Getting Started' }, // ❌ Line 102
 { href: 'https://marketplace.rbee.dev', text: 'Model Marketplace' }, // ❌ Line 107
-{ href: 'https://github.com/rbee-keeper/rbee', text: 'GitHub' },    // ✅ OK (external)
+{ href: 'https://github.com/rbee-stream/rbee', text: 'GitHub' },    // ✅ OK (external)
 ```
 
 **Impact:** Footer is shared across ALL apps (commercial, marketplace, user-docs). Every app's footer links to production URLs during development.

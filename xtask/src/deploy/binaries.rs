@@ -80,7 +80,7 @@ fn deploy_binary(binary_name: &str, tier: &str, dry_run: bool) -> Result<()> {
 
     println!();
     println!("✅ {} deployed!", binary_name);
-    println!("🌐 Release: https://github.com/rbee-keeper/rbee/releases/tag/{}", tag);
+    println!("🌐 Release: https://github.com/rbee-stream/rbee/releases/tag/{}", tag);
     println!();
     println!("Download:");
     println!("  Mac: gh release download {} --pattern '*macos*'", tag);

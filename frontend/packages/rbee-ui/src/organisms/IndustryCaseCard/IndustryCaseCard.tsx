@@ -64,7 +64,7 @@ export function IndustryCaseCard({
 
         {/* Solution panel */}
         <ListCard
-          title="Solution with rbee"
+          title="Solution with rbee stream"
           items={solutions}
           variant="check"
           color="chart-3"

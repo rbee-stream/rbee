@@ -25,7 +25,7 @@ export function SiteNav() {
       >
         <Link href="/" className="flex min-h-11 items-center gap-2.5 text-xl font-bold tracking-tight">
           <BeeMark size={28} aria-hidden="true" />
-          rbee
+          rbee stream
         </Link>
 
         <div className="flex flex-wrap items-center text-[15px]">

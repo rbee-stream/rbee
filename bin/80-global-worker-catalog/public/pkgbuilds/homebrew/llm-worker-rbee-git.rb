@@ -5,11 +5,11 @@
 
 class LlmWorkerRbeeGit < Formula
   desc "LLM worker for rbee system (built from source)"
-  homepage "https://github.com/rbee-keeper/rbee"
-  url "https://github.com/rbee-keeper/rbee.git", branch: "main"
+  homepage "https://github.com/rbee-stream/rbee"
+  url "https://github.com/rbee-stream/rbee.git", branch: "main"
   version "0.1.0"
   license "GPL-3.0-or-later"
-  head "https://github.com/rbee-keeper/rbee.git", branch: "main"
+  head "https://github.com/rbee-stream/rbee.git", branch: "main"
 
   depends_on "rust" => :build
   depends_on "cargo" => :build

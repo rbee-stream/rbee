@@ -1,6 +1,6 @@
 # Installation
 
-This guide covers installing rbee on your system. rbee consists of several components that work together to create your AI colony.
+This guide covers installing rbee stream on your system. rbee stream consists of several components that work together to create your AI colony.
 
 <Callout variant="info" title="Current Status">
 **Version:** 0.1.0 (M0 - Core Orchestration)  
@@ -22,7 +22,7 @@ This guide covers installing rbee on your system. rbee consists of several compo
 
 ### GPU Requirements
 
-rbee supports heterogeneous GPU configurations:
+rbee stream supports heterogeneous GPU configurations:
 
 - **NVIDIA GPUs:** CUDA 11.8+ (RTX 20/30/40 series, A-series, H-series)
 - **Apple Silicon:** M1/M2/M3 series with Metal acceleration
@@ -46,7 +46,7 @@ curl -sSL https://install.rbee.dev | sh
 ```
 
 **Will install:**
-- `rbee-keeper` - The CLI tool for managing rbee infrastructure
+- `rbee-keeper` - The CLI tool for managing rbee stream infrastructure
 - `queen-rbee` - The orchestrator daemon (port 7833)
 - `rbee-hive` - The worker host daemon (port 7835)
 
@@ -110,7 +110,7 @@ sudo cp target/release/llm-worker-rbee /usr/local/bin/
 **Build time:** 5-15 minutes depending on your machine.
 
 <Callout variant="info" title="Workspace Structure">
-rbee uses a Cargo workspace with **100+ crates**. The main binaries are:
+rbee stream uses a Cargo workspace with **100+ crates**. The main binaries are:
 - `bin/00_rbee_keeper` - CLI tool
 - `bin/10_queen_rbee` - Orchestrator daemon
 - `bin/20_rbee_hive` - Worker host daemon
@@ -120,7 +120,7 @@ rbee uses a Cargo workspace with **100+ crates**. The main binaries are:
 ## Initial Configuration
 
 <Callout variant="info" title="Zero Configuration">
-rbee is designed to work with **zero configuration** for single-machine setups. Just run `rbee-keeper` and it auto-starts the queen.
+rbee stream is designed to work with **zero configuration** for single-machine setups. Just run `rbee-keeper` and it auto-starts the queen.
 </Callout>
 
 ### Single Machine (Localhost)
@@ -193,7 +193,7 @@ llm-worker-rbee --build-info
       name: 'rbee-keeper',
       type: 'CLI',
       required: true,
-      description: 'CLI tool for managing rbee infrastructure. Manages queen lifecycle, SSH-based hive installation, worker/model/inference commands.'
+      description: 'CLI tool for managing rbee stream infrastructure. Manages queen lifecycle, SSH-based hive installation, worker/model/inference commands.'
     },
     {
       name: 'queen-rbee',
@@ -233,7 +233,7 @@ llm-worker-rbee --build-info
 <CardGrid columns={3}>
   <LinkCard
     title="Single Machine Setup"
-    description="Run rbee on one computer"
+    description="Run rbee stream on one computer"
     href="/docs/getting-started/single-machine"
   />
   <LinkCard

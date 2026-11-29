@@ -30,7 +30,7 @@ export function BrandWordmark({ size = 'md', className, inline = false }: BrandW
         className,
       )}
     >
-      rbee
+      rbee stream
     </span>
   )
 }

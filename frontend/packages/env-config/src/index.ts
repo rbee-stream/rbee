@@ -38,7 +38,7 @@ const PROD_URLS = {
   commercial: 'https://rbee.stream',
   marketplace: 'https://rbee.stream',
   docs: 'https://docs.rbee.stream',
-  github: 'https://github.com/rbee-keeper/rbee',
+  github: 'https://github.com/rbee-stream/rbee',
 } as const
 
 /**

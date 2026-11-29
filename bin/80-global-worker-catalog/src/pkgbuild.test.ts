@@ -122,7 +122,7 @@ describe('PKGBUILD Files', () => {
     })
 
     it('should point to correct repository', () => {
-      expect(content).toContain('github.com/rbee-keeper/rbee')
+      expect(content).toContain('github.com/rbee-stream/rbee')
     })
   })
 

@@ -6,7 +6,7 @@ import { FEATURED_MODELS } from '@/lib/catalog'
 
 const STEPS = [
   {
-    title: 'Install rbee on each machine',
+    title: 'Install rbee stream on each machine',
     body: 'One command. It sets up a small background service that knows your GPUs.',
     code: 'curl -fsSL https://rbee.stream/install | sh',
   },
@@ -16,7 +16,7 @@ const STEPS = [
   },
   {
     title: 'Pick a model, press Install',
-    body: 'rbee checks that it fits your GPU, downloads it and starts it.',
+    body: 'rbee stream checks that it fits your GPU, downloads it and starts it.',
   },
 ]
 
@@ -54,9 +54,9 @@ const KINDS = [
 ]
 
 const PROMISES = [
-  { title: 'No relay server', body: 'The page sends jobs to rbee on your machine. We never see them.' },
+  { title: 'No relay server', body: 'The page sends jobs to rbee stream on your machine. We never see them.' },
   { title: 'Every GPU, one place', body: 'All your machines show up side by side, whatever GPU they have.' },
-  { title: 'Fit check before download', body: 'rbee compares a model to your GPU memory before you download it.' },
+  { title: 'Fit check before download', body: 'rbee stream compares a model to your GPU memory before you download it.' },
   { title: 'Open source', body: 'Read the code, run it offline, keep it forever.' },
 ]
 
@@ -120,7 +120,7 @@ export default function HomePage() {
         <div className="flex flex-wrap items-end justify-between gap-6">
           <div className="flex flex-col gap-2.5">
             <h2 className="text-4xl font-semibold tracking-tight">What you can run</h2>
-            <p className="text-[17px] text-muted-foreground">Each kind of model runs on its own rbee worker.</p>
+            <p className="text-[17px] text-muted-foreground">Each kind of model runs on its own rbee stream worker.</p>
           </div>
           <Link href="/models" className="py-3 text-amber-400 hover:text-amber-300">
             See all models →

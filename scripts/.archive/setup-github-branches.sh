@@ -8,7 +8,7 @@
 
 set -e
 
-REPO="rbee-keeper/rbee"
+REPO="rbee-stream/rbee"
 DEV_BRANCH="development"
 PROD_BRANCH="production"
 PROTECT_BRANCHES=false

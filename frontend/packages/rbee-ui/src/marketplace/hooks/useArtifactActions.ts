@@ -197,7 +197,7 @@ export function useArtifactActions(options: UseArtifactActionsOptions = {}): Art
       return action === 'download' ? 'Download Model' : 'Install Worker'
     }
     if (strategy === 'deep-link') {
-      return 'Open in rbee App'
+      return 'Open in rbee stream App'
     }
     return action === 'download' ? 'Download' : 'Install'
   }
@@ -222,7 +222,7 @@ export function getEnvironmentHelpText(): string {
       return 'Actions will download/install directly to your system.'
     case 'nextjs-ssg':
     case 'browser':
-      return "Actions will open the rbee app. Install rbee if you haven't already."
+      return "Actions will open the rbee stream app. Install rbee stream if you haven't already."
     case 'nextjs-ssr':
     case 'server':
       return 'Actions are not available during server-side rendering.'

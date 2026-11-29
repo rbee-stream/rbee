@@ -1,15 +1,15 @@
 # Deployment Guide
 
-Learn how to deploy rbee to production environments.
+Learn how to deploy rbee stream to production environments.
 
 ## Deployment Options
 
-rbee supports multiple deployment strategies:
+rbee stream supports multiple deployment strategies:
 
 1. **Bare Metal** - Direct installation on GPU servers
 2. **Docker** - Containerized deployment
 3. **Kubernetes** - Orchestrated cluster deployment
-4. **Managed Service** - Fully managed by rbee (coming soon)
+4. **Managed Service** - Fully managed by rbee stream (coming soon)
 
 ## Production Checklist
 
@@ -108,7 +108,7 @@ spec:
 
 ## Monitoring
 
-rbee exposes Prometheus metrics at `/metrics`:
+rbee stream exposes Prometheus metrics at `/metrics`:
 
 ```bash
 curl http://localhost:8080/metrics

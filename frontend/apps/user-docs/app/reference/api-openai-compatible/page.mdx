@@ -1,6 +1,6 @@
 # OpenAI-Compatible API
 
-rbee exposes an OpenAI-compatible HTTP API, allowing you to use existing OpenAI client libraries and tools with your self-hosted infrastructure.
+rbee stream exposes an OpenAI-compatible HTTP API, allowing you to use existing OpenAI client libraries and tools with your self-hosted infrastructure.
 
 <Callout variant="warning" title="Critical: /openai Prefix Required">
 The OpenAI-compatible endpoints are at `/openai/v1/*`, not `/v1/*`.
@@ -18,7 +18,7 @@ http://localhost:7833/openai/v1
 Replace `localhost:7833` with your queen's address.
 
 <Callout variant="info">
-Note the `/openai` prefix! This distinguishes OpenAI-compatible endpoints from rbee's native job-based API.
+Note the `/openai` prefix! This distinguishes OpenAI-compatible endpoints from rbee stream's native job-based API.
 </Callout>
 
 ## Authentication
@@ -167,7 +167,7 @@ data: [DONE]
 
 ## Client libraries
 
-rbee works with any OpenAI-compatible client library. Just change the base URL to include `/openai`.
+rbee stream works with any OpenAI-compatible client library. Just change the base URL to include `/openai`.
 
 <CodeTabs
   tabs={[
@@ -271,7 +271,7 @@ for await (const chunk of stream) {
 
 ## Error responses
 
-rbee returns standard HTTP error codes:
+rbee stream returns standard HTTP error codes:
 
 ### 400 Bad Request
 
@@ -355,7 +355,7 @@ Include this ID when reporting issues.
 
 ## Differences from OpenAI API
 
-rbee aims for compatibility but has some differences:
+rbee stream aims for compatibility but has some differences:
 
 ### Supported features
 
@@ -445,6 +445,6 @@ response = client.chat.completions.create(
 
 ## Next steps
 
-- **[Getting started](/docs/getting-started/single-machine)** - Set up rbee
+- **[Getting started](/docs/getting-started/single-machine)** - Set up rbee stream
 - **[Premium modules](/docs/reference/premium-modules)** - Advanced API features
 - **[Architecture](/docs/architecture/overview)** - How requests are routed

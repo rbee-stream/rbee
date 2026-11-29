@@ -67,7 +67,7 @@
 
 ### General Settings
 
-**Location:** `https://github.com/rbee-keeper/rbee/settings`
+**Location:** `https://github.com/rbee-stream/rbee/settings`
 
 #### Features to Enable
 - ✅ **Issues** - Bug tracking
@@ -397,13 +397,13 @@ body:
 ### View Protection Status
 ```bash
 # Check branch protection
-gh api repos/rbee-keeper/rbee/branches/production/protection
+gh api repos/rbee-stream/rbee/branches/production/protection
 
 # List collaborators
-gh api repos/rbee-keeper/rbee/collaborators
+gh api repos/rbee-stream/rbee/collaborators
 
 # View recent events
-gh api repos/rbee-keeper/rbee/events
+gh api repos/rbee-stream/rbee/events
 ```
 
 ### Audit Log

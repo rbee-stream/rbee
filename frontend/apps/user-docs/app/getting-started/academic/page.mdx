@@ -1,6 +1,6 @@
 # Academic & Research
 
-This guide is for academic institutions and research teams deploying rbee for on-premises AI infrastructure with data residency guarantees and compliance-focused auditing.
+This guide is for academic institutions and research teams deploying rbee stream for on-premises AI infrastructure with data residency guarantees and compliance-focused auditing.
 
 **⚠️ Note on Premium Features:** This guide describes using Premium Queen and GDPR Auditing Module for multi-user deployments. These modules are **planned for M2 launch (target Q2 2026)**. The current M0 release supports basic single-user and multi-machine deployments without quotas, auditing, or advanced user management. Commands shown are planned CLI syntax and subject to change.
 
@@ -11,7 +11,7 @@ This guide is for academic institutions and research teams deploying rbee for on
 - **Government agencies** - On-premises deployment with audit trails
 - **Corporate R&D teams** - Internal AI infrastructure with compliance requirements
 
-## Why rbee for academic & research
+## Why rbee stream for academic & research
 
 ### Data sovereignty
 
@@ -42,7 +42,7 @@ Use what you have:
 
 - On-premises servers or HPC cluster access
 - Network isolation (air-gapped or VPN)
-- rbee installed on all nodes (see [Installation](/docs/getting-started/installation))
+- rbee stream installed on all nodes (see [Installation](/docs/getting-started/installation))
 - (Recommended) GDPR Auditing module for compliance features
 
 ## Architecture for academic deployment
@@ -84,7 +84,7 @@ sudo apt install wireguard
 # Configure WireGuard for secure inter-lab communication
 ```
 
-## Step 2: Install rbee on all nodes
+## Step 2: Install rbee stream on all nodes
 
 For air-gapped environments, use manual installation:
 

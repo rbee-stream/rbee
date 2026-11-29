@@ -1,12 +1,12 @@
 # Catalog System Architecture
 
-The catalog system manages worker binaries and model artifacts across the rbee cluster using SQLite databases and a distributed provisioning system.
+The catalog system manages worker binaries and model artifacts across the rbee stream cluster using SQLite databases and a distributed provisioning system.
 
 <Separator />
 
 ## Overview
 
-rbee uses three catalogs to manage artifacts:
+rbee stream uses three catalogs to manage artifacts:
 
 1. **Model Catalog** - Tracks downloaded models and metadata
 2. **Worker Catalog** - Tracks available worker binaries
@@ -232,7 +232,7 @@ chmod 644 ~/.cache/rbee/models/*.gguf
 
 ### Hono on Cloudflare Workers
 
-rbee includes a worker catalog server built with Hono on Cloudflare Workers for distributing worker binaries.
+rbee stream includes a worker catalog server built with Hono on Cloudflare Workers for distributing worker binaries.
 
 **Location:** `bin/80-hono-worker-catalog/`
 

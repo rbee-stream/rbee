@@ -4,7 +4,7 @@
 
 ## Overview
 
-rbee has migrated from SQLite-based hive catalog to file-based configuration.
+rbee stream has migrated from SQLite-based hive catalog to file-based configuration.
 
 ## What Changed
 

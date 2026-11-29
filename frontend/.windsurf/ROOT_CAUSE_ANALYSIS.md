@@ -21,7 +21,7 @@
 NEXT_PUBLIC_MARKETPLACE_URL=https://marketplace.rbee.dev  # ❌ PRODUCTION
 NEXT_PUBLIC_SITE_URL=https://rbee.dev                     # ❌ PRODUCTION
 NEXT_PUBLIC_DOCS_URL=https://docs.rbee.dev                # ❌ PRODUCTION
-NEXT_PUBLIC_GITHUB_URL=https://github.com/rbee-keeper/rbee
+NEXT_PUBLIC_GITHUB_URL=https://github.com/rbee-stream/rbee
 NEXT_PUBLIC_LEGAL_EMAIL=legal@rbee.dev
 NEXT_PUBLIC_SUPPORT_EMAIL=support@rbee.dev
 
@@ -32,7 +32,7 @@ NEXT_DISABLE_DEVTOOLS=1
 
 # /home/vince/Projects/rbee/frontend/apps/user-docs/.env.local
 NEXT_PUBLIC_SITE_URL=https://docs.rbee.dev                # ❌ PRODUCTION
-NEXT_PUBLIC_GITHUB_URL=https://github.com/rbee-keeper/rbee
+NEXT_PUBLIC_GITHUB_URL=https://github.com/rbee-stream/rbee
 ```
 
 ### **What They SHOULD Contain (CORRECT)**
@@ -42,7 +42,7 @@ NEXT_PUBLIC_GITHUB_URL=https://github.com/rbee-keeper/rbee
 NEXT_PUBLIC_MARKETPLACE_URL=http://localhost:7823         # ✅ LOCALHOST
 NEXT_PUBLIC_SITE_URL=http://localhost:7822                # ✅ LOCALHOST
 NEXT_PUBLIC_DOCS_URL=http://localhost:7811                # ✅ LOCALHOST
-NEXT_PUBLIC_GITHUB_URL=https://github.com/rbee-keeper/rbee  # ✅ External OK
+NEXT_PUBLIC_GITHUB_URL=https://github.com/rbee-stream/rbee  # ✅ External OK
 NEXT_PUBLIC_LEGAL_EMAIL=legal@rbee.dev                    # ✅ Email OK
 NEXT_PUBLIC_SUPPORT_EMAIL=support@rbee.dev                # ✅ Email OK
 
@@ -53,7 +53,7 @@ NEXT_DISABLE_DEVTOOLS=1                                   # ✅ OK
 
 # /home/vince/Projects/rbee/frontend/apps/user-docs/.env.local
 NEXT_PUBLIC_SITE_URL=http://localhost:7811                # ✅ LOCALHOST
-NEXT_PUBLIC_GITHUB_URL=https://github.com/rbee-keeper/rbee  # ✅ External OK
+NEXT_PUBLIC_GITHUB_URL=https://github.com/rbee-stream/rbee  # ✅ External OK
 ```
 
 ---

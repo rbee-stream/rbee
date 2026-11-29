@@ -8,7 +8,7 @@ pkgver=0.1.0
 pkgrel=1
 pkgdesc="Stable Diffusion worker for rbee system (built from source)"
 arch=('x86_64' 'aarch64')
-url="https://github.com/rbee-keeper/rbee"
+url="https://github.com/rbee-stream/rbee"
 license=('GPL-3.0-or-later')
 provides=('sd-worker-rbee')
 conflicts=('sd-worker-rbee-bin')
@@ -26,7 +26,7 @@ case "$_features" in
     *rocm*) depends+=('rocm') ;;
 esac
 
-source=("git+https://github.com/rbee-keeper/rbee.git#branch=main")
+source=("git+https://github.com/rbee-stream/rbee.git#branch=main")
 sha256sums=('SKIP')
 
 pkgver() {

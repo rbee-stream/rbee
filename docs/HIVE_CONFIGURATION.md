@@ -4,7 +4,7 @@
 
 ## Overview
 
-rbee uses file-based configuration for managing hive installations. All configuration lives in `~/.config/rbee/`.
+rbee stream uses file-based configuration for managing hive installations. All configuration lives in `~/.config/rbee/`.
 
 ## Configuration Files
 

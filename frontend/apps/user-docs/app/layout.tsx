@@ -13,11 +13,11 @@ const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://docs.rbee.dev'
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: 'rbee Documentation',
-    template: '%s – rbee Docs',
+    default: 'rbee stream Documentation',
+    template: '%s – rbee stream Docs',
   },
   description:
-    'Technical documentation for rbee, the self-hosted AI orchestration layer. Learn how to deploy colonies, connect heterogeneous hardware, and use premium modules for routing, telemetry, and GDPR-focused auditing.',
+    'Technical documentation for rbee stream, the self-hosted AI orchestration layer. Learn how to deploy colonies, connect heterogeneous hardware, and use premium modules for routing, telemetry, and GDPR-focused auditing.',
   keywords: [
     'rbee',
     'AI orchestration',
@@ -40,14 +40,14 @@ export const metadata: Metadata = {
     type: 'website',
     locale: 'en_US',
     url: 'https://docs.rbee.dev',
-    title: 'rbee Documentation',
-    description: 'Technical documentation for rbee, the self-hosted AI orchestration system.',
-    siteName: 'rbee Documentation',
+    title: 'rbee stream Documentation',
+    description: 'Technical documentation for rbee stream, the self-hosted AI orchestration system.',
+    siteName: 'rbee stream Documentation',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'rbee Documentation',
-    description: 'Technical documentation for rbee, the self-hosted AI orchestration system.',
+    title: 'rbee stream Documentation',
+    description: 'Technical documentation for rbee stream, the self-hosted AI orchestration system.',
   },
 }
 

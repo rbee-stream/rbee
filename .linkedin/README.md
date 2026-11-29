@@ -64,8 +64,8 @@
 
 - **Homepage:** https://rbee.dev
 - **Marketplace:** https://marketplace.rbee.dev
-- **GitHub:** https://github.com/rbee-keeper/rbee
-- **Download:** https://github.com/rbee-keeper/rbee/releases
+- **GitHub:** https://github.com/rbee-stream/rbee
+- **Download:** https://github.com/rbee-stream/rbee/releases
 - **Pricing:** https://rbee.dev/pricing
 - **About:** https://rbee.dev/about (to be created)
 - **Book Demo:** Calendly link (to be added)

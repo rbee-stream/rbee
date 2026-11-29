@@ -25,7 +25,7 @@ export const userDocsNavConfig: NavigationConfig = {
     cta: {
       label: 'Download',
       href: '/docs/getting-started/installation',
-      ariaLabel: 'Download rbee',
+      ariaLabel: 'Download rbee stream',
     },
   },
 }

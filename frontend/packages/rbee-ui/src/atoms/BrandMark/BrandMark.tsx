@@ -19,7 +19,7 @@ const sizeMap = {
 
 export function BrandMark({ size = 'md', className, priority = false, ...rest }: BrandMarkProps) {
   const pixels = sizeMap[size]
-  const alt = 'rbee orchestration platform'
+  const alt = 'rbee stream orchestration platform'
 
   return <BeeMark size={pixels} aria-label={alt} className={cn('rounded-sm', className)} {...rest} />
 }

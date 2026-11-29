@@ -34,7 +34,7 @@
 ### Step 2: Post on Monday
 1. Copy Post 1A (English) - "Stop building custom AI platforms..."
 2. Paste to LinkedIn
-3. Add GitHub link in comments: https://github.com/rbee-keeper/rbee
+3. Add GitHub link in comments: https://github.com/rbee-stream/rbee
 4. Repeat with Post 1B (Dutch)
 
 ### Step 3: Engage
@@ -102,12 +102,12 @@
 Use these in posts:
 - **Homepage:** https://rbee.dev
 - **Marketplace:** https://marketplace.rbee.dev
-- **GitHub:** https://github.com/rbee-keeper/rbee
-- **Download:** https://github.com/rbee-keeper/rbee/releases
+- **GitHub:** https://github.com/rbee-stream/rbee
+- **Download:** https://github.com/rbee-stream/rbee/releases
 - **Pricing:** https://rbee.dev/pricing
 
 Add in comments:
-- **GitHub:** https://github.com/rbee-keeper/rbee (every post)
+- **GitHub:** https://github.com/rbee-stream/rbee (every post)
 
 ---
 

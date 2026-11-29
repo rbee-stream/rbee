@@ -98,7 +98,7 @@ export function TechnologyStack({
               variant="outline"
               size="sm"
               className="border-primary/30 bg-transparent"
-              aria-label="View rbee source on GitHub"
+              aria-label="View rbee stream source on GitHub"
               asChild
             >
               <a href={githubUrl} target="_blank" rel="noopener noreferrer">

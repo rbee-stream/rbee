@@ -266,7 +266,7 @@ Update with localhost URLs:
 NEXT_PUBLIC_MARKETPLACE_URL=http://localhost:7823
 NEXT_PUBLIC_SITE_URL=http://localhost:7822
 NEXT_PUBLIC_DOCS_URL=http://localhost:7811
-NEXT_PUBLIC_GITHUB_URL=https://github.com/rbee-keeper/rbee
+NEXT_PUBLIC_GITHUB_URL=https://github.com/rbee-stream/rbee
 NEXT_PUBLIC_LEGAL_EMAIL=legal@rbee.dev
 NEXT_PUBLIC_SUPPORT_EMAIL=support@rbee.dev
 ```

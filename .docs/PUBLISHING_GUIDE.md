@@ -166,7 +166,7 @@ curl -o actions-runner-osx-arm64.tar.gz -L \
 tar xzf ./actions-runner-osx-arm64.tar.gz
 
 # Configure
-./config.sh --url https://github.com/rbee-keeper/rbee --token <TOKEN>
+./config.sh --url https://github.com/rbee-stream/rbee --token <TOKEN>
 # When prompted for labels, add: macos,self-hosted
 
 # Install as service
@@ -177,7 +177,7 @@ tar xzf ./actions-runner-osx-arm64.tar.gz
 **Get token:**
 ```bash
 # On your main machine
-gh api repos/rbee-keeper/rbee/actions/runners/registration-token | jq -r .token
+gh api repos/rbee-stream/rbee/actions/runners/registration-token | jq -r .token
 ```
 
 ### Arch Linux
@@ -195,7 +195,7 @@ curl -o actions-runner-linux-x64.tar.gz -L \
 tar xzf ./actions-runner-linux-x64.tar.gz
 
 # Configure
-./config.sh --url https://github.com/rbee-keeper/rbee --token <TOKEN>
+./config.sh --url https://github.com/rbee-stream/rbee --token <TOKEN>
 # When prompted for labels, add: arch,linux,self-hosted
 
 # Install as service
@@ -258,7 +258,7 @@ esac
 echo "Installing rbee $VERSION for $PLATFORM-$ARCH..."
 
 # Download from GitHub releases
-RELEASE_URL="https://github.com/rbee-keeper/rbee/releases/download/v$VERSION/rbee-$PLATFORM-$ARCH.tar.gz"
+RELEASE_URL="https://github.com/rbee-stream/rbee/releases/download/v$VERSION/rbee-$PLATFORM-$ARCH.tar.gz"
 
 # Download and extract
 curl -fsSL "$RELEASE_URL" | tar -xz -C /tmp

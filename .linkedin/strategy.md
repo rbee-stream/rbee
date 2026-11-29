@@ -110,8 +110,8 @@ LinkedIn audience is 80% businesses. Focus on companies that want to run AI loca
 ### Primary Links
 - **Homepage:** https://rbee.dev
 - **Marketplace:** https://marketplace.rbee.dev
-- **GitHub:** https://github.com/rbee-keeper/rbee
-- **Download:** https://github.com/rbee-keeper/rbee/releases
+- **GitHub:** https://github.com/rbee-stream/rbee
+- **Download:** https://github.com/rbee-stream/rbee/releases
 - **Pricing:** https://rbee.dev/pricing
 - **About:** https://rbee.dev/about (to be created)
 
@@ -143,7 +143,7 @@ LinkedIn audience is 80% businesses. Focus on companies that want to run AI loca
 
 ### After Posting
 - [ ] Respond to ALL comments within 2 hours
-- [ ] Add GitHub link in comments: https://github.com/rbee-keeper/rbee
+- [ ] Add GitHub link in comments: https://github.com/rbee-stream/rbee
 - [ ] No response templates (authentic only)
 
 ### Community Building

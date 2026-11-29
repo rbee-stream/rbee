@@ -1,6 +1,6 @@
 # Security Configuration
 
-Security best practices and configuration for production rbee deployments.
+Security best practices and configuration for production rbee stream deployments.
 
 <Callout variant="error" title="⚠️ SECURITY STATUS: EARLY DEVELOPMENT">
 **IMPORTANT:** Most security features described below are **PLANNED but NOT YET IMPLEMENTED**. 
@@ -177,7 +177,7 @@ rbee-hive --port 7835   # Binds to 0.0.0.0:7835, NO AUTH REQUIRED
 
 ## TLS/SSL Configuration
 
-rbee services do not include built-in TLS. Use a reverse proxy for production:
+rbee stream services do not include built-in TLS. Use a reverse proxy for production:
 
 ### Nginx Configuration
 
@@ -333,7 +333,7 @@ sudo systemctl restart sshd
 
 ### Service User
 
-Run rbee services as a dedicated user:
+Run rbee stream services as a dedicated user:
 
 ```bash
 # Create rbee user
@@ -411,7 +411,7 @@ export LLORCH_API_TOKEN=$(vault kv get -field=value secret/rbee/api-token)
 
 ## Audit Logging
 
-rbee uses the narration system for observability:
+rbee stream uses the narration system for observability:
 
 ### Log Aggregation
 

@@ -81,7 +81,7 @@ install_rbee_keeper() {
     
     if [ "$BUILD_TYPE" = "prod" ]; then
         # Download pre-built binary from GitHub releases
-        BINARY_URL="https://github.com/rbee-keeper/rbee/releases/download/v${VERSION}/rbee-keeper-${PLATFORM}-${ARCH}-${VERSION}.tar.gz"
+        BINARY_URL="https://github.com/rbee-stream/rbee/releases/download/v${VERSION}/rbee-keeper-${PLATFORM}-${ARCH}-${VERSION}.tar.gz"
         
         echo -e "${YELLOW}📥 Downloading from GitHub releases...${NC}"
         echo -e "${BLUE}   URL: $BINARY_URL${NC}"
@@ -119,7 +119,7 @@ install_rbee_keeper() {
         cd "$TMP_DIR"
         
         echo -e "${YELLOW}📥 Cloning repository...${NC}"
-        git clone --depth 1 --branch development https://github.com/rbee-keeper/rbee.git
+        git clone --depth 1 --branch development https://github.com/rbee-stream/rbee.git
         cd rbee
         
         echo -e "${YELLOW}🔨 Building rbee-keeper...${NC}"
@@ -185,7 +185,7 @@ print_next_steps() {
     echo -e "   ${BLUE}rbee model download llama-3.2-1b${NC}"
     echo ""
     echo -e "${BLUE}📖 Documentation: ${NC}https://docs.rbee.dev"
-    echo -e "${BLUE}💬 Community: ${NC}https://github.com/rbee-keeper/rbee/discussions"
+    echo -e "${BLUE}💬 Community: ${NC}https://github.com/rbee-stream/rbee/discussions"
     echo ""
 }
 

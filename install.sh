@@ -1,7 +1,7 @@
 #!/bin/bash
 # rbee Universal Installer
 # Usage: curl -fsSL https://install.rbee.dev | sh
-# Or: curl -fsSL https://raw.githubusercontent.com/rbee-keeper/rbee/production/install.sh | sh
+# Or: curl -fsSL https://raw.githubusercontent.com/rbee-stream/rbee/production/install.sh | sh
 
 set -e
 
@@ -15,7 +15,7 @@ NC='\033[0m' # No Color
 # Configuration
 VERSION="${VERSION:-latest}"
 INSTALL_DIR="${INSTALL_DIR:-$HOME/.local/bin}"
-GITHUB_REPO="rbee-keeper/rbee"
+GITHUB_REPO="rbee-stream/rbee"
 
 echo -e "${BLUE}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
 echo -e "${BLUE}🐝 rbee Installer${NC}"

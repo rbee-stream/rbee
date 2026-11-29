@@ -21,10 +21,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
     return {
       title: `${model.name} | AI Worker`,
-      description: model.description || `${model.name} - rbee AI Worker`,
+      description: model.description || `${model.name} - rbee stream AI Worker`,
       openGraph: {
         title: `${model.name} | AI Worker`,
-        description: model.description || `${model.name} - rbee AI Worker`,
+        description: model.description || `${model.name} - rbee stream AI Worker`,
         images: model.imageUrl ? [{ url: model.imageUrl }] : undefined,
       },
     }

@@ -3,14 +3,14 @@
 Real-time system monitoring through SSE-based telemetry streaming.
 
 <Callout variant="info" title="Pull-Based Telemetry (TEAM-373, TEAM-374)">
-rbee uses a pull-based telemetry system where Queen subscribes to Hive SSE streams after a one-time discovery handshake. Hives stream worker telemetry to Queen, which aggregates and broadcasts to clients.
+rbee stream uses a pull-based telemetry system where Queen subscribes to Hive SSE streams after a one-time discovery handshake. Hives stream worker telemetry to Queen, which aggregates and broadcasts to clients.
 </Callout>
 
 <Separator />
 
 ## Overview
 
-The telemetry system provides real-time visibility into the entire rbee cluster:
+The telemetry system provides real-time visibility into the entire rbee stream cluster:
 
 - **Hive** monitors worker processes via cgroup (Linux) or process monitoring
 - **Hive** sends one-time discovery callback to Queen

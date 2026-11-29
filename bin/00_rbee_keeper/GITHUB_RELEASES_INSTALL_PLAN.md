@@ -30,7 +30,7 @@ ONLY builds from source (cargo build)
 ```bash
 rbee hive install localhost
 # Downloads from GitHub releases (FAST!)
-# https://github.com/rbee-keeper/rbee/releases/download/v0.1.0/rbee-hive-linux-x86_64-0.1.0.tar.gz
+# https://github.com/rbee-stream/rbee/releases/download/v0.1.0/rbee-hive-linux-x86_64-0.1.0.tar.gz
 ```
 
 ### Development Mode
@@ -78,7 +78,7 @@ async fn download_from_github_release(daemon_name: &str) -> Result<PathBuf> {
     
     // 3. Build download URL
     let url = format!(
-        "https://github.com/rbee-keeper/rbee/releases/download/v{}/{}-{}-{}-{}.tar.gz",
+        "https://github.com/rbee-stream/rbee/releases/download/v{}/{}-{}-{}-{}.tar.gz",
         version, daemon_name, platform, arch, version
     );
     
@@ -229,7 +229,7 @@ $ rbee hive install localhost
 ```bash
 $ rbee hive install localhost
 📥 Downloading from GitHub releases...
-🔗 URL: https://github.com/rbee-keeper/rbee/releases/download/v0.1.0/rbee-hive-linux-x86_64-0.1.0.tar.gz
+🔗 URL: https://github.com/rbee-stream/rbee/releases/download/v0.1.0/rbee-hive-linux-x86_64-0.1.0.tar.gz
 📦 Extracting...
 ✅ rbee-hive installed successfully
 ⏱️  Time: 5-10 seconds

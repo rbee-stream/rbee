@@ -7,7 +7,7 @@ export const mockTestimonials = [
     role: 'CTO',
     company: 'TechCorp',
     avatar: '/avatars/sarah.jpg',
-    content: 'rbee transformed how we deploy LLMs. Setup took minutes, not days.',
+    content: 'rbee stream transformed how we deploy LLMs. Setup took minutes, not days.',
     rating: 5,
   },
   {
@@ -25,7 +25,7 @@ export const mockTestimonials = [
     role: 'Research Director',
     company: 'AI Research Institute',
     avatar: '/avatars/emily.jpg',
-    content: 'After evaluating multiple solutions, rbee stood out for its simplicity and power.',
+    content: 'After evaluating multiple solutions, rbee stream stood out for its simplicity and power.',
     rating: 5,
   },
 ]
@@ -37,6 +37,6 @@ export const mockTestimonialLong = {
   company: 'AI Research Institute',
   avatar: '/avatars/emily.jpg',
   content:
-    'After evaluating multiple solutions, rbee stood out for its simplicity and power. The ability to manage our own infrastructure while maintaining the ease of a managed service is exactly what we needed. Our team was productive within hours of setup.',
+    'After evaluating multiple solutions, rbee stream stood out for its simplicity and power. The ability to manage our own infrastructure while maintaining the ease of a managed service is exactly what we needed. Our team was productive within hours of setup.',
   rating: 5,
 }

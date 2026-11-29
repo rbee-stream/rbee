@@ -26,7 +26,7 @@ export function SiteFooter() {
     <footer className="border-t border-border bg-[#0a111e]">
       <div className="mx-auto flex max-w-7xl flex-wrap justify-between gap-10 px-4 py-14 sm:px-8">
         <div className="flex max-w-72 flex-col gap-2.5">
-          <span className="text-xl font-bold tracking-tight">rbee</span>
+          <span className="text-xl font-bold tracking-tight">rbee stream</span>
           <span className="text-sm leading-relaxed text-muted-foreground">Your GPUs, one catalog. Open source.</span>
         </div>
         <div className="flex flex-wrap gap-16 text-sm">

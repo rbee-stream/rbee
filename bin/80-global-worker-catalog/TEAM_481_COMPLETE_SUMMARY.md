@@ -194,7 +194,7 @@ curl -O https://gwc.rbee.dev/pkgbuilds/arch/llm-worker-rbee-bin.PKGBUILD
 makepkg -si  # Auto-detects CUDA/ROCm/CPU
 
 # macOS
-brew tap rbee-keeper/rbee
+brew tap rbee-stream/rbee
 brew install llm-worker-rbee-bin  # Auto-detects Metal/CPU
 ```
 

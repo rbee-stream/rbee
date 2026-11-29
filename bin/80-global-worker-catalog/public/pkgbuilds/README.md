@@ -104,7 +104,7 @@ RBEE_FEATURES=rocm makepkg -si
 **Binary version (recommended):**
 ```bash
 # Add tap
-brew tap rbee-keeper/rbee
+brew tap rbee-stream/rbee
 
 # Install (auto-detects Metal or CPU)
 brew install llm-worker-rbee-bin

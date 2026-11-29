@@ -1,8 +1,8 @@
-# rbee (pronounced "are-bee")
+# rbee stream (pronounced "are-bee")
 
 **Your private AI cloud, in one command.**
 
-rbee is a system that turns every GPU you own—across desktops, laptops, servers, and remote machines—into a single, unified AI cloud with one API and one interface.
+rbee stream is a system that turns every GPU you own—across desktops, laptops, servers, and remote machines—into a single, unified AI cloud with one API and one interface.
 
 Mac, PC, Linux—all working together. Zero ongoing costs. Zero vendor lock-in. One OpenAI-compatible API.
 
@@ -29,7 +29,7 @@ You have multiple GPUs across different machines. Maybe a gaming PC with an RTX 
 
 **Of course you should use all your GPUs. Why wouldn't you?**
 
-rbee makes it obvious:
+rbee stream makes it obvious:
 
 ```bash
 # Single command. Zero configuration. Just works.
@@ -63,7 +63,7 @@ export OPENAI_API_KEY=your-rbee-token
 
 ---
 
-## Why rbee?
+## Why rbee stream?
 
 ### All Your Machines, One System
 Your gaming PC with RTX 4090. Your Mac Studio with M2 Ultra. Your old server with 2x RTX 3090. **All working together as one unified system.**
@@ -100,7 +100,7 @@ Like a bee colony: one queen coordinates, multiple workers execute. Your GPUs wo
 
 **No complex configuration. No Kubernetes. No payment information. Just download and start orchestrating.**
 
-### Step 1: Install rbee
+### Step 1: Install rbee stream
 ```bash
 # One command gets you started
 cargo install rbee-keeper
@@ -128,7 +128,7 @@ rbee hive install gaming-pc
 rbee infer -a gaming-pc -m llama-3-70b -p "Complex task"
 ```
 
-### Step 3: Point Your IDE to rbee
+### Step 3: Point Your IDE to rbee stream
 ```bash
 export OPENAI_API_BASE=http://localhost:7833/v1
 export OPENAI_API_KEY=your-token
@@ -142,9 +142,9 @@ export OPENAI_API_KEY=your-token
 
 ---
 
-## What is rbee (Technical)?
+## What is rbee stream (Technical)?
 
-rbee is an OpenAI-compatible GPU orchestration platform with three core binaries:
+rbee stream is an OpenAI-compatible GPU orchestration platform with three core binaries:
 
 ### 1. `rbee-keeper` — Your Interface (CLI)
 **Port:** N/A (thin HTTP client)  
@@ -229,48 +229,48 @@ rbee CLI → Queen → Hive (gaming-pc) → Workers
 
 ---
 
-## How rbee Compares
+## How rbee stream Compares
 
 ### vs. Ollama / LM Studio
 
 **Ollama and LM Studio are excellent single-machine tools.** They're simple, mature, and battle-tested.
 
-**rbee is for multiple machines:**
+**rbee stream is for multiple machines:**
 - Multi-machine orchestration (use ALL your GPUs)
 - Heterogeneous hardware (CUDA + Metal + CPU together)
 - Production-grade scheduling and routing
 - OpenAI-compatible API across your entire fleet
 
 **Use Ollama if:** You have one machine and want simplicity  
-**Use rbee if:** You have multiple GPUs across multiple machines
+**Use rbee stream if:** You have multiple GPUs across multiple machines
 
 ### vs. Cloud APIs (OpenAI, Together.ai)
 
 **Cloud APIs are convenient.** No infrastructure management, access to latest models immediately.
 
-**rbee gives you control:**
+**rbee stream gives you control:**
 - Your models, your rules (never change without permission)
 - Your data stays on your network (complete privacy)
 - Zero ongoing costs (electricity only)
 - Your hardware, your uptime
 
 **Use cloud APIs if:** You want zero infrastructure management  
-**Use rbee if:** You already own GPUs and want independence
+**Use rbee stream if:** You already own GPUs and want independence
 
 ### vs. Kubernetes-based Stacks
 
 **Kubernetes is powerful.** It can orchestrate anything.
 
-**rbee is focused:**
+**rbee stream is focused:**
 - SSH-based deployment (no cluster complexity)
 - Built specifically for AI workloads
 - Works on home networks, not just data centers
 - Zero Kubernetes knowledge required
 
 **Use Kubernetes if:** You're running a data center  
-**Use rbee if:** You want AI orchestration without the PhD
+**Use rbee stream if:** You want AI orchestration without the PhD
 
-### What Only rbee Does
+### What Only rbee stream Does
 
 - **Multi-machine + multi-device:** Mac + PC + Linux working as one system
 - **SSH-based:** No Kubernetes, no complex setup
@@ -390,13 +390,13 @@ rbee infer -m mistral-7b -p "Explain quantum computing"
 cargo install rbee-keeper
 
 # Or download binary from GitHub releases
-# https://github.com/rbee-keeper/rbee/releases
+# https://github.com/rbee-stream/rbee/releases
 ```
 
 ### Build from Source
 ```bash
 # Clone repository
-git clone https://github.com/rbee-keeper/rbee.git
+git clone https://github.com/rbee-stream/rbee.git
 cd llama-orch
 
 # Build all binaries
@@ -479,20 +479,20 @@ export OPENAI_API_KEY=your-rbee-token
 
 **Early stage project - Solo developer actively building**
 
-- **GitHub:** [rbee-keeper/rbee](https://github.com/rbee-keeper/rbee)
+- **GitHub:** [rbee-stream/rbee](https://github.com/rbee-stream/rbee)
 - **Status:** Active development (v0.1.0, 68% complete)
 - **License:** GPL-3.0-or-later (free forever)
 
 **Get Help:**
-- [GitHub Discussions](https://github.com/rbee-keeper/rbee/discussions) - Ask questions
-- [GitHub Issues](https://github.com/rbee-keeper/rbee/issues) - Report bugs
+- [GitHub Discussions](https://github.com/rbee-stream/rbee/discussions) - Ask questions
+- [GitHub Issues](https://github.com/rbee-stream/rbee/issues) - Report bugs
 - [Documentation](./docs) - Detailed guides
 - [Architecture Docs](./.arch) - Technical deep dives
 
 **Contribute:**
 - Read [CONTRIBUTING.md](./CONTRIBUTING.md)
 - Check [Engineering Rules](./.windsurf/rules/engineering-rules.md)
-- See [Good First Issues](https://github.com/rbee-keeper/rbee/labels/good-first-issue)
+- See [Good First Issues](https://github.com/rbee-stream/rbee/labels/good-first-issue)
 
 ---
 
@@ -502,7 +502,7 @@ export OPENAI_API_KEY=your-rbee-token
 This project is **99% AI-generated code** via Character-Driven Development. Six specialized AI teams work together to build rbee. This proves: **a good architect can vibe code beyond their normal capabilities.**
 
 ### Why GPL-3.0?
-**Copyleft protects user freedom.** If you modify rbee and distribute it, you must share your improvements. This keeps AI infrastructure free and open for everyone.
+**Copyleft protects user freedom.** If you modify rbee stream and distribute it, you must share your improvements. This keeps AI infrastructure free and open for everyone.
 
 ### Why "rbee"?
 **r = Rust + bee = distributed workers.** Like a bee colony: one queen (brain) coordinates multiple worker bees (GPUs). Each bee knows its role. Together, they accomplish what no single bee can.
@@ -582,10 +582,10 @@ This project is **99% AI-generated code** via Character-Driven Development. Six 
 **GPL-3.0-or-later** - Free and open source, copyleft
 
 You can:
-- ✅ Use rbee for personal projects
-- ✅ Use rbee for commercial projects
-- ✅ Modify rbee
-- ✅ Distribute rbee
+- ✅ Use rbee stream for personal projects
+- ✅ Use rbee stream for commercial projects
+- ✅ Modify rbee stream
+- ✅ Distribute rbee stream
 
 You must:
 - ✅ Share source code if you distribute modifications
@@ -601,7 +601,7 @@ See [LICENSE](./LICENSE) for full terms.
 **Built by:** [Vince Liem](https://www.linkedin.com/in/vincepaulliem/)  
 **Development approach:** 99% AI-generated code via Character-Driven Development
 
-rbee was created because I needed a simple way to run multiple AI workloads across multiple machines—without Kubernetes, hacks, or guesswork. The architecture that solved my own setup scaled naturally into something anyone with GPUs can use.
+rbee stream was created because I needed a simple way to run multiple AI workloads across multiple machines—without Kubernetes, hacks, or guesswork. The architecture that solved my own setup scaled naturally into something anyone with GPUs can use.
 
 **I take ownership of:**
 - ✅ High-level architecture
@@ -651,6 +651,6 @@ export OPENAI_API_BASE=http://localhost:7833/v1
 # 4. Build with AI. Own your infrastructure.
 ```
 
-**Stop juggling tools. Stop SSH'ing into chaos. rbee is the system you needed.**
+**Stop juggling tools. Stop SSH'ing into chaos. rbee stream is the system you needed.**
 
-🐝 **rbee - All your GPUs, one system.**
+🐝 **rbee stream - All your GPUs, one system.**

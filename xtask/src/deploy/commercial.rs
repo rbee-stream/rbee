@@ -15,7 +15,7 @@ pub fn deploy(production: bool, dry_run: bool) -> Result<()> {
         env_vars: vec![
             ("NEXT_PUBLIC_MARKETPLACE_URL", "https://marketplace.rbee.dev"),
             ("NEXT_PUBLIC_SITE_URL", "https://rbee.dev"),
-            ("NEXT_PUBLIC_GITHUB_URL", "https://github.com/rbee-keeper/rbee"),
+            ("NEXT_PUBLIC_GITHUB_URL", "https://github.com/rbee-stream/rbee"),
             ("NEXT_PUBLIC_DOCS_URL", "https://docs.rbee.dev"),
             ("NEXT_PUBLIC_LEGAL_EMAIL", "legal@rbee.dev"),
             ("NEXT_PUBLIC_SUPPORT_EMAIL", "support@rbee.dev"),

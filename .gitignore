@@ -9,7 +9,6 @@ target
 
 # Cargo
 .cargo
-Cargo.lock
 
 # IDE
 .idea/

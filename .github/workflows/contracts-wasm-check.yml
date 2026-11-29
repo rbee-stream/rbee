@@ -4,7 +4,7 @@ on:
   push:
     branches:
       - main
-      - develop
+      - development
     paths:
       - 'bin/97_contracts/**'
   pull_request:
@@ -18,6 +18,12 @@ jobs:
     
     steps:
       - uses: actions/checkout@v4
+
+      # Cargo.toml patches candle to deps/candle, so cargo needs the fork to resolve.
+      - name: Fetch Rust dependency submodules
+        run: |
+          git -c url."https://github.com/".insteadOf="git@github.com:" \
+            submodule update --init --depth 1 deps/candle deps/rocm-rs deps/ug
       
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable

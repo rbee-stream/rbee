@@ -1,0 +1,35 @@
+name: Rust CI
+
+on:
+  push:
+    branches: [development, main]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+  # The web UIs are built separately; the daemons embed an empty UI folder without them.
+  RBEE_SKIP_UI_BUILD: "1"
+
+jobs:
+  test:
+    name: Check and test workspace
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Cargo.toml patches candle to deps/candle, so cargo needs the forks even for
+      # crates that don't use them. The frontend submodules are private and not needed.
+      - name: Fetch Rust dependency submodules
+        run: |
+          git -c url."https://github.com/".insteadOf="git@github.com:" \
+            submodule update --init --depth 1 deps/candle deps/rocm-rs deps/ug
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Check every target
+        run: cargo check --workspace --all-targets --features llm-worker-rbee/cpu,sd-worker-rbee/cpu
+
+      - name: Test
+        run: cargo test --workspace --no-fail-fast --features llm-worker-rbee/cpu,sd-worker-rbee/cpu

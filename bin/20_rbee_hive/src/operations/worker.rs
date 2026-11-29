@@ -451,6 +451,7 @@ fn worker_args(
     match binary_name {
         n if n.ends_with("-cuda") => args.extend(["--cuda-device".to_string(), device.to_string()]),
         n if n.ends_with("-metal") => args.extend(["--metal-device".to_string(), device.to_string()]),
+        n if n.ends_with("-rocm") => args.extend(["--rocm-device".to_string(), device.to_string()]),
         n if n.ends_with("-cpu") => args.extend(["--model-ref".to_string(), model_ref]),
         // Multi-backend llm-worker-rbee
         _ => args.extend([
@@ -481,6 +482,10 @@ mod tests {
         let cuda = worker_args(Path::new("/bin/llm-worker-rbee-cuda"), "w", model, "Qwen/X", "cuda", 1, 8080);
         assert!(cuda.windows(2).any(|w| w == ["--cuda-device", "1"]));
         assert!(!cuda.contains(&"--model-ref".to_string()));
+
+        let rocm = worker_args(Path::new("/bin/llm-worker-rbee-rocm"), "w", model, "Qwen/X", "rocm", 2, 8080);
+        assert!(rocm.windows(2).any(|w| w == ["--rocm-device", "2"]));
+        assert!(!rocm.contains(&"--backend".to_string()));
 
         let generic = worker_args(Path::new("/bin/llm-worker-rbee"), "w", model, "Qwen/X", "cpu", 0, 8080);
         assert!(generic.windows(2).any(|w| w == ["--backend", "cpu"]));

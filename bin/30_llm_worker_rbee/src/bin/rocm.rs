@@ -23,8 +23,9 @@ struct Args {
     model: String,
 
     /// Model reference (e.g., "hf:tinyllama-1.1b-chat-v1.0.Q4_K_M.gguf")
+    /// Model reference reported in heartbeats (defaults to the model path)
     #[arg(long)]
-    model_ref: String,
+    model_ref: Option<String>,
 
     /// HTTP server port - assigned by pool-managerd
     #[arg(long)]
@@ -78,7 +79,7 @@ async fn main() -> Result<()> {
 
     let worker_info = worker_contract::WorkerInfo {
         id: args.worker_id.clone(),
-        model_id: args.model_ref.clone(),
+        model_id: args.model_ref.clone().unwrap_or_else(|| args.model.clone()),
         device: format!("rocm:{}", args.rocm_device),
         port: args.port,
         status: worker_contract::WorkerStatus::Ready,

@@ -26,6 +26,10 @@ struct Args {
     #[arg(long)]
     model: String,
 
+    /// Model reference reported in heartbeats (defaults to the model path)
+    #[arg(long)]
+    model_ref: Option<String>,
+
     /// HTTP server port - assigned by pool-managerd
     #[arg(long)]
     port: u16,
@@ -78,7 +82,7 @@ async fn main() -> Result<()> {
 
     let worker_info = worker_contract::WorkerInfo {
         id: args.worker_id.clone(),
-        model_id: args.model_ref.clone(),
+        model_id: args.model_ref.clone().unwrap_or_else(|| args.model.clone()),
         device: format!("cuda:{}", args.cuda_device),
         port: args.port,
         status: worker_contract::WorkerStatus::Ready,

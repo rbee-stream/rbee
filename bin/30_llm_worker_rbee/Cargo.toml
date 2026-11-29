@@ -229,12 +229,16 @@ default = ["cpu"]
 # Backend features (mutually exclusive at build time)
 # Modified by: TEAM-007, TEAM-018, TEAM-487, TEAM-488
 cpu = []
-cuda = ["candle-kernels", "cudarc", "candle-core/cuda", "candle-nn/cuda", "flash-attn"]
+# Build with `--no-default-features --features cuda`. With CUDA newer than 13.0, set
+# CUDARC_CUDA_VERSION=13000 (cudarc 0.17 only recognises toolkits up to 13.0).
+cuda = ["candle-kernels", "cudarc", "candle-core/cuda", "candle-nn/cuda"]
 metal = ["candle-core/metal", "candle-nn/metal"]
 rocm = ["candle-kernels", "candle-core/rocm", "candle-nn/rocm"]
 
 # TEAM-487: Flash Attention feature (2-4x faster inference on CUDA)
 # Automatically enabled with CUDA backend
+# Opt-in: needs the CUTLASS submodule (deps/candle/candle-flash-attn/cutlass) and a long
+# kernel compile. Use together with "cuda".
 flash-attn = ["candle-flash-attn", "candle-transformers/flash-attn"]
 
 # Performance benchmarking

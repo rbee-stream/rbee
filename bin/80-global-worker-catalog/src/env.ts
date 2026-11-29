@@ -25,7 +25,7 @@ export function getEnv(env: CloudflareEnv) {
     // Computed values
     allowedOrigins: isDev
       ? ['http://localhost:7823', 'http://localhost:7822', 'http://localhost:7811']
-      : ['https://marketplace.rbee.dev', 'https://rbee.dev', 'https://docs.rbee.dev'],
+      : ['https://rbee.stream', 'https://www.rbee.stream', 'https://docs.rbee.stream'],
   } as const
 }
 

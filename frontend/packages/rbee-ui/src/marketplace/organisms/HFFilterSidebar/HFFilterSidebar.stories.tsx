@@ -12,7 +12,7 @@ const mockWorkers = [
     name: 'LLM Worker rbee',
     description: 'Candle-based LLM inference worker for text generation and chat',
     license: 'GPL-3.0-or-later',
-    coverImage: 'https://backend.rbee.dev/images/llm-worker-rbee.png',
+    coverImage: 'https://gwc.rbee.stream/images/llm-worker-rbee.png',
     readmeUrl: 'https://raw.githubusercontent.com/rbee-stream/rbee/development/bin/30_llm_worker_rbee/README.md',
     buildSystem: 'cargo' as const,
     source: {
@@ -47,7 +47,7 @@ const mockWorkers = [
     name: 'SD Worker rbee',
     description: 'Candle-based Stable Diffusion inference worker for image generation',
     license: 'GPL-3.0-or-later',
-    coverImage: 'https://backend.rbee.dev/images/sd-worker-rbee.png',
+    coverImage: 'https://gwc.rbee.stream/images/sd-worker-rbee.png',
     readmeUrl: 'https://raw.githubusercontent.com/rbee-stream/rbee/development/bin/31_sd_worker_rbee/README.md',
     buildSystem: 'cargo' as const,
     source: {

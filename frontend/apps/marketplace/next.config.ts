@@ -8,9 +8,9 @@ const nextConfig: NextConfig = {
 				hostname: 'image.civitai.com',
 			},
 			{
-				// TEAM-501: Allow worker cover images from backend.rbee.dev
+				// Worker cover images, served by the worker catalog
 				protocol: 'https',
-				hostname: 'backend.rbee.dev',
+				hostname: 'gwc.rbee.stream',
 			},
 		],
 	},

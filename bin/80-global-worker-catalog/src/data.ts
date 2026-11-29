@@ -18,7 +18,7 @@ export const WORKERS: GWCWorker[] = [
       'Candle-based LLM inference worker for text generation and chat. Supports CPU, CUDA, Metal, and ROCm acceleration.',
     license: 'GPL-3.0-or-later',
     availability: 'release',
-    coverImage: 'https://backend.rbee.dev/images/llm-worker-rbee.png',
+    coverImage: 'https://gwc.rbee.stream/images/llm-worker-rbee.png',
     readmeUrl:
       'https://raw.githubusercontent.com/rbee-stream/rbee/development/bin/30_llm_worker_rbee/README.md',
     buildSystem: 'cargo',
@@ -140,7 +140,7 @@ export const WORKERS: GWCWorker[] = [
       'Candle-based Stable Diffusion inference worker for image generation. Supports CPU, CUDA, Metal, and ROCm acceleration.',
     license: 'GPL-3.0-or-later',
     availability: 'release',
-    coverImage: 'https://backend.rbee.dev/images/sd-worker-rbee.png',
+    coverImage: 'https://gwc.rbee.stream/images/sd-worker-rbee.png',
     readmeUrl: 'https://raw.githubusercontent.com/rbee-stream/rbee/development/bin/31_sd_worker_rbee/README.md',
     buildSystem: 'cargo',
     source: {

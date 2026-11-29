@@ -104,8 +104,9 @@ mod tests {
 
         assert!(worker.is_available());
 
+        // Busy workers are still up, just occupied (see `WorkerInfo::is_available`).
         worker.status = WorkerStatus::Busy;
-        assert!(!worker.is_available());
+        assert!(worker.is_available());
 
         worker.status = WorkerStatus::Starting;
         assert!(!worker.is_available());

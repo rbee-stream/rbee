@@ -56,14 +56,12 @@ macro_rules! emit_event {
 /// - Visible in UI/CLI (not hidden)
 /// - NOT for legal/security audit trails
 ///
-/// **For compliance/audit logging, see:** `bin/99_shared_crates/audit-logging/`
 pub fn narrate(fields: NarrationFields, level: NarrationLevel) {
     let Some(tracing_level) = level.to_tracing_level() else {
         return; // MUTE - no output
     };
 
     // TEAM-204: No redaction - users need to see what's happening
-    // For audit logging (hidden, redacted), see: bin/99_shared_crates/audit-logging/
 
     // TEAM-297: Select message based on current narration mode
     // TEAM-299: Message selection still happens for tracing and SSE formatting,

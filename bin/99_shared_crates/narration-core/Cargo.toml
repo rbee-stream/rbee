@@ -29,7 +29,6 @@ futures = { version = "0.3", optional = true } # TEAM-303: For fake binaries SSE
 
 [dev-dependencies]
 tracing-subscriber = { workspace = true }
-criterion = "0.5"
 serial_test = "3.0"
 tokio = { version = "1", features = ["macros", "rt", "net"] } # TEAM-303: Added net for TcpListener
 tower = { version = "0.5", features = ["util"] }
@@ -37,10 +36,6 @@ tower = { version = "0.5", features = ["util"] }
 # job-server depends on narration-core, so narration-core cannot depend on job-server
 # Tests that need job-server should be moved to integration tests in job-server crate
 futures = "0.3" # TEAM-303: For SSE streaming
-
-[[bench]]
-name = "narration_benchmarks"
-harness = false
 
 [features]
 default = []

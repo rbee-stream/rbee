@@ -200,8 +200,6 @@ uuid = { version = "1.0", features = ["v4"] }  # TEAM-154: For job_id generation
 # TEAM-102: Security shared crates
 # TEAM-270: Moved to 98_security_crates
 auth-min = { path = "../98_security_crates/auth-min" }
-secrets-management = { path = "../98_security_crates/secrets-management" }
-input-validation = { path = "../98_security_crates/input-validation" }
 
 # TEAM-284: Worker contract types (includes heartbeat)
 worker-contract = { path = "../97_contracts/worker-contract" }

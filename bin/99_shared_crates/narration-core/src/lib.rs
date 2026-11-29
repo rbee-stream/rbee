@@ -17,7 +17,6 @@
 //! - ❌ Don't use narration for security audit trails
 //! - ❌ Don't use narration for legal evidence
 //!
-//! **For compliance/audit logging, see:** `bin/99_shared_crates/audit-logging/`
 //!
 //! Audit logs are:
 //! - Hidden from users (file-only, never in UI)

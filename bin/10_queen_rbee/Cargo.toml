@@ -66,12 +66,6 @@ urlencoding = "2.1"  # TEAM-365: URL encoding for queen_url parameter
 url = "2.5"  # TEAM-366: URL validation for discovery edge cases
 env-config = { path = "../99_shared_crates/env-config" }  # TEAM-XXX: Environment variable configuration
 
-# TODO: Add when registries are migrated
-# beehive_registry (for http/routes.rs, http/beehives.rs, etc.)
-# worker_registry (for http/routes.rs, http/workers.rs, etc.)
-# audit_logging (for http/routes.rs AppState)
-# input_validation (for http/beehives.rs, http/inference.rs)
-
 [build-dependencies]
 shadow-rs = "0.35"
 

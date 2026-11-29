@@ -1,7 +1,5 @@
-// TEAM-135: Created by TEAM-135 (scaffolding)
 // Purpose: System monitoring for rbee-hive
 // Status: STUB - Awaiting implementation
-// TEAM-XXX: RULE ZERO - This is THE process monitoring crate (not process-monitor)
 
 #![warn(missing_docs)]
 #![warn(clippy::all)]
@@ -18,7 +16,7 @@
 
 use serde::{Deserialize, Serialize};
 
-// TEAM-359: Platform-specific imports
+// Platform-specific imports
 
 /// Configuration for process monitoring
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -41,13 +39,13 @@ pub struct MonitorConfig {
     pub memory_limit: Option<String>,
 }
 
-// TEAM-381: Optional WASM support for TypeScript type generation
+// Optional WASM support for TypeScript type generation
 #[cfg(feature = "wasm")]
 use tsify::Tsify;
 
 /// Process statistics
 /// 
-/// TEAM-381: This type is auto-generated for TypeScript via tsify.
+/// This type is auto-generated for TypeScript via tsify.
 /// DO NOT manually define this type in TypeScript - it will be generated automatically.
 /// Import from SDK: `import type { ProcessStats } from '@rbee/queen-rbee-sdk'`
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -71,20 +69,20 @@ pub struct ProcessStats {
     /// Process uptime in seconds
     pub uptime_s: u64,
     
-    // TEAM-360: GPU telemetry
+    // GPU telemetry
     /// GPU utilization percentage (0.0 = idle, >0 = busy)
     pub gpu_util_pct: f64,
     /// GPU VRAM used in MB
     pub vram_mb: u64,
-    /// Total GPU VRAM available in MB (TEAM-364: Critical Issue #5)
+    /// Total GPU VRAM available in MB Critical Issue #5)
     pub total_vram_mb: u64,
     
-    // TEAM-360: Model detection
+    // Model detection
     /// Model name from command line args (e.g., "llama-3.2-1b")
     pub model: Option<String>,
 }
 
-// TEAM-359: Process monitoring implementation
+// Process monitoring implementation
 mod monitor;
 mod telemetry;
 

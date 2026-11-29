@@ -1,4 +1,4 @@
-// TEAM-481: Euler Ancestral Discrete Scheduler (Full Implementation)
+// Euler Ancestral Discrete Scheduler (Full Implementation)
 //
 // Ancestral sampling with Euler method steps - better quality than regular Euler.
 // Adds stochastic noise for improved sample diversity and prevents mode collapse.
@@ -18,7 +18,7 @@ use super::types::{BetaSchedule, PredictionType, TimestepSpacing};
 use crate::error::Result;
 use candle_core::Tensor;
 
-// TEAM-481: Euler Ancestral scheduler constants
+// Euler Ancestral scheduler constants
 const BETA_START: f64 = 0.00085;
 const BETA_END: f64 = 0.012;
 const STEPS_OFFSET: usize = 1;
@@ -42,7 +42,7 @@ impl Default for NoiseStrategy {
 
 /// Configuration for Euler Ancestral Discrete scheduler
 ///
-/// TEAM-481: Full-featured configuration with all ancestral sampling options
+/// Full-featured configuration with all ancestral sampling options
 #[derive(Debug, Clone, Copy)]
 pub struct EulerAncestralSchedulerConfig {
     /// Beta schedule start value
@@ -89,7 +89,7 @@ impl SchedulerConfig for EulerAncestralSchedulerConfig {
 
 /// Euler Ancestral Discrete Scheduler
 ///
-/// TEAM-481: Better quality than regular Euler due to stochastic noise
+/// Better quality than regular Euler due to stochastic noise
 pub struct EulerAncestralScheduler {
     timesteps: Vec<usize>,
     sigmas: Vec<f64>,
@@ -290,7 +290,7 @@ impl Scheduler for EulerAncestralScheduler {
 
 /// Linear interpolation helper
 ///
-/// TEAM-481: Interpolates y values at x positions given xp and fp arrays
+/// Interpolates y values at x positions given xp and fp arrays
 fn interp(x: &[f64], xp: &[f64], fp: &[f64]) -> Vec<f64> {
     let mut interpolator = LinearInterpolator { xp, fp, cache: 0 };
     x.iter().map(|&x_val| interpolator.eval(x_val)).collect()

@@ -1,6 +1,6 @@
 //! Binary mode detection tests
 //!
-//! TEAM-378: Phase 2 - Tests for get_binary_mode() and is_release_binary()
+//! Phase 2 - Tests for get_binary_mode() and is_release_binary()
 
 use lifecycle_local::utils::binary::{get_binary_mode, is_release_binary};
 use std::path::PathBuf;

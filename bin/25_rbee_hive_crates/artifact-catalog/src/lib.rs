@@ -1,4 +1,4 @@
-// TEAM-273: Shared artifact catalog abstraction
+// Shared artifact catalog abstraction
 #![warn(missing_docs)]
 #![warn(clippy::all)]
 

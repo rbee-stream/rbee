@@ -1,7 +1,7 @@
-// TEAM-243: Timeout propagation tests for timeout-enforcer
+// Timeout propagation tests for timeout-enforcer
 // Purpose: Verify timeout chains work correctly across layered operations
 // Scale: Reasonable for NUC (5-10 concurrent, 100 timeouts total)
-// Historical Context: TEAM-243 implemented Priority 1 critical tests for timeout infrastructure
+// Historical Context: implemented Priority 1 critical tests for timeout infrastructure
 
 use std::time::{Duration, Instant};
 use tokio::time::sleep;

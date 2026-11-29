@@ -1,4 +1,4 @@
-// TEAM-305: Tests for job timeout and cancellation functionality
+// Tests for job timeout and cancellation functionality
 //!
 //! Verifies that job-server properly handles:
 //! - Job timeout (jobs that run too long)
@@ -7,13 +7,13 @@
 //! - State transitions to Cancelled
 
 use futures::StreamExt;
-use job_server::{execute_and_stream, JobRegistry, JobState}; // TEAM-312: Renamed from execute_and_stream_with_timeout
+use job_server::{execute_and_stream, JobRegistry, JobState};
 use std::sync::Arc;
 use std::time::Duration;
 
 #[tokio::test]
 async fn test_job_timeout() {
-    // TEAM-305: Verify job times out after specified duration
+    // Verify job times out after specified duration
 
     let registry = Arc::new(JobRegistry::<String>::new());
     let job_id = registry.create_job();
@@ -59,7 +59,7 @@ async fn test_job_timeout() {
 
 #[tokio::test]
 async fn test_job_completes_before_timeout() {
-    // TEAM-305: Verify job completes successfully if it finishes before timeout
+    // Verify job completes successfully if it finishes before timeout
 
     let registry = Arc::new(JobRegistry::<String>::new());
     let job_id = registry.create_job();
@@ -103,7 +103,7 @@ async fn test_job_completes_before_timeout() {
 
 #[tokio::test]
 async fn test_job_cancellation() {
-    // TEAM-305: Verify job can be cancelled by user
+    // Verify job can be cancelled by user
 
     let registry = Arc::new(JobRegistry::<String>::new());
     let job_id = registry.create_job();
@@ -152,7 +152,7 @@ async fn test_job_cancellation() {
 
 #[tokio::test]
 async fn test_cancel_queued_job() {
-    // TEAM-305: Verify queued job can be cancelled before execution
+    // Verify queued job can be cancelled before execution
 
     let registry = Arc::new(JobRegistry::<String>::new());
     let job_id = registry.create_job();
@@ -172,7 +172,7 @@ async fn test_cancel_queued_job() {
 
 #[tokio::test]
 async fn test_cannot_cancel_completed_job() {
-    // TEAM-305: Verify completed job cannot be cancelled
+    // Verify completed job cannot be cancelled
 
     let registry = Arc::new(JobRegistry::<String>::new());
     let job_id = registry.create_job();
@@ -191,7 +191,7 @@ async fn test_cannot_cancel_completed_job() {
 
 #[tokio::test]
 async fn test_cannot_cancel_failed_job() {
-    // TEAM-305: Verify failed job cannot be cancelled
+    // Verify failed job cannot be cancelled
 
     let registry = Arc::new(JobRegistry::<String>::new());
     let job_id = registry.create_job();
@@ -210,7 +210,7 @@ async fn test_cannot_cancel_failed_job() {
 
 #[tokio::test]
 async fn test_cancel_nonexistent_job() {
-    // TEAM-305: Verify cancelling non-existent job returns false
+    // Verify cancelling non-existent job returns false
 
     let registry = Arc::new(JobRegistry::<String>::new());
 
@@ -220,7 +220,7 @@ async fn test_cancel_nonexistent_job() {
 
 #[tokio::test]
 async fn test_timeout_with_no_receiver() {
-    // TEAM-305: Verify timeout works even when no receiver is set
+    // Verify timeout works even when no receiver is set
 
     let registry = Arc::new(JobRegistry::<String>::new());
     let job_id = registry.create_job();
@@ -257,7 +257,7 @@ async fn test_timeout_with_no_receiver() {
 
 #[tokio::test]
 async fn test_cancellation_with_no_receiver() {
-    // TEAM-305: Verify cancellation works even when no receiver is set
+    // Verify cancellation works even when no receiver is set
 
     let registry = Arc::new(JobRegistry::<String>::new());
     let job_id = registry.create_job();
@@ -295,7 +295,7 @@ async fn test_cancellation_with_no_receiver() {
 
 #[tokio::test]
 async fn test_multiple_tokens_then_timeout() {
-    // TEAM-305: Verify timeout signal comes after all tokens
+    // Verify timeout signal comes after all tokens
 
     let registry = Arc::new(JobRegistry::<String>::new());
     let job_id = registry.create_job();
@@ -341,7 +341,7 @@ async fn test_multiple_tokens_then_timeout() {
 
 #[tokio::test]
 async fn test_get_cancellation_token() {
-    // TEAM-305: Verify get_cancellation_token returns correct token
+    // Verify get_cancellation_token returns correct token
 
     let registry = Arc::new(JobRegistry::<String>::new());
     let job_id = registry.create_job();
@@ -359,7 +359,7 @@ async fn test_get_cancellation_token() {
 
 #[tokio::test]
 async fn test_get_cancellation_token_nonexistent() {
-    // TEAM-305: Verify get_cancellation_token returns None for non-existent job
+    // Verify get_cancellation_token returns None for non-existent job
 
     let registry = Arc::new(JobRegistry::<String>::new());
 

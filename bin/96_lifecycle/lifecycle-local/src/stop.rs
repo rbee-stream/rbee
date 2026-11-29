@@ -56,7 +56,6 @@ use std::time::Duration;
 
 /// Configuration for stopping daemon LOCALLY
 ///
-/// TEAM-358: Removed ssh_config (lifecycle-local = LOCAL only)
 #[derive(Debug, Clone)]
 pub struct StopConfig {
     /// Name of daemon to stop
@@ -74,7 +73,6 @@ pub struct StopConfig {
 
 /// Stop daemon LOCALLY via HTTP
 ///
-/// TEAM-358: Refactored to remove SSH fallback (lifecycle-local = LOCAL only)
 ///
 /// # Implementation
 /// 1. Try HTTP shutdown endpoint (10s timeout)
@@ -106,7 +104,7 @@ pub async fn stop_daemon(stop_config: StopConfig) -> Result<()> {
         Ok(response) if response.status().is_success() => {
             n!("http_success", "✅ HTTP shutdown accepted, waiting for process to exit...");
             
-            // TEAM-384: Wait for the process to actually exit (500ms delay + buffer)
+            // Wait for the process to actually exit (500ms delay + buffer)
             // The shutdown endpoint spawns a task that waits 500ms before exit
             tokio::time::sleep(Duration::from_millis(1000)).await;
             

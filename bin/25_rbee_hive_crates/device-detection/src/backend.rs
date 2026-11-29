@@ -1,6 +1,6 @@
 //! Backend detection and capabilities
 //!
-//! Created by: TEAM-052
+//! Created by:
 //!
 //! Detects available compute backends (CUDA, Metal, CPU) and their device counts.
 

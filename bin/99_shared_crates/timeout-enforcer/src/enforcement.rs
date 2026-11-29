@@ -1,8 +1,8 @@
 //! Timeout enforcement implementation (silent and with countdown)
 //!
-//! Created by: TEAM-163
-//! Updated by: TEAM-330 (Universal context propagation)
-//! Updated by: TEAM-330 (Countdown via narration events for SSE support)
+//! Created by:
+//! Updated by: (Universal context propagation)
+//! Updated by: (Countdown via narration events for SSE support)
 
 use crate::enforcer::TimeoutEnforcer;
 use anyhow::Result;
@@ -42,7 +42,7 @@ impl TimeoutEnforcer {
     where
         F: Future<Output = Result<T>>,
     {
-        // TEAM-164: Auto-disable countdown when stderr is not a TTY
+        // Auto-disable countdown when stderr is not a TTY
         // This fixes hangs when running via Command::output() which captures stderr to a pipe
         let is_tty = atty::is(atty::Stream::Stderr);
         let should_show_countdown = self.show_countdown && is_tty;
@@ -56,7 +56,7 @@ impl TimeoutEnforcer {
 
     /// Enforce timeout silently (no countdown)
     ///
-    /// TEAM-330: Context propagates automatically - no manual job_id needed!
+    /// Context propagates automatically - no manual job_id needed!
     /// Narration includes job_id from NarrationContext if available.
     pub(crate) async fn enforce_silent<F, T>(self, future: F) -> Result<T>
     where
@@ -65,14 +65,13 @@ impl TimeoutEnforcer {
         let label = self.label.clone().unwrap_or_else(|| "Operation".to_string());
         let total_secs = self.duration.as_secs();
 
-        // TEAM-330: Simplified - n!() automatically includes context (job_id, correlation_id)
         // No need for manual with_narration_context() - it's already set by caller
         n!("start", "⏱️  {} (timeout: {}s)", label, total_secs);
 
         match timeout(self.duration, future).await {
             Ok(result) => result,
             Err(_) => {
-                // TEAM-330: Timeout narration automatically includes context
+                // Timeout narration automatically includes context
                 n!("timeout", "❌ {} TIMED OUT after {}s", label, total_secs);
 
                 anyhow::bail!("{} timed out after {} seconds", label, total_secs)
@@ -82,8 +81,8 @@ impl TimeoutEnforcer {
 
     /// Enforce timeout with countdown narration
     ///
-    /// TEAM-330: Context propagates automatically!
-    /// TEAM-330: Countdown goes through SSE as narration events (not stderr!)
+    /// Context propagates automatically!
+    /// Countdown goes through SSE as narration events (not stderr!)
     pub(crate) async fn enforce_with_countdown<F, T>(self, future: F) -> Result<T>
     where
         F: Future<Output = Result<T>>,
@@ -91,10 +90,9 @@ impl TimeoutEnforcer {
         let label = self.label.clone().unwrap_or_else(|| "Operation".to_string());
         let total_secs = self.duration.as_secs();
 
-        // TEAM-330: Simplified - context propagates automatically
         n!("start", "⏱️  {} (timeout: {}s)", label, total_secs);
 
-        // TEAM-330: Spawn countdown narration task (goes through SSE!)
+        // Spawn countdown narration task (goes through SSE!)
         // Instead of stderr progress bar, emit narration events every second
         let label_clone = label.clone();
         let progress_handle = tokio::spawn(async move {
@@ -105,7 +103,7 @@ impl TimeoutEnforcer {
                 ticker.tick().await;
                 elapsed += 1;
 
-                // TEAM-330: Emit progress as narration (goes through SSE if job_id set!)
+                // Emit progress as narration (goes through SSE if job_id set!)
                 n!("progress", "⏱️  {} - {}s / {}s elapsed", label_clone, elapsed, total_secs);
 
                 if elapsed >= total_secs {
@@ -125,7 +123,6 @@ impl TimeoutEnforcer {
                 // Timeout occurred - stop countdown narration
                 progress_handle.abort();
 
-                // TEAM-330: Simplified - context propagates automatically
                 n!("timeout", "❌ {} TIMED OUT after {}s", label, total_secs);
 
                 anyhow::bail!(

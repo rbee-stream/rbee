@@ -1,4 +1,4 @@
-// TEAM-488: Stable Diffusion model implementation
+// Stable Diffusion model implementation
 //
 // Self-contained implementation of Stable Diffusion models:
 // - SD 1.5, SD 2.1, SDXL, SDXL Turbo
@@ -52,7 +52,7 @@ impl StableDiffusionModel {
     }
 }
 
-/// TEAM-482: Implement `ImageModel` for `StableDiffusionModel`
+/// Implement `ImageModel` for `StableDiffusionModel`
 ///
 /// Provides text-to-image, image-to-image, and inpainting capabilities
 /// using the Stable Diffusion architecture (v1.5, v2.1, XL, Turbo).
@@ -93,7 +93,7 @@ impl ImageModel for StableDiffusionModel {
         request: &GenerationRequest,
         mut progress_callback: Box<dyn FnMut(usize, usize, Option<DynamicImage>) + Send>,
     ) -> Result<DynamicImage> {
-        // TEAM-481: Unbox the callback and pass it to generation functions
+        // Unbox the callback and pass it to generation functions
         // Dispatch based on operation type
         match (request.input_image.as_ref(), request.mask.as_ref()) {
             (Some(img), Some(mask)) => {

@@ -1,6 +1,4 @@
 // Deploy marketplace to Cloudflare Pages (SSG)
-// TEAM-427: Updated to use Next.js static export (out/ directory)
-// TEAM-463: Refactored to use nextjs_ssg abstraction
 
 use anyhow::Result;
 use super::nextjs_ssg::{deploy_nextjs_ssg, NextJsDeployConfig};

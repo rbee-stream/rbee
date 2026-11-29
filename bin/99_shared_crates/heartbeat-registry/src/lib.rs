@@ -1,6 +1,6 @@
 //! Generic heartbeat registry
 //!
-//! TEAM-285: Generic registry for tracking component state via heartbeats
+//! Generic registry for tracking component state via heartbeats
 //!
 //! **Purpose:**
 //! Eliminate duplication between worker-registry and hive-registry by providing

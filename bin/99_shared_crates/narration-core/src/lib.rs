@@ -55,7 +55,7 @@
 //! n!("spawn", "Spawning engine llamacpp-v1 on GPU0");
 //! ```
 //!
-//! # Modular Structure (TEAM-300)
+//! # Modular Structure
 //!
 //! The crate is organized into logical modules:
 //!
@@ -65,7 +65,7 @@
 //! - **`output/`** - Output mechanisms (SSE, capture adapter)
 //! - **`context`** - Thread-local context for auto-injection
 //! - **`mode`** - Narration mode selection (human/cute/story)
-//! - **`format`** - Formatting utilities (messages, tables, job IDs) - TEAM-310
+//! - **`format`** - Formatting utilities (messages, tables, job IDs) -
 //! - **`correlation`** - Correlation ID utilities
 //! - **`unicode`** - Unicode validation and sanitization
 //!
@@ -78,14 +78,14 @@ pub mod taxonomy;
 // Existing modules (kept in place)
 pub mod context;
 pub mod correlation;
-pub mod format; // TEAM-310: Centralized formatting logic
+pub mod format; // Centralized formatting logic
 pub mod mode;
 pub mod unicode;
 
-// TEAM-300: Process stdout capture for workers! 🎉💯✨
+// Process stdout capture for workers! 🎉💯✨
 pub mod process_capture;
 
-// TEAM-309: Thread-local actor storage for proc macros
+// Thread-local actor storage for proc macros
 mod thread_actor;
 
 // ============================================================================
@@ -98,11 +98,9 @@ pub use core::{NarrationFields, NarrationLevel};
 // API functions
 pub use api::narrate;
 
-// TEAM-380: DELETED deprecated human() function (RULE ZERO)
-// TEAM-380: DELETED Narration and NarrationFactory (RULE ZERO - use n!() macro)
 
 #[doc(hidden)]
-pub use api::macro_emit; // TEAM-312: Only function needed by n!() macro
+pub use api::macro_emit; // Only function needed by n!() macro
 
 // Context
 pub use context::{with_narration_context, NarrationContext};
@@ -111,7 +109,6 @@ pub use context::{with_narration_context, NarrationContext};
 pub use mode::{get_narration_mode, set_narration_mode, NarrationMode};
 
 // Output
-// TEAM-384: Added SseEvent and DataEvent for dual-channel SSE
 pub use output::{CaptureAdapter, CapturedNarration, DataEvent, NarrationEvent, SseEvent};
 
 // Taxonomy
@@ -126,17 +123,16 @@ pub use correlation::{
 // Unicode utilities
 pub use unicode::{sanitize_crlf, sanitize_for_json, validate_action, validate_actor};
 
-// TEAM-310: Formatting utilities
-// TEAM-312: Removed deprecated format_message and interpolate_context
+// Formatting utilities
 pub use format::{
     format_array_table, format_message, format_object_table, format_value_compact, short_job_id,
     ACTION_WIDTH, ACTOR_WIDTH, FN_NAME_WIDTH, SHORT_JOB_ID_SUFFIX,
 };
 
-// TEAM-300: Process capture (re-export for convenience! 🎀)
+// Process capture (re-export for convenience! 🎀)
 pub use process_capture::ProcessNarrationCapture;
 
-// TEAM-309: Thread-local target (for proc macros)
+// Thread-local target (for proc macros)
 #[doc(hidden)]
 pub use thread_actor::{
     clear_target as __internal_clear_target, set_target as __internal_set_target,
@@ -148,7 +144,7 @@ pub mod sse_sink {
 }
 
 // ============================================================================
-// TEAM-297: Phase 0 - Ultra-concise narration macro
+// Phase 0 - Ultra-concise narration macro
 // ============================================================================
 
 /// Macro to emit narration with automatic caller crate provenance.
@@ -192,7 +188,7 @@ macro_rules! narrate {
 ///     .emit();
 /// ```
 ///
-/// # TEAM-191: Ultimate Ergonomics with .context()!
+/// # Ultimate Ergonomics with .context()!
 /// This pattern is inspired by `println!` - define once, use everywhere.
 /// The actor is captured at macro definition time, not at use time.
 /// Use `.context()` to add values that can be referenced with `{0}`, `{1}`, etc.
@@ -222,7 +218,7 @@ macro_rules! narration_macro {
 
 /// Ultra-concise narration macro using Rust's format!()
 ///
-/// TEAM-297: This is the NEW API that reduces narration from 5 lines to 1 line!
+/// This is the NEW API that reduces narration from 5 lines to 1 line!
 /// Uses standard Rust format!() instead of custom {0}, {1} replacement.
 ///
 /// # Simple usage (1 line instead of 5):
@@ -251,7 +247,7 @@ macro_rules! narration_macro {
 /// );
 /// ```
 ///
-/// # TEAM-384: Table formatting:
+/// # Table formatting:
 /// ```rust,ignore
 /// use serde_json::json;
 ///
@@ -285,14 +281,14 @@ macro_rules! n {
     }};
 
     // Explicit cute: n!(cute: "action", "msg {}", arg)
-    // TEAM-309: Use cute message as fallback for human (was empty string)
+    // Use cute message as fallback for human (was empty string)
     (cute: $action:expr, $fmt:expr $(, $arg:expr)* $(,)?) => {{
         let msg = format!($fmt $(, $arg)*);
         $crate::macro_emit($action, &msg, Some(&msg), None, env!("CARGO_CRATE_NAME"), stdext::function_name!());
     }};
 
     // Explicit story: n!(story: "action", "msg {}", arg)
-    // TEAM-309: Use story message as fallback for human (was empty string)
+    // Use story message as fallback for human (was empty string)
     (story: $action:expr, $fmt:expr $(, $arg:expr)* $(,)?) => {{
         let msg = format!($fmt $(, $arg)*);
         $crate::macro_emit($action, &msg, None, Some(&msg), env!("CARGO_CRATE_NAME"), stdext::function_name!());
@@ -347,14 +343,14 @@ macro_rules! n {
         );
     }};
 
-    // TEAM-384: Table formatting: n!("action", table: &[Value])
+    // Table formatting: n!("action", table: &[Value])
     ($action:expr, table: $table:expr) => {{
         let formatted_table = $crate::format_array_table($table);
         $crate::macro_emit($action, &formatted_table, None, None, env!("CARGO_CRATE_NAME"), stdext::function_name!());
     }};
 }
 
-// TEAM-312: ENTROPY REMOVED
+// ENTROPY REMOVED
 // - Deleted nd!() macro - use n!() with NarrationLevel::Debug instead
 // - Deleted narrate_concise!() alias - just use n!()
 //

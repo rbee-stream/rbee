@@ -1,7 +1,6 @@
 // Deployment commands
-// Created by: TEAM-451
+// Created by:
 // Individual deployment commands for each app and binary
-// TEAM-463: Added nextjs_ssg abstraction for Next.js deployments
 
 pub mod admin;
 pub mod binaries;
@@ -9,7 +8,7 @@ pub mod commercial;
 pub mod docs;
 pub mod gates;
 pub mod marketplace;
-pub mod nextjs_ssg; // TEAM-463: Shared Next.js SSG deployment logic
+pub mod nextjs_ssg; // Shared Next.js SSG deployment logic
 pub mod worker_catalog;
 
 use anyhow::{Context, Result};
@@ -87,17 +86,15 @@ fn bump_version(app: &str, bump_type: &str, dry_run: bool) -> Result<()> {
     Ok(())
 }
 
-// TEAM-452: RULE ZERO FIX - Removed duplicate interactive menu
 // The release command already has an interactive menu that handles this
-// TEAM-463: Added production flag for production deployments
 pub fn run(app: &str, bump: Option<&str>, production: bool, dry_run: bool) -> Result<()> {
-    // TEAM-452: Bump is optional - if called from release, version already bumped
+    // Bump is optional - if called from release, version already bumped
     if let Some(bump_type) = bump {
         println!("📦 Bumping version ({})...", bump_type);
         bump_version(app, bump_type, dry_run)?;
         println!();
         
-        // TEAM-452: Only run gates if we're doing a standalone deploy with version bump
+        // Only run gates if we're doing a standalone deploy with version bump
         // If called from release command, gates already ran before version bump
         if !dry_run {
             println!("{}", "🚦 Running deployment gates...".bright_cyan());

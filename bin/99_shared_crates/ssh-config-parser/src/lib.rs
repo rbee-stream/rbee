@@ -1,6 +1,5 @@
 //! SSH Config Parser
 //!
-//! TEAM-365: Created by TEAM-365
 //! Extracted from bin/00_rbee_keeper/src/ssh_resolver.rs for reusability
 //!
 //! This crate provides SSH config parsing for Queen hive discovery and
@@ -13,7 +12,7 @@ use std::path::{Path, PathBuf};
 
 /// SSH target from parsed SSH config
 ///
-/// TEAM-365: Represents a single SSH host entry
+/// Represents a single SSH host entry
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SshTarget {
     /// Host alias from SSH config (e.g., "workstation")
@@ -31,7 +30,7 @@ pub struct SshTarget {
 
 /// Get default SSH config path (~/.ssh/config)
 ///
-/// TEAM-365: Helper to get standard SSH config location
+/// Helper to get standard SSH config location
 pub fn get_default_ssh_config_path() -> PathBuf {
     let home = std::env::var("HOME").unwrap_or_else(|_| "/root".to_string());
     PathBuf::from(home).join(".ssh/config")
@@ -39,7 +38,6 @@ pub fn get_default_ssh_config_path() -> PathBuf {
 
 /// Parse SSH config file into list of SSH targets
 ///
-/// TEAM-365: Extracted from bin/00_rbee_keeper/src/ssh_resolver.rs:93-170
 ///
 /// # Arguments
 /// * `path` - Path to SSH config file (typically ~/.ssh/config)
@@ -62,7 +60,7 @@ pub fn get_default_ssh_config_path() -> PathBuf {
 ///     Port 22
 /// ```
 pub fn parse_ssh_config(path: &Path) -> Result<Vec<SshTarget>> {
-    // TEAM-365: If file doesn't exist, return empty vec (only localhost will work)
+    // If file doesn't exist, return empty vec (only localhost will work)
     if !path.exists() {
         return Ok(Vec::new());
     }
@@ -94,7 +92,7 @@ pub fn parse_ssh_config(path: &Path) -> Result<Vec<SshTarget>> {
 
         match key.as_str() {
             "host" => {
-                // TEAM-365: Save previous host entry for ALL aliases
+                // Save previous host entry for ALL aliases
                 if let (Some(host_aliases), Some(hostname)) =
                     (current_host.take(), current_hostname.take())
                 {
@@ -133,7 +131,7 @@ pub fn parse_ssh_config(path: &Path) -> Result<Vec<SshTarget>> {
         }
     }
 
-    // TEAM-365: Save last host entry for ALL aliases
+    // Save last host entry for ALL aliases
     if let (Some(host_aliases), Some(hostname)) = (current_host, current_hostname) {
         let user = current_user.unwrap_or_else(whoami::username);
         
@@ -150,7 +148,7 @@ pub fn parse_ssh_config(path: &Path) -> Result<Vec<SshTarget>> {
         }
     }
 
-    // TEAM-365: Convert HashMap to Vec and sort by host alias
+    // Convert HashMap to Vec and sort by host alias
     let mut targets: Vec<SshTarget> = hosts_map.into_values().collect();
     targets.sort_by(|a, b| a.host.cmp(&b.host));
 

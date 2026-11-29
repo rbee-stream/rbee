@@ -39,16 +39,15 @@
 //! # }
 //! ```
 
-// TEAM-379: Import get_remote_binary_mode for build mode detection
+// Import get_remote_binary_mode for build mode detection
 use crate::utils::binary::{check_binary_installed, get_remote_binary_mode};
 use crate::SshConfig;
 
-// TEAM-367: Import shared types and utilities
+// Import shared types and utilities
 pub use lifecycle_shared::{check_health_http, DaemonStatus};
 
 /// Check daemon health and installation status
 ///
-/// TEAM-338: RULE ZERO - Updated existing function (was returning bool, now returns DaemonStatus)
 /// BREAKING CHANGE: Callers must now handle DaemonStatus struct
 ///
 /// # Arguments
@@ -69,7 +68,7 @@ pub async fn check_daemon_health(
     daemon_name: &str,
     ssh_config: &SshConfig,
 ) -> DaemonStatus {
-    // Step 1: Check if running via HTTP (TEAM-367: Use shared function)
+    // Step 1: Check if running via HTTP Use shared function)
     let is_running = check_health_http(health_url).await;
 
     // Step 2: Check if installed (only if not running - optimization)
@@ -79,7 +78,7 @@ pub async fn check_daemon_health(
         check_binary_installed(daemon_name, ssh_config).await
     };
 
-    // TEAM-379: Step 3: Detect build mode if installed (via SSH)
+    // Step 3: Detect build mode if installed (via SSH)
     let build_mode = if is_installed {
         // Try to detect build mode from remote binary
         get_remote_binary_mode(daemon_name, ssh_config).await.ok()
@@ -87,7 +86,6 @@ pub async fn check_daemon_health(
         None
     };
 
-    // TEAM-378: RULE ZERO - Added SSH config fields from ssh_config parameter
     DaemonStatus {
         is_running,
         is_installed,

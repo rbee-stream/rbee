@@ -1,11 +1,10 @@
-// TEAM-109: Audited 2025-10-18 - ✅ CLEAN - Quantized Llama GGUF support
-// TEAM-482: Refactored into components/loader pattern
+// Audited 2025-10-18 - ✅ CLEAN - Quantized Llama GGUF support
 
 //! Quantized Llama model wrapper for GGUF files
 //!
-//! Created by: TEAM-036
-//! Modified by: TEAM-088 (added comprehensive narration for debugging)
-//! Refactored by: TEAM-482 (split into components/loader)
+//! Created by:
+//! Modified by: (added comprehensive narration for debugging)
+//! Refactored by: (split into components/loader)
 //! Purpose: Load and run GGUF quantized models (`Q4_K_M`, `Q5_K_M`, etc.)
 
 mod components;
@@ -19,7 +18,7 @@ use candle_core::Tensor;
 impl QuantizedLlamaModel {
     /// Forward pass through the model
     ///
-    /// TEAM-036: Delegates to candle's quantized model
+    /// Delegates to candle's quantized model
     pub fn forward(&mut self, input_ids: &Tensor, position: usize) -> Result<Tensor> {
         self.model.forward(input_ids, position).map_err(|e| anyhow::anyhow!("{}", e))
     }
@@ -36,7 +35,7 @@ impl QuantizedLlamaModel {
 
     /// Reset KV cache to clear history
     ///
-    /// TEAM-036: Quantized models manage cache internally per layer
+    /// Quantized models manage cache internally per layer
     /// Cache is automatically cleared on position=0, so no explicit reset needed
     pub fn reset_cache(&mut self) -> Result<()> {
         // Quantized models in candle reset cache automatically when position=0
@@ -46,7 +45,7 @@ impl QuantizedLlamaModel {
     }
 }
 
-/// TEAM-482: Implement ModelTrait for QuantizedLlamaModel
+/// Implement ModelTrait for QuantizedLlamaModel
 impl crate::backend::models::ModelTrait for QuantizedLlamaModel {
     fn forward(&mut self, input_ids: &Tensor, position: usize) -> Result<Tensor> {
         self.forward(input_ids, position)
@@ -57,7 +56,7 @@ impl crate::backend::models::ModelTrait for QuantizedLlamaModel {
     }
 
     fn eos_tokens(&self) -> crate::backend::traits::EosTokens {
-        // TEAM-485: Single EOS token (default for most models)
+        // Single EOS token (default for most models)
         crate::backend::traits::EosTokens::single(self.eos_token_id())
     }
 

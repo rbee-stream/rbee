@@ -1,4 +1,4 @@
-// TEAM-482: Architecture detection helpers
+// Architecture detection helpers
 //
 // Extracted from models/mod.rs for better organization.
 // Contains utilities for detecting model architecture from config files.
@@ -9,8 +9,7 @@ use std::path::Path;
 
 /// Load config.json from model path
 ///
-/// TEAM-017: Helper to load and parse config.json
-/// TEAM-482: Extracted to helpers module
+/// Helper to load and parse config.json
 pub fn load_config_json(model_path: &Path) -> Result<Value> {
     let parent = if model_path.is_dir() {
         model_path
@@ -30,8 +29,7 @@ pub fn load_config_json(model_path: &Path) -> Result<Value> {
 
 /// Detect model architecture from config.json
 ///
-/// TEAM-017: Checks `model_type` and architectures fields
-/// TEAM-482: Extracted to helpers module
+/// Checks `model_type` and architectures fields
 pub fn detect_architecture(config_json: &Value) -> Result<String> {
     // Check "model_type" field
     if let Some(model_type) = config_json.get("model_type").and_then(|v| v.as_str()) {

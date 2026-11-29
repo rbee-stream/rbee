@@ -1,4 +1,4 @@
-// TEAM-XXX: Telemetry pipeline testing - SSE stream tests
+// Telemetry pipeline testing - SSE stream tests
 //!
 //! Tests for heartbeat SSE endpoint
 //!
@@ -322,7 +322,7 @@ async fn spawn_test_worker(group: &str, instance: &str) -> u32 {
 }
 
 fn kill_worker(pid: u32) {
-    let _ = pid; // TEAM_527: No-op stub; worker lifecycle is managed externally in integration envs.
+    let _ = pid; // No-op stub; worker lifecycle is managed externally in integration envs.
 }
 
 async fn connect_sse(url: &str) -> SseClient {

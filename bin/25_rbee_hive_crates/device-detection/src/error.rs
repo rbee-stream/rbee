@@ -30,7 +30,7 @@ pub enum GpuError {
     #[error("I/O error: {0}")]
     Io(#[from] std::io::Error),
 
-    /// Other errors (TEAM-052: for backend detection)
+    /// Other errors for backend detection)
     #[error("{0}")]
     Other(String),
 }

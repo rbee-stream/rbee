@@ -1,4 +1,4 @@
-// TEAM-487: LoRA (Low-Rank Adaptation) support for Stable Diffusion
+// LoRA (Low-Rank Adaptation) support for Stable Diffusion
 //
 // LoRA allows users to customize SD models with small weight files (5-200 MB)
 // that modify specific UNet layers. Essential for marketplace compatibility.
@@ -26,7 +26,7 @@ use std::path::Path;
 
 /// `LoRA` weights for a single `LoRA` file
 ///
-/// TEAM-487: Represents a complete `LoRA` model with all layer modifications
+/// Represents a complete `LoRA` model with all layer modifications
 #[derive(Debug)]
 pub struct LoRAWeights {
     /// Model name/path
@@ -37,7 +37,7 @@ pub struct LoRAWeights {
 
 /// A single `LoRA` tensor (A and B matrices)
 ///
-/// TEAM-487: Represents one layer's `LoRA` modification
+/// Represents one layer's `LoRA` modification
 #[derive(Debug)]
 pub struct LoRATensor {
     /// Down projection (A matrix)
@@ -50,14 +50,14 @@ pub struct LoRATensor {
 
 /// Type alias for `LoRA` parsing intermediate state
 ///
-/// TEAM-482: Simplifies complex type (clippy::type_complexity)
+/// Simplifies complex type (clippy::type_complexity)
 /// Tuple: (down_weight, up_weight, alpha_value)
 type LoRAParseEntry = (Option<Tensor>, Option<Tensor>, Option<f32>);
 
 impl LoRAWeights {
     /// Load `LoRA` weights from `SafeTensors` file
     ///
-    /// TEAM-487: Loads and parses `LoRA` file into structured weights
+    /// Loads and parses `LoRA` file into structured weights
     ///
     /// # Arguments
     /// * `path` - Path to .safetensors file
@@ -89,11 +89,11 @@ impl LoRAWeights {
         let mut weights = HashMap::new();
         let mut lora_keys: HashMap<String, LoRAParseEntry> = HashMap::new();
 
-        // TEAM-482: Parse LoRA tensor keys (not file paths, so ends_with is correct)
+        // Parse LoRA tensor keys (not file paths, so ends_with is correct)
         #[allow(clippy::case_sensitive_file_extension_comparisons)]
         for (key, tensor) in tensors {
             if let Some(base_key) = parse_lora_key(&key) {
-                // TEAM-482: PERFORMANCE - Use to_owned() only when inserting (avoids clone in hot loop)
+                // PERFORMANCE - Use to_owned() only when inserting (avoids clone in hot loop)
                 let entry = lora_keys.entry(base_key.clone()).or_insert((None, None, None));
 
                 if key.ends_with(".lora_down.weight") {
@@ -137,7 +137,7 @@ impl LoRAWeights {
 
 /// Parse `LoRA` key to get base layer name
 ///
-/// TEAM-487: Converts `LoRA` key format to `UNet` layer path
+/// Converts `LoRA` key format to `UNet` layer path
 ///
 /// # Example
 /// Input:  "`lora_unet_down_blocks_0_attentions_0_transformer_blocks_0_attn1_to_k.lora_down.weight`"
@@ -161,7 +161,7 @@ fn parse_lora_key(key: &str) -> Option<String> {
 
 /// `LoRA` configuration for generation
 ///
-/// TEAM-487: Specifies a `LoRA` file and its strength
+/// Specifies a `LoRA` file and its strength
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct LoRAConfig {
     /// Path to `LoRA` file
@@ -182,7 +182,7 @@ impl LoRAConfig {
 
     /// Validate `LoRA` configuration
     ///
-    /// TEAM-481: #[`must_use`] ensures validation result is checked
+    /// #[`must_use`] ensures validation result is checked
     #[must_use = "LoRA validation result must be checked"]
     pub fn validate(&self) -> Result<()> {
         // LoRA strengths typically range from -10.0 to 10.0
@@ -199,7 +199,7 @@ impl LoRAConfig {
 
 /// Custom `VarBuilder` backend that merges base model weights with `LoRA` deltas
 ///
-/// TEAM-487: Follows Candle's `SimpleBackend` pattern
+/// Follows Candle's `SimpleBackend` pattern
 /// This allows us to transparently apply `LoRA` without modifying candle-transformers!
 pub struct LoRABackend {
     /// Base model `VarBuilder`
@@ -223,7 +223,7 @@ impl LoRABackend {
     ///
     /// Computes: W' = W + `Σ(strength_i` * `alpha_i` * (`A_i` × `B_i`))
     ///
-    /// TEAM-482: AGGRESSIVE PERFORMANCE - Inline + lazy clone + fast path
+    /// AGGRESSIVE PERFORMANCE - Inline + lazy clone + fast path
     #[inline(always)]
     fn apply_lora_deltas(&self, base_tensor: &Tensor, tensor_name: &str) -> Result<Tensor> {
         let mut result: Option<Tensor> = None; // Lazy clone
@@ -298,7 +298,7 @@ impl SimpleBackend for LoRABackend {
 
 /// Create a `VarBuilder` with `LoRA` weights merged
 ///
-/// TEAM-487: This is the main entry point for using `LoRAs`
+/// This is the main entry point for using `LoRAs`
 ///
 /// # Example
 /// ```no_run

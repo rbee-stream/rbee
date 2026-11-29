@@ -1,5 +1,5 @@
 // Tier configuration loading
-// Created by: TEAM-451
+// Created by:
 
 use anyhow::Result;
 use serde::Deserialize;
@@ -7,7 +7,7 @@ use std::path::PathBuf;
 
 #[derive(Debug, Deserialize)]
 pub struct TierConfig {
-    pub description: String,  // TEAM-452: Removed unused 'name' field
+    pub description: String,
     pub rust: RustConfig,
     pub javascript: JavaScriptConfig,
 }
@@ -52,7 +52,6 @@ pub fn load_tier_config(tier: &str) -> Result<TierConfig> {
 }
 
 /// List all available tier configurations
-/// TEAM-451: RULE ZERO - Tiers are discovered dynamically, not hardcoded
 fn list_available_tiers() -> Result<Vec<String>> {
     let tier_dir = PathBuf::from(".version-tiers");
     
@@ -79,7 +78,7 @@ fn list_available_tiers() -> Result<Vec<String>> {
 }
 
 /// Discover all worker tiers dynamically from bin/ directory
-/// TEAM-451: Workers are infinite - discover them, don't hardcode them
+/// Workers are infinite - discover them, don't hardcode them
 pub fn discover_worker_tiers() -> Result<Vec<String>> {
     let bin_dir = PathBuf::from("bin");
     let mut workers = Vec::new();
@@ -116,7 +115,7 @@ pub fn discover_worker_tiers() -> Result<Vec<String>> {
 }
 
 /// Extract worker type from directory name
-/// TEAM-451: Parse worker type from directory name dynamically
+/// Parse worker type from directory name dynamically
 fn extract_worker_type(dir_name: &str) -> String {
     // Remove number prefix (e.g., "30_")
     let without_prefix = dir_name.split('_')

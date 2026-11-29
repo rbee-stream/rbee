@@ -1,6 +1,6 @@
-// TEAM-483: Mixtral MoE model components
+// Mixtral MoE model components
 //
-// Created by: TEAM-483
+// Created by:
 // Purpose: Mixtral-8x7B MoE safetensors support
 // Reference: candle-transformers/src/models/mixtral.rs
 
@@ -9,7 +9,7 @@ use candle_transformers::models::mixtral::Model as MixtralCandle;
 
 /// Mixtral MoE model wrapper for safetensors files
 ///
-/// TEAM-483: Wraps candle-transformers `mixtral` with safetensors support
+/// Wraps candle-transformers `mixtral` with safetensors support
 /// Supports Mixtral-8x7B and other Mixtral MoE architectures
 ///
 /// # MoE Architecture
@@ -23,7 +23,7 @@ pub struct MixtralModel {
     pub(super) vocab_size: usize,
     pub(super) num_experts: usize,
     pub(super) experts_per_tok: usize,
-    // TEAM-486: Device stored for future cache reset implementation (see llama/mod.rs reset_cache)
+    // Device stored for future cache reset implementation (see llama/mod.rs reset_cache)
     #[allow(dead_code)]
     pub(super) device: Device,
     pub(super) capabilities: crate::backend::models::ModelCapabilities,
@@ -32,7 +32,7 @@ pub struct MixtralModel {
 impl MixtralModel {
     /// Create a new MixtralModel instance
     ///
-    /// TEAM-483: Constructor for internal use by loader
+    /// Constructor for internal use by loader
     pub(super) fn new(
         model: MixtralCandle,
         eos_token_id: u32,

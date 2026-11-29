@@ -1,4 +1,4 @@
-// TEAM-301: Integration tests for process output streaming
+// Integration tests for process output streaming
 //
 // Tests that keeper correctly displays daemon output to the terminal.
 

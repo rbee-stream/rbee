@@ -1,11 +1,10 @@
-// TEAM-275: Simple scheduler implementation (first available worker)
-// TEAM-380: Migrated to n!() macro (manual context for trait methods)
+// Simple scheduler implementation (first available worker)
 use crate::types::{
     JobRequest, ScheduleResult, SchedulerError, WorkerInferenceRequest, WorkerJobResponse,
 };
 use crate::JobScheduler;
-use observability_narration_core::{n, with_narration_context, NarrationContext}; // TEAM-380: Migrated to n!() macro
-use queen_rbee_telemetry_registry::TelemetryRegistry; // TEAM-374
+use observability_narration_core::{n, with_narration_context, NarrationContext};
+use queen_rbee_telemetry_registry::TelemetryRegistry;
 use std::sync::Arc;
 
 /// Simple scheduler: Pick first available worker for model
@@ -29,12 +28,12 @@ use std::sync::Arc;
 ///
 /// See: `.business/stakeholders/RHAI_PROGRAMMABLE_SCHEDULER.md`
 pub struct SimpleScheduler {
-    worker_registry: Arc<TelemetryRegistry>, // TEAM-374
+    worker_registry: Arc<TelemetryRegistry>,
 }
 
 impl SimpleScheduler {
     /// Create a new simple scheduler
-    pub fn new(worker_registry: Arc<TelemetryRegistry>) -> Self { // TEAM-374
+    pub fn new(worker_registry: Arc<TelemetryRegistry>) -> Self {
         Self { worker_registry }
     }
 
@@ -51,7 +50,6 @@ impl SimpleScheduler {
     /// * `request` - Original job request
     /// * `line_handler` - Callback for each SSE line
     ///
-    /// TEAM-380: Migrated to n!() macro (manual context - can't use macro on methods)
     pub async fn execute_job<F>(
         &self,
         result: ScheduleResult,
@@ -61,7 +59,7 @@ impl SimpleScheduler {
     where
         F: FnMut(&str) -> Result<(), SchedulerError>,
     {
-        // TEAM-380: Manual context setup for trait method
+        // Manual context setup for trait method
         let job_id = &request.job_id;
         let ctx = NarrationContext::new().with_job_id(job_id);
         
@@ -69,7 +67,6 @@ impl SimpleScheduler {
         let worker_url = &result.worker_url;
 
         // Step 1: POST to worker's /v1/inference endpoint
-        // TEAM-380: Migrated to n!() macro
         n!("infer_post_start", "📤 Sending inference request to worker at {}", worker_url);
 
         let client = reqwest::Client::new();
@@ -91,29 +88,24 @@ impl SimpleScheduler {
             let status = response.status().as_u16();
             let error_text = response.text().await.unwrap_or_else(|_| "Unknown error".to_string());
 
-            // TEAM-380: Migrated to n!() macro
             n!("infer_post_err", "❌ Worker returned error {}: {}", status, error_text);
 
             return Err(SchedulerError::WorkerError { status, message: error_text });
         }
 
         let worker_job: WorkerJobResponse = response.json().await.map_err(|e| {
-            // TEAM-380: Migrated to n!() macro
             n!("infer_parse_fail", "❌ Failed to parse worker response: {}", e);
             SchedulerError::ParseError(e.to_string())
         })?;
 
-        // TEAM-380: Migrated to n!() macro
         n!("infer_job_created", "✅ Worker job created: {}", worker_job.job_id);
 
         // Step 2: Connect to worker's SSE stream
         let stream_url = format!("{}{}", worker_url, worker_job.sse_url);
 
-        // TEAM-380: Migrated to n!() macro
         n!("infer_stream_conn", "🔗 Connecting to worker SSE stream: {}", stream_url);
 
         let stream_response = client.get(&stream_url).send().await.map_err(|e| {
-            // TEAM-380: Migrated to n!() macro
             n!("infer_stream_fail", "❌ Failed to connect to worker stream: {}", e);
             SchedulerError::StreamConnectionFailed(e.to_string())
         })?;
@@ -121,7 +113,6 @@ impl SimpleScheduler {
         // Step 3: Stream tokens back to client
         use futures::StreamExt;
 
-        // TEAM-380: Migrated to n!() macro
         n!("infer_streaming", "📡 Streaming tokens from worker...");
 
         let mut stream = stream_response.bytes_stream();
@@ -129,7 +120,6 @@ impl SimpleScheduler {
 
         while let Some(chunk) = stream.next().await {
             let chunk = chunk.map_err(|e| {
-                // TEAM-380: Migrated to n!() macro
                 n!("infer_chunk_err", "❌ Error reading stream chunk: {}", e);
                 SchedulerError::StreamReadError(e.to_string())
             })?;
@@ -150,7 +140,6 @@ impl SimpleScheduler {
 
                     // Check for [DONE] marker
                     if clean_line == "[DONE]" {
-                        // TEAM-380: Migrated to n!() macro
                         n!("infer_complete", "✅ Inference complete");
                         return Ok(());
                     }
@@ -164,41 +153,36 @@ impl SimpleScheduler {
             line_handler(clean_line.trim())?;
         }
 
-        // TEAM-380: Migrated to n!() macro
         n!("infer_done", "✅ Inference streaming complete");
 
         Ok(())
-        }).await // TEAM-380: Close with_narration_context
+        }).await // Close with_narration_context
     }
 }
 
 #[async_trait::async_trait]
 impl JobScheduler for SimpleScheduler {
-    /// TEAM-380: Migrated to n!() macro (manual context for trait method)
     async fn schedule(&self, request: JobRequest) -> Result<ScheduleResult, SchedulerError> {
-        // TEAM-380: Manual context setup for trait method
+        // Manual context setup for trait method
         let job_id = &request.job_id;
         let model = &request.model;
         let ctx = NarrationContext::new().with_job_id(job_id);
         
         with_narration_context(ctx, async move {
 
-        // TEAM-380: Migrated to n!() macro
         n!("infer_schedule", "🔍 Finding worker for model '{}'", model);
 
         // Find best worker for model
         let worker = self.worker_registry.find_best_worker_for_model(model).ok_or_else(|| {
-            // TEAM-380: Migrated to n!() macro
             n!("infer_no_worker", "❌ No available worker found for model '{}'", model);
             SchedulerError::NoWorkersAvailable { model: model.clone() }
         })?;
 
-        // TEAM-374: ProcessStats uses different fields than WorkerInfo
+        // ProcessStats uses different fields than WorkerInfo
         let worker_id = format!("{}-{}", worker.group, worker.instance);
         let worker_port: u16 = worker.instance.parse().unwrap_or(8080);
         let model_name = worker.model.clone().unwrap_or_else(|| model.to_string());
         
-        // TEAM-380: Migrated to n!() macro
         n!("infer_worker_sel", "✅ Selected worker '{}' for model '{}' at localhost:{}", worker_id, model, worker_port);
 
         Ok(ScheduleResult {
@@ -206,9 +190,9 @@ impl JobScheduler for SimpleScheduler {
             worker_url: format!("http://localhost:{}", worker_port),
             worker_port,
             model: model_name,
-            device: worker.group.clone(), // TEAM-374: Use group as device
+            device: worker.group.clone(), // Use group as device
         })
-        }).await // TEAM-380: Close with_narration_context
+        }).await // Close with_narration_context
     }
 }
 

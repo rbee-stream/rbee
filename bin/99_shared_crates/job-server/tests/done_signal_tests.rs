@@ -1,4 +1,4 @@
-// TEAM-304: Tests for [DONE] and [ERROR] signals
+// Tests for [DONE] and [ERROR] signals
 //!
 //! Verifies that job-server emits proper lifecycle signals:
 //! - [DONE] when job completes successfully
@@ -11,7 +11,7 @@ use std::sync::Arc;
 
 #[tokio::test]
 async fn test_execute_and_stream_sends_done_on_success() {
-    // TEAM-304: Verify [DONE] signal is sent when job completes successfully
+    // Verify [DONE] signal is sent when job completes successfully
 
     let registry = Arc::new(JobRegistry::new());
     let job_id = registry.create_job();
@@ -33,7 +33,7 @@ async fn test_execute_and_stream_sends_done_on_success() {
         job_id.clone(),
         registry.clone(),
         |_, _| async { Ok(()) }, // Successful execution
-        None,                    // TEAM-312: No timeout
+        None, // No timeout
     )
     .await;
 
@@ -47,7 +47,7 @@ async fn test_execute_and_stream_sends_done_on_success() {
 
 #[tokio::test]
 async fn test_execute_and_stream_sends_error_on_failure() {
-    // TEAM-304: Verify [ERROR] signal is sent when job fails
+    // Verify [ERROR] signal is sent when job fails
 
     let registry = Arc::new(JobRegistry::new());
     let job_id = registry.create_job();
@@ -65,7 +65,7 @@ async fn test_execute_and_stream_sends_error_on_failure() {
             // Fail immediately
             Err(anyhow::anyhow!("Test error"))
         },
-        None, // TEAM-312: No timeout
+        None, // No timeout
     )
     .await;
 
@@ -86,7 +86,7 @@ async fn test_execute_and_stream_sends_error_on_failure() {
 
 #[tokio::test]
 async fn test_done_sent_only_once() {
-    // TEAM-304: Verify [DONE] is sent exactly once
+    // Verify [DONE] is sent exactly once
 
     let registry = Arc::new(JobRegistry::<String>::new());
     let job_id = registry.create_job();
@@ -102,7 +102,7 @@ async fn test_done_sent_only_once() {
         job_id.clone(),
         registry.clone(),
         |_, _| async { Ok(()) },
-        None, // TEAM-312: No timeout
+        None, // No timeout
     )
     .await;
 
@@ -115,7 +115,7 @@ async fn test_done_sent_only_once() {
 
 #[tokio::test]
 async fn test_no_receiver_sends_done_immediately() {
-    // TEAM-304: Verify [DONE] is sent even when no receiver is set
+    // Verify [DONE] is sent even when no receiver is set
 
     let registry = Arc::new(JobRegistry::<String>::new());
     let job_id = registry.create_job();
@@ -128,7 +128,7 @@ async fn test_no_receiver_sends_done_immediately() {
         job_id.clone(),
         registry.clone(),
         |_, _| async { Ok(()) },
-        None, // TEAM-312: No timeout
+        None, // No timeout
     )
     .await;
 
@@ -141,7 +141,7 @@ async fn test_no_receiver_sends_done_immediately() {
 
 #[tokio::test]
 async fn test_job_state_updated_on_success() {
-    // TEAM-304: Verify job state is updated to Completed on success
+    // Verify job state is updated to Completed on success
 
     let registry = Arc::new(JobRegistry::<String>::new());
     let job_id = registry.create_job();
@@ -157,7 +157,7 @@ async fn test_job_state_updated_on_success() {
         job_id.clone(),
         registry.clone(),
         |_, _| async { Ok(()) },
-        None, // TEAM-312: No timeout
+        None, // No timeout
     )
     .await;
 
@@ -174,7 +174,7 @@ async fn test_job_state_updated_on_success() {
 
 #[tokio::test]
 async fn test_job_state_updated_on_failure() {
-    // TEAM-304: Verify job state is updated to Failed on error
+    // Verify job state is updated to Failed on error
 
     let registry = Arc::new(JobRegistry::<String>::new());
     let job_id = registry.create_job();
@@ -190,7 +190,7 @@ async fn test_job_state_updated_on_failure() {
         job_id.clone(),
         registry.clone(),
         |_, _| async { Err(anyhow::anyhow!("Test failure")) },
-        None, // TEAM-312: No timeout
+        None, // No timeout
     )
     .await;
 
@@ -212,7 +212,7 @@ async fn test_job_state_updated_on_failure() {
 
 #[tokio::test]
 async fn test_multiple_tokens_then_done() {
-    // TEAM-304: Verify [DONE] comes after all tokens
+    // Verify [DONE] comes after all tokens
 
     let registry = Arc::new(JobRegistry::new());
     let job_id = registry.create_job();
@@ -232,7 +232,7 @@ async fn test_multiple_tokens_then_done() {
         job_id.clone(),
         registry.clone(),
         |_, _| async { Ok(()) },
-        None, // TEAM-312: No timeout
+        None, // No timeout
     )
     .await;
 

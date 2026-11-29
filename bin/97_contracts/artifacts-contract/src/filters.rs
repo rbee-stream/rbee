@@ -1,4 +1,4 @@
-// TEAM-464: Shared filter types for marketplace providers
+// Shared filter types for marketplace providers
 // Used by Civitai, HuggingFace, and UI components
 
 use serde::{Deserialize, Serialize};

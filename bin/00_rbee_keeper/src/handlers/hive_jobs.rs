@@ -1,6 +1,5 @@
 //! Hive job operations using job-client
 //!
-//! TEAM-380: Split from hive.rs - this file handles job operations (worker/model management)
 //!
 //! This module uses the shared job-client crate to communicate with rbee-hive's
 //! job server endpoint (http://localhost:7835/v1/jobs).
@@ -82,13 +81,12 @@ pub enum HiveJobsAction {
 
 /// Submit a hive job operation and stream results
 ///
-/// TEAM-380: Generic handler for all hive job operations
+/// Generic handler for all hive job operations
 /// Uses job-client to:
 /// 1. POST operation to /v1/jobs
 /// 2. Connect to SSE stream
 /// 3. Print narration events to stdout
 /// 4. Wait for \[DONE\] marker
-// TEAM-387: RULE ZERO - Updated to use new API
 pub async fn submit_hive_job(operation: Operation, hive_url: &str) -> Result<()> {
     let client = JobClient::new(hive_url);
     
@@ -106,8 +104,7 @@ pub async fn submit_hive_job(operation: Operation, hive_url: &str) -> Result<()>
 
 /// Helper to get hive URL from alias
 ///
-/// TEAM-380: Resolves hive alias to HTTP URL
-/// TEAM-384: Now uses SSH config resolver for remote hives
+/// Resolves hive alias to HTTP URL
 ///
 /// # Behavior
 /// - "localhost" → `http://localhost:7835`
@@ -130,7 +127,7 @@ pub fn get_hive_url(alias: &str) -> String {
         return "http://localhost:7835".to_string();
     }
     
-    // TEAM-384: Resolve via SSH config
+    // Resolve via SSH config
     match resolve_ssh_config(alias) {
         Ok(ssh) => format!("http://{}:7835", ssh.hostname),
         Err(_) => {
@@ -142,7 +139,7 @@ pub fn get_hive_url(alias: &str) -> String {
 
 /// Handle hive job actions from CLI
 ///
-/// TEAM-380: Converts HiveJobsAction to Operation and submits via job-client
+/// Converts HiveJobsAction to Operation and submits via job-client
 pub async fn handle_hive_jobs(hive_id: String, action: HiveJobsAction) -> Result<()> {
     let hive_url = get_hive_url(&hive_id);
 

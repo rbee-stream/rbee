@@ -1,10 +1,8 @@
-// TEAM-409: Created 2025-11-05 - Quantized Gemma GGUF support
-// TEAM-482: Refactored into components/loader pattern
 
 //\! Quantized Gemma model wrapper for GGUF files
 //\!
-//\! Created by: TEAM-409
-//\! Refactored by: TEAM-482 (split into components/loader)
+//\! Created by:
+//\! Refactored by: (split into components/loader)
 //\! Purpose: Load and run GGUF quantized Gemma models (`Q4_K_M`, `Q5_K_M`, etc.)
 //\!
 //\! Based on candle-transformers quantized_gemma3 implementation
@@ -20,7 +18,7 @@ use candle_core::Tensor;
 impl QuantizedGemmaModel {
     /// Forward pass through the model
     ///
-    /// TEAM-409: Delegates to candle's quantized model
+    /// Delegates to candle's quantized model
     pub fn forward(&mut self, input_ids: &Tensor, position: usize) -> Result<Tensor> {
         self.model.forward(input_ids, position).map_err(|e| anyhow::anyhow!("{}", e))
     }
@@ -37,7 +35,7 @@ impl QuantizedGemmaModel {
 
     /// Reset KV cache
     ///
-    /// TEAM-409: Gemma doesn't expose clear_kv_cache in the public API
+    /// Gemma doesn't expose clear_kv_cache in the public API
     /// The model manages its own cache internally
     pub fn reset_cache(&mut self) -> Result<()> {
         tracing::warn!("Cache reset not implemented for Gemma (managed internally)");
@@ -45,7 +43,7 @@ impl QuantizedGemmaModel {
     }
 }
 
-/// TEAM-482: Implement ModelTrait for QuantizedGemmaModel
+/// Implement ModelTrait for QuantizedGemmaModel
 impl crate::backend::models::ModelTrait for QuantizedGemmaModel {
     fn forward(&mut self, input_ids: &Tensor, position: usize) -> Result<Tensor> {
         self.forward(input_ids, position)
@@ -56,7 +54,7 @@ impl crate::backend::models::ModelTrait for QuantizedGemmaModel {
     }
 
     fn eos_tokens(&self) -> crate::backend::traits::EosTokens {
-        // TEAM-485: Single EOS token (default for most models)
+        // Single EOS token (default for most models)
         crate::backend::traits::EosTokens::single(self.eos_token_id())
     }
 

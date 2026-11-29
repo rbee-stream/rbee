@@ -1,4 +1,4 @@
-// TEAM-463: Canonical CivitAI model types
+// Canonical CivitAI model types
 //! CivitAI model types - source of truth for marketplace and UI
 //!
 //! These types represent CivitAI models in our system.
@@ -13,7 +13,7 @@ use tsify::Tsify;
 
 /// CivitAI model
 ///
-/// TEAM-463: Canonical type for CivitAI models in marketplace.
+/// Canonical type for CivitAI models in marketplace.
 /// Source of truth for all CivitAI model representations.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(target_arch = "wasm32", derive(Tsify))]

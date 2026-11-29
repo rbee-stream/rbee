@@ -1,4 +1,4 @@
-// TEAM-407: Model metadata types for marketplace compatibility
+// Model metadata types for marketplace compatibility
 //! Model metadata types
 //!
 //! Provides detailed model metadata for marketplace filtering and compatibility checking.

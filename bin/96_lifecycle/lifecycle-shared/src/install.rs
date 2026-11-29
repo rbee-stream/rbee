@@ -1,6 +1,5 @@
 //! Installation utilities shared between lifecycle-local and lifecycle-ssh
 //!
-//! TEAM-367: Extracted from install.rs in both lifecycle-local and lifecycle-ssh
 
 use crate::build::{build_daemon, BuildConfig};
 use anyhow::Result;
@@ -9,7 +8,7 @@ use std::path::PathBuf;
 
 /// Resolve binary path: either verify pre-built binary or build from source
 ///
-/// TEAM-367: Shared logic extracted from install.rs in both lifecycle-local and lifecycle-ssh
+/// Shared logic extracted from install.rs in both lifecycle-local and lifecycle-ssh
 ///
 /// # Arguments
 /// - `daemon_name`: Name of the daemon binary
@@ -33,7 +32,7 @@ pub async fn resolve_binary_path(
     job_id: Option<String>,
 ) -> Result<PathBuf> {
     if let Some(path) = local_binary_path {
-        // TEAM-379: Handle special keywords "release" and "debug"
+        // Handle special keywords "release" and "debug"
         let (resolved_path, build_target) = if path.to_str() == Some("release") {
             (PathBuf::from(format!("target/release/{}", daemon_name)), Some("release"))
         } else if path.to_str() == Some("debug") {
@@ -44,7 +43,7 @@ pub async fn resolve_binary_path(
         
         n!("verify_binary", "🔍 Verifying pre-built binary at: {}", resolved_path.display());
         if !resolved_path.exists() {
-            // TEAM-379: If using keyword and binary doesn't exist, build it!
+            // If using keyword and binary doesn't exist, build it!
             if let Some(target) = build_target {
                 n!("building_missing", "🔨 Binary not found, building {} version...", target);
                 let build_config = BuildConfig {

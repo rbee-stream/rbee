@@ -1,6 +1,6 @@
 //! Worker Port Assigner - Dynamic port allocation for workers
 //!
-//! TEAM-XXX: Port assignment component for rbee-hive
+//! Port assignment component for rbee-hive
 //!
 //! CRITICAL: Workers do NOT have fixed ports
 //! - Hive assigns ports dynamically starting from 8080

@@ -1,4 +1,4 @@
-// TEAM-273: Generic provisioner abstraction
+// Generic provisioner abstraction
 use crate::types::Artifact;
 use anyhow::Result;
 use std::path::Path;

@@ -1,6 +1,6 @@
-// TEAM-482: DeepSeek model module
+// DeepSeek model module
 //
-// Created by: TEAM-482
+// Created by:
 // Purpose: DeepSeek-R1 / DeepSeek-V2 safetensors support
 // Reference: candle-transformers/src/models/deepseek2.rs
 
@@ -15,7 +15,7 @@ use candle_core::Tensor;
 impl DeepSeekModel {
     /// Forward pass through the model
     ///
-    /// TEAM-482: Delegates to candle's DeepSeek model
+    /// Delegates to candle's DeepSeek model
     pub fn forward(&mut self, input_ids: &Tensor, position: usize) -> Result<Tensor> {
         self.model.forward(input_ids, position).map_err(|e| anyhow::anyhow!("{}", e))
     }
@@ -32,14 +32,14 @@ impl DeepSeekModel {
 
     /// Reset KV cache
     ///
-    /// TEAM-482: DeepSeek supports cache clearing
+    /// DeepSeek supports cache clearing
     pub fn reset_cache(&mut self) -> Result<()> {
         self.model.clear_kv_cache();
         Ok(())
     }
 }
 
-/// TEAM-482: Implement ModelTrait for DeepSeekModel
+/// Implement ModelTrait for DeepSeekModel
 impl crate::backend::models::ModelTrait for DeepSeekModel {
     fn forward(&mut self, input_ids: &Tensor, position: usize) -> Result<Tensor> {
         self.forward(input_ids, position)
@@ -50,7 +50,7 @@ impl crate::backend::models::ModelTrait for DeepSeekModel {
     }
 
     fn eos_tokens(&self) -> crate::backend::traits::EosTokens {
-        // TEAM-485: Single EOS token (default for most models)
+        // Single EOS token (default for most models)
         crate::backend::traits::EosTokens::single(self.eos_token_id())
     }
 

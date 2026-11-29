@@ -4,7 +4,7 @@
 
 use anyhow::Result;
 use observability_narration_core::n;
-// TEAM-385: No macro needed! Context injected by job-server
+// No macro needed! Context injected by job-server
 use super::RhaiDeleteConfig;
 
 /// Execute RHAI script delete operation
@@ -12,7 +12,7 @@ use super::RhaiDeleteConfig;
 /// # Arguments
 /// * `delete_config` - Config containing script id
 ///
-/// TEAM-385: Context injected by job-server, no macro needed!
+/// Context injected by job-server, no macro needed!
 pub async fn execute_rhai_script_delete(delete_config: RhaiDeleteConfig) -> Result<()> {
     n!("rhai_delete_start", "🗑️  Deleting RHAI script: {}", delete_config.id);
 

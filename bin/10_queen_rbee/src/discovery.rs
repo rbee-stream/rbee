@@ -1,5 +1,3 @@
-// TEAM-365: Created by TEAM-365
-// TEAM-366: Added edge case guards for discovery reliability
 //! Queen hive discovery module
 //!
 //! Implements pull-based discovery: Queen reads SSH config and sends
@@ -14,12 +12,12 @@
 use anyhow::Result;
 use observability_narration_core::n;
 use ssh_config_parser::{get_default_ssh_config_path, parse_ssh_config, SshTarget};
-use std::collections::HashSet; // TEAM-366: Deduplicate targets
+use std::collections::HashSet; // Deduplicate targets
 use std::time::Duration;
 
 /// Discover all hives on Queen startup
 ///
-/// TEAM-365: Pull-based discovery (Scenario 1 from HEARTBEAT_ARCHITECTURE.md)
+/// Pull-based discovery (Scenario 1 from HEARTBEAT_ARCHITECTURE.md)
 ///
 /// # Flow
 /// 1. Wait 5 seconds for services to stabilize
@@ -30,7 +28,7 @@ use std::time::Duration;
 /// # Arguments
 /// * `queen_url` - URL of this Queen instance (e.g., "http://localhost:7833")
 pub async fn discover_hives_on_startup(queen_url: &str) -> Result<()> {
-    // TEAM-366: EDGE CASE #6 - Validate queen_url before discovery
+    // EDGE CASE #6 - Validate queen_url before discovery
     if queen_url.is_empty() {
         n!("discovery_invalid_url", "❌ Cannot start discovery: empty queen_url");
         anyhow::bail!("Cannot start discovery with empty queen_url");
@@ -43,10 +41,10 @@ pub async fn discover_hives_on_startup(queen_url: &str) -> Result<()> {
     
     n!("discovery_start", "🔍 Starting hive discovery (waiting 5s for services to stabilize)");
     
-    // TEAM-365: Wait for services to stabilize
+    // Wait for services to stabilize
     tokio::time::sleep(Duration::from_secs(5)).await;
     
-    // TEAM-365: Read SSH config
+    // Read SSH config
     let ssh_config_path = get_default_ssh_config_path();
     let targets = match parse_ssh_config(&ssh_config_path) {
         Ok(targets) => targets,
@@ -56,18 +54,18 @@ pub async fn discover_hives_on_startup(queen_url: &str) -> Result<()> {
         }
     };
     
-    // TEAM-366: EDGE CASE #7 - Deduplicate targets by hostname
+    // EDGE CASE #7 - Deduplicate targets by hostname
     let mut seen = HashSet::new();
     let unique_targets: Vec<_> = targets
         .into_iter()
         .filter(|t| {
-            // TEAM-366: EDGE CASE #8 - Skip invalid hostnames
+            // EDGE CASE #8 - Skip invalid hostnames
             if t.hostname.is_empty() {
                 n!("discovery_skip_invalid", "⚠️  Skipping target '{}': empty hostname", t.host);
                 return false;
             }
             
-            // TEAM-366: EDGE CASE #7 - Skip duplicates
+            // EDGE CASE #7 - Skip duplicates
             if !seen.insert(t.hostname.clone()) {
                 n!("discovery_skip_duplicate", "⚠️  Skipping duplicate target: {} ({})", t.host, t.hostname);
                 return false;
@@ -79,7 +77,7 @@ pub async fn discover_hives_on_startup(queen_url: &str) -> Result<()> {
     
     n!("discovery_targets", "📋 Found {} unique SSH targets to discover", unique_targets.len());
     
-    // TEAM-365: Discover all hives in parallel
+    // Discover all hives in parallel
     let mut tasks = vec![];
     for target in unique_targets {
         let queen_url = queen_url.to_string();
@@ -89,7 +87,7 @@ pub async fn discover_hives_on_startup(queen_url: &str) -> Result<()> {
         }));
     }
     
-    // TEAM-365: Wait for all discoveries
+    // Wait for all discoveries
     let mut success_count = 0;
     let mut failure_count = 0;
     
@@ -108,7 +106,7 @@ pub async fn discover_hives_on_startup(queen_url: &str) -> Result<()> {
 
 /// Discover a single hive
 ///
-/// TEAM-365: Send GET /capabilities?queen_url=X to hive
+/// Send GET /capabilities?queen_url=X to hive
 ///
 /// # Arguments
 /// * `target` - SSH target from config
@@ -132,7 +130,7 @@ async fn discover_single_hive(target: &SshTarget, queen_url: &str) -> Result<()>
     if response.status().is_success() {
         n!("discovery_success", "✅ Discovered hive: {}", target.host);
         
-        // TODO: TEAM-365: Store capabilities in HiveRegistry when implemented
+        // TODO: Store capabilities in HiveRegistry when implemented
         // let capabilities: CapabilitiesResponse = response.json().await?;
         // hive_registry.register_hive(target.host.clone(), capabilities);
     } else {

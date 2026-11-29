@@ -1,6 +1,6 @@
 //! # Error Types
 //!
-//! TEAM-390: Error types for SD worker with comprehensive error handling.
+//! Error types for SD worker with comprehensive error handling.
 //!
 //! This module provides a unified error type for all SD worker operations,
 //! including model loading, inference, image processing, and HTTP handling.
@@ -14,7 +14,7 @@ pub type Result<T> = std::result::Result<T, Error>;
 
 /// Unified error type for SD worker operations
 ///
-/// TEAM-390: Covers all error cases in the SD worker:
+/// Covers all error cases in the SD worker:
 /// - Candle framework errors (model operations, tensor ops)
 /// - I/O errors (file operations, network)
 /// - Image processing errors (encoding/decoding)

@@ -1,4 +1,4 @@
-// TEAM-481: Scheduler types - shared enums and types
+// Scheduler types - shared enums and types
 //
 // These types are used across multiple schedulers for configuration.
 
@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 
 /// How beta ranges from minimum to maximum during training
 ///
-/// TEAM-481: Different beta schedules affect the noise schedule
+/// Different beta schedules affect the noise schedule
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, Default)]
 pub enum BetaSchedule {
     /// Linear interpolation
@@ -20,7 +20,7 @@ pub enum BetaSchedule {
 
 /// Prediction type for the scheduler
 ///
-/// TEAM-481: Determines what the model is predicting
+/// Determines what the model is predicting
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 pub enum PredictionType {
     /// Predicting the noise (epsilon)
@@ -33,7 +33,7 @@ pub enum PredictionType {
 
 /// Time step spacing for the diffusion process
 ///
-/// TEAM-481: Controls how timesteps are distributed
+/// Controls how timesteps are distributed
 #[derive(Debug, Default, Clone, Copy, Serialize, Deserialize)]
 pub enum TimestepSpacing {
     /// Leading spacing (default)
@@ -47,7 +47,7 @@ pub enum TimestepSpacing {
 
 /// Sampler type enum - the sampling algorithm
 ///
-/// TEAM-482: Separated from noise schedules for proper architecture.
+/// Separated from noise schedules for proper architecture.
 /// Samplers define HOW we sample, schedules define the noise curve.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -64,12 +64,11 @@ pub enum SamplerType {
     DpmSolverMultistep,
     /// UniPC (best for 5-10 steps, 2-3x faster than DDIM)
     UniPc,
-    // TEAM-482: Add new samplers here!
 }
 
 impl Default for SamplerType {
     fn default() -> Self {
-        Self::Euler // TEAM-482: Euler is fast and stable
+        Self::Euler // Euler is fast and stable
     }
 }
 
@@ -104,7 +103,7 @@ impl std::str::FromStr for SamplerType {
 
 /// Noise schedule type - defines the noise curve
 ///
-/// TEAM-482: Noise schedules control HOW noise is distributed across timesteps.
+/// Noise schedules control HOW noise is distributed across timesteps.
 /// Different schedules can dramatically affect image quality.
 /// Karras is very popular for high-quality results!
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
@@ -124,7 +123,7 @@ pub enum NoiseSchedule {
 
 impl Default for NoiseSchedule {
     fn default() -> Self {
-        Self::Simple // TEAM-482: Simple is most compatible
+        Self::Simple // Simple is most compatible
     }
 }
 
@@ -155,6 +154,6 @@ impl std::str::FromStr for NoiseSchedule {
     }
 }
 
-// TEAM-482: SchedulerType removed - use SamplerType instead
+// SchedulerType removed - use SamplerType instead
 // RULE ZERO: Breaking changes > backwards compatibility
 // The compiler will find all call sites. Fix them.

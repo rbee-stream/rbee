@@ -9,9 +9,7 @@ pub struct Xtask {
 
 #[derive(Subcommand)]
 pub enum Cmd {
-    // TEAM-451: Release management
-    // TEAM-452: Removed tier system - now app-based
-    // TEAM-XXX: Added --app flag for non-interactive usage
+    // Release management
     #[command(name = "release")]
     Release {
         /// App to release (gwc, commercial, marketplace, docs, keeper, queen, hive)
@@ -27,8 +25,7 @@ pub enum Cmd {
         #[arg(long)]
         ci: bool,
     },
-    // TEAM-451: Cloudflare deployment
-    // TEAM-463: Added --production flag for production deployments
+    // Cloudflare deployment
     #[command(name = "deploy")]
     Deploy {
         /// App to deploy (worker, commercial, marketplace, docs)
@@ -44,7 +41,7 @@ pub enum Cmd {
         #[arg(long)]
         dry_run: bool,
     },
-    /// TEAM_531: Interactive Turbo dev scope selector (wraps `turbo dev` with presets)
+    /// Interactive Turbo dev scope selector (wraps `turbo dev` with presets)
     #[command(name = "dev-scope")]
     DevScope {
         /// Print discovered packages & presets, do not start TUI or turbo

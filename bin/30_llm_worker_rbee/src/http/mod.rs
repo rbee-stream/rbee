@@ -6,8 +6,8 @@
 //! - Route configuration (`routes`)
 //! - Health endpoint (`health`)
 //! - Execute endpoint (`execute`)
-//! - Loading progress endpoint (`loading`) - TEAM-035
-//! - Ready endpoint (`ready`) - TEAM-045
+//! - Loading progress endpoint (`loading`) -
+//! - Ready endpoint (`ready`) -
 //! - Platform abstraction (`backend`)
 //!
 //! # Spec References
@@ -16,26 +16,26 @@
 //! - M0-W-1330: Execute endpoint
 //! - `SSE_IMPLEMENTATION_PLAN.md` Phase 2: Loading progress
 //!
-//! Integrated by: TEAM-015 (from worker-http crate)
-//! Modified by: TEAM-035 (added loading progress)
-//! Modified by: TEAM-154 (added stream endpoint for dual-call pattern)
+//! Integrated by: (from worker-http crate)
+//! Modified by: (added loading progress)
+//! Modified by: (added stream endpoint for dual-call pattern)
 
 pub mod backend;
-pub mod jobs; // TEAM-353: Renamed from execute.rs
+pub mod jobs;
 pub mod health;
 pub mod loading;
-pub mod middleware; // TEAM-102: Authentication middleware
-pub mod narration_channel; // TEAM-039: Narration SSE channel
-pub mod ready; // TEAM-045: Worker readiness endpoint
+pub mod middleware; // Authentication middleware
+pub mod narration_channel; // Narration SSE channel
+pub mod ready; // Worker readiness endpoint
 pub mod routes;
 pub mod server;
 pub mod sse;
-pub mod stream; // TEAM-154: Stream endpoint for dual-call pattern
+pub mod stream; // Stream endpoint for dual-call pattern
 pub mod validation;
 
 // Re-export commonly used types
 pub use backend::{AppState, InferenceBackend};
-pub use middleware::AuthState; // TEAM-102
+pub use middleware::AuthState;
 pub use routes::create_router;
 pub use server::HttpServer;
 

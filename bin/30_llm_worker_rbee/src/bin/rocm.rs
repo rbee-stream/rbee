@@ -1,9 +1,9 @@
-// TEAM-488: ROCm GPU worker binary
+// ROCm GPU worker binary
 //!
 //! Uses AMD ROCm for GPU inference with strict device residency.
 //! This binary is feature-gated to ROCm backend only.
 //!
-//! Created by: TEAM-488
+//! Created by:
 
 use anyhow::Result;
 use clap::Parser;
@@ -58,7 +58,7 @@ async fn main() -> Result<()> {
     // ============================================================
     // STEP 1: Load model to ROCm GPU
     // ============================================================
-    // TEAM-488: Load model with auto-detected architecture
+    // Load model with auto-detected architecture
     // Device is compile-time (ROCm), GPU ID passed at runtime
     tracing::info!(model = %args.model, rocm_device = args.rocm_device, "Loading model to ROCm GPU...");
     let mut backend = CandleInferenceBackend::load(&args.model, args.rocm_device)?;
@@ -67,7 +67,7 @@ async fn main() -> Result<()> {
     // ============================================================
     // STEP 2.5: GPU Warmup
     // ============================================================
-    // TEAM-488: Warmup ROCm GPU to eliminate cold start overhead
+    // Warmup ROCm GPU to eliminate cold start overhead
     backend.warmup()?;
     tracing::info!("ROCm GPU warmup complete - ready for inference");
 
@@ -97,7 +97,7 @@ async fn main() -> Result<()> {
 
     let addr = env_config::worker_bind_addr(args.port);
 
-    // TEAM-102: Load API token for authentication
+    // Load API token for authentication
     let expected_token = std::env::var("LLORCH_API_TOKEN").unwrap_or_else(|_| {
         tracing::info!("⚠️  LLORCH_API_TOKEN not set - using dev mode (no auth)");
         String::new()

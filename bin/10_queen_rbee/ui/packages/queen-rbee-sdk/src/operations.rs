@@ -1,4 +1,4 @@
-// TEAM-286: Operation builder helpers for JavaScript
+// Operation builder helpers for JavaScript
 
 use wasm_bindgen::prelude::*;
 use operations_contract::*;
@@ -6,7 +6,7 @@ use serde_wasm_bindgen;
 
 /// Operation builders for JavaScript
 ///
-/// TEAM-286: These provide convenient ways to construct operations
+/// These provide convenient ways to construct operations
 /// from JavaScript without manually building objects
 #[wasm_bindgen]
 pub struct OperationBuilder;

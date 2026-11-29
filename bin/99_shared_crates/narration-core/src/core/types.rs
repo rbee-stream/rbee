@@ -1,4 +1,4 @@
-// TEAM-300: Modular reorganization - Core types
+// Modular reorganization - Core types
 //! Core types for narration system
 //!
 //! This module contains the fundamental types used throughout the narration system:
@@ -10,7 +10,7 @@ use tracing::Level;
 
 /// Narration logging level
 ///
-/// TEAM-311: Controls which narrations are emitted
+/// Controls which narrations are emitted
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NarrationLevel {
     Mute,  // No output
@@ -41,7 +41,7 @@ impl NarrationLevel {
         }
     }
 
-    /// TEAM-311: Check if this level should be emitted given the current filter level
+    /// Check if this level should be emitted given the current filter level
     pub fn should_emit(self, filter: NarrationLevel) -> bool {
         use NarrationLevel::*;
         let self_priority = match self {
@@ -82,11 +82,11 @@ pub struct NarrationFields {
     /// Human-readable description (ORCH-3305: ≤100 chars, present tense, SVO)
     pub human: String,
 
-    /// TEAM-311: Narration level (default: Info)
+    /// Narration level (default: Info)
     #[serde(skip)]
     pub level: NarrationLevel,
 
-    /// TEAM-311: Function name (from #[narrate_fn] macro)
+    /// Function name (from #[narrate_fn] macro)
     pub fn_name: Option<String>,
 
     /// Cute children's book narration (optional, whimsical storytelling)
@@ -106,13 +106,11 @@ pub struct NarrationFields {
     pub pool_id: Option<String>,
     pub replica_id: Option<String>,
     pub worker_id: Option<String>,
-    /// TEAM-185: Added hive_id for multi-hive rbee operations
     pub hive_id: Option<String>,
 
     // Operation context (for job-based systems)
     /// The specific operation being performed (e.g., "worker_spawn", "infer", "model_download")
     /// Unlike action (which is static), this can be dynamic and operation-specific
-    /// TEAM-185: Added operation field for job-based systems to track dynamic operation names
     pub operation: Option<String>,
 
     // Contextual fields (ORCH-3304)
@@ -152,7 +150,7 @@ pub struct NarrationFields {
 impl NarrationFields {
     /// Format this narration for display
     ///
-    /// TEAM-311: ⭐ CENTRAL FORMATTING METHOD - All formatting should go through here!
+    /// ⭐ CENTRAL FORMATTING METHOD - All formatting should go through here!
     ///
     /// This is the ONLY public API for formatting narration. All other code paths
     /// (SSE, CLI, tests) should call this method instead of directly calling format functions.
@@ -184,7 +182,7 @@ impl NarrationFields {
     /// //         Initializing
     /// ```
     pub fn format(&self) -> String {
-        // TEAM-312: If fn_name is unknown, use actor (crate name) instead
+        // If fn_name is unknown, use actor (crate name) instead
         let display_name = self.fn_name.as_deref().unwrap_or(self.actor);
 
         crate::format::format_message(self.action, &self.human, display_name)

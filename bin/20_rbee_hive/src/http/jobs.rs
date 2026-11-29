@@ -1,6 +1,6 @@
 //! Job creation and streaming HTTP endpoints
 //!
-//! TEAM-261: Mirrors queen-rbee pattern for consistency
+//! Mirrors queen-rbee pattern for consistency
 //!
 //! This module is a thin HTTP wrapper that delegates to job_router for business logic.
 
@@ -14,9 +14,9 @@ use axum::{
 use futures::stream::Stream;
 use job_server::JobRegistry;
 use observability_narration_core::sse_sink;
-use rbee_hive_model_catalog::ModelCatalog; // TEAM-268: Model catalog
+use rbee_hive_model_catalog::ModelCatalog; // Model catalog
 use rbee_hive_model_provisioner::ModelProvisioner; // Model provisioner for downloads
-use rbee_hive_worker_catalog::WorkerCatalog; // TEAM-274: Worker catalog
+use rbee_hive_worker_catalog::WorkerCatalog; // Worker catalog
 use std::{convert::Infallible, sync::Arc};
 
 /// State for HTTP job endpoints
@@ -25,13 +25,13 @@ pub struct HiveState {
     /// Registry for managing job lifecycle and payloads
     pub registry: Arc<JobRegistry<String>>,
     /// Model catalog for model management
-    pub model_catalog: Arc<ModelCatalog>, // TEAM-268: Added
+    pub model_catalog: Arc<ModelCatalog>,
     /// Model provisioner for downloading models
     pub model_provisioner: Arc<ModelProvisioner>,
     /// Worker catalog for worker binary management
-    pub worker_catalog: Arc<WorkerCatalog>, // TEAM-274: Added
+    pub worker_catalog: Arc<WorkerCatalog>,
     /// Port assigner for dynamic worker port allocation
-    pub port_assigner: port_assigner::PortAssigner,  // TEAM-XXX: Added
+    pub port_assigner: port_assigner::PortAssigner,
 }
 
 /// Convert HTTP state to router state
@@ -39,17 +39,17 @@ impl From<HiveState> for crate::job_router::JobState {
     fn from(state: HiveState) -> Self {
         Self {
             registry: state.registry,
-            model_catalog: state.model_catalog, // TEAM-268: Added
+            model_catalog: state.model_catalog,
             model_provisioner: state.model_provisioner,
-            worker_catalog: state.worker_catalog, // TEAM-274: Added
-            port_assigner: state.port_assigner,  // TEAM-XXX: Added
+            worker_catalog: state.worker_catalog,
+            port_assigner: state.port_assigner,
         }
     }
 }
 
 /// POST /v1/jobs - Create a new job (ALL operations)
 ///
-/// TEAM-261: Thin HTTP wrapper that delegates to job_router::create_job()
+/// Thin HTTP wrapper that delegates to job_router::create_job()
 ///
 /// Example payloads (from queen-rbee):
 /// - {"operation": "worker_spawn", "hive_id": "localhost", "model": "...", "worker": "cpu", "device": 0}
@@ -67,7 +67,6 @@ pub async fn handle_create_job(
 
 /// DELETE /v1/jobs/{job_id} - Cancel a job
 ///
-/// TEAM-305-FIX: Allow users to cancel running or queued jobs
 ///
 /// Returns:
 /// - 200 OK with job_id if cancelled successfully
@@ -76,7 +75,6 @@ pub async fn handle_cancel_job(
     Path(job_id): Path<String>,
     State(state): State<HiveState>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
-    // TEAM-388: Add narration to debug cancellation
     observability_narration_core::n!("cancel_request", "🛑 Received cancel request for job {}", job_id);
     
     let cancelled = state.registry.cancel_job(&job_id);
@@ -98,7 +96,6 @@ pub async fn handle_cancel_job(
 
 /// GET /v1/jobs/{job_id}/stream - Stream job results via SSE
 ///
-/// TEAM-305-FIX: Mirrors queen-rbee pattern
 ///
 /// This handler:
 /// 1. Takes the job-specific SSE receiver (MPSC - can only be done once)
@@ -115,7 +112,7 @@ pub async fn handle_stream_job(
     // Take the receiver FIRST (can only be done once per job)
     let sse_rx_opt = sse_sink::take_job_receiver(&job_id);
 
-    // TEAM-384: Get registry before moving state
+    // Get registry before moving state
     let registry = state.registry.clone();
     let job_id_for_state = job_id.clone();
 
@@ -129,13 +126,13 @@ pub async fn handle_stream_job(
     let combined_stream = async_stream::stream! {
         // Check if channel exists
         let Some(mut sse_rx) = sse_rx_opt else {
-            // TEAM-384: Send error AND [DONE] marker so frontend doesn't hang
+            // Send error AND [DONE] marker so frontend doesn't hang
             yield Ok(Event::default().data("ERROR: Job channel not found. This may indicate a race condition or job creation failure."));
             yield Ok(Event::default().data("[DONE]"));
             return;
         };
 
-        // TEAM-384: Stream ALL SSE events (narration + data) from channel
+        // Stream ALL SSE events (narration + data) from channel
         // When channel closes, check job state and send appropriate completion signal
         
         use observability_narration_core::SseEvent;
@@ -157,7 +154,7 @@ pub async fn handle_stream_job(
             }
         }
         
-        // TEAM-384: SSE channel closed - job completed!
+        // SSE channel closed - job completed!
         // Check final job state to determine success/failure/cancelled
         use job_server::JobState;
         let state = registry.get_job_state(&job_id_for_state);

@@ -1,4 +1,4 @@
-// TEAM-244: Narration edge case tests
+// Narration edge case tests
 // Purpose: Test format strings, table formatting, and edge cases
 // Priority: MEDIUM (important for robustness)
 
@@ -10,7 +10,7 @@ use std::collections::HashMap;
 
 #[test]
 fn test_context_with_quotes() {
-    // TEAM-244: Test context with quotes (should escape)
+    // Test context with quotes (should escape)
     let context = r#"value with "quotes""#;
 
     assert!(context.contains('"'));
@@ -19,7 +19,7 @@ fn test_context_with_quotes() {
 
 #[test]
 fn test_context_with_newlines() {
-    // TEAM-244: Test context with newlines (should handle)
+    // Test context with newlines (should handle)
     let context = "line1\nline2\nline3";
 
     assert_eq!(context.lines().count(), 3);
@@ -28,7 +28,7 @@ fn test_context_with_newlines() {
 
 #[test]
 fn test_context_with_unicode() {
-    // TEAM-244: Test context with unicode (should count chars correctly)
+    // Test context with unicode (should count chars correctly)
     let context = "Hello 世界 🌍";
 
     assert_eq!(context.chars().count(), 10); // 5 ASCII + 1 space + 2 Chinese + 1 space + 1 emoji = 10
@@ -37,7 +37,7 @@ fn test_context_with_unicode() {
 
 #[test]
 fn test_context_with_emojis() {
-    // TEAM-244: Test context with emojis (should count as 1 char)
+    // Test context with emojis (should count as 1 char)
     let emoji_context = "🚀🔥💻";
 
     assert_eq!(emoji_context.chars().count(), 3); // 3 emojis = 3 chars
@@ -46,7 +46,7 @@ fn test_context_with_emojis() {
 
 #[test]
 fn test_very_long_context() {
-    // TEAM-244: Test very long context (>1000 chars, should truncate?)
+    // Test very long context (>1000 chars, should truncate?)
     let long_context = "a".repeat(2000);
 
     assert_eq!(long_context.len(), 2000);
@@ -62,7 +62,7 @@ fn test_very_long_context() {
 
 #[test]
 fn test_context_with_control_characters() {
-    // TEAM-244: Test context with control characters
+    // Test context with control characters
     let context_with_tab = "value\twith\ttabs";
     let context_with_cr = "value\rwith\rcarriage\rreturns";
 
@@ -73,7 +73,7 @@ fn test_context_with_control_characters() {
 
 #[test]
 fn test_context_with_null_bytes() {
-    // TEAM-244: Test context with null bytes
+    // Test context with null bytes
     let context = "value\0with\0nulls";
 
     assert!(context.contains('\0'));
@@ -86,7 +86,7 @@ fn test_context_with_null_bytes() {
 
 #[test]
 fn test_nested_objects_depth_3() {
-    // TEAM-244: Test nested objects (depth 3)
+    // Test nested objects (depth 3)
     let mut level3 = HashMap::new();
     level3.insert("key3", "value3");
 
@@ -102,7 +102,7 @@ fn test_nested_objects_depth_3() {
 
 #[test]
 fn test_large_arrays() {
-    // TEAM-244: Test large arrays (50 items, not 100+)
+    // Test large arrays (50 items, not 100+)
     let large_array: Vec<i32> = (0..50).collect();
 
     assert_eq!(large_array.len(), 50);
@@ -111,7 +111,7 @@ fn test_large_arrays() {
 
 #[test]
 fn test_empty_objects_and_arrays() {
-    // TEAM-244: Test empty objects/arrays
+    // Test empty objects/arrays
     let empty_map: HashMap<String, String> = HashMap::new();
     let empty_vec: Vec<String> = Vec::new();
 
@@ -122,7 +122,7 @@ fn test_empty_objects_and_arrays() {
 
 #[test]
 fn test_null_values() {
-    // TEAM-244: Test null values
+    // Test null values
     let optional_value: Option<String> = None;
 
     assert!(optional_value.is_none());
@@ -131,7 +131,7 @@ fn test_null_values() {
 
 #[test]
 fn test_mixed_types_in_arrays() {
-    // TEAM-244: Test mixed types in arrays
+    // Test mixed types in arrays
     // Rust doesn't allow mixed types in Vec, but JSON does
     // This tests the concept
 
@@ -145,7 +145,7 @@ fn test_mixed_types_in_arrays() {
 
 #[test]
 fn test_very_long_strings_in_table() {
-    // TEAM-244: Test very long strings (>500 chars)
+    // Test very long strings (>500 chars)
     let long_string = "x".repeat(1000);
 
     assert_eq!(long_string.len(), 1000);
@@ -161,7 +161,7 @@ fn test_very_long_strings_in_table() {
 
 #[test]
 fn test_table_width_overflow() {
-    // TEAM-244: Test table width overflow
+    // Test table width overflow
     let wide_columns = vec!["column1", "column2", "column3", "column4", "column5"];
     let total_width = wide_columns.iter().map(|s| s.len()).sum::<usize>();
 
@@ -175,7 +175,7 @@ fn test_table_width_overflow() {
 
 #[tokio::test]
 async fn test_concurrent_channel_creation() {
-    // TEAM-244: Test 10 concurrent create_job_channel() calls
+    // Test 10 concurrent create_job_channel() calls
     use std::sync::Arc;
     use tokio::sync::Mutex;
 
@@ -200,7 +200,7 @@ async fn test_concurrent_channel_creation() {
 
 #[tokio::test]
 async fn test_create_send_race_condition() {
-    // TEAM-244: Test create + send race condition
+    // Test create + send race condition
     use std::sync::Arc;
     use tokio::sync::mpsc;
 
@@ -226,7 +226,7 @@ async fn test_create_send_race_condition() {
 
 #[tokio::test]
 async fn test_send_remove_race_condition() {
-    // TEAM-244: Test send + remove race condition
+    // Test send + remove race condition
     use std::sync::Arc;
     use tokio::sync::mpsc;
 
@@ -249,7 +249,7 @@ async fn test_send_remove_race_condition() {
 
 #[tokio::test]
 async fn test_multiple_receivers_attempting_take() {
-    // TEAM-244: Test multiple receivers attempting take (should fail)
+    // Test multiple receivers attempting take (should fail)
     use tokio::sync::mpsc;
 
     let (tx, rx) = mpsc::channel::<String>(10);
@@ -268,7 +268,7 @@ async fn test_multiple_receivers_attempting_take() {
 
 #[test]
 fn test_narration_with_malformed_job_id() {
-    // TEAM-244: Test narration with malformed job_id (should drop)
+    // Test narration with malformed job_id (should drop)
     let malformed_ids = vec!["", "   ", "invalid id with spaces", "id\nwith\nnewlines"];
 
     for id in malformed_ids {
@@ -279,7 +279,7 @@ fn test_narration_with_malformed_job_id() {
 
 #[test]
 fn test_narration_with_very_long_job_id() {
-    // TEAM-244: Test narration with very long job_id (should handle)
+    // Test narration with very long job_id (should handle)
     let long_job_id = "job-".to_string() + &"a".repeat(1000);
 
     assert!(long_job_id.len() > 1000);
@@ -288,7 +288,7 @@ fn test_narration_with_very_long_job_id() {
 
 #[test]
 fn test_job_id_validation_format() {
-    // TEAM-244: Test job_id validation (format, length)
+    // Test job_id validation (format, length)
     let valid_job_ids = vec!["job-123", "job-abc-def", "job-12345678"];
     let invalid_job_ids = vec!["", "job with spaces", "job\nwith\nnewlines"];
 
@@ -308,7 +308,7 @@ fn test_job_id_validation_format() {
 
 #[test]
 fn test_large_payload_1mb() {
-    // TEAM-244: Test large payload (1MB)
+    // Test large payload (1MB)
     let large_payload = "x".repeat(1024 * 1024); // 1MB
 
     assert_eq!(large_payload.len(), 1024 * 1024);
@@ -317,7 +317,7 @@ fn test_large_payload_1mb() {
 
 #[test]
 fn test_payload_with_binary_data() {
-    // TEAM-244: Test payload with binary data
+    // Test payload with binary data
     let binary_data: Vec<u8> = vec![0x00, 0xFF, 0xAB, 0xCD];
 
     assert_eq!(binary_data.len(), 4);
@@ -330,7 +330,7 @@ fn test_payload_with_binary_data() {
 
 #[tokio::test]
 async fn test_concurrent_narration_emission() {
-    // TEAM-244: Test 10 concurrent narration emissions
+    // Test 10 concurrent narration emissions
     use std::sync::atomic::{AtomicU32, Ordering};
     use std::sync::Arc;
 
@@ -359,7 +359,7 @@ async fn test_concurrent_narration_emission() {
 
 #[test]
 fn test_invalid_json_in_context() {
-    // TEAM-244: Test invalid JSON in context
+    // Test invalid JSON in context
     let invalid_json = r#"{"key": "value"#; // Missing closing brace
 
     assert!(!invalid_json.ends_with('}'));
@@ -368,7 +368,7 @@ fn test_invalid_json_in_context() {
 
 #[test]
 fn test_circular_reference_detection() {
-    // TEAM-244: Test circular reference detection
+    // Test circular reference detection
     // Rust prevents circular references at compile time with Rc/RefCell
     // This is a conceptual test
 

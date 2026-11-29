@@ -1,4 +1,4 @@
-// TEAM-249: Job registry edge case tests
+// Job registry edge case tests
 // Purpose: Test payload handling, stream cancellation, state transitions
 // Priority: HIGH (job lifecycle reliability)
 // Scale: Reasonable for NUC (100 jobs max, 1MB payloads)
@@ -13,7 +13,7 @@ use tokio::time::sleep;
 
 #[test]
 fn test_small_payload_less_than_1kb() {
-    // TEAM-249: Test small payload (<1KB)
+    // Test small payload (<1KB)
 
     let payload = serde_json::json!({
         "type": "HiveList"
@@ -25,7 +25,7 @@ fn test_small_payload_less_than_1kb() {
 
 #[test]
 fn test_medium_payload_100kb() {
-    // TEAM-249: Test medium payload (~100KB)
+    // Test medium payload (~100KB)
 
     let large_string = "x".repeat(100 * 1024);
     let payload = serde_json::json!({
@@ -39,7 +39,7 @@ fn test_medium_payload_100kb() {
 
 #[test]
 fn test_large_payload_1mb() {
-    // TEAM-249: Test large payload (1MB - max for NUC-friendly)
+    // Test large payload (1MB - max for NUC-friendly)
 
     let large_string = "x".repeat(1024 * 1024);
     let payload = serde_json::json!({
@@ -53,7 +53,7 @@ fn test_large_payload_1mb() {
 
 #[test]
 fn test_payload_with_nested_structures() {
-    // TEAM-249: Test payload with nested structures (depth 5)
+    // Test payload with nested structures (depth 5)
 
     let payload = serde_json::json!({
         "level1": {
@@ -72,7 +72,7 @@ fn test_payload_with_nested_structures() {
 
 #[test]
 fn test_payload_with_binary_data() {
-    // TEAM-249: Test payload with binary data (base64 encoded)
+    // Test payload with binary data (base64 encoded)
 
     let binary_data = vec![0u8, 1, 2, 3, 255];
     let base64_encoded = base64::encode(&binary_data);
@@ -87,9 +87,9 @@ fn test_payload_with_binary_data() {
 
 #[test]
 fn test_payload_serialization_errors() {
-    // TEAM-308: Test payload serialization edge cases
+    // Test payload serialization edge cases
 
-    // TEAM-308: serde_json serializes NaN/Infinity as null, not as error
+    // Serde_json serializes NaN/Infinity as null, not as error
     // This is valid JSON behavior per the spec
     let result = serde_json::to_string(&f64::NAN);
     assert!(result.is_ok(), "NaN serializes to null");
@@ -99,7 +99,7 @@ fn test_payload_serialization_errors() {
     assert!(result.is_ok(), "Infinity serializes to null");
     assert_eq!(result.unwrap(), "null");
 
-    // TEAM-308: Test that valid payloads serialize correctly
+    // Test that valid payloads serialize correctly
     let payload = serde_json::json!({
         "number": 42,
         "text": "hello"
@@ -114,7 +114,7 @@ fn test_payload_serialization_errors() {
 
 #[tokio::test]
 async fn test_client_disconnect_mid_stream() {
-    // TEAM-249: Test client disconnect mid-stream
+    // Test client disconnect mid-stream
 
     use tokio::sync::mpsc;
 
@@ -134,7 +134,7 @@ async fn test_client_disconnect_mid_stream() {
 
 #[tokio::test]
 async fn test_receiver_dropped_before_sender() {
-    // TEAM-249: Test receiver dropped before sender
+    // Test receiver dropped before sender
 
     use tokio::sync::mpsc;
 
@@ -150,7 +150,7 @@ async fn test_receiver_dropped_before_sender() {
 
 #[tokio::test]
 async fn test_sender_dropped_before_receiver() {
-    // TEAM-249: Test sender dropped before receiver
+    // Test sender dropped before receiver
 
     use tokio::sync::mpsc;
 
@@ -172,7 +172,7 @@ async fn test_sender_dropped_before_receiver() {
 
 #[tokio::test]
 async fn test_cleanup_after_disconnect() {
-    // TEAM-249: Test cleanup after disconnect
+    // Test cleanup after disconnect
 
     use tokio::sync::mpsc;
 
@@ -192,7 +192,7 @@ async fn test_cleanup_after_disconnect() {
 
 #[test]
 fn test_queued_to_running_transition() {
-    // TEAM-249: Test Queued → Running transition
+    // Test Queued → Running transition
 
     let state = "Queued";
     let new_state = "Running";
@@ -203,7 +203,7 @@ fn test_queued_to_running_transition() {
 
 #[test]
 fn test_running_to_completed_transition() {
-    // TEAM-249: Test Running → Completed transition
+    // Test Running → Completed transition
 
     let state = "Running";
     let new_state = "Completed";
@@ -214,7 +214,7 @@ fn test_running_to_completed_transition() {
 
 #[test]
 fn test_running_to_failed_transition() {
-    // TEAM-249: Test Running → Failed transition
+    // Test Running → Failed transition
 
     let state = "Running";
     let new_state = "Failed";
@@ -225,7 +225,7 @@ fn test_running_to_failed_transition() {
 
 #[test]
 fn test_invalid_transition_completed_to_running() {
-    // TEAM-249: Test invalid transition (Completed → Running)
+    // Test invalid transition (Completed → Running)
 
     let state = "Completed";
     let invalid_new_state = "Running";
@@ -236,7 +236,7 @@ fn test_invalid_transition_completed_to_running() {
 
 #[tokio::test]
 async fn test_concurrent_state_updates() {
-    // TEAM-249: Test concurrent state updates on same job
+    // Test concurrent state updates on same job
 
     use std::sync::Arc;
     use tokio::sync::Mutex;
@@ -270,7 +270,7 @@ async fn test_concurrent_state_updates() {
 
 #[test]
 fn test_empty_job_id() {
-    // TEAM-249: Test empty job_id
+    // Test empty job_id
 
     let job_id = "";
 
@@ -280,7 +280,7 @@ fn test_empty_job_id() {
 
 #[test]
 fn test_very_long_job_id() {
-    // TEAM-249: Test very long job_id (>1000 chars)
+    // Test very long job_id (>1000 chars)
 
     let job_id = "job-".to_string() + &"a".repeat(1000);
 
@@ -290,7 +290,7 @@ fn test_very_long_job_id() {
 
 #[test]
 fn test_job_id_with_special_characters() {
-    // TEAM-249: Test job_id with special characters
+    // Test job_id with special characters
 
     let job_ids = vec!["job-123-abc", "job_with_underscores", "job-with-dashes", "job.with.dots"];
 
@@ -302,7 +302,7 @@ fn test_job_id_with_special_characters() {
 
 #[tokio::test]
 async fn test_concurrent_job_creation() {
-    // TEAM-249: Test 10 concurrent job creations
+    // Test 10 concurrent job creations
 
     use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -326,7 +326,7 @@ async fn test_concurrent_job_creation() {
 
 #[tokio::test]
 async fn test_rapid_create_remove_cycles() {
-    // TEAM-249: Test 50 rapid create/remove cycles
+    // Test 50 rapid create/remove cycles
 
     use std::collections::HashMap;
 
@@ -351,7 +351,7 @@ async fn test_rapid_create_remove_cycles() {
 
 #[tokio::test]
 async fn test_memory_usage_with_100_jobs() {
-    // TEAM-249: Test memory usage with 100 jobs
+    // Test memory usage with 100 jobs
 
     use std::collections::HashMap;
 
@@ -371,7 +371,7 @@ async fn test_memory_usage_with_100_jobs() {
 
 #[tokio::test]
 async fn test_no_memory_leaks_after_cleanup() {
-    // TEAM-249: Test no memory leaks after cleanup
+    // Test no memory leaks after cleanup
 
     use std::collections::HashMap;
 
@@ -396,7 +396,7 @@ async fn test_no_memory_leaks_after_cleanup() {
 
 #[tokio::test]
 async fn test_operation_with_timeout() {
-    // TEAM-249: Test operation with timeout
+    // Test operation with timeout
 
     use tokio::time::timeout;
 
@@ -411,7 +411,7 @@ async fn test_operation_with_timeout() {
 
 #[tokio::test]
 async fn test_operation_completes_before_timeout() {
-    // TEAM-249: Test operation completes before timeout
+    // Test operation completes before timeout
 
     use tokio::time::timeout;
 

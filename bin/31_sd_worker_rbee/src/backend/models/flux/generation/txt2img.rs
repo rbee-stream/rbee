@@ -1,4 +1,4 @@
-// TEAM-488: FLUX text-to-image generation
+// FLUX text-to-image generation
 //
 // Generates images from text prompts using FLUX.1-dev or FLUX.1-schnell
 // Based on: reference/candle/candle-examples/examples/flux/main.rs
@@ -12,7 +12,7 @@ use image::DynamicImage;
 
 /// Generate image from text prompt using FLUX
 ///
-/// TEAM-488: FLUX generation pipeline
+/// FLUX generation pipeline
 /// Based on: reference/candle/candle-examples/examples/flux/main.rs lines 104-232
 pub fn txt2img<F>(
     components: &mut ModelComponents,
@@ -79,7 +79,7 @@ where
     let guidance_tensor = candle_core::Tensor::full(guidance as f32, b_sz, &components.device)?;
 
     for (step_idx, window) in timesteps.windows(2).enumerate() {
-        // TEAM-482: Use let...else pattern (clippy::manual_let_else)
+        // Use let...else pattern (clippy::manual_let_else)
         let [t_curr, t_prev] = window else { continue };
 
         let t_vec = candle_core::Tensor::full(*t_curr as f32, b_sz, &components.device)?;

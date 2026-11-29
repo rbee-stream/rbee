@@ -1,5 +1,4 @@
-// TEAM-488: Unified model loader for SD and FLUX
-// TEAM-481: Now returns Box<dyn ImageModel> for true object safety
+// Unified model loader for SD and FLUX
 
 use crate::backend::lora::LoRAConfig;
 use crate::backend::models::{flux, stable_diffusion, SDVersion};
@@ -9,7 +8,7 @@ use candle_core::Device;
 
 /// Load a model (SD or FLUX) based on version
 ///
-/// TEAM-481: Returns Box<dyn ImageModel> for true polymorphism and object safety.
+/// Returns Box<dyn ImageModel> for true polymorphism and object safety.
 /// The model stays loaded in memory as long as the daemon runs.
 ///
 /// # Arguments

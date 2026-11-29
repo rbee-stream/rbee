@@ -1,4 +1,4 @@
-// TEAM-488: ModelComponents - direct Candle types (RULE ZERO)
+// ModelComponents - direct Candle types (RULE ZERO)
 //
 // This struct holds the loaded Stable Diffusion model components.
 // All types are direct from Candle - no wrappers, no abstractions.
@@ -14,7 +14,7 @@ use crate::backend::models::SDVersion;
 
 /// Stable Diffusion model components
 ///
-/// TEAM-397: Direct Candle types - RULE ZERO compliance
+/// Direct Candle types - RULE ZERO compliance
 /// No wrappers, no custom abstractions, just Candle types
 pub struct ModelComponents {
     /// Model version (v1-5, v2-1, xl, turbo, etc.)
@@ -33,7 +33,6 @@ pub struct ModelComponents {
     pub vae: stable_diffusion::vae::AutoEncoderKL,
 
     /// Scheduler - Our implementation (trait object for flexibility)
-    /// TEAM-481: Updated to use new schedulers module
     pub scheduler: Box<dyn crate::backend::schedulers::Scheduler>,
 
     /// CLIP tokenizer

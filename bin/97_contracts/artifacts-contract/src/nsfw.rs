@@ -1,4 +1,4 @@
-// TEAM-464: NSFW filtering levels for Civitai content
+// NSFW filtering levels for Civitai content
 // Based on Civitai's 5-level system
 
 use serde::{Deserialize, Serialize};

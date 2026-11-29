@@ -1,15 +1,13 @@
-// TEAM-482: Created during loader/component separation
 //! Quantized Llama model components
 //!
-//! Created by: TEAM-036
-//! Refactored by: TEAM-482 (split into components/loader)
+//! Created by:
+//! Refactored by: (split into components/loader)
 
 use candle_transformers::models::quantized_llama::ModelWeights;
 
 /// Quantized Llama model wrapper for GGUF files
 ///
-/// TEAM-036: Wraps candle-transformers `quantized_llama` with GGUF support
-/// TEAM-482: Added capabilities
+/// Wraps candle-transformers `quantized_llama` with GGUF support
 #[derive(Debug)]
 pub struct QuantizedLlamaModel {
     pub(super) model: ModelWeights,
@@ -21,7 +19,7 @@ pub struct QuantizedLlamaModel {
 impl QuantizedLlamaModel {
     /// Create a new QuantizedLlamaModel instance
     ///
-    /// TEAM-482: Constructor for internal use by loader
+    /// Constructor for internal use by loader
     pub(super) fn new(
         model: ModelWeights,
         eos_token_id: u32,

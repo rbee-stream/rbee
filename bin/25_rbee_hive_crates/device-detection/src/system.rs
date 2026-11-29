@@ -1,6 +1,6 @@
 //! System information detection
 //!
-//! Created by: TEAM-159
+//! Created by:
 //!
 //! Detects CPU cores and system RAM for device capabilities reporting.
 

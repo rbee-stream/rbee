@@ -1,26 +1,25 @@
 //! Heartbeat HTTP endpoints
 //!
-//! TEAM-362: Hive telemetry with worker details
-//! TEAM-363: Cleaned up deprecated code per RULE ZERO
+//! Hive telemetry with worker details
 
 use axum::{extract::State, http::StatusCode, Json};
- // TEAM-284: Hive heartbeat types
-use observability_narration_core::n; // TEAM-373: Narration for hive ready callback
-use queen_rbee_telemetry_registry::TelemetryRegistry; // TEAM-374: Telemetry registry
-use serde::{Deserialize, Serialize}; // TEAM-288: Added Deserialize for HeartbeatEvent
+ // Hive heartbeat types
+use observability_narration_core::n; // Narration for hive ready callback
+use queen_rbee_telemetry_registry::TelemetryRegistry; // Telemetry registry
+use serde::{Deserialize, Serialize};
 use std::sync::Arc;
-use tokio::sync::broadcast; // TEAM-288: Broadcast channel for real-time events
- // TEAM-284: Worker heartbeat types
+use tokio::sync::broadcast; // Broadcast channel for real-time events
+ // Worker heartbeat types
 
-// TEAM-362: Worker telemetry
+// Worker telemetry
 use rbee_hive_monitor::ProcessStats;
 
-// TEAM-363: Clean HeartbeatEvent enum (RULE ZERO compliant)
+// Clean HeartbeatEvent enum (RULE ZERO compliant)
 /// Heartbeat events broadcast to SSE clients
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum HeartbeatEvent {
-    /// TEAM-362: Hive telemetry with worker details
+    /// Hive telemetry with worker details
     HiveTelemetry {
         /// Hive identifier
         hive_id: String,
@@ -51,16 +50,13 @@ pub enum HeartbeatEvent {
 
 /// State for the heartbeat endpoint
 ///
-/// TEAM-362: WorkerRegistry populated from Hive telemetry
-/// TEAM-374: Updated to use TelemetryRegistry
+/// WorkerRegistry populated from Hive telemetry
 #[derive(Clone)]
 pub struct HeartbeatState {
     /// Worker registry (populated from Hive telemetry)
-    /// TEAM-374: Now uses TelemetryRegistry
     pub worker_registry: Arc<TelemetryRegistry>,
 
     /// Hive registry (stores hive info + workers)
-    /// TEAM-374: Now uses TelemetryRegistry
     pub hive_registry: Arc<TelemetryRegistry>,
 
     /// Broadcast channel for real-time events
@@ -76,12 +72,11 @@ pub struct HttpHeartbeatAcknowledgement {
     pub message: String,
 }
 
-// TEAM-374: DELETED handle_hive_heartbeat() - replaced by SSE subscription
 // Old POST-based continuous telemetry receiver is deprecated.
 // Queen now subscribes to hive SSE streams (hive_subscriber.rs)
 
 /// Hive ready callback payload
-/// TEAM-373: Discovery callback from hive
+/// Discovery callback from hive
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct HiveReadyCallback {
     /// Hive identifier
@@ -92,7 +87,6 @@ pub struct HiveReadyCallback {
 
 /// POST /v1/hive/ready - Discovery callback from hive
 ///
-/// TEAM-373: Changed from continuous telemetry to one-time callback.
 /// When hive sends this, Queen subscribes to its SSE stream.
 ///
 /// Discovery flow:
@@ -109,11 +103,11 @@ pub async fn handle_hive_ready(
         callback.hive_id, callback.hive_url
     );
     
-    // TEAM-373: Store initial hive info (register URL)
+    // Store initial hive info (register URL)
     // Note: HiveRegistry doesn't have register_hive_url yet, will be added
     // For now, the SSE subscription will populate the registry
     
-    // TEAM-373: Start SSE subscription to this hive
+    // Start SSE subscription to this hive
     let _subscription_handle = crate::hive_subscriber::start_hive_subscription(
         callback.hive_url.clone(),
         callback.hive_id.clone(),

@@ -1,5 +1,5 @@
-// TEAM-353: Operation builder for Hive operations
-// Pattern: Same as queen-rbee-sdk (TEAM-286)
+// Operation builder for Hive operations
+// Pattern: Same as queen-rbee-sdk
 //
 // CRITICAL: hive_id is the network address of the Hive (NOT localhost!)
 // Queen is localhost, Hives are on the network (192.168.x.x, etc.)
@@ -22,7 +22,7 @@ use serde_wasm_bindgen::to_value;
 
 /// Builder for creating Operation objects
 ///
-/// TEAM-353: Provides JavaScript-friendly API for creating operations
+/// Provides JavaScript-friendly API for creating operations
 /// All methods require hive_id parameter (network address of the Hive)
 #[wasm_bindgen]
 pub struct OperationBuilder;
@@ -38,7 +38,7 @@ impl OperationBuilder {
     #[wasm_bindgen(js_name = workerList)]
     pub fn worker_list(hive_id: String) -> JsValue {
         let op = Operation::WorkerProcessList(WorkerProcessListRequest {
-            hive_id, // TEAM-353: Network address of the Hive
+            hive_id, // Network address of the Hive
         });
         to_value(&op).unwrap()
     }
@@ -52,7 +52,7 @@ impl OperationBuilder {
     #[wasm_bindgen(js_name = workerSpawn)]
     pub fn worker_spawn(hive_id: String, model: String, worker: String, device: u32) -> JsValue {
         let op = Operation::WorkerSpawn(WorkerSpawnRequest {
-            hive_id, // TEAM-353: Network address of the Hive
+            hive_id, // Network address of the Hive
             model,
             worker,
             device,
@@ -69,7 +69,7 @@ impl OperationBuilder {
     #[wasm_bindgen(js_name = workerDelete)]
     pub fn worker_delete(hive_id: String, pid: u32) -> JsValue {
         let op = Operation::WorkerProcessDelete(WorkerProcessDeleteRequest {
-            hive_id, // TEAM-353: Network address of the Hive
+            hive_id, // Network address of the Hive
             pid,
         });
         to_value(&op).unwrap()
@@ -84,7 +84,7 @@ impl OperationBuilder {
     #[wasm_bindgen(js_name = modelList)]
     pub fn model_list(hive_id: String) -> JsValue {
         let op = Operation::ModelList(ModelListRequest {
-            hive_id, // TEAM-353: Network address of the Hive
+            hive_id, // Network address of the Hive
         });
         to_value(&op).unwrap()
     }
@@ -98,7 +98,7 @@ impl OperationBuilder {
     #[wasm_bindgen(js_name = modelDownload)]
     pub fn model_download(hive_id: String, model: String) -> JsValue {
         let op = Operation::ModelDownload(ModelDownloadRequest {
-            hive_id, // TEAM-353: Network address of the Hive
+            hive_id, // Network address of the Hive
             model,
         });
         to_value(&op).unwrap()
@@ -113,7 +113,7 @@ impl OperationBuilder {
     #[wasm_bindgen(js_name = modelDelete)]
     pub fn model_delete(hive_id: String, id: String) -> JsValue {
         let op = Operation::ModelDelete(ModelDeleteRequest {
-            hive_id, // TEAM-353: Network address of the Hive
+            hive_id, // Network address of the Hive
             id,
         });
         to_value(&op).unwrap()
@@ -128,7 +128,7 @@ impl OperationBuilder {
     #[wasm_bindgen(js_name = modelLoad)]
     pub fn model_load(hive_id: String, id: String, device: String) -> JsValue {
         let op = Operation::ModelLoad(ModelLoadRequest {
-            hive_id, // TEAM-353: Network address of the Hive
+            hive_id, // Network address of the Hive
             id,
             device,
         });
@@ -144,7 +144,7 @@ impl OperationBuilder {
     #[wasm_bindgen(js_name = modelUnload)]
     pub fn model_unload(hive_id: String, id: String) -> JsValue {
         let op = Operation::ModelUnload(ModelUnloadRequest {
-            hive_id, // TEAM-353: Network address of the Hive
+            hive_id, // Network address of the Hive
             id,
         });
         to_value(&op).unwrap()
@@ -159,7 +159,7 @@ impl OperationBuilder {
     #[wasm_bindgen(js_name = workerInstall)]
     pub fn worker_install(hive_id: String, worker_id: String) -> JsValue {
         let op = Operation::WorkerInstall(WorkerInstallRequest {
-            hive_id, // TEAM-353: Network address of the Hive
+            hive_id, // Network address of the Hive
             worker_id,
         });
         to_value(&op).unwrap()
@@ -174,7 +174,7 @@ impl OperationBuilder {
     #[wasm_bindgen(js_name = workerListInstalled)]
     pub fn worker_list_installed(hive_id: String) -> JsValue {
         let op = Operation::WorkerListInstalled(WorkerListInstalledRequest {
-            hive_id, // TEAM-382: Network address of the Hive
+            hive_id, // Network address of the Hive
         });
         to_value(&op).unwrap()
     }

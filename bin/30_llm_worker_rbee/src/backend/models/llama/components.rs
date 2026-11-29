@@ -1,4 +1,4 @@
-// TEAM-482: Llama model components
+// Llama model components
 //
 // Extracted from mod.rs for better organization.
 // Contains the model struct and its data structures.
@@ -8,9 +8,7 @@ use candle_transformers::models::llama::{Cache, Config, Llama};
 
 /// Llama model wrapper
 ///
-/// TEAM-017: Wraps candle-transformers Llama with its natural interface
-/// TEAM-021: Added device field to support cache reset
-/// TEAM-482: Added capabilities for runtime feature detection
+/// Wraps candle-transformers Llama with its natural interface
 #[derive(Debug)]
 pub struct LlamaModel {
     pub(super) model: Llama,
@@ -24,7 +22,7 @@ pub struct LlamaModel {
 impl LlamaModel {
     /// Create a new LlamaModel instance
     ///
-    /// TEAM-482: Constructor for use by loader
+    /// Constructor for use by loader
     pub(super) fn new(
         model: Llama,
         cache: Cache,

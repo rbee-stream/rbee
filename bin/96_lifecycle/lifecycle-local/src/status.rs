@@ -1,6 +1,5 @@
 //! Check daemon status on LOCAL machine
 //!
-//! TEAM-358: Refactored to remove SSH code (lifecycle-local = LOCAL only)
 //!
 //! # Types/Utils Used
 //! - None (uses reqwest directly for HTTP health checks)
@@ -36,18 +35,15 @@
 //! # }
 //! ```
 
-// TEAM-378: RULE ZERO - Use check_binary_exists with CheckMode::InstalledOnly
-// TEAM-379: Import get_binary_mode for build mode detection
+// Import get_binary_mode for build mode detection
 use crate::utils::{check_binary_exists, get_binary_mode, CheckMode};
 use lifecycle_shared::BINARY_INSTALL_DIR;
 
-// TEAM-367: Import shared types and utilities
+// Import shared types and utilities
 pub use lifecycle_shared::{check_health_http, DaemonStatus};
 
 /// Check daemon health and installation status
 ///
-/// TEAM-338: RULE ZERO - Updated existing function (was returning bool, now returns DaemonStatus)
-/// TEAM-358: Removed ssh_config parameter (lifecycle-local = LOCAL only)
 /// BREAKING CHANGE: Callers must now handle DaemonStatus struct
 ///
 /// # Arguments
@@ -64,11 +60,10 @@ pub async fn check_daemon_health(
     health_url: &str,
     daemon_name: &str,
 ) -> DaemonStatus {
-    // Step 1: Check if running via HTTP (TEAM-367: Use shared function)
+    // Step 1: Check if running via HTTP Use shared function)
     let is_running = check_health_http(health_url).await;
 
     // Step 2: Check if installed (only if not running - optimization)
-    // TEAM-378: RULE ZERO - Use CheckMode::InstalledOnly (only ~/.local/bin/, not dev builds)
     // This determines if "Uninstall" button should be enabled
     let is_installed = if is_running {
         true // If running, must be installed (or dev build, but still "exists")
@@ -77,7 +72,7 @@ pub async fn check_daemon_health(
         check_binary_exists(daemon_name, CheckMode::InstalledOnly).await
     };
 
-    // TEAM-379: Step 3: Detect build mode if installed
+    // Step 3: Detect build mode if installed
     let build_mode = if is_installed {
         // Try to detect build mode from installed binary
         if let Ok(home) = std::env::var("HOME") {
@@ -94,7 +89,6 @@ pub async fn check_daemon_health(
         None
     };
 
-    // TEAM-378: RULE ZERO - Added localhost SSH config fields
     DaemonStatus {
         is_running,
         is_installed,

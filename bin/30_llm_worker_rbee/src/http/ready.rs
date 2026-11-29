@@ -1,5 +1,4 @@
-// TEAM-110: Audited 2025-10-18 - ✅ CLEAN - Readiness check with loading progress URL
-// TEAM-113: Verified 2025-10-18 - ✅ NOT KUBERNETES DRIFT
+// Audited 2025-10-18 - ✅ CLEAN - Readiness check with loading progress URL
 //
 //! GET /v1/ready endpoint - Worker readiness check
 //!
@@ -10,7 +9,7 @@
 //! rbee-hive IS the orchestrator that monitors workers.
 //! This is orchestrator-to-worker communication, not Kubernetes patterns.
 //!
-//! Created by: TEAM-045
+//! Created by:
 //!
 //! # Spec References
 //! - BDD test-001.feature: Worker readiness polling
@@ -45,7 +44,6 @@ pub struct ReadyResponse {
 /// Handle GET /v1/ready
 ///
 /// Returns readiness status and current worker state.
-/// TEAM-045: Added for BDD test support
 pub async fn handle_ready<B: InferenceBackend>(
     State(backend): State<Arc<Mutex<B>>>,
 ) -> Json<ReadyResponse> {
@@ -54,7 +52,7 @@ pub async fn handle_ready<B: InferenceBackend>(
     let backend = backend.lock().await;
     let ready = backend.is_ready();
 
-    // TEAM-045: Determine state based on readiness and health
+    // Determine state based on readiness and health
     let state = if !ready {
         "loading".to_string()
     } else if backend.is_healthy() {
@@ -125,4 +123,4 @@ mod tests {
 }
 
 // ---
-// Built by TEAM-045 🐝
+// Built by 🐝

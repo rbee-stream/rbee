@@ -1,6 +1,6 @@
 //! Heartbeat protocol definitions
 //!
-//! TEAM-284: Common heartbeat types and traits
+//! Common heartbeat types and traits
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};

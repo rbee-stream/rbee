@@ -21,7 +21,7 @@ pub use get::execute_rhai_script_get;
 pub use list::execute_rhai_script_list;
 pub use delete::execute_rhai_script_delete;
 
-// TEAM-385: Config structs for RHAI operations
+// Config structs for RHAI operations
 // job_id is now injected by job-server, no longer needed in config
 
 /// Config for RHAI test operation

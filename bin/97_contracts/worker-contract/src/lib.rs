@@ -1,4 +1,4 @@
-// TEAM-270: Worker contract types and API specification
+// Worker contract types and API specification
 //
 // This crate defines the contract that ALL worker implementations must follow.
 // Workers can be:
@@ -71,5 +71,5 @@ pub use api::{InferRequest, InferResponse, WorkerApiSpec};
 pub use heartbeat::{WorkerHeartbeat, HEARTBEAT_INTERVAL_SECS, HEARTBEAT_TIMEOUT_SECS};
 pub use types::{WorkerInfo, WorkerStatus};
 
-// TEAM-284: Re-export shared-contract types for convenience
+// Re-export shared-contract types for convenience
 pub use shared_contract::{HealthStatus, HeartbeatTimestamp, OperationalStatus};

@@ -1,16 +1,16 @@
 //! HTTP route configuration
 //!
-//! Modified by: TEAM-017 (updated to use Mutex-wrapped backend)
-//! Modified by: TEAM-035 (added loading progress, renamed inference endpoint)
-//! Modified by: TEAM-149 (real-time streaming with request queue)
-//! Modified by: TEAM-154 (dual-call pattern with job registry)
+//! Modified by: (updated to use Mutex-wrapped backend)
+//! Modified by: (added loading progress, renamed inference endpoint)
+//! Modified by: (real-time streaming with request queue)
+//! Modified by: (dual-call pattern with job registry)
 //!
 //! # Endpoints
 //! - `GET /health` - Health check endpoint
-//! - `GET /v1/ready` - Worker readiness check - TEAM-045
-//! - `POST /v1/inference` - Create inference job (JSON) - TEAM-154
-//! - `GET /v1/inference/{job_id}/stream` - Stream job results (SSE) - TEAM-154
-//! - `GET /v1/loading/progress` - Model loading progress (SSE) - TEAM-035
+//! - `GET /v1/ready` - Worker readiness check -
+//! - `POST /v1/inference` - Create inference job (JSON) -
+//! - `GET /v1/inference/{job_id}/stream` - Stream job results (SSE) -
+//! - `GET /v1/loading/progress` - Model loading progress (SSE) -
 //!
 //! # Middleware
 //! - Correlation ID middleware (extracts/generates X-Correlation-ID)
@@ -24,14 +24,14 @@
 //! - `STREAMING_REFACTOR_PLAN.md`: Real-time token streaming
 
 use crate::backend::request_queue::{RequestQueue, TokenResponse};
-use crate::http::{jobs, middleware::auth_middleware, stream}; // TEAM-353: Renamed execute → jobs
+use crate::http::{jobs, middleware::auth_middleware, stream};
 use axum::{
     middleware::{self},
     routing::{get, post},
     Json, Router,
 };
 use job_server::JobRegistry;
-// TEAM-285: correlation_middleware removed from narration-core
+// Correlation_middleware removed from narration-core
 // TODO: Re-implement if needed for request tracing
 // use observability_narration_core::axum::correlation_middleware;
 use serde::Serialize;
@@ -39,7 +39,7 @@ use std::sync::Arc;
 
 /// Shared state for worker routes
 ///
-/// TEAM-154: Combines queue and registry for dual-call pattern
+/// Combines queue and registry for dual-call pattern
 /// Registry is generic over `TokenResponse` type
 #[derive(Clone)]
 pub struct WorkerState {
@@ -50,25 +50,19 @@ pub struct WorkerState {
 /// Create HTTP router with all endpoints and middleware
 ///
 /// # Arguments
-/// * `queue` - Request queue for inference requests (TEAM-149)
-/// * `registry` - Job registry for dual-call pattern (TEAM-154)
-/// * `expected_token` - API token for authentication (TEAM-102)
+/// * `queue` - Request queue for inference requests
+/// * `registry` - Job registry for dual-call pattern
+/// * `expected_token` - API token for authentication
 ///
 /// # Returns
 /// Router with all endpoints and middleware configured
 ///
-/// TEAM-017: Updated to accept Mutex-wrapped backend
-/// TEAM-035: Added /v1/loading/progress and renamed /execute to /v1/inference
-/// TEAM-045: Added /v1/ready endpoint
-/// TEAM-102: Added authentication middleware with `expected_token`
-/// TEAM-149: Changed to accept `RequestQueue` instead of backend
-/// TEAM-154: Added `JobRegistry` for dual-call pattern
 pub fn create_router(
     queue: Arc<RequestQueue>,
     registry: Arc<JobRegistry<TokenResponse>>,
     expected_token: String,
 ) -> Router {
-    // TEAM-149: Simple health endpoint (public, no auth)
+    // Simple health endpoint (public, no auth)
     // Returns basic status without backend access
     #[derive(Serialize)]
     struct HealthResponse {
@@ -82,17 +76,16 @@ pub fn create_router(
     // Public routes (no auth)
     let public_routes = Router::new().route("/health", get(handle_health));
 
-    // TEAM-154: Create shared state for worker routes
+    // Create shared state for worker routes
     let worker_state = WorkerState { queue, registry };
 
     // Worker routes (protected)
-    // TEAM-353: Job-based architecture - POST /v1/jobs creates job, GET streams results
-    // TEAM-154: Dual-call pattern preserved
+    // Job-based architecture - POST /v1/jobs creates job, GET streams results
+    // Dual-call pattern preserved
     let worker_routes = Router::new()
-        // TEAM-353: New job-based endpoints
         .route("/v1/jobs", post(jobs::handle_create_job))
         .route("/v1/jobs/{job_id}/stream", get(stream::handle_stream_job))
-        // TEAM-353: Keep old endpoints for backwards compatibility (deprecated)
+        // Keep old endpoints for backwards compatibility (deprecated)
         .route("/v1/inference", post(jobs::handle_create_job))
         .route("/v1/inference/{job_id}/stream", get(stream::handle_stream_job))
         .with_state(worker_state);
@@ -106,8 +99,8 @@ pub fn create_router(
         worker_routes.layer(middleware::from_fn_with_state(auth_state, auth_middleware))
     };
 
-    // TEAM-154: Merge public and protected routes
-    // TEAM-285: correlation_middleware removed (narration-core no longer provides axum module)
+    // Merge public and protected routes
+    // Correlation_middleware removed (narration-core no longer provides axum module)
     Router::new().merge(public_routes).merge(protected_routes)
     // TODO: Re-implement correlation_middleware if needed for request tracing
     // .layer(middleware::from_fn(correlation_middleware))

@@ -1,7 +1,5 @@
 //! HTTP endpoints for queen-rbee
 //!
-//! TEAM-186: Reorganized into separate modules for better organization
-//! TEAM-217: Investigated Oct 22, 2025 - Behavior inventory complete
 //!
 //! ## Architecture
 //!
@@ -16,33 +14,30 @@
 //!
 //! - `health` - Health check endpoint
 //! - `heartbeat` - Hive heartbeat endpoint
-//! - `heartbeat_stream` - SSE endpoint for live heartbeat updates (TEAM-285)
+//! - `heartbeat_stream` - SSE endpoint for live heartbeat updates
 //! - `jobs` - Job creation and SSE streaming endpoints
-//! - `build_info` - Build information endpoint (TEAM-262)
-//! - `shutdown` - Graceful shutdown endpoint (TEAM-339)
+//! - `build_info` - Build information endpoint
+//! - `shutdown` - Graceful shutdown endpoint
 
-// TEAM-CLEANUP: Deleted build_info module - consolidated into info.rs (Rule Zero)
 pub mod health;
 pub mod heartbeat;
-pub mod heartbeat_stream; // TEAM-285: Live heartbeat streaming
-pub mod info; // TEAM-292: Queen info endpoint for service discovery
-pub mod jobs; // TEAM-262
-pub mod shutdown; // TEAM-339: Graceful shutdown endpoint
-pub mod static_files; // TEAM-293: Static file serving for web UI
-pub mod dev_proxy; // TEAM-350: Development proxy to Vite dev server
+pub mod heartbeat_stream; // Live heartbeat streaming
+pub mod info; // Queen info endpoint for service discovery
+pub mod jobs;
+pub mod shutdown; // Graceful shutdown endpoint
+pub mod static_files; // Static file serving for web UI
+pub mod dev_proxy; // Development proxy to Vite dev server
 
 // Re-export commonly used types
-// TEAM-CLEANUP: Deleted build_info - consolidated into info.rs (Rule Zero)
 pub use health::handle_health;
 pub use heartbeat::{
-    // TEAM-374: DELETED handle_hive_heartbeat - replaced by SSE subscription
-    handle_hive_ready, // TEAM-373: Hive ready callback (discovery)
+    handle_hive_ready, // Hive ready callback (discovery)
     HeartbeatState,
     HttpHeartbeatAcknowledgement,
 };
-pub use heartbeat_stream::handle_heartbeat_stream; // TEAM-285: Live heartbeat streaming
-pub use info::handle_info; // TEAM-292: Queen info handler
-pub use jobs::{handle_cancel_job, handle_create_job, handle_stream_job, SchedulerState}; // TEAM-262, TEAM-305-FIX: Added handle_cancel_job
-pub use shutdown::handle_shutdown; // TEAM-339: Graceful shutdown handler
-pub use static_files::create_static_router; // TEAM-293: Static file serving for web UI
-pub use dev_proxy::dev_proxy_handler; // TEAM-350: Development proxy handler
+pub use heartbeat_stream::handle_heartbeat_stream; // Live heartbeat streaming
+pub use info::handle_info; // Queen info handler
+pub use jobs::{handle_cancel_job, handle_create_job, handle_stream_job, SchedulerState}; // , TEAM-305-FIX: Added handle_cancel_job
+pub use shutdown::handle_shutdown; // Graceful shutdown handler
+pub use static_files::create_static_router; // Static file serving for web UI
+pub use dev_proxy::dev_proxy_handler; // Development proxy handler

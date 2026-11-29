@@ -1,13 +1,10 @@
 //! Job error types
 //!
-//! TEAM-305-FIX: Type-safe error handling
-//! TEAM-312: Extracted to separate module
 
 use std::time::Duration;
 
 /// Job execution error types
 ///
-/// TEAM-305-FIX: Type-safe error handling instead of string matching
 #[derive(Debug, Clone)]
 pub enum JobError {
     /// Job was cancelled by user

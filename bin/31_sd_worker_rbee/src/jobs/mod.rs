@@ -1,4 +1,4 @@
-// TEAM-487: Job handlers for SD worker operations
+// Job handlers for SD worker operations
 // Each operation gets its own module for better organization
 
 mod types;

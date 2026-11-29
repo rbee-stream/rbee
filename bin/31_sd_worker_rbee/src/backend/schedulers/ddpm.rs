@@ -1,4 +1,4 @@
-// TEAM-481: DDPM Scheduler - Denoising Diffusion Probabilistic Models
+// DDPM Scheduler - Denoising Diffusion Probabilistic Models
 //
 // DDPM is a probabilistic scheduler that adds noise during sampling.
 // It's particularly good for inpainting tasks.
@@ -10,7 +10,7 @@ use super::types::BetaSchedule;
 use crate::error::Result;
 use candle_core::Tensor;
 
-// TEAM-481: DDPM scheduler constants
+// DDPM scheduler constants
 const BETA_START: f64 = 0.00085;
 const BETA_END: f64 = 0.012;
 const INIT_NOISE_SIGMA: f64 = 1.0;
@@ -19,7 +19,6 @@ const MIN_VARIANCE: f64 = 1e-20;
 
 /// Configuration for DDPM scheduler
 ///
-/// TEAM-481: Simplified version focusing on core functionality
 #[derive(Debug, Clone, Copy)]
 pub struct DDPMSchedulerConfig {
     /// Number of training timesteps (usually 1000)
@@ -57,7 +56,7 @@ impl SchedulerConfig for DDPMSchedulerConfig {
 
 /// DDPM Scheduler implementation
 ///
-/// TEAM-481: Probabilistic scheduler with noise injection
+/// Probabilistic scheduler with noise injection
 pub struct DDPMScheduler {
     timesteps: Vec<usize>,
     alphas_cumprod: Vec<f64>,

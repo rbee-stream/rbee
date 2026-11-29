@@ -1,5 +1,5 @@
-// Created by: TEAM-394
-// TEAM-394: Readiness check endpoint for Kubernetes readiness probes
+// Created by:
+// Readiness check endpoint for Kubernetes readiness probes
 
 use axum::{extract::State, http::StatusCode, response::IntoResponse, Json};
 use serde::Serialize;

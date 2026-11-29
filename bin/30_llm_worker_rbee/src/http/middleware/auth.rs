@@ -1,10 +1,10 @@
-// TEAM-108 AUDIT: 100% of file reviewed (183/183 lines)
+// AUDIT: 100% of file reviewed (183/183 lines)
 // Date: 2025-10-18
 // Status: ✅ PASS - No blocking issues found
 // Findings: Uses timing_safe_eq(), token_fp6() for logging, 4 test cases present
 // Issues: None
 //
-// Created by: TEAM-102
+// Created by:
 // Purpose: Authentication middleware using auth-min shared crate
 // Implements: Bearer token validation, timing-safe comparison, token fingerprinting
 
@@ -19,7 +19,7 @@ use axum::{
 use serde_json::json;
 use std::sync::Arc;
 
-/// TEAM-102: Authentication state
+/// Authentication state
 ///
 /// Holds the expected API token for authentication.
 /// This is separate from the backend state to keep concerns separated.
@@ -28,7 +28,7 @@ pub struct AuthState {
     pub expected_token: String,
 }
 
-/// TEAM-102: Authentication middleware
+/// Authentication middleware
 ///
 /// Validates Bearer tokens using timing-safe comparison.
 /// Logs authentication events with token fingerprints (never raw tokens).
@@ -42,10 +42,10 @@ pub async fn auth_middleware(
     req: Request<axum::body::Body>,
     next: Next,
 ) -> Result<Response, impl IntoResponse> {
-    // TEAM-102: Parse Authorization header
+    // Parse Authorization header
     let auth_header = req.headers().get("authorization").and_then(|h| h.to_str().ok());
 
-    // TEAM-102: Parse Bearer token (RFC 6750 compliant)
+    // Parse Bearer token (RFC 6750 compliant)
     let token = if let Some(t) = parse_bearer(auth_header) {
         t
     } else {
@@ -61,7 +61,7 @@ pub async fn auth_middleware(
         ));
     };
 
-    // TEAM-102: Timing-safe comparison (prevents CWE-208 timing attacks)
+    // Timing-safe comparison (prevents CWE-208 timing attacks)
     if !timing_safe_eq(token.as_bytes(), auth_state.expected_token.as_bytes()) {
         let fp = token_fp6(&token);
         tracing::warn!(
@@ -79,7 +79,7 @@ pub async fn auth_middleware(
         ));
     }
 
-    // TEAM-102: Success - log with fingerprint (never raw token)
+    // Success - log with fingerprint (never raw token)
     let fp = token_fp6(&token);
     tracing::info!(identity = %format!("token:{}", fp), "authenticated");
 

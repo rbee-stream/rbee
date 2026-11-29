@@ -1,4 +1,4 @@
-// TEAM-396: Job submission endpoint (operations-contract integration)
+// Job submission endpoint (operations-contract integration)
 //
 // Matches LLM worker pattern: bin/30_llm_worker_rbee/src/http/jobs.rs
 
@@ -7,7 +7,7 @@ use axum::{extract::State, http::StatusCode, Json};
 
 /// Handle job creation via POST /v1/jobs
 ///
-/// TEAM-396: Uses operations-contract (Operation enum)
+/// Uses operations-contract (Operation enum)
 /// Accepts any Operation variant, routes to appropriate handler
 pub async fn handle_create_job(
     State(state): State<JobState>,

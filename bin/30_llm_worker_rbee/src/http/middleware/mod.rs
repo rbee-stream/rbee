@@ -1,4 +1,4 @@
-// Created by: TEAM-102
+// Created by:
 // Purpose: HTTP middleware for llm-worker-rbee
 
 pub mod auth;

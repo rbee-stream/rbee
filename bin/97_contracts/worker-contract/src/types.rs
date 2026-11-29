@@ -1,9 +1,8 @@
-// TEAM-270: Worker contract types
-// TEAM-284: Updated to use shared-contract types
+// Worker contract types
 
 use serde::{Deserialize, Serialize};
 
-// TEAM-284: Re-export OperationalStatus as WorkerStatus for backward compatibility
+// Re-export OperationalStatus as WorkerStatus for backward compatibility
 pub use shared_contract::OperationalStatus as WorkerStatus;
 
 /// Worker information
@@ -67,7 +66,6 @@ pub struct WorkerInfo {
 
 impl WorkerInfo {
     /// Check if worker is available (ready or busy, not stopped)
-    /// TEAM-284: Updated to use shared-contract helper methods
     pub fn is_available(&self) -> bool {
         self.status.is_available()
     }

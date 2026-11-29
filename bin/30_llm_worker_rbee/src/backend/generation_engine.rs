@@ -1,4 +1,3 @@
-// TEAM-149: Created for real-time streaming implementation
 //! Generation engine that processes requests in `spawn_blocking`
 //!
 //! This module implements the generation loop pattern from candle-vllm:
@@ -131,7 +130,6 @@ impl GenerationEngine {
 
         // Create sampling components
         let mut logits_processor = sampling::create_logits_processor(config);
-        // TEAM-487: Use reference instead of clone to avoid allocation
         let mut token_stream = TokenOutputStream::new(&backend.tokenizer);
 
         // Generate tokens one by one

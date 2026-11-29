@@ -1,6 +1,5 @@
 //! Keeper configuration types
 //!
-//! TEAM-315: Extracted from rbee-keeper for stability
 
 use serde::{Deserialize, Serialize};
 

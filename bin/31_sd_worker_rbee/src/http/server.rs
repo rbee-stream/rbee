@@ -1,5 +1,5 @@
-// Created by: TEAM-394
-// TEAM-394: HTTP server lifecycle management with graceful shutdown
+// Created by:
+// HTTP server lifecycle management with graceful shutdown
 
 use axum::Router;
 use std::net::SocketAddr;

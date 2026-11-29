@@ -1,5 +1,4 @@
-// TEAM-309: Self-check handler with narration testing
-// TEAM-311: Added #[narrate_fn] to test function name tracking
+// Self-check handler with narration testing
 //! Narration test command to test narration system
 
 use anyhow::Result;
@@ -7,8 +6,8 @@ use observability_narration_core::{n, set_narration_mode, NarrationMode};
 use std::time::Duration;
 
 /// Run narration test with comprehensive narration testing
-/// TEAM-309: Actor auto-detected from crate name (rbee-keeper)
-/// TEAM-311: Function name tracked via `#[narrate_fn]`
+/// Actor auto-detected from crate name (rbee-keeper)
+/// Function name tracked via `#[narrate_fn]`
 pub async fn handle_self_check() -> Result<()> {
     println!("\n🔍 rbee-keeper Narration Test");
     println!("{}", "=".repeat(50));

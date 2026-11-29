@@ -1,13 +1,11 @@
 //! Start configuration shared between lifecycle-local and lifecycle-ssh
 //!
-//! TEAM-367: Extracted from lifecycle-local/src/start.rs and lifecycle-ssh/src/start.rs
 
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
 /// Configuration for HTTP-based daemons
 ///
-/// TEAM-330: Moved from types/start.rs (RULE ZERO - inline it)
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct HttpDaemonConfig {
     /// Daemon name for narration (e.g., "queen-rbee", "rbee-hive")
@@ -44,12 +42,12 @@ pub struct HttpDaemonConfig {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub graceful_timeout_secs: Option<u64>,
 
-    /// TEAM-359: Monitoring group (e.g., "llm", "queen", "hive")
+    /// Monitoring group (e.g., "llm", "queen", "hive")
     /// Used for cgroup organization on Linux
     #[serde(skip_serializing_if = "Option::is_none")]
     pub monitor_group: Option<String>,
 
-    /// TEAM-359: Monitoring instance (e.g., port number)
+    /// Monitoring instance (e.g., port number)
     /// Used for cgroup organization on Linux
     #[serde(skip_serializing_if = "Option::is_none")]
     pub monitor_instance: Option<String>,
@@ -115,13 +113,13 @@ impl HttpDaemonConfig {
         self
     }
 
-    /// TEAM-359: Set monitoring group
+    /// Set monitoring group
     pub fn with_monitor_group(mut self, group: impl Into<String>) -> Self {
         self.monitor_group = Some(group.into());
         self
     }
 
-    /// TEAM-359: Set monitoring instance
+    /// Set monitoring instance
     pub fn with_monitor_instance(mut self, instance: impl Into<String>) -> Self {
         self.monitor_instance = Some(instance.into());
         self
@@ -130,7 +128,7 @@ impl HttpDaemonConfig {
 
 /// Generate shell command to start daemon in background
 ///
-/// TEAM-367: Shared logic extracted from lifecycle-local and lifecycle-ssh
+/// Shared logic extracted from lifecycle-local and lifecycle-ssh
 ///
 /// Uses nohup to detach from terminal and captures PID
 ///

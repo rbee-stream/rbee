@@ -1,4 +1,4 @@
-// TEAM-301: Process output streaming utilities
+// Process output streaming utilities
 //
 // Provides helpers for spawning processes with real-time stdout/stderr display.
 // Used by keeper to show daemon startup output to the user.

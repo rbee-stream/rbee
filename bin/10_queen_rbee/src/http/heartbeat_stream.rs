@@ -1,7 +1,6 @@
 //! SSE endpoint for live heartbeat updates
 //!
-//! TEAM-362: Streams hive telemetry with worker details
-//! TEAM-363: Cleaned up per RULE ZERO
+//! Streams hive telemetry with worker details
 
 use axum::{
     extract::State,
@@ -16,18 +15,18 @@ use super::heartbeat::{HeartbeatEvent, HeartbeatState};
 
 /// GET /v1/heartbeats/stream - SSE endpoint for live heartbeat updates
 ///
-/// TEAM-362: Streams Queen heartbeats (2.5s) and Hive telemetry (1s)
+/// Streams Queen heartbeats (2.5s) and Hive telemetry (1s)
 pub async fn handle_heartbeat_stream(
     State(state): State<HeartbeatState>,
 ) -> Sse<impl Stream<Item = Result<Event, Infallible>>> {
-    // TEAM-288: Subscribe to broadcast channel for real-time events
+    // Subscribe to broadcast channel for real-time events
     let mut event_rx = state.event_tx.subscribe();
 
-    // TEAM-288: Create interval for queen's own heartbeat (every 2.5 seconds)
+    // Create interval for queen's own heartbeat (every 2.5 seconds)
     let mut queen_interval = interval(Duration::from_millis(2500));
     queen_interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
 
-    // TEAM-362: Stream Queen heartbeats and Hive telemetry events
+    // Stream Queen heartbeats and Hive telemetry events
     let stream = async_stream::stream! {
         loop {
             tokio::select! {
@@ -57,7 +56,7 @@ fn create_queen_heartbeat(state: &HeartbeatState) -> HeartbeatEvent {
     let hives_online = state.hive_registry.count_online();
     let hives_available = state.hive_registry.count_available();
 
-    // TEAM-374: ProcessStats doesn't have id field, use group-instance format
+    // ProcessStats doesn't have id field, use group-instance format
     let worker_ids: Vec<String> = state
         .worker_registry
         .list_online_workers()

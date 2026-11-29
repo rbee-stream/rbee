@@ -4,7 +4,7 @@
 
 use anyhow::Result;
 use observability_narration_core::n;
-// TEAM-385: No macro needed! Context injected by job-server
+// No macro needed! Context injected by job-server
 use super::RhaiSaveConfig;
 
 /// Execute RHAI script save operation
@@ -12,7 +12,7 @@ use super::RhaiSaveConfig;
 /// # Arguments
 /// * `save_config` - Config containing name, content, and optional id
 ///
-/// TEAM-385: Context injected by job-server, no macro needed!
+/// Context injected by job-server, no macro needed!
 pub async fn execute_rhai_script_save(save_config: RhaiSaveConfig) -> Result<()> {
     n!("rhai_save_start", "💾 Saving RHAI script: {}", save_config.name);
 

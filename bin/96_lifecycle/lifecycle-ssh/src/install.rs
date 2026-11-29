@@ -77,7 +77,7 @@ use std::path::PathBuf;
 
 /// Configuration for remote daemon installation
 ///
-/// TEAM-330: Includes optional job_id for SSE narration routing
+/// Includes optional job_id for SSE narration routing
 ///
 /// # Example
 /// ```rust,ignore
@@ -107,13 +107,13 @@ pub struct InstallConfig {
     pub job_id: Option<String>,
 
     /// Force reinstall even if binary already exists (used by rebuild)
-    /// TEAM-373: Allows rebuild_daemon to overwrite existing binaries
+    /// Allows rebuild_daemon to overwrite existing binaries
     pub force_reinstall: bool,
 }
 
 /// Install daemon binary on remote machine
 ///
-/// TEAM-330: Enforces 5-minute timeout for entire installation process
+/// Enforces 5-minute timeout for entire installation process
 ///
 /// # Implementation
 /// 1. Build or locate binary locally (daemon-lifecycle, environment-aware)
@@ -122,7 +122,7 @@ pub struct InstallConfig {
 /// 4. Make executable via SSH
 /// 5. Verify installation
 ///
-/// # Build Mode (TEAM-341)
+/// # Build Mode
 /// - Debug parent binary → builds child daemons in debug mode (target/debug/)
 /// - Release parent binary → builds child daemons in release mode (target/release/)
 /// - This ensures dev builds can proxy to Vite dev servers
@@ -133,7 +133,7 @@ pub struct InstallConfig {
 /// - Transfer depends on binary size and network speed
 /// - SSH commands are fast (<1s each)
 ///
-/// # Job ID Support (TEAM-330)
+/// # Job ID Support
 /// When called from hive daemon managing worker lifecycle, set job_id in config:
 ///
 /// ```rust,ignore
@@ -162,8 +162,8 @@ pub async fn install_daemon(install_config: InstallConfig) -> Result<()> {
     );
 
     // Step 0: Check if already installed (skip if force_reinstall)
-    // TEAM-338: Use check_binary_installed utility
-    // TEAM-373: Skip check when force_reinstall=true (called from rebuild)
+    // Use check_binary_installed utility
+    // Skip check when force_reinstall=true (called from rebuild)
     if !install_config.force_reinstall && check_binary_installed(daemon_name, ssh_config).await {
         n!(
             "already_installed",
@@ -176,7 +176,7 @@ pub async fn install_daemon(install_config: InstallConfig) -> Result<()> {
     }
 
     // Step 1: Build or locate binary locally
-    // TEAM-367: Use shared resolve_binary_path function
+    // Use shared resolve_binary_path function
     let binary_path = resolve_binary_path(
         daemon_name,
         install_config.local_binary_path,
@@ -230,5 +230,5 @@ pub async fn install_daemon(install_config: InstallConfig) -> Result<()> {
     Ok(())
 }
 
-// TEAM-330: ssh_exec() and scp_upload() are in utils/ssh.rs
+// Ssh_exec() and scp_upload() are in utils/ssh.rs
 // See: src/utils/ssh.rs

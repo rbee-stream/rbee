@@ -1,4 +1,4 @@
-//! TEAM-313: Hive narration check handler
+//! Hive narration check handler
 //!
 //! **PURPOSE:** Test narration through hive SSE streaming
 //!
@@ -17,7 +17,7 @@ use std::time::Duration;
 
 /// Run hive narration check
 ///
-/// TEAM-313: Tests narration through hive SSE streaming
+/// Tests narration through hive SSE streaming
 ///
 /// This is identical to queen-check but runs in rbee-hive.
 /// Tests that narration events from hive operations are properly

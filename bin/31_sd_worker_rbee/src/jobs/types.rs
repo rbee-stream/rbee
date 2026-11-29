@@ -1,4 +1,4 @@
-// TEAM-487: Shared types for job handlers
+// Shared types for job handlers
 
 use serde::Serialize;
 

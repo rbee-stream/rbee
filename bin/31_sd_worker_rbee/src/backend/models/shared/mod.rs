@@ -1,4 +1,4 @@
-// TEAM-482: Shared helpers for SD and FLUX models
+// Shared helpers for SD and FLUX models
 //
 // Consolidates common code to avoid duplication between model implementations.
 // RULE ZERO: Breaking changes > backwards compatibility

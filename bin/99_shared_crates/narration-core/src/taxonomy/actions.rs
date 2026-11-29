@@ -1,4 +1,4 @@
-// TEAM-300: Modular reorganization - Action constants
+// Modular reorganization - Action constants
 //! Action taxonomy for narration system
 //!
 //! Actions represent WHAT operation was performed in the system.
@@ -49,7 +49,7 @@ pub const ACTION_DEREGISTER: &str = "deregister";
 pub const ACTION_PROVISION: &str = "provision";
 
 // ============================================================================
-// TEAM-191: Job routing actions (used by queen-rbee)
+// Job routing actions (used by queen-rbee)
 // ============================================================================
 
 /// Route job to appropriate handler
@@ -60,7 +60,7 @@ pub const ACTION_PARSE_OPERATION: &str = "parse_operation";
 pub const ACTION_JOB_CREATE: &str = "job_create";
 
 // ============================================================================
-// TEAM-191: Hive management actions (used by queen-rbee)
+// Hive management actions (used by queen-rbee)
 // ============================================================================
 
 /// Install hive
@@ -77,7 +77,7 @@ pub const ACTION_HIVE_STATUS: &str = "hive_status";
 pub const ACTION_HIVE_LIST: &str = "hive_list";
 
 // ============================================================================
-// TEAM-191: System actions (used by queen-rbee)
+// System actions (used by queen-rbee)
 // ============================================================================
 
 /// Get system status

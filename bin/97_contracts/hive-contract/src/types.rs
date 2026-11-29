@@ -1,11 +1,11 @@
 //! Hive contract types
 //!
-//! TEAM-284: Core types for hive contract
+//! Core types for hive contract
 
 use serde::{Deserialize, Serialize};
 use shared_contract::{HealthStatus, OperationalStatus};
 
-// TEAM-381: Optional WASM support for TypeScript type generation
+// Optional WASM support for TypeScript type generation
 #[cfg(feature = "wasm")]
 use tsify::Tsify;
 
@@ -13,7 +13,7 @@ use tsify::Tsify;
 ///
 /// Contains all information about a hive that queen needs to track.
 ///
-/// TEAM-381: This type is auto-generated for TypeScript via tsify.
+/// This type is auto-generated for TypeScript via tsify.
 /// DO NOT manually define this type in TypeScript - it will be generated automatically.
 /// Import from SDK: `import type { HiveInfo } from '@rbee/queen-rbee-sdk'`
 ///
@@ -53,7 +53,7 @@ pub struct HiveInfo {
 
     /// Hive version
     pub version: String,
-    // TODO: TEAM-284: Add system stats
+    // TODO: Add system stats
     // pub cpu_usage_percent: f32,
     // pub ram_used_gb: f32,
     // pub ram_total_gb: f32,

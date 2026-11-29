@@ -7,7 +7,7 @@
 export const commands = {
 /**
  * Test narration event emission
- * TEAM-336: Debug command to verify narration pipeline works
+ * Debug command to verify narration pipeline works
  */
 async testNarration() : Promise<Result<string, string>> {
     try {
@@ -26,7 +26,7 @@ async sshList() : Promise<Result<SshTarget[], string>> {
 }
 },
 /**
- * TEAM-367: Get list of all installed hives (checks actual status from backend)
+ * Get list of all installed hives (checks actual status from backend)
  * Returns list of hive IDs that are actually installed
  */
 async getInstalledHives() : Promise<Result<string[], string>> {
@@ -39,7 +39,7 @@ async getInstalledHives() : Promise<Result<string[], string>> {
 },
 /**
  * Open SSH config file in default text editor
- * TEAM-338: Opens ~/.ssh/config with system default editor
+ * Opens ~/.ssh/config with system default editor
  */
 async sshOpenConfig() : Promise<Result<string, string>> {
     try {
@@ -51,8 +51,7 @@ async sshOpenConfig() : Promise<Result<string, string>> {
 },
 /**
  * Get queen-rbee daemon status
- * TEAM-338: Returns structured status (isRunning, isInstalled)
- * TEAM-338: RULE ZERO FIX - Use DaemonStatus directly (deleted QueenStatus duplicate)
+ * Returns structured status (isRunning, isInstalled)
  */
 async queenStatus() : Promise<Result<DaemonStatus, string>> {
     try {
@@ -64,7 +63,7 @@ async queenStatus() : Promise<Result<DaemonStatus, string>> {
 },
 /**
  * Start queen-rbee daemon on localhost
- * TEAM-335: Thin wrapper around handle_queen() - business logic in handlers/queen.rs
+ * Thin wrapper around handle_queen() - business logic in handlers/queen.rs
  */
 async queenStart() : Promise<Result<string, string>> {
     try {
@@ -76,7 +75,7 @@ async queenStart() : Promise<Result<string, string>> {
 },
 /**
  * Stop queen-rbee daemon
- * TEAM-335: Thin wrapper around handle_queen()
+ * Thin wrapper around handle_queen()
  */
 async queenStop() : Promise<Result<string, string>> {
     try {
@@ -88,7 +87,7 @@ async queenStop() : Promise<Result<string, string>> {
 },
 /**
  * Install queen-rbee binary
- * TEAM-335: Thin wrapper around handle_queen()
+ * Thin wrapper around handle_queen()
  */
 async queenInstall(binary: string | null) : Promise<Result<string, string>> {
     try {
@@ -100,7 +99,7 @@ async queenInstall(binary: string | null) : Promise<Result<string, string>> {
 },
 /**
  * Rebuild queen-rbee from source
- * TEAM-335: Thin wrapper around handle_queen()
+ * Thin wrapper around handle_queen()
  */
 async queenRebuild(withLocalHive: boolean) : Promise<Result<string, string>> {
     try {
@@ -112,7 +111,7 @@ async queenRebuild(withLocalHive: boolean) : Promise<Result<string, string>> {
 },
 /**
  * Uninstall queen-rbee binary
- * TEAM-335: Thin wrapper around handle_queen()
+ * Thin wrapper around handle_queen()
  */
 async queenUninstall() : Promise<Result<string, string>> {
     try {
@@ -124,7 +123,7 @@ async queenUninstall() : Promise<Result<string, string>> {
 },
 /**
  * Start rbee-hive daemon
- * TEAM-338: Thin wrapper around handle_hive()
+ * Thin wrapper around handle_hive()
  */
 async hiveStart(alias: string) : Promise<Result<string, string>> {
     try {
@@ -136,7 +135,7 @@ async hiveStart(alias: string) : Promise<Result<string, string>> {
 },
 /**
  * Stop rbee-hive daemon
- * TEAM-338: Thin wrapper around handle_hive()
+ * Thin wrapper around handle_hive()
  */
 async hiveStop(alias: string) : Promise<Result<string, string>> {
     try {
@@ -149,8 +148,6 @@ async hiveStop(alias: string) : Promise<Result<string, string>> {
 /**
  * Get hive status (running + installed)
  * 
- * TEAM-342: Added narration for visibility in UI
- * TEAM-374: Fixed to use lifecycle-local for localhost (no SSH)
  */
 async hiveStatus(alias: string) : Promise<Result<DaemonStatus, string>> {
     try {
@@ -162,7 +159,7 @@ async hiveStatus(alias: string) : Promise<Result<DaemonStatus, string>> {
 },
 /**
  * Install rbee-hive binary
- * TEAM-338: Thin wrapper around handle_hive()
+ * Thin wrapper around handle_hive()
  * binary: Optional binary type ("release" for production, null/None for dev)
  */
 async hiveInstall(alias: string, binary: string | null) : Promise<Result<string, string>> {
@@ -175,7 +172,7 @@ async hiveInstall(alias: string, binary: string | null) : Promise<Result<string,
 },
 /**
  * Uninstall rbee-hive binary
- * TEAM-338: Thin wrapper around handle_hive()
+ * Thin wrapper around handle_hive()
  */
 async hiveUninstall(alias: string) : Promise<Result<string, string>> {
     try {
@@ -187,7 +184,7 @@ async hiveUninstall(alias: string) : Promise<Result<string, string>> {
 },
 /**
  * Rebuild rbee-hive from source
- * TEAM-338: Thin wrapper around handle_hive()
+ * Thin wrapper around handle_hive()
  */
 async hiveRebuild(alias: string) : Promise<Result<string, string>> {
     try {
@@ -212,10 +209,6 @@ async hiveRebuild(alias: string) : Promise<Result<string, string>> {
 /**
  * Daemon status information
  * 
- * TEAM-338: RULE ZERO - Updated existing function to return struct
- * TEAM-338: RULE ZERO FIX - Added Serialize, Deserialize, specta::Type for Tauri bindings
- * This is the SINGLE SOURCE OF TRUTH for daemon status (no QueenStatus/HiveStatus duplicates)
- * TEAM-378: RULE ZERO - Added SSH config fields (hostname, user, port) for iframe URL construction
  */
 export type DaemonStatus = { 
 /**
@@ -228,32 +221,31 @@ is_running: boolean;
 is_installed: boolean; 
 /**
  * Build mode of installed binary ("debug", "release", or None if not installed/unknown)
- * TEAM-379: Added for UI display
  */
 build_mode: string | null; 
 /**
- * TEAM-378: SSH hostname (IP address or domain) - needed for iframe URL
+ * SSH hostname (IP address or domain) - needed for iframe URL
  * For localhost, this will be "localhost" or "127.0.0.1"
  * For remote hives, this is the actual IP/domain from SSH config
  */
 hostname: string; 
 /**
- * TEAM-378: SSH username - needed for remote operations
+ * SSH username - needed for remote operations
  */
 user: string; 
 /**
- * TEAM-378: SSH port - needed for remote operations
+ * SSH port - needed for remote operations
  */
 port: number }
 /**
  * Narration event payload for Tauri frontend
- * TEAM-339: Include ALL narration fields for rich UI display
+ * Include ALL narration fields for rich UI display
  */
 export type NarrationEvent = { level: string; message: string; timestamp: string; actor: string | null; action: string | null; context: string | null; human: string | null; fn_name: string | null; target: string | null }
 /**
  * SSH target from ~/.ssh/config
  * 
- * TEAM-333: Type for SSH config entries with specta support for TypeScript bindings
+ * Type for SSH config entries with specta support for TypeScript bindings
  */
 export type SshTarget = { 
 /**
@@ -283,7 +275,7 @@ status: SshTargetStatus }
 /**
  * SSH target connection status
  * 
- * TEAM-333: Status enum for SSH targets
+ * Status enum for SSH targets
  */
 export type SshTargetStatus = "online" | "offline" | "unknown"
 

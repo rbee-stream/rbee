@@ -1,4 +1,4 @@
-// TEAM-374: Heartbeat monitoring via SSE for Hive
+// Heartbeat monitoring via SSE for Hive
 // Copied from: bin/10_queen_rbee/ui/packages/queen-rbee-sdk/src/heartbeat.rs
 
 use wasm_bindgen::prelude::*;
@@ -7,7 +7,7 @@ use js_sys::Function;
 
 /// Heartbeat monitor for real-time hive status
 ///
-/// TEAM-374: This connects to GET /v1/heartbeats/stream and receives
+/// This connects to GET /v1/heartbeats/stream and receives
 /// HiveHeartbeatEvent events every 1 second.
 #[wasm_bindgen]
 pub struct HeartbeatMonitor {
@@ -31,7 +31,7 @@ impl HeartbeatMonitor {
 
     /// Start monitoring heartbeats
     ///
-    /// TEAM-374: Connects to /v1/heartbeats/stream and calls the callback
+    /// Connects to /v1/heartbeats/stream and calls the callback
     /// for each heartbeat event.
     ///
     /// # Arguments
@@ -156,7 +156,7 @@ impl HeartbeatMonitor {
 
     /// Check if hive is reachable before starting SSE
     ///
-    /// TEAM-374: Prevents noisy CORS errors when hive is offline.
+    /// Prevents noisy CORS errors when hive is offline.
     /// Returns a Promise that resolves to true if /health returns 200.
     #[wasm_bindgen(js_name = checkHealth)]
     pub async fn check_health(&self) -> Result<bool, JsValue> {

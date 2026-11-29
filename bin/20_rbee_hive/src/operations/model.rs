@@ -1,6 +1,5 @@
 //! Model catalog and provisioning operations
 //!
-//! TEAM-388: Extracted from job_router.rs
 //!
 //! Handles:
 //! - ModelDownload: Download model from HuggingFace
@@ -21,7 +20,6 @@ use tokio_util::sync::CancellationToken;
 
 /// Handle model-related operations
 ///
-/// TEAM-388: Extracted from job_router.rs for better organization
 pub async fn handle_model_operation(
     operation: &Operation,
     model_catalog: Arc<ModelCatalog>,
@@ -69,7 +67,7 @@ async fn handle_model_download(
         return Err(anyhow::anyhow!("Model '{}' already exists", model));
     }
 
-    // TEAM-379: Get cancellation token from job registry
+    // Get cancellation token from job registry
     let cancel_token = get_cancel_token()
         .ok_or_else(|| anyhow::anyhow!("Job not found in registry"))?;
     
@@ -94,25 +92,25 @@ async fn handle_model_list(
 
     n!("model_list_result", "Found {} model(s)", models.len());
 
-    // TEAM-384: Convert to JSON for both table display and UI consumption
+    // Convert to JSON for both table display and UI consumption
     let models_json: Vec<serde_json::Value> = models.iter().map(|m| {
         serde_json::json!({
             "id": m.id(),
             "name": m.name(),
             "size": m.size(),
             "path": m.path().display().to_string(),
-            "loaded": false, // TEAM-384: UI expects this field
+            "loaded": false, // UI expects this field
         })
     }).collect();
 
     if models.is_empty() {
         n!("model_list_empty", "No models found. Download a model with: ./rbee model download <model-id>");
     } else {
-        // TEAM-384: Emit table for CLI users (human-readable)
+        // Emit table for CLI users (human-readable)
         n!("model_list_table", table: &models_json);
     }
     
-    // TEAM-384: Emit structured data for UI (separate channel from narration)
+    // Emit structured data for UI (separate channel from narration)
     observability_narration_core::sse_sink::emit_data(
         job_id,
         "model_list",

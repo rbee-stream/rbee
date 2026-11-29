@@ -1,13 +1,13 @@
-// TEAM-109: Audited 2025-10-18 - ⚠️ KNOWN ISSUE - Secrets in env vars (line 106)
+// Audited 2025-10-18 - ⚠️ KNOWN ISSUE - Secrets in env vars (line 106)
 
 //! CUDA GPU worker binary
 //!
 //! Uses NVIDIA CUDA for GPU inference with strict device residency.
 //! This binary is feature-gated to CUDA backend only.
 //!
-//! Created by: TEAM-007
-//! Modified by: TEAM-014 (Added GPU warmup)
-//! Modified by: TEAM-017 (updated for multi-model support)
+//! Created by:
+//! Modified by: (Added GPU warmup)
+//! Modified by: (updated for multi-model support)
 
 use anyhow::Result;
 use clap::Parser;
@@ -58,8 +58,8 @@ async fn main() -> Result<()> {
     // ============================================================
     // STEP 1: Load model to GPU
     // ============================================================
-    // TEAM-018: Load model with auto-detected architecture
-    // TEAM-NARRATION-FIX: Device is compile-time (CUDA), GPU ID passed at runtime
+    // Load model with auto-detected architecture
+    // Device is compile-time (CUDA), GPU ID passed at runtime
     tracing::info!(model = %args.model, cuda_device = args.cuda_device, "Loading model to GPU...");
     let mut backend = CandleInferenceBackend::load(&args.model, args.cuda_device)?;
     tracing::info!("Model loaded successfully on GPU {}", args.cuda_device);
@@ -67,14 +67,13 @@ async fn main() -> Result<()> {
     // ============================================================
     // STEP 2.5: GPU Warmup
     // ============================================================
-    // TEAM-014: Warmup GPU to eliminate cold start overhead
+    // Warmup GPU to eliminate cold start overhead
     backend.warmup()?;
     tracing::info!("GPU warmup complete - ready for inference");
 
     // ============================================================
     // STEP 3: Start heartbeat task
     // ============================================================
-    // TEAM-285: Updated to use WorkerInfo (TEAM-284 contract changes)
     tracing::info!("Starting heartbeat task");
 
     let worker_info = worker_contract::WorkerInfo {
@@ -98,7 +97,7 @@ async fn main() -> Result<()> {
 
     let addr = env_config::worker_bind_addr(args.port);
 
-    // TEAM-102: Load API token for authentication
+    // Load API token for authentication
     let expected_token = std::env::var("LLORCH_API_TOKEN").unwrap_or_else(|_| {
         tracing::info!("⚠️  LLORCH_API_TOKEN not set - using dev mode (no auth)");
         String::new()
@@ -108,7 +107,7 @@ async fn main() -> Result<()> {
         tracing::info!("✅ API token loaded (authentication enabled)");
     }
 
-    // TEAM-NARRATION-FIX: Use helper to setup job-based architecture
+    // Use helper to setup job-based architecture
     let router = setup_worker_with_backend(backend, expected_token);
     let server = HttpServer::new(addr, router).await?;
 

@@ -1,4 +1,4 @@
-// TEAM-488: Stable Diffusion generation functions
+// Stable Diffusion generation functions
 // Split into logical modules for readability
 
 mod helpers;

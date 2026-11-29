@@ -1,6 +1,6 @@
 //! Multi-model support tests
 //!
-//! Created by: TEAM-017
+//! Created by:
 
 use llm_worker_rbee::backend::models::detect_architecture;
 use serde_json::json;
@@ -69,7 +69,7 @@ mod tests {
         });
 
         let arch = detect_architecture(&config).unwrap();
-        // TEAM-017: model_type takes precedence, returns "qwen2" which normalizes to "qwen"
+        // Model_type takes precedence, returns "qwen2" which normalizes to "qwen"
         assert!(arch == "qwen2" || arch == "qwen");
     }
 

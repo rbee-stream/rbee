@@ -1,6 +1,6 @@
 //! Linux-specific implementations
 //!
-//! TEAM-293: Platform abstraction for Linux
+//! Platform abstraction for Linux
 
 use super::{PlatformPaths, PlatformProcess, PlatformRemote};
 use anyhow::{Context, Result};

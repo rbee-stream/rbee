@@ -1,6 +1,5 @@
 // Deploy user docs to Cloudflare Pages
-// Created by: TEAM-451
-// TEAM-463: Refactored to use nextjs_ssg abstraction
+// Created by:
 
 use anyhow::Result;
 use super::nextjs_ssg::{deploy_nextjs_ssg, NextJsDeployConfig};

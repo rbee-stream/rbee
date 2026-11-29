@@ -1,4 +1,4 @@
-// TEAM-405: Image model configuration
+// Image model configuration
 //! Image-specific model configuration (CivitAI/Stable Diffusion)
 
 use serde::{Deserialize, Serialize};

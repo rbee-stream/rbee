@@ -1,4 +1,3 @@
-// TEAM-309: Extracted rebuild checking logic
 //! Rebuild necessity checker
 
 use anyhow::{Context, Result};
@@ -16,14 +15,14 @@ pub struct RebuildChecker;
 impl RebuildChecker {
     /// Check if binary needs rebuilding
     ///
-    /// TEAM-311: Phases 4-6 (Build State, File Scans, Decision)
+    /// Phases 4-6 (Build State, File Scans, Decision)
     ///
     /// # Returns
     /// * `Ok(true)` - Rebuild needed
     /// * `Ok(false)` - Binary is up-to-date
     /// * `Err` - Failed to check
     pub fn check(updater: &AutoUpdater) -> Result<bool> {
-        // TEAM-311: Phase 4 - Build State
+        // Phase 4 - Build State
         let start_phase4 = Instant::now();
         n!("phase_build", "🛠️ Build state");
 
@@ -41,7 +40,7 @@ impl RebuildChecker {
                 let elapsed = start_phase4.elapsed().as_millis();
                 n!("summary", "✅ Build state ok · {}ms", elapsed);
 
-                // TEAM-311: Phase 6 - Decision (binary not found)
+                // Phase 6 - Decision (binary not found)
                 let start_phase6 = Instant::now();
                 n!("phase_decision", "📑 Rebuild decision");
                 n!("needs_rebuild", "⚠️ Rebuild required · Binary not found");
@@ -63,7 +62,7 @@ impl RebuildChecker {
         let elapsed = start_phase4.elapsed().as_millis();
         n!("summary", "✅ Build state ok · {}ms", elapsed);
 
-        // TEAM-311: Phase 5 - File Scans
+        // Phase 5 - File Scans
         let start_phase5 = Instant::now();
         n!("phase_scan", "🔍 Source freshness checks");
 
@@ -102,7 +101,7 @@ impl RebuildChecker {
             elapsed
         );
 
-        // TEAM-311: Phase 6 - Decision
+        // Phase 6 - Decision
         let start_phase6 = Instant::now();
         n!("phase_decision", "📑 Rebuild decision");
 
@@ -128,7 +127,6 @@ impl RebuildChecker {
 
     /// Scan directory and return file counts
     ///
-    /// TEAM-311: Modified to return counts instead of boolean
     ///
     /// # Arguments
     /// * `dir` - Directory to scan
@@ -174,7 +172,7 @@ impl RebuildChecker {
 
 /// Format timestamp for display
 ///
-/// TEAM-311: Formats as ISO 8601 or seconds since epoch
+/// Formats as ISO 8601 or seconds since epoch
 fn format_timestamp(time: SystemTime) -> String {
     match time.duration_since(SystemTime::UNIX_EPOCH) {
         Ok(duration) => {

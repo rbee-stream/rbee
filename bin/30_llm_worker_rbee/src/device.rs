@@ -1,12 +1,12 @@
-// TEAM-109: Audited 2025-10-18 - ✅ CLEAN - Multi-backend device initialization
+// Audited 2025-10-18 - ✅ CLEAN - Multi-backend device initialization
 
 //! Device initialization and management
 //!
 //! Provides backend-specific device initialization with strict residency.
 //! Each backend (CPU, CUDA, Metal) has its own initialization path.
 //!
-//! Created by: TEAM-007
-//! Modified by: TEAM-018 (Removed Accelerate, added Metal)
+//! Created by:
+//! Modified by: (Removed Accelerate, added Metal)
 
 use crate::narration::ACTION_DEVICE_INIT;
 use candle_core::{Device, Result as CandleResult};
@@ -67,7 +67,7 @@ pub fn verify_device(device: &Device) -> CandleResult<()> {
 
     // Simple smoke test: create tensor and verify
     let test = Tensor::zeros((2, 2), candle_core::DType::F32, device)?;
-    let _sum = test.sum_all()?; // TEAM-010: Verify tensor operations work
+    let _sum = test.sum_all()?; // Verify tensor operations work
 
     tracing::info!("Device verification passed: {:?}", device);
     Ok(())

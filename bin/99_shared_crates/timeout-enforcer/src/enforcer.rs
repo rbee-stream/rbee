@@ -1,13 +1,12 @@
 //! Core TimeoutEnforcer struct and builder methods
 //!
-//! Created by: TEAM-163
-//! Updated by: TEAM-330 (Universal context propagation)
+//! Created by:
+//! Updated by: (Universal context propagation)
 
 use std::time::Duration;
 
 /// Timeout enforcer with visual countdown feedback
 ///
-/// TEAM-330: Simplified API - context propagates automatically!
 ///
 /// # Example (Client)
 /// ```no_run
@@ -58,14 +57,13 @@ pub struct TimeoutEnforcer {
     pub(crate) duration: Duration,
     pub(crate) label: Option<String>,
     pub(crate) show_countdown: bool,
-    // TEAM-330: Removed job_id field - use NarrationContext instead!
     // Context propagates automatically via tokio::task_local
 }
 
 impl TimeoutEnforcer {
     /// Create a new timeout enforcer
     ///
-    /// TEAM-330: Context (job_id, correlation_id) propagates automatically!
+    /// Context (job_id, correlation_id) propagates automatically!
     ///
     /// # Arguments
     /// * `duration` - Maximum time to wait before failing
@@ -78,8 +76,7 @@ impl TimeoutEnforcer {
     /// let enforcer = TimeoutEnforcer::new(Duration::from_secs(30));
     /// ```
     pub fn new(duration: Duration) -> Self {
-        // TEAM-197: Countdown disabled by default to avoid interfering with narration output
-        // TEAM-330: Removed job_id field - context propagates via NarrationContext
+        // Countdown disabled by default to avoid interfering with narration output
         Self { duration, label: None, show_countdown: false }
     }
 
@@ -98,7 +95,6 @@ impl TimeoutEnforcer {
         self
     }
 
-    // TEAM-330: DELETED with_job_id() method (RULE ZERO)
     //
     // ❌ REMOVED: pub fn with_job_id(self, job_id: impl Into<String>) -> Self
     //

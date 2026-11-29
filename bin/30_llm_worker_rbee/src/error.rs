@@ -1,8 +1,8 @@
-// TEAM-109: Audited 2025-10-18 - ✅ CLEAN - Error type definitions
+// Audited 2025-10-18 - ✅ CLEAN - Error type definitions
 
 //! Error types for llm-worker-rbee
 //!
-//! Created by: TEAM-000
+//! Created by:
 
 use thiserror::Error;
 

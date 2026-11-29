@@ -1,5 +1,4 @@
-// TEAM-390: Extracted from llm-worker-rbee/src/device.rs
-// Original: TEAM-109 Audited 2025-10-18 - ✅ CLEAN - Multi-backend device initialization
+// Original: Audited 2025-10-18 - ✅ CLEAN - Multi-backend device initialization
 //
 //! Device initialization and management
 //!
@@ -10,15 +9,12 @@
 
 use candle_core::{Device, Result as CandleResult};
 
-// TEAM-394: Removed unused import (narration not used in this module)
 // use observability_narration_core::n;
-// TEAM-420: Removed unused ACTION_DEVICE_INIT constant
 
 /// Initialize CPU device
 #[cfg(feature = "cpu")]
 pub fn init_cpu_device() -> CandleResult<Device> {
     tracing::info!("Initializing CPU device");
-    // TEAM-394: Removed n!() macro call (narration not used in shared crate)
     Ok(Device::Cpu)
 }
 
@@ -27,7 +23,6 @@ pub fn init_cpu_device() -> CandleResult<Device> {
 pub fn init_cuda_device(gpu_id: usize) -> CandleResult<Device> {
     tracing::info!("Initializing CUDA device {}", gpu_id);
     let device = Device::new_cuda(gpu_id)?;
-    // TEAM-394: Removed n!() macro call (narration not used in shared crate)
     Ok(device)
 }
 
@@ -37,7 +32,6 @@ pub fn init_cuda_device(gpu_id: usize) -> CandleResult<Device> {
 pub fn init_metal_device(gpu_id: usize) -> CandleResult<Device> {
     tracing::info!("Initializing Apple Metal device (GPU) {}", gpu_id);
     let device = Device::new_metal(gpu_id)?;
-    // TEAM-394: Removed n!() macro call (narration not used in shared crate)
     Ok(device)
 }
 

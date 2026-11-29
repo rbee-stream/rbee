@@ -1,6 +1,5 @@
 //! Start daemon on LOCAL machine
 //!
-//! TEAM-358: Refactored to remove SSH code (lifecycle-local = LOCAL only)
 //!
 //! # Types/Utils Used
 //! - HttpDaemonConfig - Daemon configuration
@@ -61,13 +60,11 @@ use observability_narration_core::n;
 use timeout_enforcer::with_timeout;
 
 
-// TEAM-367: Import shared types and utilities
-// TEAM-378: Removed find_binary_command (moved to lifecycle-ssh)
+// Import shared types and utilities
 pub use lifecycle_shared::{build_start_command, HttpDaemonConfig};
 
 /// Configuration for starting daemon on LOCAL machine
 ///
-/// TEAM-358: Removed ssh_config (lifecycle-local = LOCAL only)
 #[derive(Debug, Clone)]
 pub struct StartConfig {
     /// Daemon configuration (name, health_url, args)
@@ -80,7 +77,6 @@ pub struct StartConfig {
 
 /// Start daemon on LOCAL machine
 ///
-/// TEAM-358: Refactored to remove SSH code, use health-poll crate
 ///
 /// # Implementation
 /// 1. Find binary on local machine
@@ -114,7 +110,7 @@ pub async fn start_daemon(start_config: StartConfig) -> Result<u32> {
     // Step 1: Find binary on local machine (smart mode-aware selection)
     n!("find_binary", "🔍 Locating {} binary locally...", daemon_name);
 
-    // TEAM-378: Phase 3 - Use smart check_binary_exists (prefers production, falls back to dev)
+    // Phase 3 - Use smart check_binary_exists (prefers production, falls back to dev)
     use crate::utils::{check_binary_exists, CheckMode};
     let explicit_binary = daemon_config.binary_path.as_ref().is_some_and(|p| p.exists());
     if !explicit_binary && !check_binary_exists(daemon_name, CheckMode::Any).await {
@@ -142,7 +138,7 @@ pub async fn start_daemon(start_config: StartConfig) -> Result<u32> {
     // Step 2: Start daemon in background (with monitoring)
     n!("starting", "▶️  Starting daemon in background...");
 
-    // TEAM-359: Use ProcessMonitor for cgroup-based spawning
+    // Use ProcessMonitor for cgroup-based spawning
     let pid = if let (Some(group), Some(instance)) =
         (&daemon_config.monitor_group, &daemon_config.monitor_instance)
     {
@@ -164,7 +160,7 @@ pub async fn start_daemon(start_config: StartConfig) -> Result<u32> {
             n!("start_with_args", "⚙️  Starting with args: {}", daemon_config.args.join(" "));
         }
 
-        // TEAM-378: Convert PathBuf to &str for spawn_monitored
+        // Convert PathBuf to &str for spawn_monitored
         let binary_path_str = binary_path.to_str()
             .context("Binary path contains invalid UTF-8")?;
 
@@ -183,11 +179,11 @@ pub async fn start_daemon(start_config: StartConfig) -> Result<u32> {
             n!("start_with_args", "⚙️  Starting with args: {}", daemon_config.args.join(" "));
         }
 
-        // TEAM-378: Convert PathBuf to str for shell command
+        // Convert PathBuf to str for shell command
         let binary_path_str = binary_path.to_str()
             .context("Binary path contains invalid UTF-8")?;
         
-        // TEAM-367: Use shared build_start_command function
+        // Use shared build_start_command function
         let start_cmd = build_start_command(binary_path_str, &daemon_config.args);
         let pid_output = local_exec(&start_cmd).await.context("Failed to start daemon")?;
         pid_output.trim().parse().context("Failed to parse PID from daemon start")?
@@ -198,7 +194,6 @@ pub async fn start_daemon(start_config: StartConfig) -> Result<u32> {
     // Step 3: Poll health endpoint via HTTP
     n!("health_check", "🏥 Polling health endpoint: {}", daemon_config.health_url);
 
-    // TEAM-358: Use health-poll crate instead of duplicated polling logic
     health_poll::poll_health(
         &daemon_config.health_url,
         30,  // max_attempts

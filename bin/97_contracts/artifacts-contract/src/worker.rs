@@ -1,4 +1,4 @@
-// TEAM-402: Worker binary type
+// Worker binary type
 //! Worker binary type
 //!
 //! Pure data type for worker artifacts.
@@ -11,8 +11,6 @@ use tsify::Tsify;
 use crate::status::ArtifactStatus;
 
 /// Worker type (canonical source of truth)
-/// TEAM-404: Simplified to match Hono catalog types
-/// TEAM-423: Added ROCm support for AMD GPUs
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Tsify)]
 #[tsify(into_wasm_abi, from_wasm_abi)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
@@ -30,8 +28,6 @@ pub enum WorkerType {
 
 impl WorkerType {
     /// Get the binary name for this worker type
-    /// TEAM-404: Updated to match simplified enum
-    /// TEAM-423: Added ROCm support
     pub fn binary_name(&self) -> &str {
         match self {
             WorkerType::Cpu => "llm-worker-rbee-cpu",
@@ -47,7 +43,6 @@ impl WorkerType {
     }
 
     /// Get the features needed to build this worker type
-    /// TEAM-423: Added ROCm support
     pub fn build_features(&self) -> Option<&str> {
         match self {
             WorkerType::Cpu => Some("cpu"),
@@ -59,7 +54,7 @@ impl WorkerType {
 }
 
 /// Platform (canonical source of truth)
-/// TEAM-404: Matches Hono catalog types
+/// Matches Hono catalog types
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Tsify)]
 #[tsify(into_wasm_abi, from_wasm_abi)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
@@ -112,7 +107,6 @@ impl Platform {
 /// Represents a worker binary artifact with metadata.
 /// Used by worker-catalog, worker-provisioner, marketplace-sdk, and UI.
 ///
-/// TEAM-407: Added capability fields for marketplace compatibility filtering
 #[derive(Debug, Clone, Serialize, Deserialize, Tsify)]
 #[tsify(into_wasm_abi, from_wasm_abi)]
 #[serde(rename_all = "camelCase")]
@@ -143,7 +137,7 @@ pub struct WorkerBinary {
     #[serde(default = "chrono::Utc::now")]
     pub added_at: chrono::DateTime<chrono::Utc>,
 
-    // ========== TEAM-407: Capability Fields ==========
+    // ========== Capability Fields ==========
     /// Supported model architectures (e.g., ["llama", "mistral", "phi", "qwen"])
     #[serde(default)]
     pub supported_architectures: Vec<String>,
@@ -165,7 +159,7 @@ pub struct WorkerBinary {
     pub supports_batching: bool,
 }
 
-// TEAM-407: Default values for capability fields
+// Default values for capability fields
 fn default_max_context()
 -> u32 {
     8192
@@ -177,7 +171,6 @@ fn default_true() -> bool {
 
 impl WorkerBinary {
     /// Create a new worker binary entry
-    /// TEAM-407: Updated to include capability fields
     pub fn new(
         id: String,
         worker_type: WorkerType,
@@ -195,7 +188,7 @@ impl WorkerBinary {
             status: ArtifactStatus::Available,
             version,
             added_at: chrono::Utc::now(),
-            // TEAM-407: Default capabilities (can be updated later)
+            // Default capabilities (can be updated later)
             supported_architectures: vec![],
             supported_formats: vec![],
             max_context_length: 8192,
@@ -205,7 +198,7 @@ impl WorkerBinary {
     }
 
     /// Create a new worker binary with full capabilities
-    /// TEAM-407: Builder method for workers with known capabilities
+    /// Builder method for workers with known capabilities
     pub fn with_capabilities(
         id: String,
         worker_type: WorkerType,

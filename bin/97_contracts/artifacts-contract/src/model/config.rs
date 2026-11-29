@@ -1,4 +1,4 @@
-// TEAM-405: Model configuration trait
+// Model configuration trait
 //! Trait for model-type-specific configuration
 
 use std::collections::HashMap;

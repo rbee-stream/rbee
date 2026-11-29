@@ -1,4 +1,4 @@
-// TEAM-507: ROCm binary for SD worker
+// ROCm binary for SD worker
 //
 // Stable Diffusion worker using ROCm backend (AMD GPU).
 
@@ -13,7 +13,7 @@ use sd_worker_rbee::{
 };
 use shared_worker_rbee::device;
 use std::sync::Arc;
-use tokio::sync::Mutex; // TEAM-481: For wrapping trait object
+use tokio::sync::Mutex; // For wrapping trait object
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 
 #[derive(Parser, Debug)]
@@ -71,7 +71,7 @@ async fn main() -> anyhow::Result<()> {
         args.use_f16
     );
 
-    // TEAM-507: ROCm implementation following Metal/CUDA pattern
+    // ROCm implementation following Metal/CUDA pattern
 
     // Initialize ROCm device
     log_device_init(&format!("ROCm:{}", args.rocm_device));
@@ -86,7 +86,7 @@ async fn main() -> anyhow::Result<()> {
     let (request_queue, request_rx) = RequestQueue::new();
 
     // Load model components
-    // TEAM-507: ROCm supports FP16 like Metal/CUDA
+    // ROCm supports FP16 like Metal/CUDA
     let model_components = model_loader::load_model(
         sd_version,
         &device,
@@ -97,7 +97,7 @@ async fn main() -> anyhow::Result<()> {
     tracing::info!("Model loaded successfully");
 
     // 2. Create generation engine with loaded models
-    // TEAM-481: model_components is now Box<dyn ImageModel>, wrap in Arc<Mutex<>>
+    // Model_components is now Box<dyn ImageModel>, wrap in Arc<Mutex<>>
     let engine = GenerationEngine::new(Arc::new(Mutex::new(model_components)), request_rx);
 
     // 3. Start engine (consumes self, spawns blocking task)

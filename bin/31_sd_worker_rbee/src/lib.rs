@@ -2,7 +2,7 @@
 //!
 //! **Stable Diffusion inference worker for rbee**
 //!
-//! TEAM-390: Candle-based Stable Diffusion worker that generates images from text prompts.
+//! Candle-based Stable Diffusion worker that generates images from text prompts.
 //! Spawned by `rbee-hive` and provides HTTP endpoints for image generation.
 //!
 //! ## Architecture
@@ -79,7 +79,7 @@
 //! cargo build --release --no-default-features --features metal
 //! ```
 //!
-//! TEAM-482: Sampler/scheduler separation for flexible noise schedules
+//! Sampler/scheduler separation for flexible noise schedules
 
 #![warn(clippy::all, clippy::pedantic)]
 #![allow(
@@ -90,7 +90,7 @@
     clippy::cast_possible_wrap,
     clippy::similar_names,
     clippy::too_many_lines,
-    // TEAM-482: Disable documentation lints - focus on code quality
+    // Disable documentation lints - focus on code quality
     clippy::missing_errors_doc,
     clippy::missing_panics_doc,
     clippy::doc_markdown,
@@ -128,12 +128,12 @@ pub mod http;
 
 /// Routes incoming jobs to appropriate handlers
 ///
-/// TEAM-487: Job routing logic separated from handlers
+/// Job routing logic separated from handlers
 pub mod job_router;
 
 /// Job handlers for different generation types
 ///
-/// TEAM-487: Job handlers separated from router
+/// Job handlers separated from router
 pub mod jobs;
 
 /// Structured logging for observability

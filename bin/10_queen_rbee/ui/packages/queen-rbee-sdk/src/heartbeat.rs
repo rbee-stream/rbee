@@ -1,4 +1,4 @@
-// TEAM-286: Heartbeat monitoring via SSE
+// Heartbeat monitoring via SSE
 // Port from: bin/10_queen_rbee/examples/heartbeat_monitor.html
 
 use wasm_bindgen::prelude::*;
@@ -7,7 +7,7 @@ use js_sys::Function;
 
 /// Heartbeat monitor for real-time system status
 ///
-/// TEAM-286: This connects to GET /v1/heartbeats/stream and receives
+/// This connects to GET /v1/heartbeats/stream and receives
 /// HeartbeatSnapshot events every 5 seconds.
 ///
 /// Port from: bin/10_queen_rbee/examples/heartbeat_monitor.html
@@ -33,7 +33,7 @@ impl HeartbeatMonitor {
 
     /// Start monitoring heartbeats
     ///
-    /// TEAM-286: Connects to /v1/heartbeats/stream and calls the callback
+    /// Connects to /v1/heartbeats/stream and calls the callback
     /// for each heartbeat event.
     ///
     /// Port from: heartbeat_monitor.html lines 290-321
@@ -51,27 +51,24 @@ impl HeartbeatMonitor {
     /// ```
     #[wasm_bindgen]
     pub fn start(&mut self, on_update: Function) -> Result<(), JsValue> {
-        // TEAM-286: Close existing connection if any
+        // Close existing connection if any
         if let Some(es) = &self.event_source {
             es.close();
         }
 
-        // TEAM-286: Connect to heartbeat stream
+        // Connect to heartbeat stream
         let url = format!("{}/v1/heartbeats/stream", self.base_url);
-        // TEAM-350: Reduced logging - only log on errors
+        // Reduced logging - only log on errors
         
         let event_source = EventSource::new(&url)
             .map_err(|e| JsValue::from_str(&format!("Failed to create EventSource: {:?}", e)))?;
 
-        // TEAM-288: Add open event listener (silent)
         let open_closure = Closure::wrap(Box::new(move |_event: web_sys::Event| {
             // Connection opened - no log needed
         }) as Box<dyn FnMut(web_sys::Event)>);
         event_source.add_event_listener_with_callback("open", open_closure.as_ref().unchecked_ref())?;
         open_closure.forget();
 
-        // TEAM-288: Add error event listener
-        // TEAM-XXX: Improved error handling - Event object doesn't contain useful error details
         // We need to check EventSource readyState and provide context
         let es_for_error = event_source.clone();
         let error_closure = Closure::wrap(Box::new(move |_event: web_sys::Event| {
@@ -93,8 +90,8 @@ impl HeartbeatMonitor {
         event_source.add_event_listener_with_callback("error", error_closure.as_ref().unchecked_ref())?;
         error_closure.forget();
 
-        // TEAM-286: Set up event listener for 'heartbeat' events
-        // TEAM-350: Silent - no logging (too noisy)
+        // Set up event listener for 'heartbeat' events
+        // Silent - no logging (too noisy)
         let callback = on_update.clone();
         let closure = Closure::wrap(Box::new(move |event: MessageEvent| {
             // Parse the event data (no logging)
@@ -102,7 +99,7 @@ impl HeartbeatMonitor {
                 // Try to parse as JSON
                 match js_sys::JSON::parse(&data) {
                     Ok(json_value) => {
-                        // TEAM-350: Silent - call callback without logging
+                        // Silent - call callback without logging
                         let _ = callback.call1(&JsValue::null(), &json_value);
                     }
                     Err(e) => {
@@ -123,10 +120,10 @@ impl HeartbeatMonitor {
 
         web_sys::console::log_1(&JsValue::from_str("🐝 [SDK] 'heartbeat' event listener registered"));
 
-        // TEAM-286: Keep the closure alive
+        // Keep the closure alive
         closure.forget();
 
-        // TEAM-286: Store the event source
+        // Store the event source
         self.event_source = Some(event_source);
 
         web_sys::console::log_1(&JsValue::from_str("🐝 [SDK] HeartbeatMonitor.start() complete"));
@@ -135,7 +132,7 @@ impl HeartbeatMonitor {
 
     /// Stop monitoring heartbeats
     ///
-    /// TEAM-286: Closes the SSE connection
+    /// Closes the SSE connection
     ///
     /// Port from: heartbeat_monitor.html lines 330-334
     #[wasm_bindgen]
@@ -170,7 +167,7 @@ impl HeartbeatMonitor {
 
     /// Check if queen-rbee is reachable before starting SSE
     ///
-    /// TEAM-XXX: Prevents noisy CORS errors when queen is offline.
+    /// Prevents noisy CORS errors when queen is offline.
     /// Returns a Promise that resolves to true if /health returns 200.
     ///
     /// # JavaScript Example
@@ -204,7 +201,7 @@ impl HeartbeatMonitor {
     }
 }
 
-// TEAM-286: Implement Drop to ensure cleanup
+// Implement Drop to ensure cleanup
 impl Drop for HeartbeatMonitor {
     fn drop(&mut self) {
         self.stop();

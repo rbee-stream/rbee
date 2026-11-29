@@ -1,4 +1,4 @@
-// TEAM-391: SD Worker WASM SDK - thin wrapper around job-client
+// SD Worker WASM SDK - thin wrapper around job-client
 // Pattern: Same as llm-worker-sdk, hive-sdk, and queen-sdk
 
 #![warn(missing_docs)]
@@ -27,18 +27,18 @@
 
 use wasm_bindgen::prelude::*;
 
-// TEAM-391: Modules (same structure as llm-worker-sdk)
+// Modules (same structure as llm-worker-sdk)
 mod client;
 mod conversions;
 
-// TEAM-391: Re-export main client
+// Re-export main client
 pub use client::SDWorkerClient;
 
 /// Initialize the WASM module
 ///
-/// TEAM-391: This is called automatically when the WASM module is loaded
+/// This is called automatically when the WASM module is loaded
 #[wasm_bindgen(start)]
 pub fn init() {
-    // TEAM-391: Log to console so we know WASM loaded
+    // Log to console so we know WASM loaded
     web_sys::console::log_1(&"🎨 [SD Worker SDK] WASM module initialized successfully!".into());
 }

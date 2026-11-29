@@ -4,7 +4,7 @@
 
 use anyhow::Result;
 use observability_narration_core::n;
-// TEAM-385: No macro needed! Context injected by job-server
+// No macro needed! Context injected by job-server
 use super::RhaiGetConfig;
 
 /// Execute RHAI script get operation
@@ -12,7 +12,7 @@ use super::RhaiGetConfig;
 /// # Arguments
 /// * `get_config` - Config containing script id
 ///
-/// TEAM-385: Context injected by job-server, no macro needed!
+/// Context injected by job-server, no macro needed!
 pub async fn execute_rhai_script_get(get_config: RhaiGetConfig) -> Result<()> {
     n!("rhai_get_start", "📖 Fetching RHAI script: {}", get_config.id);
 

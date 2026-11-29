@@ -1,5 +1,5 @@
 // Deploy admin to Cloudflare Pages (SSR with @opennextjs/cloudflare)
-// TEAM-480: Admin uses SSR (Clerk auth, Stripe, KV) - deployed via npm run deploy
+// Admin uses SSR (Clerk auth, Stripe, KV) - deployed via npm run deploy
 
 use anyhow::{Context, Result};
 use std::process::Command;

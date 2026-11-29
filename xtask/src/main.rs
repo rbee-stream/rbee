@@ -2,13 +2,13 @@ use anyhow::Result;
 use clap::Parser;
 
 mod cli;
-mod deploy; // TEAM-451: Cloudflare deployment
-mod release; // TEAM-451: Release management
-mod tasks; // TEAM_527: Only rbee wrapper remains under tasks
+mod deploy; // Cloudflare deployment
+mod release; // Release management
+mod tasks; // Only rbee wrapper remains under tasks
 
 use crate::cli::{Cmd, Xtask};
 
-// TEAM-309: Custom narration formatter for clean output
+// Custom narration formatter for clean output
 use tracing_subscriber::fmt::format::{self, FormatEvent, FormatFields};
 use tracing_subscriber::fmt::FmtContext;
 use tracing_subscriber::registry::LookupSpan;
@@ -29,7 +29,6 @@ where
         use tracing::field::{Field, Visit};
 
         // Extract fields from the event
-        // TEAM-311: Added fn_name field
         struct FieldVisitor {
             actor: Option<String>,
             action: Option<String>,
@@ -77,12 +76,10 @@ where
 
         event.record(&mut visitor);
 
-        // TEAM-310: Use centralized format_message from narration-core
-        // TEAM-311: Now uses format_message_with_fn to show function names
-        // TEAM-312: Removed actor from formatting - fn_name provides full trace
+        // Use centralized format_message from narration-core
         // Format: Bold fn_name (40 chars), dimmed action (20 chars), message on second line
         if let (Some(action), Some(human)) = (visitor.action, visitor.human) {
-            // TEAM-311: Use format_message_with_fn to include function name
+            // Use format_message_with_fn to include function name
             let formatted = observability_narration_core::format::format_message(
                 &action,
                 &human,
@@ -97,7 +94,7 @@ where
 }
 
 fn main() -> Result<()> {
-    // TEAM-309: Set up tracing subscriber for narration visibility
+    // Set up tracing subscriber for narration visibility
     // This makes auto-update narration visible to users
     use tracing_subscriber::layer::SubscriberExt;
     use tracing_subscriber::util::SubscriberInitExt;
@@ -112,14 +109,13 @@ fn main() -> Result<()> {
 
     let xt = Xtask::parse();
     match xt.cmd {
-        // TEAM_527: Ancient BDD/CI/regen/worker/e2e commands removed; xtask now focuses on release/deploy/rbee.
+        // Ancient BDD/CI/regen/worker/e2e commands removed; xtask now focuses on release/deploy/rbee.
         Cmd::Release { app, r#type, dry_run, ci } => release::run(app, r#type, dry_run, ci)?,
-        // TEAM-451: Cloudflare deployment
-        // TEAM-463: Added production flag
+        // Cloudflare deployment
         Cmd::Deploy { app, bump, production, dry_run } => {
             deploy::run(&app, bump.as_deref(), production, dry_run)?
         }
-        // TEAM_531: Interactive Turbo dev scope selector
+        // Interactive Turbo dev scope selector
         Cmd::DevScope { print_only } => tasks::dev_scope::run(print_only)?,
         Cmd::Rbee { args } => tasks::rbee::run_rbee_keeper(args)?,
     }

@@ -1,4 +1,4 @@
-// TEAM-391: Type conversions between Rust and JavaScript
+// Type conversions between Rust and JavaScript
 // Pattern: Same as llm-worker-sdk conversions
 
 use wasm_bindgen::prelude::*;

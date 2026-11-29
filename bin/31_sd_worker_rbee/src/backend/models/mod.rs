@@ -1,16 +1,15 @@
-// TEAM-390: Stable Diffusion model definitions and version selection
-// TEAM-482: Added architecture constants for type-safe model identifiers
+// Stable Diffusion model definitions and version selection
 //
 // Defines supported SD models and their configurations.
 
-// TEAM-488: Self-contained model implementations
+// Self-contained model implementations
 pub mod flux;
 pub mod stable_diffusion;
 
-// TEAM-482: Shared helpers to avoid code duplication
+// Shared helpers to avoid code duplication
 pub mod shared;
 
-/// TEAM-482: Architecture constants - single source of truth for model identifiers
+/// Architecture constants - single source of truth for model identifiers
 ///
 /// Adopted from LLM Worker for type safety and maintainability.
 /// Benefits:
@@ -43,7 +42,6 @@ pub mod arch {
 }
 
 /// Supported Stable Diffusion model versions
-/// TEAM-483: Added FLUX support
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SDVersion {
     /// Stable Diffusion 1.5 (512x512)
@@ -61,7 +59,7 @@ pub enum SDVersion {
     /// Stable Diffusion XL Turbo (4-step)
     Turbo,
 
-    // TEAM-483: FLUX models
+    // FLUX models
     /// FLUX.1-dev (50 steps, guidance-distilled, best quality)
     FluxDev,
     /// FLUX.1-schnell (4 steps, fast, good quality)
@@ -91,7 +89,6 @@ impl SDVersion {
         match self {
             Self::V1_5 | Self::V1_5Inpaint => (512, 512),
             Self::V2_1 | Self::V2Inpaint => (768, 768),
-            // TEAM-482: Merged identical arms (clippy::match_same_arms)
             Self::XL | Self::XLInpaint | Self::Turbo | Self::FluxDev | Self::FluxSchnell => {
                 (1024, 1024)
             }
@@ -102,7 +99,6 @@ impl SDVersion {
     #[must_use]
     pub fn default_steps(&self) -> usize {
         match self {
-            // TEAM-482: Merged identical arms (clippy::match_same_arms)
             Self::Turbo | Self::FluxSchnell => 4, // Turbo/Schnell optimized for 4 steps
             Self::FluxDev => 50,                  // Dev needs more steps for quality
             _ => 20,
@@ -113,7 +109,6 @@ impl SDVersion {
     #[must_use]
     pub fn default_guidance_scale(&self) -> f64 {
         match self {
-            // TEAM-482: Merged identical arms (clippy::match_same_arms)
             Self::Turbo | Self::FluxSchnell => 0.0, // Turbo/Schnell don't use guidance
             Self::FluxDev => 3.5,                   // FLUX uses lower guidance than SD
             _ => 7.5,
@@ -138,7 +133,7 @@ impl SDVersion {
         matches!(self, Self::FluxDev | Self::FluxSchnell)
     }
 
-    // TEAM-399: Config methods for model initialization
+    // Config methods for model initialization
     // Based on reference/candle/candle-transformers/src/models/stable_diffusion/mod.rs
 
     /// Get CLIP config for this model version
@@ -276,7 +271,7 @@ impl SDVersion {
 
     /// Parse from string (e.g., "v1-5", "xl", "turbo", "flux-dev", "flux-schnell")
     ///
-    /// TEAM-482: Custom parsing logic (not std::str::FromStr trait)
+    /// Custom parsing logic (not std::str::FromStr trait)
     /// We use a custom method name to avoid confusion with the trait
     pub fn parse_version(s: &str) -> crate::error::Result<Self> {
         match s.to_lowercase().as_str() {
@@ -362,7 +357,7 @@ impl ModelFile {
     }
 }
 
-// TEAM-488: ModelComponents moved to stable_diffusion::ModelComponents
+// ModelComponents moved to stable_diffusion::ModelComponents
 // Use stable_diffusion module instead
 
 #[cfg(test)]

@@ -1,4 +1,4 @@
-// TEAM-374: Build script to compile UI before Rust compilation
+// Build script to compile UI before Rust compilation
 // Copied from: bin/10_queen_rbee/build.rs
 //
 // This ensures the UI dist folder exists before rust-embed tries to include it.
@@ -8,7 +8,7 @@ use std::path::Path;
 use std::process::Command;
 
 fn main() {
-    // TEAM-XXX: Generate build metadata using shadow-rs
+    // Generate build metadata using shadow-rs
     shadow_rs::new().expect("Failed to generate shadow-rs build metadata");
 
     println!("cargo:rerun-if-changed=ui/app/src");
@@ -19,7 +19,7 @@ fn main() {
     let manifest_dir = std::env::var("CARGO_MANIFEST_DIR").unwrap();
     let _workspace_root = Path::new(&manifest_dir).parent().unwrap().parent().unwrap();
 
-    // TEAM-374: Build packages FIRST, then app
+    // Build packages FIRST, then app
 
     // rust-embed fails to compile if the folder is missing, so always create it.
     // Without a UI build the daemon still works; it just serves no web UI.
@@ -40,8 +40,8 @@ fn main() {
     let ui_app_dir = ui_base_dir.join("app");
     let ui_dist = ui_app_dir.join("dist");
 
-    // TEAM-381: Skip ALL UI builds if Vite dev server is running (port 7836)
-    // TEAM-386: Also check for turbo dev process to prevent killing active dev sessions
+    // Skip ALL UI builds if Vite dev server is running (port 7836)
+    // Also check for turbo dev process to prevent killing active dev sessions
     // This avoids conflicts with the dev server and speeds up cargo builds during development
 
     // Check 1: HTTP check for rbee-hive Vite dev server (port 7836)
@@ -79,13 +79,13 @@ fn main() {
     println!("cargo:warning=🔨 Building rbee-hive UI packages and app...");
 
     // Step 1: Build the WASM SDK package (rbee-hive-sdk)
-    // TEAM_528: Skip WASM SDK build during cargo build to avoid lock contention
+    // Skip WASM SDK build during cargo build to avoid lock contention
     println!("cargo:warning=  📦 Building @rbee/rbee-hive-sdk (WASM)...");
     let sdk_dir = ui_base_dir.join("packages/rbee-hive-sdk");
     let sdk_status = Command::new("pnpm")
         .args(&["build"])
         .current_dir(&sdk_dir)
-        .env("RBEE_SKIP_WASM", "1") // TEAM_528: Skip wasm-pack during cargo build
+        .env("RBEE_SKIP_WASM", "1") // Skip wasm-pack during cargo build
         .status()
         .expect("Failed to build rbee-hive-sdk");
 

@@ -4,7 +4,7 @@
 
 use anyhow::Result;
 use observability_narration_core::n;
-// TEAM-385: No macro needed! Context injected by job-server
+// No macro needed! Context injected by job-server
 use super::RhaiListConfig;
 
 /// Execute RHAI script list operation
@@ -12,7 +12,7 @@ use super::RhaiListConfig;
 /// # Arguments
 /// * `list_config` - Config (currently unused)
 ///
-/// TEAM-385: Context injected by job-server, no macro needed!
+/// Context injected by job-server, no macro needed!
 #[allow(unused_variables)]
 pub async fn execute_rhai_script_list(list_config: RhaiListConfig) -> Result<()> {
     n!("rhai_list_start", "📋 Listing all RHAI scripts");

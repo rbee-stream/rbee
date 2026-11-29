@@ -1,8 +1,5 @@
 //! Tauri commands for the rbee-keeper GUI
 //!
-//! TEAM-293: Created Tauri command wrappers for all CLI operations
-//! TEAM-297: Updated to use specta v2 for proper TypeScript type generation
-//! TEAM-334: Cleaned up - only keeping ssh_list, rest to be re-implemented later
 //!
 //! Currently only exposes SSH config parsing. Other commands will be added
 //! as the architecture stabilizes.
@@ -17,11 +14,8 @@ mod tests {
 
     #[test]
     fn export_typescript_bindings() {
-        // TEAM-297: Test that exports TypeScript bindings
-        // TEAM-333: Updated to use ssh_list command
-        // TEAM-335: Added queen lifecycle commands
-        // TEAM-336: Include NarrationEvent type for frontend + test command
-        // TEAM-338: RULE ZERO FIX - Use DaemonStatus from daemon-lifecycle (deleted QueenStatus/HiveStatus)
+        // Test that exports TypeScript bindings
+        // Include NarrationEvent type for frontend + test command
         //
         // NOTE: NarrationEvent is NOT a tauri-specta Event - it's emitted from a
         // custom tracing layer using Tauri's Emitter trait. We export it as an
@@ -46,7 +40,6 @@ mod tests {
                 hive_install,
                 hive_uninstall,
                 hive_rebuild,
-                // TEAM-420: Removed check_model_compatibility, list_compatible_workers, list_compatible_models (incomplete stubs)
             ])
             .typ::<NarrationEvent>()
             .typ::<lifecycle_local::DaemonStatus>();
@@ -63,7 +56,7 @@ mod tests {
 
 /// SSH target from ~/.ssh/config
 ///
-/// TEAM-333: Type for SSH config entries with specta support for TypeScript bindings
+/// Type for SSH config entries with specta support for TypeScript bindings
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
 pub struct SshTarget {
     /// Host alias from SSH config
@@ -82,7 +75,7 @@ pub struct SshTarget {
 
 /// SSH target connection status
 ///
-/// TEAM-333: Status enum for SSH targets
+/// Status enum for SSH targets
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "lowercase")]
 pub enum SshTargetStatus {
@@ -96,8 +89,7 @@ pub enum SshTargetStatus {
 // ============================================================================
 
 /// Get queen-rbee daemon status
-/// TEAM-338: Returns structured status (isRunning, isInstalled)
-/// TEAM-338: RULE ZERO FIX - Use DaemonStatus directly (deleted QueenStatus duplicate)
+/// Returns structured status (isRunning, isInstalled)
 #[tauri::command]
 #[specta::specta]
 pub async fn queen_status() -> Result<lifecycle_local::DaemonStatus, String> {
@@ -114,7 +106,7 @@ pub async fn queen_status() -> Result<lifecycle_local::DaemonStatus, String> {
 }
 
 /// Start queen-rbee daemon on localhost
-/// TEAM-335: Thin wrapper around handle_queen() - business logic in handlers/queen.rs
+/// Thin wrapper around handle_queen() - business logic in handlers/queen.rs
 #[tauri::command]
 #[specta::specta]
 pub async fn queen_start() -> Result<String, String> {
@@ -135,7 +127,7 @@ pub async fn queen_start() -> Result<String, String> {
 }
 
 /// Stop queen-rbee daemon
-/// TEAM-335: Thin wrapper around handle_queen()
+/// Thin wrapper around handle_queen()
 #[tauri::command]
 #[specta::specta]
 pub async fn queen_stop() -> Result<String, String> {
@@ -153,7 +145,7 @@ pub async fn queen_stop() -> Result<String, String> {
 }
 
 /// Install queen-rbee binary
-/// TEAM-335: Thin wrapper around handle_queen()
+/// Thin wrapper around handle_queen()
 #[tauri::command]
 #[specta::specta]
 pub async fn queen_install(binary: Option<String>) -> Result<String, String> {
@@ -171,7 +163,7 @@ pub async fn queen_install(binary: Option<String>) -> Result<String, String> {
 }
 
 /// Rebuild queen-rbee from source
-/// TEAM-335: Thin wrapper around handle_queen()
+/// Thin wrapper around handle_queen()
 #[tauri::command]
 #[specta::specta]
 pub async fn queen_rebuild(_with_local_hive: bool) -> Result<String, String> {
@@ -189,7 +181,7 @@ pub async fn queen_rebuild(_with_local_hive: bool) -> Result<String, String> {
 }
 
 /// Uninstall queen-rbee binary
-/// TEAM-335: Thin wrapper around handle_queen()
+/// Thin wrapper around handle_queen()
 #[tauri::command]
 #[specta::specta]
 pub async fn queen_uninstall() -> Result<String, String> {
@@ -211,7 +203,7 @@ pub async fn queen_uninstall() -> Result<String, String> {
 // ============================================================================
 
 /// Test narration event emission
-/// TEAM-336: Debug command to verify narration pipeline works
+/// Debug command to verify narration pipeline works
 #[tauri::command]
 #[specta::specta]
 pub async fn test_narration() -> Result<String, String> {
@@ -230,7 +222,7 @@ pub async fn test_narration() -> Result<String, String> {
 // ============================================================================
 
 /// Start rbee-hive daemon
-/// TEAM-338: Thin wrapper around handle_hive()
+/// Thin wrapper around handle_hive()
 #[tauri::command]
 #[specta::specta]
 pub async fn hive_start(alias: String) -> Result<String, String> {
@@ -248,7 +240,7 @@ pub async fn hive_start(alias: String) -> Result<String, String> {
 }
 
 /// Stop rbee-hive daemon
-/// TEAM-338: Thin wrapper around handle_hive()
+/// Thin wrapper around handle_hive()
 #[tauri::command]
 #[specta::specta]
 pub async fn hive_stop(alias: String) -> Result<String, String> {
@@ -267,18 +259,14 @@ pub async fn hive_stop(alias: String) -> Result<String, String> {
 
 /// Get hive status (running + installed)
 ///
-/// TEAM-342: Added narration for visibility in UI
-/// TEAM-374: Fixed to use lifecycle-local for localhost (no SSH)
 #[tauri::command]
 #[specta::specta]
 pub async fn hive_status(alias: String) -> Result<lifecycle_ssh::DaemonStatus, String> {
     use observability_narration_core::n;
 
-    // TEAM-342: Narrate status check start
+    // Narrate status check start
     n!("hive_status_check", "🔍 Checking status for hive '{}'", alias);
 
-    // TEAM-374: RULE ZERO - Use lifecycle-local for localhost, lifecycle-ssh for remote
-    // TEAM-378: RULE ZERO - Both local and remote now return complete DaemonStatus with SSH fields
     let status = if alias == "localhost" {
         // Localhost - use lifecycle-local (no SSH, fast)
         let health_url = "http://localhost:7835/health";
@@ -294,7 +282,7 @@ pub async fn hive_status(alias: String) -> Result<lifecycle_ssh::DaemonStatus, S
         lifecycle_ssh::check_daemon_health(&health_url, "rbee-hive", &ssh).await
     };
 
-    // TEAM-342: Narrate status result
+    // Narrate status result
     if status.is_running {
         n!("hive_status_running", "✅ Hive '{}' is running", alias);
     } else if status.is_installed {
@@ -307,7 +295,7 @@ pub async fn hive_status(alias: String) -> Result<lifecycle_ssh::DaemonStatus, S
 }
 
 /// Install rbee-hive binary
-/// TEAM-338: Thin wrapper around handle_hive()
+/// Thin wrapper around handle_hive()
 /// binary: Optional binary type ("release" for production, null/None for dev)
 #[tauri::command]
 #[specta::specta]
@@ -326,7 +314,7 @@ pub async fn hive_install(alias: String, binary: Option<String>) -> Result<Strin
 }
 
 /// Uninstall rbee-hive binary
-/// TEAM-338: Thin wrapper around handle_hive()
+/// Thin wrapper around handle_hive()
 #[tauri::command]
 #[specta::specta]
 pub async fn hive_uninstall(alias: String) -> Result<String, String> {
@@ -344,7 +332,7 @@ pub async fn hive_uninstall(alias: String) -> Result<String, String> {
 }
 
 /// Rebuild rbee-hive from source
-/// TEAM-338: Thin wrapper around handle_hive()
+/// Thin wrapper around handle_hive()
 #[tauri::command]
 #[specta::specta]
 pub async fn hive_rebuild(alias: String) -> Result<String, String> {
@@ -366,7 +354,7 @@ pub async fn hive_rebuild(alias: String) -> Result<String, String> {
 // ============================================================================
 
 /// Open SSH config file in default text editor
-/// TEAM-338: Opens ~/.ssh/config with system default editor
+/// Opens ~/.ssh/config with system default editor
 #[tauri::command]
 #[specta::specta]
 pub async fn ssh_open_config() -> Result<String, String> {
@@ -421,22 +409,21 @@ pub async fn ssh_open_config() -> Result<String, String> {
 #[tauri::command]
 #[specta::specta]
 pub async fn ssh_list() -> Result<Vec<SshTarget>, String> {
-    // TEAM-333: Parse ~/.ssh/config and return list of SSH targets
-    // TEAM-333: Deduplicate by hostname, keep shortest host alias
-    // TEAM-365: Now uses shared ssh-config-parser crate
+    // Parse ~/.ssh/config and return list of SSH targets
+    // Deduplicate by hostname, keep shortest host alias
     use observability_narration_core::n;
     use std::collections::HashMap;
 
     n!("ssh_list", "Reading SSH config");
 
-    // TEAM-365: Use shared SSH config parser
+    // Use shared SSH config parser
     let ssh_config_path = ssh_config_parser::get_default_ssh_config_path();
 
     // Parse SSH config using shared crate
     let parsed_targets = ssh_config_parser::parse_ssh_config(&ssh_config_path)
         .map_err(|e| format!("Failed to parse SSH config: {}", e))?;
 
-    // TEAM-365: Convert ssh_config_parser::SshTarget to our SshTarget type
+    // Convert ssh_config_parser::SshTarget to our SshTarget type
     let mut hosts: std::collections::HashMap<String, lifecycle_ssh::SshConfig> = HashMap::new();
     for target in parsed_targets {
         hosts.insert(
@@ -445,7 +432,7 @@ pub async fn ssh_list() -> Result<Vec<SshTarget>, String> {
         );
     }
 
-    // TEAM-333: Deduplicate by hostname - collect all aliases first, then pick shortest
+    // Deduplicate by hostname - collect all aliases first, then pick shortest
     let mut by_hostname: HashMap<String, Vec<String>> = HashMap::new();
     let mut configs_map: HashMap<String, lifecycle_ssh::SshConfig> = HashMap::new();
 
@@ -479,7 +466,6 @@ pub async fn ssh_list() -> Result<Vec<SshTarget>, String> {
     // Sort by host name
     targets.sort_by(|a, b| a.host.cmp(&b.host));
 
-    // TEAM-360: Add localhost as an available target
     // Localhost is always available for installation
     targets.insert(
         0,
@@ -498,7 +484,7 @@ pub async fn ssh_list() -> Result<Vec<SshTarget>, String> {
     Ok(targets)
 }
 
-/// TEAM-367: Get list of all installed hives (checks actual status from backend)
+/// Get list of all installed hives (checks actual status from backend)
 /// Returns list of hive IDs that are actually installed
 #[tauri::command]
 #[specta::specta]
@@ -556,7 +542,7 @@ pub async fn get_installed_hives() -> Result<Vec<String>, String> {
 // MARKETPLACE COMMANDS
 // ============================================================================
 /// Download a model from HuggingFace
-/// TEAM-413: GUI model download with progress tracking via narration
+/// GUI model download with progress tracking via narration
 /// Returns job_id for tracking progress
 #[tauri::command]
 #[specta::specta]
@@ -584,7 +570,7 @@ pub async fn model_download(hive_id: String, model_id: String) -> Result<String,
 }
 
 /// Download a worker binary
-/// TEAM-413: GUI worker download with progress tracking via narration
+/// GUI worker download with progress tracking via narration
 /// Returns job_id for tracking progress
 #[tauri::command]
 #[specta::specta]
@@ -611,9 +597,8 @@ pub async fn worker_download(hive_id: String, worker_id: String) -> Result<Strin
 }
 
 // ============================================================================
-// TEAM-420: COMPATIBILITY COMMANDS - REMOVED
+// COMPATIBILITY COMMANDS - REMOVED
 // ============================================================================
-// TEAM-420: Removed incomplete compatibility commands (check_model_compatibility,
 // list_compatible_workers, list_compatible_models) that referenced non-existent
 // functions. These need proper implementation using the actual compatibility API:
 // - is_model_compatible(metadata: &ModelMetadata) -> CompatibilityResult

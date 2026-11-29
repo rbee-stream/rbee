@@ -43,7 +43,7 @@ use tokio_util::sync::CancellationToken;
 /// # }
 /// ```
 pub struct HuggingFaceVendor {
-    api: Arc<Api>,  // TEAM-379: Arc for clone in spawn_blocking
+    api: Arc<Api>, // Arc for clone in spawn_blocking
 }
 
 impl std::fmt::Debug for HuggingFaceVendor {
@@ -172,7 +172,7 @@ impl HuggingFaceVendor {
             return Err(anyhow::anyhow!("Download cancelled"));
         }
 
-        // TEAM-379: Use spawn_blocking for sync API
+        // Use spawn_blocking for sync API
         let files = tokio::task::spawn_blocking(move || {
             api_clone
                 .model(repo_id_clone)
@@ -204,7 +204,6 @@ impl HuggingFaceVendor {
     }
 }
 
-// TEAM-379: Removed Default impl - construction can fail, so Default is inappropriate
 
 #[async_trait::async_trait]
 impl VendorSource for HuggingFaceVendor {
@@ -235,7 +234,7 @@ impl VendorSource for HuggingFaceVendor {
 
         n!("hf_download_file", "📥 Downloading file: {}", filename);
 
-        // TEAM-379: Create download tracker and start heartbeat
+        // Create download tracker and start heartbeat
         let (tracker, _progress_rx) = DownloadTracker::new(
             job_id.to_string(),
             None,  // Total size unknown until download starts
@@ -243,7 +242,7 @@ impl VendorSource for HuggingFaceVendor {
         );
         let heartbeat_handle = tracker.start_heartbeat(filename.clone());
 
-        // TEAM-379: Download with real-time progress callback
+        // Download with real-time progress callback
         let api_clone = self.api.clone();
         let repo_id_clone = repo_id.to_string();
         let filename_clone = filename.clone();
@@ -253,7 +252,7 @@ impl VendorSource for HuggingFaceVendor {
         let cached_path = tokio::task::spawn_blocking(move || {
             let repo = api_clone.model(repo_id_clone);
             
-            // TEAM-379: Progress callback checks cancellation and updates tracker
+            // Progress callback checks cancellation and updates tracker
             // Note: We use Arc<AtomicBool> to signal cancellation since the callback
             // can't return Result. When cancelled, the download will fail on next chunk.
             let cancelled_flag = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));

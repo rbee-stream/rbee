@@ -1,6 +1,5 @@
 //! Worker catalog and process operations
 //!
-//! TEAM-388: Extracted from job_router.rs
 //!
 //! Handles:
 //! - WorkerCatalogList: List available workers from Hono catalog
@@ -15,7 +14,7 @@
 use anyhow::Result;
 use observability_narration_core::n;
 use operations_contract::Operation;
-use rbee_hive_artifact_catalog::{Artifact, ArtifactCatalog}; // TEAM-388: Needed for trait methods
+use rbee_hive_artifact_catalog::{Artifact, ArtifactCatalog}; // Needed for trait methods
 use rbee_hive_model_catalog::ModelCatalog;
 use rbee_hive_worker_catalog::{Platform, WorkerBinary, WorkerCatalog, WorkerType};
 use std::path::PathBuf;
@@ -24,8 +23,6 @@ use tokio_util::sync::CancellationToken;
 
 /// Handle worker-related operations
 ///
-/// TEAM-388: Extracted from job_router.rs for better organization
-/// TEAM-XXX: Added port_assigner for dynamic worker port allocation
 pub async fn handle_worker_operation(
     operation: &Operation,
     worker_catalog: Arc<WorkerCatalog>,
@@ -93,7 +90,7 @@ async fn handle_worker_catalog_list(request: &operations_contract::WorkerCatalog
                     
                     n!("worker_catalog_list_ok", "✅ Listed {} available workers from catalog", workers.len());
                     
-                    // TEAM-388: Create simplified, user-friendly table with only essential info
+                    // Create simplified, user-friendly table with only essential info
                     let simplified: Vec<serde_json::Value> = workers.iter().map(|w| {
                         serde_json::json!({
                             "id": w["id"],
@@ -208,7 +205,7 @@ async fn handle_worker_install(
         request.hive_id
     );
 
-    // TEAM-388: Get cancellation token from job registry
+    // Get cancellation token from job registry
     let cancel_token = get_cancel_token()
         .ok_or_else(|| anyhow::anyhow!("Job not found in registry"))?;
 
@@ -300,7 +297,6 @@ async fn handle_worker_spawn(
     );
 
     // Determine worker type from worker string
-    // TEAM-404: Updated to use simplified WorkerType enum
     let worker_type = match request.worker.as_str() {
         "cuda" => WorkerType::Cuda,
         "cpu" => WorkerType::Cpu,
@@ -324,7 +320,7 @@ async fn handle_worker_spawn(
     let binary_path = worker_binary.path().to_path_buf();
     n!("worker_spawn_binary", "🔧 Using worker binary {}", binary_path.display());
 
-    // TEAM-XXX: Allocate port dynamically using PortAssigner
+    // Allocate port dynamically using PortAssigner
     let port = port_assigner.assign()
         .ok_or_else(|| anyhow::anyhow!("No ports available (all 8080-9999 in use)"))?;
     

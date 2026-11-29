@@ -1,6 +1,6 @@
 //! Shared error types
 //!
-//! TEAM-284: Common error definitions for contract operations
+//! Common error definitions for contract operations
 
 use thiserror::Error;
 

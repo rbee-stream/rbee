@@ -1,4 +1,3 @@
-// TEAM-309: Extracted rebuild logic
 //! Binary rebuilding via cargo
 
 use anyhow::{anyhow, Context, Result};
@@ -19,7 +18,6 @@ impl Rebuilder {
     /// * `Ok(())` - Build succeeded
     /// * `Err` - Build failed
     pub fn rebuild(updater: &AutoUpdater) -> Result<()> {
-        // TEAM-309: Added narration
         n!("start",
             human: "🔨 Rebuilding {}...",
             cute: "🐝 Building {} with love!",
@@ -45,7 +43,6 @@ impl Rebuilder {
         let elapsed_ms = start_time.elapsed().as_millis() as u64;
         let elapsed_secs = elapsed_ms as f64 / 1000.0;
 
-        // TEAM-309: Enhanced narration with timing and all 3 modes
         n!("success",
             human: "✅ Rebuilt {} successfully in {:.2}s",
             cute: "🎉 {} is ready! Built in {:.2}s!",

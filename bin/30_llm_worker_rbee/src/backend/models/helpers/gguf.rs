@@ -1,4 +1,4 @@
-// TEAM-482: GGUF helper functions
+// GGUF helper functions
 //
 // Extracted from models/mod.rs for better organization.
 // Contains utilities for working with GGUF (quantized) model files.
@@ -9,7 +9,6 @@ use std::path::Path;
 
 /// Load GGUF file and parse content
 ///
-/// TEAM-482: Extracted common pattern from all quantized loaders
 /// Returns both the file handle (needed for weight loading) and parsed content
 pub fn load_gguf_content(path: &Path) -> Result<(std::fs::File, gguf_file::Content)> {
     let mut file = std::fs::File::open(path)
@@ -23,8 +22,7 @@ pub fn load_gguf_content(path: &Path) -> Result<(std::fs::File, gguf_file::Conte
 
 /// Extract vocab_size from GGUF metadata
 ///
-/// TEAM-482: Extracted common pattern from all quantized loaders
-/// TEAM-089: Supports fallback to tokenizer array if vocab_size not in metadata
+/// Supports fallback to tokenizer array if vocab_size not in metadata
 ///
 /// Tries in order:
 /// 1. {architecture}.vocab_size (e.g., "llama.vocab_size", "phi.vocab_size")
@@ -66,7 +64,6 @@ pub fn extract_vocab_size(content: &gguf_file::Content, architecture: &str) -> R
 
 /// Extract EOS token ID from GGUF metadata
 ///
-/// TEAM-482: Extracted common pattern from all quantized loaders
 /// Returns the EOS token ID from metadata, or the provided default if not found
 pub fn extract_eos_token_id(content: &gguf_file::Content, default: u32) -> u32 {
     content
@@ -78,8 +75,7 @@ pub fn extract_eos_token_id(content: &gguf_file::Content, default: u32) -> u32 {
 
 /// Detect architecture from GGUF metadata
 ///
-/// TEAM-090: Read GGUF file and extract architecture from general.architecture field
-/// TEAM-482: Extracted to helpers module
+/// Read GGUF file and extract architecture from general.architecture field
 pub fn detect_architecture_from_gguf(gguf_path: &Path) -> Result<String> {
     let mut file = std::fs::File::open(gguf_path)
         .with_context(|| format!("Failed to open GGUF file: {}", gguf_path.display()))?;

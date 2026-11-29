@@ -1,10 +1,9 @@
 //! Status command handler
 //!
-//! TEAM-276: Extracted from main.rs
-//! TEAM-190: Show live status of all hives and workers from registry
+//! Show live status of all hives and workers from registry
 
 use anyhow::Result;
-use operations_contract::Operation; // TEAM-284: Renamed from rbee_operations
+use operations_contract::Operation;
 
 use crate::job_client::submit_and_stream_job;
 

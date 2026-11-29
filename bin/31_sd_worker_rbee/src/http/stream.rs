@@ -1,4 +1,4 @@
-// TEAM-396: SSE streaming endpoint
+// SSE streaming endpoint
 //
 // Matches LLM worker pattern: bin/30_llm_worker_rbee/src/http/stream.rs
 
@@ -14,7 +14,7 @@ use std::convert::Infallible;
 
 /// Handle SSE streaming via GET /`v1/jobs/{job_id}/stream`
 ///
-/// TEAM-396: Streams generation progress and results
+/// Streams generation progress and results
 pub async fn handle_stream_job(
     Path(job_id): Path<String>,
     State(state): State<JobState>,
@@ -40,7 +40,7 @@ pub async fn handle_stream_job(
                         .data(json.to_string()));
                 }
                 GenerationResponse::Preview { step, total, image } => {
-                    // TEAM-487: Send preview image as base64 via SSE
+                    // Send preview image as base64 via SSE
                     let base64 = match crate::backend::image_utils::image_to_base64(&image) {
                         Ok(b64) => b64,
                         Err(e) => {

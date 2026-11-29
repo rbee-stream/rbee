@@ -1,4 +1,4 @@
-// TEAM-267: Model catalog types
+// Model catalog types
 use rbee_hive_artifact_catalog::{Artifact, ArtifactStatus};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};

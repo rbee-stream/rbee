@@ -1,4 +1,4 @@
-// TEAM-300: Phase 2 - Thread-Local Context Tests
+// Phase 2 - Thread-Local Context Tests
 // Purpose: Verify automatic job_id and actor injection from context
 // Priority: HIGH (eliminates 100+ manual .job_id() calls)
 //
@@ -21,7 +21,7 @@ use serial_test::serial;
 #[tokio::test]
 #[serial(capture_adapter)]
 async fn test_context_auto_injects_job_id() {
-    // TEAM-300: Verify job_id is automatically injected from context
+    // Verify job_id is automatically injected from context
 
     let adapter = CaptureAdapter::install();
     adapter.clear();
@@ -42,7 +42,7 @@ async fn test_context_auto_injects_job_id() {
 #[tokio::test]
 #[serial(capture_adapter)]
 async fn test_context_auto_injects_correlation_id() {
-    // TEAM-300: Verify correlation_id is automatically injected from context
+    // Verify correlation_id is automatically injected from context
 
     let adapter = CaptureAdapter::install();
     adapter.clear();
@@ -62,7 +62,7 @@ async fn test_context_auto_injects_correlation_id() {
 #[tokio::test]
 #[serial(capture_adapter)]
 async fn test_context_auto_injects_actor() {
-    // TEAM-300: Verify actor is automatically injected from context
+    // Verify actor is automatically injected from context
 
     let adapter = CaptureAdapter::install();
     adapter.clear();
@@ -82,7 +82,7 @@ async fn test_context_auto_injects_actor() {
 #[tokio::test]
 #[serial(capture_adapter)]
 async fn test_context_auto_injects_all_fields() {
-    // TEAM-300: Verify all context fields are injected together
+    // Verify all context fields are injected together
 
     let adapter = CaptureAdapter::install();
     adapter.clear();
@@ -106,7 +106,7 @@ async fn test_context_auto_injects_all_fields() {
 #[tokio::test]
 #[serial(capture_adapter)]
 async fn test_multiple_narrations_in_context() {
-    // TEAM-300: Verify all narrations in context get auto-injection
+    // Verify all narrations in context get auto-injection
 
     let adapter = CaptureAdapter::install();
     adapter.clear();
@@ -137,7 +137,7 @@ async fn test_multiple_narrations_in_context() {
 #[tokio::test]
 #[serial(capture_adapter)]
 async fn test_narration_without_context() {
-    // TEAM-300: Narration without context should work (defaults)
+    // Narration without context should work (defaults)
 
     let adapter = CaptureAdapter::install();
     adapter.clear();
@@ -154,7 +154,7 @@ async fn test_narration_without_context() {
 #[tokio::test]
 #[serial(capture_adapter)]
 async fn test_context_without_job_id() {
-    // TEAM-300: Context can be set without job_id
+    // Context can be set without job_id
 
     let adapter = CaptureAdapter::install();
     adapter.clear();
@@ -179,7 +179,7 @@ async fn test_context_without_job_id() {
 #[tokio::test]
 #[serial(capture_adapter)]
 async fn test_context_not_inherited_by_tokio_spawn() {
-    // TEAM-300: Document that tokio::spawn does NOT inherit task-local context
+    // Document that tokio::spawn does NOT inherit task-local context
     // This is expected behavior for task-local storage!
 
     let adapter = CaptureAdapter::install();
@@ -217,7 +217,7 @@ async fn test_context_not_inherited_by_tokio_spawn() {
 #[tokio::test]
 #[serial(capture_adapter)]
 async fn test_manual_context_propagation_to_spawned_task() {
-    // TEAM-300: Show how to manually propagate context to spawned tasks
+    // Show how to manually propagate context to spawned tasks
 
     let adapter = CaptureAdapter::install();
     adapter.clear();
@@ -250,7 +250,7 @@ async fn test_manual_context_propagation_to_spawned_task() {
 #[tokio::test]
 #[serial(capture_adapter)]
 async fn test_context_within_same_task() {
-    // TEAM-300: Context works within same task (no spawn)
+    // Context works within same task (no spawn)
 
     let adapter = CaptureAdapter::install();
     adapter.clear();
@@ -287,7 +287,7 @@ async fn level2_function() {
 #[tokio::test]
 #[serial(capture_adapter)]
 async fn test_context_with_sequential_calls() {
-    // TEAM-300: Context works through sequential async function calls
+    // Context works through sequential async function calls
 
     let adapter = CaptureAdapter::install();
     adapter.clear();
@@ -331,7 +331,7 @@ async fn async_task_3() {
 #[tokio::test]
 #[serial(capture_adapter)]
 async fn test_nested_contexts() {
-    // TEAM-300: Inner context overrides outer context
+    // Inner context overrides outer context
 
     let adapter = CaptureAdapter::install();
     adapter.clear();
@@ -375,7 +375,7 @@ async fn test_nested_contexts() {
 #[tokio::test]
 #[serial(capture_adapter)]
 async fn test_job_router_pattern() {
-    // TEAM-300: Simulate job router pattern (real-world usage)
+    // Simulate job router pattern (real-world usage)
 
     let adapter = CaptureAdapter::install();
     adapter.clear();
@@ -416,7 +416,7 @@ async fn execute_simulated_operation() {
 #[tokio::test]
 #[serial(capture_adapter)]
 async fn test_multi_step_workflow() {
-    // TEAM-300: Simulate multi-step workflow with context
+    // Simulate multi-step workflow with context
 
     let adapter = CaptureAdapter::install();
     adapter.clear();
@@ -462,7 +462,7 @@ async fn test_multi_step_workflow() {
 #[tokio::test]
 #[serial(capture_adapter)]
 async fn test_before_and_after_comparison() {
-    // TEAM-300: Demonstrate the improvement
+    // Demonstrate the improvement
 
     let adapter = CaptureAdapter::install();
     adapter.clear();

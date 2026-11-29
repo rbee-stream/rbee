@@ -1,4 +1,4 @@
-// TEAM-488: FLUX generation functions
+// FLUX generation functions
 // Split into logical modules for readability
 
 mod helpers;

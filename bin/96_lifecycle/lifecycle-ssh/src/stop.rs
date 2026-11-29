@@ -60,7 +60,7 @@ use tokio::time::sleep;
 
 /// Configuration for stopping daemon on remote machine
 ///
-/// TEAM-330: Includes optional job_id for SSE narration routing
+/// Includes optional job_id for SSE narration routing
 #[derive(Debug, Clone)]
 pub struct StopConfig {
     /// Name of daemon to stop
@@ -81,7 +81,7 @@ pub struct StopConfig {
 
 /// Stop daemon on remote machine via HTTP
 ///
-/// TEAM-330: Enforces 20-second timeout, tries HTTP first then falls back to SSH
+/// Enforces 20-second timeout, tries HTTP first then falls back to SSH
 ///
 /// # Implementation
 /// 1. Try HTTP shutdown endpoint (10s timeout)

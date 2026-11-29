@@ -1,16 +1,11 @@
 //! Daemon status types and utilities shared between lifecycle-local and lifecycle-ssh
 //!
-//! TEAM-367: Extracted from lifecycle-local/src/status.rs and lifecycle-ssh/src/status.rs
 
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
 
 /// Daemon status information
 ///
-/// TEAM-338: RULE ZERO - Updated existing function to return struct
-/// TEAM-338: RULE ZERO FIX - Added Serialize, Deserialize, specta::Type for Tauri bindings
-///           This is the SINGLE SOURCE OF TRUTH for daemon status (no QueenStatus/HiveStatus duplicates)
-/// TEAM-378: RULE ZERO - Added SSH config fields (hostname, user, port) for iframe URL construction
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(feature = "tauri", derive(specta::Type))]
 pub struct DaemonStatus {
@@ -21,24 +16,22 @@ pub struct DaemonStatus {
     pub is_installed: bool,
 
     /// Build mode of installed binary ("debug", "release", or None if not installed/unknown)
-    /// TEAM-379: Added for UI display
     pub build_mode: Option<String>,
 
-    /// TEAM-378: SSH hostname (IP address or domain) - needed for iframe URL
+    /// SSH hostname (IP address or domain) - needed for iframe URL
     /// For localhost, this will be "localhost" or "127.0.0.1"
     /// For remote hives, this is the actual IP/domain from SSH config
     pub hostname: String,
 
-    /// TEAM-378: SSH username - needed for remote operations
+    /// SSH username - needed for remote operations
     pub user: String,
 
-    /// TEAM-378: SSH port - needed for remote operations
+    /// SSH port - needed for remote operations
     pub port: u16,
 }
 
 impl DaemonStatus {
     /// Create new DaemonStatus
-    /// TEAM-378: RULE ZERO - Added hostname, user, port parameters
     pub fn new(
         is_running: bool,
         is_installed: bool,
@@ -58,7 +51,6 @@ impl DaemonStatus {
     }
 
     /// Create status for running daemon (must be installed to run)
-    /// TEAM-378: RULE ZERO - Added hostname, user, port parameters
     pub fn running(build_mode: Option<String>, hostname: String, user: String, port: u16) -> Self {
         Self {
             is_running: true,
@@ -71,7 +63,6 @@ impl DaemonStatus {
     }
 
     /// Create status for stopped daemon (installed but not running)
-    /// TEAM-378: RULE ZERO - Added hostname, user, port parameters
     pub fn stopped_installed(
         build_mode: Option<String>,
         hostname: String,
@@ -89,7 +80,6 @@ impl DaemonStatus {
     }
 
     /// Create status for not installed daemon
-    /// TEAM-378: RULE ZERO - Added hostname, user, port parameters
     pub fn not_installed(hostname: String, user: String, port: u16) -> Self {
         Self {
             is_running: false,
@@ -104,7 +94,7 @@ impl DaemonStatus {
 
 /// Normalize health URL by ensuring it ends with /health
 ///
-/// TEAM-367: Shared logic extracted from uninstall.rs
+/// Shared logic extracted from uninstall.rs
 ///
 /// # Example
 /// ```rust
@@ -122,7 +112,7 @@ pub fn normalize_health_url(health_url: &str) -> String {
 
 /// Check if daemon is running via HTTP health endpoint
 ///
-/// TEAM-367: Shared logic extracted from lifecycle-local and lifecycle-ssh
+/// Shared logic extracted from lifecycle-local and lifecycle-ssh
 ///
 /// # Arguments
 /// - `health_url`: Health endpoint URL (e.g., "http://localhost:7833/health")
@@ -143,7 +133,7 @@ pub async fn check_health_http(health_url: &str) -> bool {
     };
 
     // ============================================================
-    // INVESTIGATION: TEAM-341 | Health check behavior during startup
+    // INVESTIGATION: | Health check behavior during startup
     // ============================================================
     // SUSPICION:
     // - Thought HTTP request was failing silently
@@ -178,7 +168,7 @@ pub async fn check_health_http(health_url: &str) -> bool {
     // - Consider increasing initial delay for debug builds
     // - Release builds should be much faster (~2-3 seconds)
     // ============================================================
-    // TEAM-341: Show the actual URL being called
+    // Show the actual URL being called
     observability_narration_core::n!(
         "health_check_url",
         "🔗 Checking URL: {}",

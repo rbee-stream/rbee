@@ -1,6 +1,6 @@
-// TEAM-482: DeepSeek model loader
+// DeepSeek model loader
 //
-// Created by: TEAM-482
+// Created by:
 // Purpose: Load DeepSeek models from safetensors files
 // Reference: candle-transformers/src/models/deepseek2.rs
 
@@ -16,14 +16,14 @@ use crate::backend::models::helpers::{create_varbuilder, find_safetensors_files,
 impl DeepSeekModel {
     /// Load DeepSeek model from safetensors
     ///
-    /// TEAM-482: Uses helper functions for clean, DRY implementation
+    /// Uses helper functions for clean, DRY implementation
     pub fn load(path: &Path, device: &Device, dtype: Option<candle_core::DType>) -> Result<Self> {
         tracing::info!(path = ?path, "Loading DeepSeek model");
 
-        // TEAM-482: Use helper to find safetensors files
+        // Use helper to find safetensors files
         let (parent, safetensor_files) = find_safetensors_files(path)?;
 
-        // TEAM-482: Load config as JSON first to extract private fields
+        // Load config as JSON first to extract private fields
         let config_json: Value = load_config(&parent, "DeepSeek")?;
 
         // Extract metadata from JSON (fields are private in DeepSeekV2Config)
@@ -38,7 +38,7 @@ impl DeepSeekModel {
         let config: DeepSeekV2Config =
             serde_json::from_value(config_json).context("Failed to parse DeepSeek config")?;
 
-        // TEAM-482: Use helper to create VarBuilder
+        // Use helper to create VarBuilder
         let vb = create_varbuilder(&safetensor_files, device)?;
 
         // Build model
@@ -46,7 +46,7 @@ impl DeepSeekModel {
 
         tracing::info!(architecture = "deepseek", vocab_size = vocab_size, "Loaded DeepSeek model");
 
-        // TEAM-482: DeepSeek capabilities
+        // DeepSeek capabilities
         let capabilities = crate::backend::models::ModelCapabilities::standard(crate::backend::models::arch::DEEPSEEK, max_position_embeddings, dtype.unwrap_or(candle_core::DType::F32));
 
         Ok(Self::new(model, eos_token_id, vocab_size, device.clone(), capabilities))

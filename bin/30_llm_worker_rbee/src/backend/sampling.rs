@@ -1,16 +1,15 @@
-// TEAM-109: Audited 2025-10-18 - ✅ CLEAN - Sampling configuration
+// Audited 2025-10-18 - ✅ CLEAN - Sampling configuration
 
 //! Sampling configuration and `LogitsProcessor` creation
 //!
-//! Created by: TEAM-015 (refactored from `candle_backend.rs`)
-//! Original code by: TEAM-014
+//! Created by: (refactored from `candle_backend.rs`)
+//! Original code by:
 
 use crate::common::SamplingConfig;
 use candle_transformers::generation::{LogitsProcessor, Sampling};
 
 /// Create `LogitsProcessor` from `SamplingConfig`
 ///
-/// TEAM-014: Use Candle's battle-tested `LogitsProcessor` instead of custom sampling
 pub fn create_logits_processor(config: &SamplingConfig) -> LogitsProcessor {
     let temperature =
         if config.temperature == 0.0 { None } else { Some(f64::from(config.temperature)) };

@@ -1,9 +1,6 @@
 //! Job execution and streaming
 //!
-//! TEAM-186: Execute and stream helper
-//! TEAM-305: Added timeout and cancellation support
-//! TEAM-312: Extracted to separate module, migrated to n!() macro
-//! TEAM-312: DELETED execute_and_stream - use execute_and_stream instead with timeout: None
+//! Execute and stream helper
 
 use futures::stream::{self, Stream};
 use observability_narration_core::n;
@@ -16,7 +13,7 @@ use crate::{JobError, JobRegistry, JobState};
 // ⚠️  CRITICAL: WHY WE DON'T KEEP BACKWARDS COMPATIBILITY FUNCTIONS
 // ============================================================================
 //
-// TEAM-312: This module previously had TWO functions:
+// This module previously had TWO functions:
 //   1. execute_and_stream() - original without timeout
 //   2. execute_and_stream_with_timeout() - enhanced with timeout
 //
@@ -48,9 +45,7 @@ use crate::{JobError, JobRegistry, JobState};
 
 /// Execute a job and stream its results with optional timeout and cancellation
 ///
-/// TEAM-186: Reusable helper for deferred execution pattern
-/// TEAM-305: Added timeout and cancellation support
-/// TEAM-312: Renamed from execute_and_stream_with_timeout, deleted old execute_and_stream
+/// Reusable helper for deferred execution pattern
 ///
 /// # Type Parameters
 /// - `T`: Token type for streaming (must implement ToString)
@@ -79,7 +74,7 @@ where
         let registry_clone = registry.clone();
 
         tokio::spawn(async move {
-            // TEAM-385: Inject narration context ONCE for entire job execution
+            // Inject narration context ONCE for entire job execution
             // ALL n!() calls in executor and nested functions will have job_id!
             // This eliminates the need for #[with_job_id] macro and manual context setup.
             let ctx = observability_narration_core::NarrationContext::new()
@@ -145,7 +140,7 @@ where
                     }
                 }
                 
-                // TEAM-384: Drop SSE sender to signal completion
+                // Drop SSE sender to signal completion
                 // This closes the channel, allowing the stream handler to send [DONE]
                 observability_narration_core::sse_sink::remove_job_channel(&job_id_clone);
             }).await

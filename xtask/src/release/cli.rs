@@ -1,5 +1,5 @@
 // Interactive CLI for release management
-// Created by: TEAM-451
+// Created by:
 
 use anyhow::Result;
 use colored::Colorize;
@@ -15,8 +15,8 @@ pub fn run(app_arg: Option<String>, type_arg: Option<String>, dry_run: bool, ci_
     println!("{}", "━".repeat(80).bright_blue());
     println!();
 
-    // TEAM-452: FUCK TIERS - Just ask which app directly!
-    // TEAM-XXX: Support --app flag for non-interactive usage
+    // FUCK TIERS - Just ask which app directly!
+    // Support --app flag for non-interactive usage
     let selected_app = if let Some(app) = app_arg {
         // Validate app name
         let valid_apps = vec!["gwc", "commercial", "marketplace", "docs", "admin", "keeper", "queen", "hive"];
@@ -80,7 +80,7 @@ pub fn run(app_arg: Option<String>, type_arg: Option<String>, dry_run: bool, ci_
     // Load tier configuration
     let mut config = load_tier_config(&tier)?;
 
-    // TEAM-452: If specific app/binary selected, only bump THAT one
+    // If specific app/binary selected, only bump THAT one
     if let Some(ref app) = selected_app {
         if app != "all" && app != "skip" {
             if tier == "frontend" {
@@ -123,9 +123,8 @@ pub fn run(app_arg: Option<String>, type_arg: Option<String>, dry_run: bool, ci_
     println!("Bump: {:?}", bump_type);
     println!();
 
-    // TEAM-452: CRITICAL FIX - Run gates BEFORE version bump!
     // If gates fail, we don't want a dirty version bump in git
-    // TEAM-480: ALWAYS run gates, even in dry-run mode - validate everything works!
+    // ALWAYS run gates, even in dry-run mode - validate everything works!
     if let Some(ref app) = selected_app {
         if app != "all" && app != "skip" {
             println!("{}", "🚦 Running deployment gates...".bright_cyan());
@@ -200,7 +199,7 @@ pub fn run(app_arg: Option<String>, type_arg: Option<String>, dry_run: bool, ci_
         println!();
         println!("{}", "✅ Version bumped successfully!".bright_green());
         
-        // TEAM-452: Deploy the selected app (already chosen earlier)
+        // Deploy the selected app (already chosen earlier)
         if let Some(ref app) = selected_app {
             if app != "skip" {
                 println!();
@@ -216,7 +215,7 @@ pub fn run(app_arg: Option<String>, type_arg: Option<String>, dry_run: bool, ci_
                 if deploy_now {
                     if app == "all" {
                         // Deploy all frontend apps
-                        // TEAM-463: Deploy to production (true) after release
+                        // Deploy to production (true) after release
                         let apps = vec!["gwc", "commercial", "marketplace", "docs", "admin"];
                         for app in apps {
                             println!();
@@ -229,7 +228,7 @@ pub fn run(app_arg: Option<String>, type_arg: Option<String>, dry_run: bool, ci_
                         println!("{}", "✅ All deployments complete!".bright_green());
                     } else {
                         // Deploy single app
-                        // TEAM-463: Deploy to production (true) after release
+                        // Deploy to production (true) after release
                         println!();
                         println!("{}", format!("Deploying {}...", app).bright_cyan());
                         crate::deploy::run(&app, None, true, false)?;
@@ -277,7 +276,6 @@ fn parse_bump_type(s: &str) -> Result<BumpType> {
 }
 
 /// Discover available tier configurations and format them for display
-/// TEAM-451: RULE ZERO - Workers are discovered dynamically, not hardcoded
 fn discover_tier_options() -> Result<Vec<String>> {
     let tier_dir = PathBuf::from(".version-tiers");
     

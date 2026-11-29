@@ -1,8 +1,8 @@
-// TEAM-110: Audited 2025-10-18 - ✅ CLEAN - Excellent thread-local channel pattern for request-scoped narration
+// Audited 2025-10-18 - ✅ CLEAN - Excellent thread-local channel pattern for request-scoped narration
 //
 //! Narration SSE channel management
 //!
-//! TEAM-039: Provides thread-local channel for narration events to flow into SSE stream
+//! Provides thread-local channel for narration events to flow into SSE stream
 //! during inference requests.
 
 use crate::http::sse::InferenceEvent;
@@ -11,7 +11,7 @@ use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver, UnboundedSender};
 
 thread_local! {
     /// Thread-local storage for the current request's narration sender
-    /// TEAM-039: Allows narrate() to send events into the SSE stream
+    /// Allows narrate() to send events into the SSE stream
     static NARRATION_SENDER: RefCell<Option<UnboundedSender<InferenceEvent>>> = const { RefCell::new(None) };
 }
 
@@ -130,4 +130,4 @@ mod tests {
 }
 
 // ---
-// Created by: TEAM-039 (narration plumbing implementation)
+// Created by: (narration plumbing implementation)

@@ -1,15 +1,13 @@
-// TEAM-482: Created during loader/component separation
 //! Qwen model components
 //!
-//! Created by: TEAM-017
-//! Refactored by: TEAM-482 (split into components/loader)
+//! Created by:
+//! Refactored by: (split into components/loader)
 
 use candle_transformers::models::qwen2::ModelForCausalLM;
 
 /// Qwen model wrapper
 ///
-/// TEAM-017: Wraps candle-transformers Qwen2 with its natural interface
-/// TEAM-482: Added capabilities
+/// Wraps candle-transformers Qwen2 with its natural interface
 #[derive(Debug)]
 pub struct QwenModel {
     pub(super) model: ModelForCausalLM,
@@ -20,7 +18,7 @@ pub struct QwenModel {
 impl QwenModel {
     /// Create a new QwenModel instance
     ///
-    /// TEAM-482: Constructor for internal use by loader
+    /// Constructor for internal use by loader
     pub(super) fn new(
         model: ModelForCausalLM,
         vocab_size: usize,

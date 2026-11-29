@@ -1,7 +1,7 @@
 //! Unit tests for TimeoutEnforcer
 //!
-//! Created by: TEAM-163
-//! Updated by: TEAM-330
+//! Created by:
+//! Updated by:
 
 use crate::TimeoutEnforcer;
 use anyhow::Result;

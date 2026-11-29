@@ -1,4 +1,4 @@
-// TEAM-487: Model loading verification tests
+// Model loading verification tests
 //
 // Tests that all 7 SD model variants can be loaded successfully
 
@@ -13,7 +13,7 @@ use fixtures::models::{get_model_path, TEST_MODELS};
 
 /// Test that all model variants can be loaded
 ///
-/// TEAM-487: Smoke test for model loading
+/// Smoke test for model loading
 #[test]
 #[cfg(feature = "cpu")]
 fn test_all_models_load() {
@@ -49,8 +49,8 @@ fn test_all_models_load() {
             fixture.version,
             &device,
             false, // use_f16
-            &[],   // TEAM-487: No LoRAs
-            true,  // TEAM-483: Quantized
+            &[], // No LoRAs
+            true, // Quantized
         );
 
         match result {
@@ -92,7 +92,7 @@ fn test_all_models_load() {
 
 /// Test model loading with F16 precision (CUDA only)
 ///
-/// TEAM-487: Verify F16 works on CUDA
+/// Verify F16 works on CUDA
 #[test]
 #[cfg(feature = "cuda")]
 fn test_models_load_f16() {
@@ -120,7 +120,7 @@ fn test_models_load_f16() {
             fixture.version,
             &device,
             true,  // use_f16
-            &[],   // TEAM-487: No LoRAs
+            &[], // No LoRAs
             false, // Not quantized in this test
         );
 
@@ -144,7 +144,7 @@ fn test_models_load_f16() {
 
 /// Test that model configs are correct
 ///
-/// TEAM-487: Verify SDVersion enum configurations
+/// Verify SDVersion enum configurations
 #[test]
 fn test_model_configs() {
     println!("\n🧪 Testing Model Configurations");

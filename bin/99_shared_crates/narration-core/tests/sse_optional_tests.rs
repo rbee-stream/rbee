@@ -1,4 +1,4 @@
-// TEAM-298: Phase 1 - SSE Optional Tests
+// Phase 1 - SSE Optional Tests
 //! Comprehensive tests for opportunistic SSE delivery
 
 use observability_narration_core::*;
@@ -7,7 +7,7 @@ use serial_test::serial;
 #[tokio::test]
 #[serial(sse_sink)]
 async fn test_narration_without_channel_works() {
-    // TEAM-298: Narration should work without SSE channel (no panic!)
+    // Narration should work without SSE channel (no panic!)
 
     // This used to fail before Phase 1 if you forgot to create channel
     n!("test", "This works without channel");
@@ -18,7 +18,7 @@ async fn test_narration_without_channel_works() {
 #[tokio::test]
 #[serial(sse_sink)]
 async fn test_narration_with_job_id_but_no_channel() {
-    // TEAM-298: Even with job_id set, narration works without channel
+    // Even with job_id set, narration works without channel
 
     let job_id = "no-channel-job";
     let ctx = NarrationContext::new().with_job_id(job_id);
@@ -35,7 +35,7 @@ async fn test_narration_with_job_id_but_no_channel() {
 #[tokio::test]
 #[serial(sse_sink)]
 async fn test_narration_before_channel_creation() {
-    // TEAM-298: Narration can happen BEFORE channel creation
+    // Narration can happen BEFORE channel creation
     // This is the key improvement - order doesn't matter anymore!
 
     let job_id = "early-job";
@@ -70,7 +70,7 @@ async fn test_narration_before_channel_creation() {
 #[tokio::test]
 #[serial(sse_sink)]
 async fn test_sse_still_works_when_available() {
-    // TEAM-298: SSE still works when channel exists (backward compatible)
+    // SSE still works when channel exists (backward compatible)
 
     let job_id = "sse-job";
 
@@ -100,7 +100,7 @@ async fn test_sse_still_works_when_available() {
 #[tokio::test]
 #[serial(sse_sink)]
 async fn test_try_send_returns_false_without_channel() {
-    // TEAM-298: try_send() returns false when no channel exists
+    // Try_send() returns false when no channel exists
 
     let fields = NarrationFields {
         actor: "test",
@@ -118,7 +118,7 @@ async fn test_try_send_returns_false_without_channel() {
 #[tokio::test]
 #[serial(sse_sink)]
 async fn test_try_send_returns_false_without_job_id() {
-    // TEAM-298: try_send() returns false when no job_id
+    // Try_send() returns false when no job_id
 
     let fields = NarrationFields {
         actor: "test",
@@ -136,7 +136,7 @@ async fn test_try_send_returns_false_without_job_id() {
 #[tokio::test]
 #[serial(sse_sink)]
 async fn test_try_send_returns_true_when_successful() {
-    // TEAM-298: try_send() returns true when event is sent successfully
+    // Try_send() returns true when event is sent successfully
 
     let job_id = "success-job";
     sse_sink::create_job_channel(job_id.to_string(), 100);
@@ -158,7 +158,7 @@ async fn test_try_send_returns_true_when_successful() {
 #[tokio::test]
 #[serial(sse_sink)]
 async fn test_try_send_returns_false_when_channel_full() {
-    // TEAM-298: try_send() returns false when channel is full (backpressure)
+    // Try_send() returns false when channel is full (backpressure)
 
     let job_id = "full-channel-job";
     sse_sink::create_job_channel(job_id.to_string(), 1); // Tiny capacity
@@ -185,7 +185,7 @@ async fn test_try_send_returns_false_when_channel_full() {
 #[tokio::test]
 #[serial(sse_sink)]
 async fn test_multiple_narrations_before_channel() {
-    // TEAM-298: Multiple narrations before channel creation all go to stdout
+    // Multiple narrations before channel creation all go to stdout
 
     let job_id = "multi-early-job";
     let ctx = NarrationContext::new().with_job_id(job_id);
@@ -220,7 +220,7 @@ async fn test_multiple_narrations_before_channel() {
 #[tokio::test]
 #[serial(sse_sink)]
 async fn test_narration_with_all_three_modes_no_channel() {
-    // TEAM-298: All three narration modes work without channel
+    // All three narration modes work without channel
 
     n!("test",
         human: "Human message",
@@ -234,7 +234,7 @@ async fn test_narration_with_all_three_modes_no_channel() {
 #[tokio::test]
 #[serial(sse_sink)]
 async fn test_narration_modes_with_channel() {
-    // TEAM-298: All three modes work with channel too
+    // All three modes work with channel too
 
     let job_id = "modes-job";
     sse_sink::create_job_channel(job_id.to_string(), 100);
@@ -265,7 +265,7 @@ async fn test_narration_modes_with_channel() {
 #[tokio::test]
 #[serial(sse_sink)]
 async fn test_channel_creation_after_many_narrations() {
-    // TEAM-298: Channel can be created at any point
+    // Channel can be created at any point
 
     let job_id = "late-channel-job";
     let ctx = NarrationContext::new().with_job_id(job_id);
@@ -301,7 +301,7 @@ async fn test_channel_creation_after_many_narrations() {
 #[tokio::test]
 #[serial(sse_sink)]
 async fn test_backward_compatibility_old_pattern_still_works() {
-    // TEAM-298: Old pattern (channel first) still works
+    // Old pattern (channel first) still works
 
     let job_id = "old-pattern-job";
 
@@ -329,7 +329,7 @@ async fn test_backward_compatibility_old_pattern_still_works() {
 #[tokio::test]
 #[serial(sse_sink)]
 async fn test_narration_after_channel_removal() {
-    // TEAM-298: Narration after channel removal goes to stdout only
+    // Narration after channel removal goes to stdout only
 
     let job_id = "removed-channel-job";
     let ctx = NarrationContext::new().with_job_id(job_id);

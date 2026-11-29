@@ -1,8 +1,7 @@
 //! Shared HTTP client for job submission and SSE streaming
 //!
-//! TEAM-259: Consolidate job submission patterns
-//! TEAM-384: Migrated to use jobs-contract for shared types
-//! TEAM-420: Allow private_bounds - MaybeSend is intentionally private for WASM compatibility
+//! Consolidate job submission patterns
+//! Allow private_bounds - MaybeSend is intentionally private for WASM compatibility
 //!
 //! This crate provides a reusable pattern for:
 //! - Submitting operations to /v1/jobs endpoints
@@ -31,10 +30,10 @@
 //! ```
 
 use anyhow::Result;
-use jobs_contract::{JobResponse, completion_markers}; // TEAM-384: Use shared contract
+use jobs_contract::{JobResponse, completion_markers}; // Use shared contract
 use operations_contract::Operation;
 
-// TEAM-387: Conditional Send bound - WASM types aren't Send
+// Conditional Send bound - WASM types aren't Send
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) trait MaybeSend: Send {}
 #[cfg(not(target_arch = "wasm32"))]
@@ -45,8 +44,7 @@ trait MaybeSend {}
 #[cfg(target_arch = "wasm32")]
 impl<T> MaybeSend for T {}
 
-// TEAM-385: Helper for user-friendly error messages
-// TEAM-387: Simplified error detection (reqwest 0.12 API)
+// Helper for user-friendly error messages
 fn make_connection_error(base_url: &str, operation_name: &str, err: reqwest::Error) -> anyhow::Error {
     let service_name = if base_url.contains("7835") { "rbee-hive" } else { "queen-rbee" };
     
@@ -99,7 +97,7 @@ fn make_connection_error(base_url: &str, operation_name: &str, err: reqwest::Err
     )
 }
 
-// TEAM-286: StreamExt needed for both native and WASM
+// StreamExt needed for both native and WASM
 #[cfg(not(target_arch = "wasm32"))]
 use futures::stream::StreamExt;
 
@@ -108,7 +106,7 @@ use futures_util::stream::StreamExt;
 
 /// HTTP client for job submission and SSE streaming
 ///
-/// TEAM-259: Shared pattern used by:
+/// Shared pattern used by:
 /// - rbee-keeper → queen-rbee
 /// - queen-rbee → rbee-hive
 #[derive(Debug, Clone)]
@@ -139,8 +137,7 @@ impl JobClient {
 
     /// Submit a job and get job_id + streaming future
     ///
-    /// TEAM-259: Core pattern shared across rbee-keeper and queen-rbee
-    /// TEAM-387: RULE ZERO - Changed API to return job_id immediately for cancellation support
+    /// Core pattern shared across rbee-keeper and queen-rbee
     ///
     /// # Breaking Change
     /// Previously returned `Result<String>` after streaming completed.
@@ -185,7 +182,7 @@ impl JobClient {
         line_handler: F,
     ) -> Result<(String, impl std::future::Future<Output = Result<()>> + use<'_, F>)>
     where
-        // TEAM-387: Send bound only for native (WASM types like js_sys::Function aren't Send)
+        // Send bound only for native (WASM types like js_sys::Function aren't Send)
         F: FnMut(&str) -> Result<()> + 'static + MaybeSend,
     {
         // 1. Serialize operation to JSON
@@ -193,8 +190,7 @@ impl JobClient {
             .map_err(|e| anyhow::anyhow!("Failed to serialize operation: {}", e))?;
 
         // 2. POST to /v1/jobs endpoint
-        // TEAM-384: Use JobResponse from contract instead of serde_json::Value
-        // TEAM-385: Better error messages for connection failures
+        // Better error messages for connection failures
         let operation_name = operation.name();
         let job_response: JobResponse = self
             .client
@@ -210,7 +206,7 @@ impl JobClient {
         // 3. Extract job_id from response (contract guarantees field exists)
         let job_id = job_response.job_id.clone();
 
-        // TEAM-387: Return job_id immediately, stream in separate future
+        // Return job_id immediately, stream in separate future
         // This allows caller to cancel before streaming completes
         let stream_future = self.stream_job_results(job_id.clone(), operation_name, line_handler);
         
@@ -219,7 +215,6 @@ impl JobClient {
 
     /// Stream job results (internal helper)
     ///
-    /// TEAM-387: Extracted from submit_and_stream() to support immediate job_id return
     async fn stream_job_results<F>(
         &self,
         job_id: String,
@@ -230,7 +225,7 @@ impl JobClient {
         F: FnMut(&str) -> Result<()>,
     {
         // 4. Connect to SSE stream
-        // TEAM-385: Better error messages for connection failures
+        // Better error messages for connection failures
         let stream_url = format!("{}/v1/jobs/{}/stream", self.base_url, job_id);
         let response = self
             .client
@@ -245,7 +240,7 @@ impl JobClient {
         }
 
         // 5. Stream bytes and process lines incrementally
-        // TEAM-286: Use bytes_stream() for proper streaming (no buffering)
+        // Use bytes_stream() for proper streaming (no buffering)
         let mut stream = response.bytes_stream();
         let mut buffer = Vec::new();
 
@@ -255,7 +250,6 @@ impl JobClient {
             buffer.extend_from_slice(&chunk);
 
             // Try to parse complete UTF-8 lines
-            // TEAM-312: Use while let instead of loop + if let (clippy::while_let_loop)
             while let Some(newline_pos) = buffer.iter().position(|&b| b == b'\n') {
                 // Extract line (including newline)
                 let line_bytes = buffer.drain(..=newline_pos).collect::<Vec<_>>();
@@ -265,7 +259,7 @@ impl JobClient {
                     let line = line.trim();
 
                     // Strip "data:" or "data: " prefix if present (SSE format)
-                    // TEAM-312: Handle both "data:" (empty event) and "data: content"
+                    // Handle both "data:" (empty event) and "data: content"
                     let data = line
                         .strip_prefix("data: ")
                         .or_else(|| line.strip_prefix("data:"))
@@ -279,8 +273,8 @@ impl JobClient {
                     // Call handler for each line
                     line_handler(data)?;
 
-                    // TEAM-384: Check for completion markers using contract
-                    // TEAM-387: stream_job_results() returns Result<()>, not Result<String>
+                    // Check for completion markers using contract
+                    // Stream_job_results() returns Result<()>, not Result<String>
                     if completion_markers::is_completion_marker(data) {
                         if data == completion_markers::DONE {
                             return Ok(());
@@ -310,7 +304,7 @@ impl JobClient {
             }
         }
 
-        // TEAM-387: Return () not job_id (job_id already returned from submit_and_stream)
+        // Return () not job_id (job_id already returned from submit_and_stream)
         Ok(())
     }
 
@@ -325,7 +319,7 @@ impl JobClient {
         let payload = serde_json::to_value(&operation)
             .map_err(|e| anyhow::anyhow!("Failed to serialize operation: {}", e))?;
 
-        // TEAM-385: Better error messages for connection failures
+        // Better error messages for connection failures
         let operation_name = operation.name();
         let job_response: serde_json::Value = self
             .client

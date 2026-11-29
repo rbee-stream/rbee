@@ -1,4 +1,4 @@
-// TEAM-482: Safetensors helper functions
+// Safetensors helper functions
 //
 // Extracted from models/mod.rs for better organization.
 // Contains utilities for working with safetensors files.
@@ -10,8 +10,7 @@ use std::path::{Path, PathBuf};
 
 /// Scan for safetensors files
 ///
-/// TEAM-017: Candle-idiomatic helper to find safetensors files
-/// TEAM-482: Extracted to helpers module
+/// Candle-idiomatic helper to find safetensors files
 pub fn find_safetensors_files(path: &Path) -> Result<(PathBuf, Vec<PathBuf>)> {
     if path.is_file() && path.extension().and_then(|e| e.to_str()) == Some("safetensors") {
         let parent = path.parent().unwrap_or_else(|| Path::new("."));
@@ -36,13 +35,11 @@ pub fn find_safetensors_files(path: &Path) -> Result<(PathBuf, Vec<PathBuf>)> {
 
 /// Calculate model size in bytes from safetensors or GGUF files
 ///
-/// TEAM-017: Helper to calculate total model size
-/// TEAM-036: Added GGUF support
-/// TEAM-482: Extracted to helpers module
+/// Helper to calculate total model size
 pub fn calculate_model_size(model_path: &str) -> Result<u64> {
     let path = Path::new(model_path);
 
-    // TEAM-036: Handle GGUF files
+    // Handle GGUF files
     if model_path.ends_with(".gguf") {
         let metadata = std::fs::metadata(path)?;
         return Ok(metadata.len());
@@ -78,7 +75,6 @@ pub fn calculate_model_size(model_path: &str) -> Result<u64> {
 
 /// Load and parse config.json for a model
 ///
-/// TEAM-482: Extracted common pattern from all safetensors loaders
 /// Generic function that works with any serde-deserializable config type
 pub fn load_config<T: serde::de::DeserializeOwned>(
     model_path: &Path,
@@ -94,13 +90,12 @@ pub fn load_config<T: serde::de::DeserializeOwned>(
 
 /// Create VarBuilder from safetensors files
 ///
-/// TEAM-482: Extracted common pattern from all safetensors loaders
-/// TEAM-019: Always uses F32 dtype (Metal F16 causes forward pass failures)
+/// Always uses F32 dtype (Metal F16 causes forward pass failures)
 pub fn create_varbuilder<'a>(
     safetensor_files: &[PathBuf],
     device: &'a Device,
 ) -> Result<VarBuilder<'a>> {
-    let dtype = DType::F32; // TEAM-019: F32 for all backends
+    let dtype = DType::F32; // F32 for all backends
     tracing::debug!(dtype = ?dtype, device = ?device, "Creating VarBuilder");
 
     unsafe { VarBuilder::from_mmaped_safetensors(safetensor_files, dtype, device) }

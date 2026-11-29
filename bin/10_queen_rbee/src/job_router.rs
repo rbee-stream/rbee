@@ -1,7 +1,6 @@
 //! Job routing and operation dispatch
 //!
-//! TEAM-186: Centralized job routing logic for all operations
-//! TEAM-217: Investigated Oct 22, 2025 - Behavior inventory complete
+//! Centralized job routing logic for all operations
 //!
 //! This module handles:
 //! - Parsing operation payloads into typed Operation enum
@@ -32,7 +31,7 @@ use std::sync::Arc;
 
 use super::hive_forwarder;
 
-// TEAM-312: Queen-check handler module
+// Queen-check handler module
 #[path = "handlers/queen_check.rs"]
 mod queen_check;
 
@@ -42,10 +41,10 @@ pub struct JobState {
     /// Job registry for tracking job lifecycle
     pub registry: Arc<JobRegistry<String>>,
     /// Telemetry registry for hives and workers
-    pub hive_registry: Arc<queen_rbee_telemetry_registry::TelemetryRegistry>, // TEAM-374
+    pub hive_registry: Arc<queen_rbee_telemetry_registry::TelemetryRegistry>,
 }
 
-// TEAM-384: Use JobResponse from contract (removed local definition)
+// Use JobResponse from contract (removed local definition)
 pub use jobs_contract::JobResponse;
 
 /// Create a new job and store its payload
@@ -58,7 +57,7 @@ pub async fn create_job(state: JobState, payload: serde_json::Value) -> Result<J
 
     state.registry.set_payload(&job_id, payload);
 
-    // TEAM-200: Create job-specific SSE channel for isolation
+    // Create job-specific SSE channel for isolation
     observability_narration_core::sse_sink::create_job_channel(job_id.clone(), 1000);
 
     n!("job_create", "Job {} created, waiting for client connection", job_id);
@@ -93,7 +92,7 @@ async fn route_operation(
     job_id: String,
     payload: serde_json::Value,
     registry: Arc<JobRegistry<String>>,
-    hive_registry: Arc<queen_rbee_telemetry_registry::TelemetryRegistry>, // TEAM-374
+    hive_registry: Arc<queen_rbee_telemetry_registry::TelemetryRegistry>,
 ) -> Result<()> {
     let state = JobState { registry, hive_registry };
     // Parse payload into typed Operation enum
@@ -127,7 +126,7 @@ async fn route_operation(
             }
 
             // Display workers
-            // TEAM-374: ProcessStats has different fields than WorkerInfo
+            // ProcessStats has different fields than WorkerInfo
             let mut all_rows = Vec::new();
             for worker in &online_workers {
                 all_rows.push(serde_json::json!({
@@ -202,7 +201,7 @@ async fn route_operation(
         // ═══════════════════════════════════════════════════════════════════════
         // RHAI SCRIPT OPERATIONS
         // ═══════════════════════════════════════════════════════════════════════
-        // TEAM-350: RHAI operations now use config structs for #[with_job_id] macro
+        // RHAI operations now use config structs for #[with_job_id] macro
         Operation::RhaiScriptSave { name, content, id } => {
             let config = crate::rhai::RhaiSaveConfig {
                 job_id: Some(job_id.clone()),

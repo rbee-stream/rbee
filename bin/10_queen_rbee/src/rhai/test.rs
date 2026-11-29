@@ -4,7 +4,7 @@
 
 use anyhow::Result;
 use observability_narration_core::n;
-// TEAM-385: No macro needed! Context injected by job-server
+// No macro needed! Context injected by job-server
 use super::RhaiTestConfig;
 
 /// Execute RHAI script test operation
@@ -12,7 +12,7 @@ use super::RhaiTestConfig;
 /// # Arguments
 /// * `test_config` - Config containing script content
 ///
-/// TEAM-385: Context injected by job-server, no macro needed!
+/// Context injected by job-server, no macro needed!
 pub async fn execute_rhai_script_test(test_config: RhaiTestConfig) -> Result<()> {
     n!("rhai_test_start", "🧪 Testing RHAI script");
 

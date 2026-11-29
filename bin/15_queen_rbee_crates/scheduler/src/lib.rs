@@ -1,4 +1,4 @@
-// TEAM-275: Scheduler crate (stub for future Rhai scheduler)
+// Scheduler crate (stub for future Rhai scheduler)
 #![warn(missing_docs)]
 #![warn(clippy::all)]
 
@@ -79,11 +79,11 @@ pub use types::{JobRequest, ScheduleResult, SchedulerError};
 ///
 /// ```rust,no_run
 /// use queen_rbee_scheduler::{JobRequest, JobScheduler, SimpleScheduler};
-/// use queen_rbee_telemetry_registry::TelemetryRegistry; // TEAM-374
+/// use queen_rbee_telemetry_registry::TelemetryRegistry;
 /// use std::sync::Arc;
 ///
 /// # async fn example() -> anyhow::Result<()> {
-/// let registry = Arc::new(TelemetryRegistry::new()); // TEAM-374
+/// let registry = Arc::new(TelemetryRegistry::new());
 /// let scheduler = SimpleScheduler::new(registry);
 ///
 /// let request = JobRequest {

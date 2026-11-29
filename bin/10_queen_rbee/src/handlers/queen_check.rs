@@ -1,4 +1,4 @@
-//! TEAM-312: Deep narration test handler for queen-rbee
+//! Deep narration test handler for queen-rbee
 //! Tests narration system through the entire job server pipeline:
 //! rbee-keeper → queen-rbee → job router → SSE streaming → client
 //!
@@ -10,7 +10,7 @@ use std::time::Duration;
 
 /// Run comprehensive narration test through queen job server
 ///
-/// TEAM-312: Deep integration test for narration system
+/// Deep integration test for narration system
 /// Tests:
 /// - n!() macro with actor auto-detection
 /// - All three narration modes (Human, Cute, Story)

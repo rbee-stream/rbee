@@ -1,5 +1,5 @@
-// TEAM-353: Hive WASM SDK - thin wrapper around job-client
-// Pattern: Same as queen-rbee-sdk (TEAM-286)
+// Hive WASM SDK - thin wrapper around job-client
+// Pattern: Same as queen-rbee-sdk
 
 #![warn(missing_docs)]
 
@@ -27,33 +27,32 @@
 
 use wasm_bindgen::prelude::*;
 
-// TEAM-353: Modules (same structure as Queen SDK)
+// Modules (same structure as Queen SDK)
 mod client;
 mod conversions;
 mod operations;
-mod heartbeat; // TEAM-374: Heartbeat monitoring
+mod heartbeat; // Heartbeat monitoring
 
-// TEAM-381: Type exports for TypeScript generation
+// Type exports for TypeScript generation
 mod types;
 
-// TEAM-353: Re-export main client and operation builder
+// Re-export main client and operation builder
 pub use client::HiveClient;
 pub use operations::OperationBuilder;
-pub use heartbeat::HeartbeatMonitor; // TEAM-374: Heartbeat monitoring
+pub use heartbeat::HeartbeatMonitor; // Heartbeat monitoring
 
-// TEAM-381: Re-export types from operations-contract (with TypeScript generation)
+// Re-export types from operations-contract (with TypeScript generation)
 pub use operations_contract::ModelInfo;
 
-// TEAM-381: Re-export types from hive-contract (with TypeScript generation)
+// Re-export types from hive-contract (with TypeScript generation)
 // hive-contract is a pure contract crate (types only, WASM-compatible)
 pub use hive_contract::{HiveHeartbeatEvent, HiveInfo, ProcessStats};
 
 /// Initialize the WASM module
 ///
-/// TEAM-286: This is called automatically when the WASM module is loaded
-/// TEAM-377: Added console logging to verify WASM loads
+/// This is called automatically when the WASM module is loaded
 #[wasm_bindgen(start)]
 pub fn init() {
-    // TEAM-377: Log to console so we know WASM loaded
+    // Log to console so we know WASM loaded
     web_sys::console::log_1(&"🎉 [Hive SDK] WASM module initialized successfully!".into());
 }

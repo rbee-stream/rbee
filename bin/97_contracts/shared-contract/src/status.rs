@@ -1,6 +1,6 @@
 //! Status types shared between workers and hives
 //!
-//! TEAM-284: Common status enums for health and operational state
+//! Common status enums for health and operational state
 
 use serde::{Deserialize, Serialize};
 

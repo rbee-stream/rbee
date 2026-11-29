@@ -1,4 +1,4 @@
-// TEAM-488: FLUX model components
+// FLUX model components
 // Direct Candle types - RULE ZERO compliant
 
 use candle_core::{DType, Device};
@@ -8,7 +8,7 @@ use tokenizers::Tokenizer;
 use super::super::SDVersion;
 
 /// Wrapper to make FLUX model Send+Sync (safe because we control threading)
-/// TEAM-488: FLUX models are used sequentially by the generation engine
+/// FLUX models are used sequentially by the generation engine
 /// The generation queue ensures only one generation happens at a time
 pub(super) struct SendFluxModel(pub Box<dyn flux::WithForward>);
 
@@ -23,7 +23,7 @@ unsafe impl Send for SendFluxModel {}
 unsafe impl Sync for SendFluxModel {}
 
 /// FLUX model components loaded into memory
-/// TEAM-488: Direct Candle types, NO wrappers (RULE ZERO)
+/// Direct Candle types, NO wrappers (RULE ZERO)
 pub struct ModelComponents {
     pub version: SDVersion,
     pub device: Device,
@@ -36,7 +36,7 @@ pub struct ModelComponents {
     pub clip_model: clip::text_model::ClipTextTransformer,
 
     // FLUX transformer (trait object for full/quantized)
-    // TEAM-488: Wrapped in SendFluxModel to enable spawn_blocking
+    // Wrapped in SendFluxModel to enable spawn_blocking
     pub(super) flux_model: SendFluxModel,
 
     // VAE

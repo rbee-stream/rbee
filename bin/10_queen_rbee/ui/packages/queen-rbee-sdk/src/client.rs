@@ -1,4 +1,4 @@
-// TEAM-286: QueenClient - thin wrapper around job-client for Queen UI
+// QueenClient - thin wrapper around job-client for Queen UI
 
 use wasm_bindgen::prelude::*;
 use job_client::JobClient;
@@ -7,11 +7,11 @@ use crate::conversions::{js_to_operation, error_to_js};
 
 /// Main client for Queen UI operations
 ///
-/// TEAM-286: This is a thin wrapper around the existing JobClient
+/// This is a thin wrapper around the existing JobClient
 /// from the job-client shared crate. We just add WASM bindings.
 #[wasm_bindgen]
 pub struct QueenClient {
-    /// TEAM-286: Reuse existing job-client!
+    /// Reuse existing job-client!
     inner: JobClient,
 }
 
@@ -23,7 +23,7 @@ impl QueenClient {
     /// * `base_url` - Base URL of queen-rbee (e.g., "http://localhost:7833")
     #[wasm_bindgen(constructor)]
     pub fn new(base_url: String) -> Self {
-        // TEAM-286: Just wrap the existing JobClient
+        // Just wrap the existing JobClient
         Self {
             inner: JobClient::new(base_url),
         }
@@ -37,7 +37,7 @@ impl QueenClient {
 
     /// Submit a job and stream results
     ///
-    /// TEAM-286: This wraps JobClient::submit_and_stream() from job-client crate
+    /// This wraps JobClient::submit_and_stream() from job-client crate
     ///
     /// # Arguments
     /// * `operation` - JavaScript object representing an operation
@@ -59,14 +59,13 @@ impl QueenClient {
         operation: JsValue,
         on_line: js_sys::Function,
     ) -> Result<String, JsValue> {
-        // TEAM-286: Convert JS operation to Rust
+        // Convert JS operation to Rust
         let op: Operation = js_to_operation(operation)?;
 
-        // TEAM-286: Clone callback for use in closure
+        // Clone callback for use in closure
         let callback = on_line.clone();
 
-        // TEAM-286: Use existing job-client!
-        // TEAM-387: RULE ZERO - API changed to return (job_id, stream_future)
+        // Use existing job-client!
         let (job_id, stream_future) = self.inner
             .submit_and_stream(op, move |line| {
                 // Call JavaScript callback
@@ -81,7 +80,7 @@ impl QueenClient {
             .await
             .map_err(error_to_js)?;
 
-        // TEAM-387: Await the stream future
+        // Await the stream future
         stream_future.await.map_err(error_to_js)?;
 
         Ok(job_id)
@@ -89,7 +88,7 @@ impl QueenClient {
 
     /// Submit a job without streaming
     ///
-    /// TEAM-286: Wraps JobClient::submit()
+    /// Wraps JobClient::submit()
     ///
     /// # JavaScript Example
     /// ```javascript

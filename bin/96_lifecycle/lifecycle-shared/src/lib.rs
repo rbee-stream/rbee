@@ -2,11 +2,9 @@
 //!
 //! Shared utilities for lifecycle management (local and remote)
 //!
-//! TEAM-367: Created to eliminate duplication between lifecycle-local and lifecycle-remote
-//! TEAM-377: Added BINARY_INSTALL_DIR constant to eliminate path duplication
-//! TEAM-380: Allow missing_docs for macro-generated wrapper functions
+//! Allow missing_docs for macro-generated wrapper functions
 //!
-#![allow(missing_docs)] // TEAM-380: #[with_job_id] macro generates undocumented wrappers
+#![allow(missing_docs)] // #[with_job_id] macro generates undocumented wrappers
 //! # Shared Components
 //!
 //! ## Types
@@ -31,10 +29,8 @@
 //! 2. **Minimal dependencies** - Only what's needed for types
 //! 3. **No SSH or local-specific code** - Pure shared abstractions
 
-// TEAM-380: Removed #![warn(missing_docs)] - conflicts with allow above
 #![warn(clippy::all)]
 
-// TEAM-377: RULE ZERO - Single source of truth for binary installation directory
 /// Directory where daemon binaries are installed (relative to $HOME)
 ///
 /// Used by install, uninstall, start, and status operations.
@@ -50,5 +46,5 @@ pub mod utils;
 // Re-export main types
 pub use build::{build_daemon, BuildConfig};
 pub use install::resolve_binary_path;
-pub use start::{build_start_command, HttpDaemonConfig}; // TEAM-378: Removed find_binary_command (moved to SSH)
+pub use start::{build_start_command, HttpDaemonConfig};
 pub use status::{check_health_http, normalize_health_url, DaemonStatus};

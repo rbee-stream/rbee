@@ -1,4 +1,4 @@
-// TEAM-248: Narration job isolation tests
+// Narration job isolation tests
 // Purpose: Test job_id propagation and SSE routing isolation
 // Priority: CRITICAL (prevents cross-job contamination)
 // Scale: Reasonable for NUC (10 concurrent channels, no overkill)
@@ -12,7 +12,7 @@ use std::sync::Arc;
 
 #[test]
 fn test_narration_with_job_id_format() {
-    // TEAM-248: Test narration with job_id has correct format
+    // Test narration with job_id has correct format
 
     let job_id = "job-123-abc-def";
 
@@ -22,7 +22,7 @@ fn test_narration_with_job_id_format() {
 
 #[test]
 fn test_narration_without_job_id_is_dropped() {
-    // TEAM-248: Test narration without job_id is dropped (fail-fast)
+    // Test narration without job_id is dropped (fail-fast)
 
     let job_id: Option<String> = None;
 
@@ -32,7 +32,7 @@ fn test_narration_without_job_id_is_dropped() {
 
 #[test]
 fn test_narration_with_malformed_job_id() {
-    // TEAM-248: Test narration with malformed job_id is rejected
+    // Test narration with malformed job_id is rejected
 
     let malformed_ids = vec![
         "",                       // Empty
@@ -53,7 +53,7 @@ fn test_narration_with_malformed_job_id() {
 
 #[test]
 fn test_narration_with_very_long_job_id() {
-    // TEAM-248: Test narration with very long job_id (>1000 chars)
+    // Test narration with very long job_id (>1000 chars)
 
     let long_job_id = "job-".to_string() + &"a".repeat(1000);
 
@@ -63,7 +63,7 @@ fn test_narration_with_very_long_job_id() {
 
 #[test]
 fn test_job_id_validation_format() {
-    // TEAM-248: Test job_id validation (format, length)
+    // Test job_id validation (format, length)
 
     let valid_ids = vec![
         "job-123",
@@ -84,7 +84,7 @@ fn test_job_id_validation_format() {
 
 #[tokio::test]
 async fn test_10_concurrent_channels_isolated() {
-    // TEAM-248: Test 10 concurrent channels don't interfere
+    // Test 10 concurrent channels don't interfere
 
     use tokio::sync::mpsc;
 
@@ -109,7 +109,7 @@ async fn test_10_concurrent_channels_isolated() {
 
 #[tokio::test]
 async fn test_message_from_job_a_doesnt_reach_job_b() {
-    // TEAM-248: Test message from job A doesn't reach job B
+    // Test message from job A doesn't reach job B
 
     use tokio::sync::mpsc;
 
@@ -131,7 +131,7 @@ async fn test_message_from_job_a_doesnt_reach_job_b() {
 
 #[tokio::test]
 async fn test_channel_cleanup_prevents_crosstalk() {
-    // TEAM-248: Test channel cleanup prevents cross-talk
+    // Test channel cleanup prevents cross-talk
 
     use tokio::sync::mpsc;
 
@@ -162,7 +162,7 @@ async fn test_channel_cleanup_prevents_crosstalk() {
 
 #[tokio::test]
 async fn test_rapid_channel_creation_destruction() {
-    // TEAM-248: Test rapid channel creation/destruction (50 cycles)
+    // Test rapid channel creation/destruction (50 cycles)
 
     use tokio::sync::mpsc;
 
@@ -182,7 +182,7 @@ async fn test_rapid_channel_creation_destruction() {
 
 #[tokio::test]
 async fn test_channel_with_no_receivers() {
-    // TEAM-248: Test channel with no receivers (sender should fail)
+    // Test channel with no receivers (sender should fail)
 
     use tokio::sync::mpsc;
 
@@ -202,7 +202,7 @@ async fn test_channel_with_no_receivers() {
 
 #[test]
 fn test_create_job_channel_creates_isolated_channel() {
-    // TEAM-248: Test create_job_channel() creates isolated channel
+    // Test create_job_channel() creates isolated channel
 
     let job_id_1 = "job-1";
     let job_id_2 = "job-2";
@@ -213,7 +213,7 @@ fn test_create_job_channel_creates_isolated_channel() {
 
 #[test]
 fn test_send_routes_to_correct_channel() {
-    // TEAM-248: Test send() routes to correct channel
+    // Test send() routes to correct channel
 
     let job_id = "job-123";
     let message = "test message";
@@ -225,7 +225,7 @@ fn test_send_routes_to_correct_channel() {
 
 #[test]
 fn test_take_removes_channel() {
-    // TEAM-248: Test take() removes channel
+    // Test take() removes channel
 
     let job_id = "job-123";
 
@@ -239,7 +239,7 @@ fn test_take_removes_channel() {
 
 #[test]
 fn test_duplicate_create_job_channel_replaces_old() {
-    // TEAM-248: Test duplicate create_job_channel() replaces old
+    // Test duplicate create_job_channel() replaces old
 
     let job_id = "job-123";
 
@@ -253,7 +253,7 @@ fn test_duplicate_create_job_channel_replaces_old() {
 
 #[tokio::test]
 async fn test_concurrent_send_take_operations() {
-    // TEAM-248: Test concurrent send/take operations
+    // Test concurrent send/take operations
 
     use std::sync::Arc;
     use tokio::sync::mpsc;
@@ -290,7 +290,7 @@ async fn test_concurrent_send_take_operations() {
 
 #[test]
 fn test_job_id_routing_table() {
-    // TEAM-248: Test job_id routing table
+    // Test job_id routing table
 
     use std::collections::HashMap;
 
@@ -308,7 +308,7 @@ fn test_job_id_routing_table() {
 
 #[test]
 fn test_job_id_routing_cleanup() {
-    // TEAM-248: Test job_id routing cleanup
+    // Test job_id routing cleanup
 
     use std::collections::HashMap;
 
@@ -329,7 +329,7 @@ fn test_job_id_routing_cleanup() {
 
 #[tokio::test]
 async fn test_no_memory_leaks_with_100_jobs() {
-    // TEAM-248: Test no memory leaks with 100 jobs
+    // Test no memory leaks with 100 jobs
 
     use tokio::sync::mpsc;
 
@@ -356,7 +356,7 @@ async fn test_no_memory_leaks_with_100_jobs() {
 
 #[tokio::test]
 async fn test_concurrent_job_isolation() {
-    // TEAM-248: Test 10 concurrent jobs are isolated
+    // Test 10 concurrent jobs are isolated
 
     use tokio::sync::mpsc;
 

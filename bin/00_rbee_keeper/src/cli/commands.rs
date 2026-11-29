@@ -1,38 +1,32 @@
 //! Top-level CLI commands
 //!
-//! TEAM-276: Extracted from main.rs
 
 use clap::{Parser, Subcommand};
 
-// TEAM-380: Updated to use HiveLifecycleAction and HiveJobsAction
 use super::{HiveJobsAction, HiveLifecycleAction, ModelAction, QueenAction, WorkerAction};
 
 #[derive(Parser)]
 #[command(name = "rbee")]
 #[command(about = "rbee infrastructure management CLI", version)]
 #[command(long_about = "CLI tool for managing queen-rbee, hives, workers, and inference")]
-// TEAM-295: Made command optional - if no subcommand, launch Tauri GUI
+// Made command optional - if no subcommand, launch Tauri GUI
 pub struct Cli {
     #[command(subcommand)]
     pub command: Option<Commands>,
 }
 
 #[derive(Subcommand)]
-/// TEAM-185: Added comprehensive inference parameters (top_p, top_k, device, worker_id, stream)
-/// TEAM-190: Added Status command for live hive/worker overview
-/// TEAM-282: Added package manager commands (Sync, PackageStatus, Validate, Migrate)
-/// TEAM-284: DELETED package manager commands (SSH/remote operations removed)
 pub enum Commands {
     /// Show live status of all hives and workers
-    /// TEAM-190: Queries hive-registry for runtime state (not catalog)
+    /// Queries hive-registry for runtime state (not catalog)
     Status,
 
     /// Run self-check with narration test
-    /// TEAM-309: Tests narration system with all 3 modes
+    /// Tests narration system with all 3 modes
     SelfCheck,
 
     /// Run queen-check (deep narration test through queen job server)
-    /// TEAM-312: Tests narration through entire SSE streaming pipeline
+    /// Tests narration through entire SSE streaming pipeline
     QueenCheck,
 
     /// Manage queen-rbee daemon
@@ -107,7 +101,6 @@ pub enum Commands {
         stream: bool,
     },
     // ============================================================================
-    // TEAM-284: DELETED PACKAGE MANAGER COMMANDS
     // ============================================================================
     // Sync, PackageStatus, Validate, Migrate removed (SSH/remote operations)
 }

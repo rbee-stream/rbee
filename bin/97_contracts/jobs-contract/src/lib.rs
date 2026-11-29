@@ -1,9 +1,7 @@
 //! Jobs Contract
 //!
-//! TEAM-305: Interface trait for breaking circular dependency between
+//! Interface trait for breaking circular dependency between
 //! job-server and narration-core.
-//! TEAM-312: Renamed from job-registry-interface to jobs-contract and moved to contracts/
-//! TEAM-384: Added HTTP API contract for job-client and job-server
 //!
 //! ## Problem
 //! - job-server depends on narration-core (for narration events)
@@ -16,7 +14,7 @@
 //! - narration-core test binaries depend on contract (not job-server)
 //! - No circular dependency!
 //!
-//! ## HTTP API Contract (TEAM-384)
+//! ## HTTP API Contract
 //!
 //! This contract defines the shared types and constants for HTTP communication
 //! between job-client and job-server:
@@ -25,13 +23,13 @@
 //! - Completion markers - [DONE], [ERROR], [CANCELLED]
 //! - Endpoint paths - Standardized URL paths
 
-// TEAM-385: tokio only available on native (not WASM)
+// Tokio only available on native (not WASM)
 #[cfg(not(target_arch = "wasm32"))]
 use tokio::sync::mpsc::UnboundedReceiver;
 
 /// Job state in the registry
 ///
-/// TEAM-305: Shared between interface and implementation
+/// Shared between interface and implementation
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum JobState {
     /// Job is queued, waiting for processing
@@ -42,19 +40,19 @@ pub enum JobState {
     Completed,
     /// Job failed with error message
     Failed(String),
-    /// Job was cancelled by user (TEAM-305: Added for cancellation support)
+    /// Job was cancelled by user Added for cancellation support)
     Cancelled,
 }
 
 /// Job registry trait
 ///
-/// TEAM-305: Interface allows narration-core test binaries to use
+/// Interface allows narration-core test binaries to use
 /// real JobRegistry without circular dependency
 ///
 /// This trait defines the minimal interface needed by test binaries.
 /// The full implementation lives in job-server crate.
 ///
-/// TEAM-385: Only available on native (not WASM) because it uses tokio::sync::mpsc
+/// Only available on native (not WASM) because it uses tokio::sync::mpsc
 #[cfg(not(target_arch = "wasm32"))]
 pub trait JobRegistryInterface<T>: Send + Sync {
     /// Create a new job and return job_id
@@ -90,17 +88,17 @@ pub trait JobRegistryInterface<T>: Send + Sync {
     /// Get all job IDs
     fn job_ids(&self) -> Vec<String>;
 
-    /// Cancel a job (TEAM-305: Added for cancellation support)
+    /// Cancel a job Added for cancellation support)
     fn cancel_job(&self, job_id: &str) -> bool;
 }
 
 // ============================================================================
-// HTTP API CONTRACT (TEAM-384)
+// HTTP API CONTRACT
 // ============================================================================
 
 /// Response from POST /v1/jobs endpoint
 ///
-/// TEAM-384: Shared contract between job-client and job-server
+/// Shared contract between job-client and job-server
 ///
 /// Both job-client and job-server MUST use this exact format to ensure
 /// compatibility.
@@ -114,7 +112,7 @@ pub struct JobResponse {
 
 /// SSE stream completion markers
 ///
-/// TEAM-384: Standardized completion signals sent through SSE streams
+/// Standardized completion signals sent through SSE streams
 ///
 /// These markers indicate job completion state:
 /// - `DONE` - Job completed successfully
@@ -140,7 +138,7 @@ pub mod completion_markers {
 
 /// HTTP endpoint paths
 ///
-/// TEAM-384: Standardized URL paths for job-related endpoints
+/// Standardized URL paths for job-related endpoints
 pub mod endpoints {
     /// Submit a new job
     ///

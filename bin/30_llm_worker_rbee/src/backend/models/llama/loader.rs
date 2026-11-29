@@ -1,4 +1,4 @@
-// TEAM-482: Llama model loader
+// Llama model loader
 //
 // Extracted from mod.rs for better organization.
 // Contains logic for loading Llama models from safetensors files.
@@ -14,9 +14,7 @@ use super::components::LlamaModel;
 impl LlamaModel {
     /// Load Llama model from SafeTensors
     ///
-    /// TEAM-017: Candle-idiomatic pattern
-    /// TEAM-482: Extracted to loader module
-    /// TEAM-485: Added optional dtype parameter
+    /// Candle-idiomatic pattern
     pub fn load(path: &Path, device: &Device, dtype: Option<DType>) -> Result<Self> {
         let (parent, safetensor_files) = crate::backend::models::find_safetensors_files(path)?;
 
@@ -48,7 +46,7 @@ impl LlamaModel {
             config_json["max_position_embeddings"].as_u64().unwrap_or(2048);
         let bos_token_id = config_json["bos_token_id"].as_u64().unwrap_or(1);
         
-        // TEAM-486: Parse EOS token(s) - supports both single value and array (Llama 3)
+        // Parse EOS token(s) - supports both single value and array (Llama 3)
         let eos_token_id = if let Some(eos_array) = config_json["eos_token_id"].as_array() {
             // Llama 3 has multiple EOS tokens: [128001, 128009]
             let eos_ids: Vec<u32> = eos_array
@@ -71,7 +69,7 @@ impl LlamaModel {
         
         let tie_word_embeddings = config_json["tie_word_embeddings"].as_bool().unwrap_or(false);
 
-        // TEAM-487: Enable flash attention when available (CUDA builds)
+        // Enable flash attention when available (CUDA builds)
         // This provides 2-4x faster inference on GPU with lower memory usage
         let use_flash_attn = cfg!(feature = "flash-attn");
         
@@ -89,12 +87,12 @@ impl LlamaModel {
             eos_token_id: Some(eos_token_id),
             rope_scaling: None,
             tie_word_embeddings,
-            use_flash_attn,  // TEAM-487: Enabled for CUDA builds
+            use_flash_attn, // Enabled for CUDA builds
         };
 
         // Create VarBuilder and load model
-        // TEAM-019: Use F32 for all backends (Metal F16 causes forward pass failures)
-        // TEAM-485: Allow runtime dtype override
+        // Use F32 for all backends (Metal F16 causes forward pass failures)
+        // Allow runtime dtype override
         let dtype = dtype.unwrap_or(DType::F32);
         tracing::info!(dtype = ?dtype, device = ?device, "Loading model with dtype (runtime selection)");
 
@@ -110,11 +108,11 @@ impl LlamaModel {
             hidden_size = hidden_size,
             num_layers = num_hidden_layers,
             vocab_size = vocab_size,
-            use_flash_attn = use_flash_attn,  // TEAM-487: Log flash attention status
+            use_flash_attn = use_flash_attn, // Log flash attention status
             "Loaded Llama model"
         );
 
-        // TEAM-482: Initialize capabilities
+        // Initialize capabilities
         let capabilities = crate::backend::models::ModelCapabilities::standard(
             crate::backend::models::arch::LLAMA,
             max_position_embeddings as usize,

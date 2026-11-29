@@ -1,4 +1,4 @@
-// TEAM-481: Euler Scheduler - Simple and fast
+// Euler Scheduler - Simple and fast
 //
 // Euler scheduler is faster than DDIM and provides good quality.
 // It's commonly used with FLUX and other modern models.
@@ -9,24 +9,23 @@ use super::types::NoiseSchedule;
 use crate::error::Result;
 use candle_core::Tensor;
 
-// TEAM-481: Euler scheduler constants
+// Euler scheduler constants
 const INITIAL_ALPHA_PROD: f64 = 1.0;
 const DEFAULT_SIGMA: f64 = 0.0;
-// TEAM-482: Default sigma range for noise schedules
+// Default sigma range for noise schedules
 const DEFAULT_SIGMA_MIN: f64 = 0.0292;
 const DEFAULT_SIGMA_MAX: f64 = 14.6146;
 
 /// Configuration for Euler scheduler
 ///
-/// TEAM-481: This struct holds all configuration for Euler.
-/// TEAM-482: Now supports different noise schedules (Karras, Exponential, etc.)
+/// This struct holds all configuration for Euler.
 /// Implements Default for easy instantiation.
 #[derive(Debug, Clone, Copy)]
 pub struct EulerSchedulerConfig {
     /// Number of training timesteps (usually 1000)
     pub train_timesteps: usize,
     /// Noise schedule to use
-    /// TEAM-482: Choose from Simple, Karras, Exponential, etc.
+    /// Choose from Simple, Karras, Exponential, etc.
     pub noise_schedule: NoiseSchedule,
 }
 
@@ -34,7 +33,7 @@ impl Default for EulerSchedulerConfig {
     fn default() -> Self {
         Self {
             train_timesteps: 1000,
-            noise_schedule: NoiseSchedule::default(), // TEAM-482: Simple by default
+            noise_schedule: NoiseSchedule::default(), // Simple by default
         }
     }
 }
@@ -44,14 +43,14 @@ impl SchedulerConfig for EulerSchedulerConfig {
         Ok(Box::new(EulerScheduler::new(
             self.train_timesteps,
             inference_steps,
-            self.noise_schedule, // TEAM-482: Pass noise schedule
+            self.noise_schedule, // Pass noise schedule
         )))
     }
 }
 
 /// Euler Scheduler implementation
 ///
-/// TEAM-481: Fast scheduler with good quality
+/// Fast scheduler with good quality
 pub struct EulerScheduler {
     timesteps: Vec<usize>,
     sigmas: Vec<f64>,
@@ -60,7 +59,6 @@ pub struct EulerScheduler {
 impl EulerScheduler {
     /// Create a new Euler scheduler
     ///
-    /// TEAM-482: Now supports different noise schedules
     ///
     /// # Arguments
     /// * `num_train_timesteps` - Number of training timesteps (usually 1000)
@@ -76,7 +74,7 @@ impl EulerScheduler {
         let timesteps: Vec<usize> =
             (0..num_inference_steps).map(|i| i * step_ratio).rev().collect();
 
-        // TEAM-482: Calculate sigmas using the specified noise schedule
+        // Calculate sigmas using the specified noise schedule
         let sigmas = calculate_sigmas(
             noise_schedule,
             num_inference_steps,
@@ -133,7 +131,7 @@ mod tests {
 
     #[test]
     fn test_euler_with_karras() {
-        // TEAM-482: Test Karras schedule
+        // Test Karras schedule
         let scheduler = EulerScheduler::new(1000, 20, NoiseSchedule::Karras);
         assert_eq!(scheduler.timesteps().len(), 20);
         assert_eq!(scheduler.sigmas.len(), 21); // 20 steps + final 0.0

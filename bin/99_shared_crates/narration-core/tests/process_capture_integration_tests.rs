@@ -1,4 +1,4 @@
-//! 🎉 TEAM-300: Integration tests for ProcessNarrationCapture! 🎉
+//! 🎉 Integration tests for ProcessNarrationCapture! 🎉
 //!
 //! **Testing the cutest process capture system!** 💝✨
 //!
@@ -17,16 +17,16 @@
 //!
 //! These tests ensure that narration flows correctly from worker → hive → SSE → client!
 //!
-//! Created by: TEAM-300 (The Triple Centennial Testing Team! 💯💯💯)
+//! Created by: (The Triple Centennial Testing Team! 💯💯💯)
 
 use observability_narration_core::{CaptureAdapter, ProcessNarrationCapture};
 use tokio::process::Command;
 
 // ============================================================================
-// 🎀 TEAM-300: Basic Process Spawning Tests
+// 🎀 Basic Process Spawning Tests
 // ============================================================================
 
-/// 🎀 TEAM-300: Test spawning echo command with narration format
+/// 🎀 Test spawning echo command with narration format
 #[tokio::test]
 async fn test_spawn_echo_with_narration() {
     let capture = ProcessNarrationCapture::new(Some("test-job-001".to_string()));
@@ -45,7 +45,7 @@ async fn test_spawn_echo_with_narration() {
     assert!(status.unwrap().success(), "Process exited with error");
 }
 
-/// 🎀 TEAM-300: Test spawning with multiple narration lines
+/// 🎀 Test spawning with multiple narration lines
 #[tokio::test]
 async fn test_spawn_multiple_narration_lines() {
     let capture = ProcessNarrationCapture::new(Some("test-job-002".to_string()));
@@ -70,7 +70,7 @@ async fn test_spawn_multiple_narration_lines() {
     assert!(status.unwrap().success(), "Process exited with error");
 }
 
-/// 🎀 TEAM-300: Test spawning without job_id (no SSE routing)
+/// 🎀 Test spawning without job_id (no SSE routing)
 #[tokio::test]
 async fn test_spawn_without_job_id() {
     let capture = ProcessNarrationCapture::new(None);
@@ -90,10 +90,10 @@ async fn test_spawn_without_job_id() {
 }
 
 // ============================================================================
-// 🎀 TEAM-300: Non-Narration Output Tests
+// 🎀 Non-Narration Output Tests
 // ============================================================================
 
-/// 🎀 TEAM-300: Test handling non-narration output (should not crash!)
+/// 🎀 Test handling non-narration output (should not crash!)
 #[tokio::test]
 async fn test_spawn_non_narration_output() {
     let capture = ProcessNarrationCapture::new(Some("test-job-003".to_string()));
@@ -112,7 +112,7 @@ async fn test_spawn_non_narration_output() {
     assert!(status.unwrap().success(), "Process exited with error");
 }
 
-/// 🎀 TEAM-300: Test mixed narration and non-narration output
+/// 🎀 Test mixed narration and non-narration output
 #[tokio::test]
 async fn test_spawn_mixed_output() {
     let capture = ProcessNarrationCapture::new(Some("test-job-004".to_string()));
@@ -138,10 +138,10 @@ async fn test_spawn_mixed_output() {
 }
 
 // ============================================================================
-// 🎀 TEAM-300: Error Handling Tests
+// 🎀 Error Handling Tests
 // ============================================================================
 
-/// 🎀 TEAM-300: Test spawning command that doesn't exist
+/// 🎀 Test spawning command that doesn't exist
 #[tokio::test]
 async fn test_spawn_nonexistent_command() {
     let capture = ProcessNarrationCapture::new(Some("test-job-005".to_string()));
@@ -152,7 +152,7 @@ async fn test_spawn_nonexistent_command() {
     assert!(child.is_err(), "Should fail to spawn nonexistent command");
 }
 
-/// 🎀 TEAM-300: Test spawning command that exits with error
+/// 🎀 Test spawning command that exits with error
 #[tokio::test]
 async fn test_spawn_command_with_error_exit() {
     let capture = ProcessNarrationCapture::new(Some("test-job-006".to_string()));
@@ -173,10 +173,10 @@ async fn test_spawn_command_with_error_exit() {
 }
 
 // ============================================================================
-// 🎀 TEAM-300: Stderr Capture Tests
+// 🎀 Stderr Capture Tests
 // ============================================================================
 
-/// 🎀 TEAM-300: Test capturing stderr with narration
+/// 🎀 Test capturing stderr with narration
 #[tokio::test]
 async fn test_spawn_stderr_with_narration() {
     let capture = ProcessNarrationCapture::new(Some("test-job-007".to_string()));
@@ -197,10 +197,10 @@ async fn test_spawn_stderr_with_narration() {
 }
 
 // ============================================================================
-// 🎀 TEAM-300: Edge Case Tests
+// 🎀 Edge Case Tests
 // ============================================================================
 
-/// 🎀 TEAM-300: Test with empty output (command succeeds but produces nothing)
+/// 🎀 Test with empty output (command succeeds but produces nothing)
 #[tokio::test]
 async fn test_spawn_empty_output() {
     let capture = ProcessNarrationCapture::new(Some("test-job-008".to_string()));
@@ -218,7 +218,7 @@ async fn test_spawn_empty_output() {
     assert!(status.unwrap().success(), "Process exited with error");
 }
 
-/// 🎀 TEAM-300: Test with very long message
+/// 🎀 Test with very long message
 #[tokio::test]
 async fn test_spawn_long_message() {
     let capture = ProcessNarrationCapture::new(Some("test-job-009".to_string()));
@@ -240,7 +240,7 @@ async fn test_spawn_long_message() {
     assert!(status.unwrap().success(), "Process exited with error");
 }
 
-/// 🎀 TEAM-300: Test with special characters and emojis
+/// 🎀 Test with special characters and emojis
 #[tokio::test]
 async fn test_spawn_with_emojis() {
     let capture = ProcessNarrationCapture::new(Some("test-job-010".to_string()));
@@ -260,10 +260,10 @@ async fn test_spawn_with_emojis() {
 }
 
 // ============================================================================
-// 🎀 TEAM-300: Real-World Simulation Tests
+// 🎀 Real-World Simulation Tests
 // ============================================================================
 
-/// 🎀 TEAM-300: Simulate a realistic worker startup sequence
+/// 🎀 Simulate a realistic worker startup sequence
 #[tokio::test]
 async fn test_simulate_worker_startup_sequence() {
     let capture = ProcessNarrationCapture::new(Some("test-job-011".to_string()));
@@ -291,7 +291,7 @@ async fn test_simulate_worker_startup_sequence() {
     assert!(status.unwrap().success(), "Worker simulation exited with error");
 }
 
-/// 🎀 TEAM-300: Simulate worker with error recovery
+/// 🎀 Simulate worker with error recovery
 #[tokio::test]
 async fn test_simulate_worker_with_error_recovery() {
     let capture = ProcessNarrationCapture::new(Some("test-job-012".to_string()));
@@ -316,7 +316,7 @@ async fn test_simulate_worker_with_error_recovery() {
 }
 
 // ============================================================================
-// 🎉🎉🎉 TEAM-300 TEST SUMMARY! 🎉🎉🎉
+// 🎉🎉🎉 TEST SUMMARY! 🎉🎉🎉
 // ============================================================================
 //
 // We implemented 15 comprehensive integration tests! 💯
@@ -336,6 +336,6 @@ async fn test_simulate_worker_with_error_recovery() {
 // the capture system works in real conditions! 🎀
 //
 // With love, thoroughness, and cute test names,
-// — TEAM-300 (The Integration Testing Team) 🎀✨💝
+// — (The Integration Testing Team) 🎀✨💝
 //
 // ============================================================================

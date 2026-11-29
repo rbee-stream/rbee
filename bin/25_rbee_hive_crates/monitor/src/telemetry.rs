@@ -1,4 +1,4 @@
-//! TEAM-359: Telemetry collection for heartbeat integration
+//! Telemetry collection for heartbeat integration
 //!
 //! This module provides high-level APIs for collecting worker telemetry
 //! to be included in Hive → Queen heartbeats.

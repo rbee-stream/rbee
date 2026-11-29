@@ -1,6 +1,6 @@
 //! Source fetcher for PKGBUILD installation
 //!
-//! TEAM-378: Handles downloading and extracting sources from PKGBUILD source=() field
+//! Handles downloading and extracting sources from PKGBUILD source=() field
 //! Supports git repositories with tag/branch/commit syntax
 
 use anyhow::{Context, Result};
@@ -16,7 +16,7 @@ use tokio::process::Command;
 /// - `git+https://github.com/user/repo.git#commit=abc123`
 /// - Plain URLs (future: tarballs, etc.)
 ///
-/// TEAM-378: Automatically converts HTTPS GitHub URLs to SSH (git@github.com:user/repo.git)
+/// Automatically converts HTTPS GitHub URLs to SSH (git@github.com:user/repo.git)
 pub async fn fetch_sources(sources: &[String], srcdir: &Path) -> Result<()> {
     if sources.is_empty() {
         anyhow::bail!("No sources specified in PKGBUILD. Cannot proceed.");
@@ -44,7 +44,7 @@ pub async fn fetch_sources(sources: &[String], srcdir: &Path) -> Result<()> {
 /// Syntax: `git+https://github.com/user/repo.git#branch=main`
 /// Syntax: `git+https://github.com/user/repo.git#commit=abc123`
 ///
-/// TEAM-378: Converts HTTPS GitHub URLs to SSH format automatically
+/// Converts HTTPS GitHub URLs to SSH format automatically
 async fn fetch_git_source(source: &str, srcdir: &Path) -> Result<()> {
     // Parse git URL
     let source = source.strip_prefix("git+").unwrap_or(source);
@@ -57,7 +57,7 @@ async fn fetch_git_source(source: &str, srcdir: &Path) -> Result<()> {
         (source, None)
     };
 
-    // TEAM-378: Convert HTTPS GitHub URLs to SSH
+    // Convert HTTPS GitHub URLs to SSH
     let url = convert_https_to_ssh(url);
     
     n!("git_clone_start", "🔄 Cloning repository: {}", url);
@@ -71,7 +71,7 @@ async fn fetch_git_source(source: &str, srcdir: &Path) -> Result<()> {
     
     let clone_dir = srcdir.join(repo_name);
 
-    // TEAM-378: Clean up existing directory if it exists (for dev retries)
+    // Clean up existing directory if it exists (for dev retries)
     if clone_dir.exists() {
         n!("git_cleanup", "🧹 Removing existing directory: {}", clone_dir.display());
         tokio::fs::remove_dir_all(&clone_dir)
@@ -108,7 +108,7 @@ async fn fetch_git_source(source: &str, srcdir: &Path) -> Result<()> {
 
     n!("git_clone_exec", "⚙️  Executing: git clone {} -> {}", url, clone_dir.display());
     
-    // TEAM-378: Spawn process and stream output in real-time
+    // Spawn process and stream output in real-time
     let mut child = cmd.spawn().context("Failed to spawn git clone")?;
     
     // Get stdout and stderr handles
@@ -181,7 +181,7 @@ async fn fetch_git_source(source: &str, srcdir: &Path) -> Result<()> {
 
 /// Convert HTTPS GitHub URLs to SSH format
 ///
-/// TEAM-378: Converts https://github.com/user/repo.git to git@github.com:user/repo.git
+/// Converts https://github.com/user/repo.git to git@github.com:user/repo.git
 fn convert_https_to_ssh(url: &str) -> String {
     // Check if it's a GitHub HTTPS URL
     if url.starts_with("https://github.com/") {

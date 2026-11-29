@@ -1,4 +1,4 @@
-// TEAM-297: Phase 0 - Narration mode configuration
+// Phase 0 - Narration mode configuration
 //! Runtime-configurable narration modes (Human/Cute/Story)
 
 use std::sync::atomic::{AtomicU8, Ordering};
@@ -8,7 +8,6 @@ static NARRATION_MODE: AtomicU8 = AtomicU8::new(NarrationMode::Human as u8);
 
 /// Narration display mode - determines which message variant is shown
 ///
-/// TEAM-297: Added to make cute/story modes actually usable!
 /// Previously the infrastructure existed but there was no way to configure it.
 ///
 /// # Example
@@ -67,14 +66,14 @@ mod tests {
 
     #[test]
     fn test_default_mode_is_human() {
-        // TEAM-298: Always reset mode at start of test (prevent state leaks)
+        // Always reset mode at start of test (prevent state leaks)
         set_narration_mode(NarrationMode::Human);
         assert_eq!(get_narration_mode(), NarrationMode::Human);
     }
 
     #[test]
     fn test_mode_switching() {
-        // TEAM-298: Always reset mode at start and end of test
+        // Always reset mode at start and end of test
         set_narration_mode(NarrationMode::Human);
 
         set_narration_mode(NarrationMode::Cute);

@@ -1,4 +1,4 @@
-// TEAM-488: FLUX model loading
+// FLUX model loading
 //
 // Loads FLUX.1-dev and FLUX.1-schnell models from HuggingFace Hub.
 // Based on: reference/candle/candle-examples/examples/flux/main.rs
@@ -54,7 +54,7 @@ pub fn load_model(
 
     let t5_model = {
         // T5-v1.1-XXL config
-        // TEAM-488: Manually create config since v1_1_xxl() doesn't exist in this Candle version
+        // Manually create config since v1_1_xxl() doesn't exist in this Candle version
         let mut config = t5::Config::musicgen_small();
         // Override with XXL dimensions
         config.vocab_size = 32128;

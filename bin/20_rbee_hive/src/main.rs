@@ -1,8 +1,3 @@
-// TEAM-135: Created by TEAM-135 (scaffolding)
-// TEAM-189: Implemented basic HTTP server with /health endpoint
-// TEAM-190: Added hive heartbeat task to send status to queen every 5 seconds
-// TEAM-202: Replaced println!() with narration for job-scoped SSE visibility
-// TEAM-218: Investigated Oct 22, 2025 - Behavior inventory complete
 // Purpose: rbee-hive binary entry point (DAEMON ONLY - NO CLI!)
 // Status: Basic HTTP daemon with heartbeat and narration - ready for worker management implementation
 
@@ -10,34 +5,34 @@
 //!
 //! Daemon for managing LLM worker instances on a single machine
 
-mod heartbeat; // TEAM-292: Re-enabled hive heartbeat
+mod heartbeat; // Re-enabled hive heartbeat
 mod http;
 mod job_router;
 
-// TEAM-XXX: Build metadata via shadow-rs
+// Build metadata via shadow-rs
 use shadow_rs::shadow;
 shadow!(build);
 
 use observability_narration_core::n;
-use tower_http::cors::{AllowOrigin, CorsLayer}; // TEAM-374: CORS support for web UI
+use tower_http::cors::{AllowOrigin, CorsLayer}; // CORS support for web UI
 
 use axum::{
-    extract::{Query, State}, // TEAM-365: Query for queen_url parameter, State for HiveState
-    routing::{delete, get, post}, // TEAM-305-FIX: Added delete for cancel endpoint
+    extract::{Query, State}, // Query for queen_url parameter, State for HiveState
+    routing::{delete, get, post},
     Json,
     Router,
 };
 use clap::Parser;
 use job_server::JobRegistry;
-use rbee_hive_artifact_catalog::ArtifactCatalog; // TEAM-273: Trait for catalog methods
-use rbee_hive_model_catalog::ModelCatalog; // TEAM-268: Model catalog
+use rbee_hive_artifact_catalog::ArtifactCatalog; // Trait for catalog methods
+use rbee_hive_model_catalog::ModelCatalog; // Model catalog
 use rbee_hive_model_provisioner::ModelProvisioner; // Model provisioner for downloads
-use rbee_hive_worker_catalog::WorkerCatalog; // TEAM-274: Worker catalog
-use serde::{Deserialize, Serialize}; // TEAM-365: Deserialize for CapabilitiesQuery
-use std::sync::atomic::{AtomicBool, Ordering}; // TEAM-365: Atomic for heartbeat control
+use rbee_hive_worker_catalog::WorkerCatalog; // Worker catalog
+use serde::{Deserialize, Serialize}; // Deserialize for CapabilitiesQuery
+use std::sync::atomic::{AtomicBool, Ordering}; // Atomic for heartbeat control
 use std::sync::Arc;
-use tokio::sync::RwLock; // TEAM-365: RwLock for dynamic queen_url
-use tokio::sync::broadcast; // TEAM-372: For SSE broadcast channel
+use tokio::sync::RwLock; // RwLock for dynamic queen_url
+use tokio::sync::broadcast; // For SSE broadcast channel
 
 #[derive(Parser, Debug)]
 #[command(name = "rbee-hive")]
@@ -49,13 +44,10 @@ struct Args {
     port: Option<u16>,
 
     /// Queen URL for heartbeat reporting (can also be set via HIVE_QUEEN_URL env var)
-    /// TEAM-292: Added to enable hive heartbeat
-    /// TEAM-XXX: Now uses env-config with CLI override
     #[arg(long)]
     queen_url: Option<String>,
 
     /// Hive ID/alias (can also be set via HIVE_ID env var)
-    /// TEAM-292: Added to identify this hive
     #[arg(long)]
     hive_id: Option<String>,
 
@@ -74,36 +66,31 @@ async fn main() -> anyhow::Result<()> {
         std::process::exit(0);
     }
 
-    // TEAM-385: Tracing subscriber initialization removed
+    // Tracing subscriber initialization removed
     // The narration system handles its own output formatting
     // We don't need to suppress tracing since narration uses its own channels
 
-    // TEAM-XXX: Use env-config for port/URL/ID with CLI overrides
+    // Use env-config for port/URL/ID with CLI overrides
     let port = args.port.unwrap_or_else(env_config::hive_port);
     let queen_url = args.queen_url.unwrap_or_else(env_config::hive_queen_url);
     let hive_id = args.hive_id.unwrap_or_else(env_config::hive_id);
     
-    // TEAM-202: Use narration instead of println!()
     // This automatically goes through job-scoped SSE (if in job context)
-    // and uses centralized formatting (TEAM-201)
-    // TEAM-261: Simplified - no hive heartbeat (workers send to queen directly)
-    // TEAM-340: Migrated to n!() macro
+    // and uses centralized formatting
     n!("startup", "🐝 Starting rbee-hive on port {}", port);
 
-    // TEAM-261: Initialize job registry for dual-call pattern
+    // Initialize job registry for dual-call pattern
     let job_registry: Arc<JobRegistry<String>> = Arc::new(JobRegistry::new());
 
-    // TEAM-268: Initialize model catalog
+    // Initialize model catalog
     let model_catalog = Arc::new(ModelCatalog::new().expect("Failed to initialize model catalog"));
 
-    // TEAM-340: Migrated to n!() macro
     n!("catalog_init", "📚 Model catalog initialized ({} models)", model_catalog.len());
 
-    // TEAM-274: Initialize worker catalog
+    // Initialize worker catalog
     let worker_catalog =
         Arc::new(WorkerCatalog::new().expect("Failed to initialize worker catalog"));
 
-    // TEAM-340: Migrated to n!() macro
     n!("worker_cat_init", "🔧 Worker catalog initialized ({} binaries)", worker_catalog.len());
 
     // Initialize model provisioner
@@ -112,7 +99,7 @@ async fn main() -> anyhow::Result<()> {
     );
     n!("provisioner_init", "📥 Model provisioner initialized (HuggingFace)");
 
-    // TEAM-365: Create HiveInfo for heartbeat
+    // Create HiveInfo for heartbeat
     let hive_info = hive_contract::HiveInfo {
         id: hive_id.clone(),
         hostname: "127.0.0.1".to_string(),
@@ -122,17 +109,17 @@ async fn main() -> anyhow::Result<()> {
         version: env!("CARGO_PKG_VERSION").to_string(),
     };
 
-    // TEAM-XXX: Create PortAssigner for dynamic worker port allocation
+    // Create PortAssigner for dynamic worker port allocation
     let port_assigner = port_assigner::PortAssigner::new();
 
-    // TEAM-365: Create shared HiveState for dynamic queen_url and heartbeat control
+    // Create shared HiveState for dynamic queen_url and heartbeat control
     let hive_state = Arc::new(HiveState {
         job_registry: job_registry.clone(),
         model_catalog: model_catalog.clone(),
         worker_catalog: worker_catalog.clone(),
-        port_assigner,  // TEAM-XXX: Dynamic port allocation
-        queen_url: Arc::new(RwLock::new(Some(queen_url.clone()))), // TEAM-365: Dynamic queen URL
-        heartbeat_running: Arc::new(AtomicBool::new(false)), // TEAM-365: Heartbeat control
+        port_assigner, // Dynamic port allocation
+        queen_url: Arc::new(RwLock::new(Some(queen_url.clone()))), // Dynamic queen URL
+        heartbeat_running: Arc::new(AtomicBool::new(false)), // Heartbeat control
         hive_info: hive_info.clone(),
     });
 
@@ -143,7 +130,7 @@ async fn main() -> anyhow::Result<()> {
         http::auth::AuthState::default_store_path(),
     ));
 
-    // TEAM-372: Create broadcast channel for SSE heartbeat stream
+    // Create broadcast channel for SSE heartbeat stream
     // Capacity of 100 events - if clients are slow, old events are dropped
     let (heartbeat_tx, _) = broadcast::channel::<http::heartbeat_stream::HiveHeartbeatEvent>(100);
 
@@ -152,7 +139,7 @@ async fn main() -> anyhow::Result<()> {
         event_tx: heartbeat_tx.clone(),
     });
 
-    // TEAM-372: Start telemetry broadcaster (replaces POST loop)
+    // Start telemetry broadcaster (replaces POST loop)
     let _broadcaster_handle = http::heartbeat_stream::start_telemetry_broadcaster(
         hive_info.clone(),
         heartbeat_tx,
@@ -160,23 +147,20 @@ async fn main() -> anyhow::Result<()> {
 
     tracing::info!("SSE telemetry broadcaster started");
 
-    // TEAM-261: Create HTTP state for job endpoints (for backwards compatibility)
-    // TEAM-268: Added model_catalog to state
-    // TEAM-274: Added worker_catalog to state
-    // TEAM-XXX: Added port_assigner to state
+    // Create HTTP state for job endpoints (for backwards compatibility)
     let job_state = http::jobs::HiveState {
         registry: job_registry,
         model_catalog,
         model_provisioner,
         worker_catalog,
-        port_assigner: hive_state.port_assigner.clone(),  // TEAM-XXX: Share port assigner
+        port_assigner: hive_state.port_assigner.clone(), // Share port assigner
     };
 
     // ============================================================
-    // BUG FIX: TEAM-291 | Fixed Axum routing panic on startup
+    // BUG FIX: | Fixed Axum routing panic on startup
     // ============================================================
     // SUSPICION:
-    // - TEAM-290 reported hive crashes immediately after spawn
+    // - reported hive crashes immediately after spawn
     // - Error: "Path segments must not start with `:`. For capture groups, use `{capture}`"
     //
     // INVESTIGATION:
@@ -199,7 +183,7 @@ async fn main() -> anyhow::Result<()> {
     // - curl http://localhost:9000/health - SUCCESS (returns "ok")
     // ============================================================
 
-    // TEAM-374: Log debug mode status
+    // Log debug mode status
     #[cfg(debug_assertions)]
     {
         eprintln!("🔧 [HIVE] Running in DEBUG mode");
@@ -212,21 +196,20 @@ async fn main() -> anyhow::Result<()> {
         eprintln!("   - / → Embedded static files (production)");
     }
 
-    // TEAM-365: Create router with two different states
+    // Create router with two different states
     // - HiveState for capabilities endpoint (needs queen_url)
     // - JobState for job endpoints (existing pattern)
-    // TEAM-381: Moved /capabilities to /v1/capabilities for API consistency
     let mut app = Router::new()
         .route("/health", get(health_check))
         .route("/v1/capabilities", get(get_capabilities))
-        .with_state(hive_state.clone()) // TEAM-365: HiveState for capabilities
-        // TEAM-372: SSE heartbeat stream (for Queen and Hive SDK)
+        .with_state(hive_state.clone()) // HiveState for capabilities
+        // SSE heartbeat stream (for Queen and Hive SDK)
         .route("/v1/heartbeats/stream", get(http::handle_heartbeat_stream))
         .with_state(heartbeat_stream_state)
-        .route("/v1/shutdown", post(http::handle_shutdown)) // TEAM-339: Graceful shutdown endpoint
+        .route("/v1/shutdown", post(http::handle_shutdown)) // Graceful shutdown endpoint
         .route("/v1/jobs", post(http::jobs::handle_create_job))
-        .route("/v1/jobs/{job_id}/stream", get(http::jobs::handle_stream_job)) // TEAM-291: Fixed :job_id → {job_id}
-        .route("/v1/jobs/{job_id}", delete(http::jobs::handle_cancel_job)) // TEAM-305-FIX: Cancel job endpoint
+        .route("/v1/jobs/{job_id}/stream", get(http::jobs::handle_stream_job))
+        .route("/v1/jobs/{job_id}", delete(http::jobs::handle_cancel_job))
         .with_state(job_state);
 
     // Browser pairing: POST /v1/pair trades the printed code for a bearer token
@@ -236,7 +219,7 @@ async fn main() -> anyhow::Result<()> {
         .with_state(auth_state.clone());
     app = app.merge(pair_router);
 
-    // TEAM-378: Development proxy - Extract Vite dev server URL from queen_url
+    // Development proxy - Extract Vite dev server URL from queen_url
     // For remote hives, proxy to the dev machine (where queen is running)
     // CRITICAL: Axum requires {*path} syntax for wildcard capture, NOT *path
     // Using *path will panic: "Path segments must not start with `*`"
@@ -267,7 +250,6 @@ async fn main() -> anyhow::Result<()> {
     // Merge dev router into main app
     app = app.merge(dev_router);
 
-    // TEAM-378: Add static file serving for production
     // Merge static router AFTER API routes so API takes priority
     // Static router has fallback handler for SPA routing
     let static_router = http::create_static_router();
@@ -280,7 +262,6 @@ async fn main() -> anyhow::Result<()> {
         http::auth::require_token,
     ));
 
-    // TEAM-381: Add CORS layer AFTER all router merges to ensure it applies to ALL routes
     // CORS answers only allow-listed origins (rbee.stream, its localhost dev server, the
     // Tauri keeper, and rbee's UI dev servers in debug builds). It is the outermost layer
     // so preflights and 401/403 responses carry CORS headers.
@@ -312,29 +293,26 @@ async fn main() -> anyhow::Result<()> {
     // A remote hive must opt in with RBEE_BIND_ADDR=0.0.0.0.
     let addr = env_config::bind_addr(port);
 
-    // TEAM-202: Narrate listen address
-    // TEAM-340: Migrated to n!() macro
+    // Narrate listen address
     n!("listen", "✅ Listening on http://{}", addr);
 
     let listener = tokio::net::TcpListener::bind(addr).await?;
 
-    // TEAM-202: Narrate ready state
-    // TEAM-340: Migrated to n!() macro
+    // Narrate ready state
     n!("ready", "✅ Hive ready");
 
     // One-time code for pairing a browser (rbee.stream) with this hive
     auth_state.announce_code();
 
-    // TEAM-365: Start heartbeat task with discovery (exponential backoff)
-    // TEAM-366: EDGE CASE #1 - Pass running_flag to prevent duplicate tasks
-    // TEAM-367: EDGE CASE #2 FIX - queen_url is optional (standalone mode)
+    // Start heartbeat task with discovery (exponential backoff)
+    // EDGE CASE #1 - Pass running_flag to prevent duplicate tasks
+    // EDGE CASE #2 FIX - queen_url is optional (standalone mode)
     let _heartbeat_handle = heartbeat::start_heartbeat_task(
         hive_info.clone(),
         Some(queen_url.clone()),
         hive_state.heartbeat_running.clone(),
     );
 
-    // TEAM-340: Migrated to n!() macro
     n!("heartbeat_start", "💓 Heartbeat task started (sending to {})", queen_url);
 
     axum::serve(listener, app).await?;
@@ -343,12 +321,12 @@ async fn main() -> anyhow::Result<()> {
 }
 
 /// Health check endpoint
-/// TEAM-189: Returns "ok" - used by hive start/stop/status operations
+/// Returns "ok" - used by hive start/stop/status operations
 async fn health_check() -> &'static str {
     "ok"
 }
 
-/// TEAM-205: Device information for capabilities response
+/// Device information for capabilities response
 #[derive(Debug, Serialize)]
 struct HiveDevice {
     id: String,
@@ -358,36 +336,36 @@ struct HiveDevice {
     compute_capability: Option<String>,
 }
 
-/// TEAM-205: Capabilities response
+/// Capabilities response
 #[derive(Debug, Serialize)]
 struct CapabilitiesResponse {
     devices: Vec<HiveDevice>,
 }
 
-/// TEAM-365: Query parameters for capabilities endpoint
+/// Query parameters for capabilities endpoint
 #[derive(Debug, Deserialize)]
 struct CapabilitiesQuery {
     /// Queen URL for bidirectional discovery
     queen_url: Option<String>,
 }
 
-/// TEAM-365: Shared state for dynamic Queen URL and heartbeat control
+/// Shared state for dynamic Queen URL and heartbeat control
 #[derive(Clone)]
 pub struct HiveState {
     pub job_registry: Arc<JobRegistry<String>>,
     pub model_catalog: Arc<ModelCatalog>,
     pub worker_catalog: Arc<WorkerCatalog>,
-    pub port_assigner: port_assigner::PortAssigner,  // TEAM-XXX: Dynamic port allocation
-    pub queen_url: Arc<RwLock<Option<String>>>,  // TEAM-365: Dynamic queen URL
-    pub heartbeat_running: Arc<AtomicBool>,      // TEAM-365: Prevent duplicate tasks
-    pub hive_info: hive_contract::HiveInfo,      // TEAM-365: For heartbeat
+    pub port_assigner: port_assigner::PortAssigner, // Dynamic port allocation
+    pub queen_url: Arc<RwLock<Option<String>>>, // Dynamic queen URL
+    pub heartbeat_running: Arc<AtomicBool>, // Prevent duplicate tasks
+    pub hive_info: hive_contract::HiveInfo, // For heartbeat
 }
 
 impl HiveState {
-    /// TEAM-365: Store queen URL dynamically
-    /// TEAM-366: EDGE CASE #2 - Validate URL before storing
+    /// Store queen URL dynamically
+    /// EDGE CASE #2 - Validate URL before storing
     pub async fn set_queen_url(&self, url: String) -> Result<(), String> {
-        // TEAM-366: Validate URL
+        // Validate URL
         if url.is_empty() {
             return Err("Cannot set empty queen_url".to_string());
         }
@@ -400,11 +378,11 @@ impl HiveState {
         Ok(())
     }
     
-    /// TEAM-365: Start heartbeat task (idempotent - only starts once)
-    /// TEAM-366: EDGE CASE #3 - Handle Queen URL changes
-    /// TEAM-367: EDGE CASE #2 FIX - queen_url is optional
+    /// Start heartbeat task (idempotent - only starts once)
+    /// EDGE CASE #3 - Handle Queen URL changes
+    /// EDGE CASE #2 FIX - queen_url is optional
     pub async fn start_heartbeat_task(&self, queen_url: Option<String>) {
-        // TEAM-367: Handle None case (standalone mode)
+        // Handle None case (standalone mode)
         let url = match queen_url {
             None => {
                 n!("heartbeat_skip", "ℹ️  No queen_url provided, skipping heartbeat (standalone mode)");
@@ -413,7 +391,7 @@ impl HiveState {
             Some(u) => u,
         };
         
-        // TEAM-366: EDGE CASE #3 - Check if URL changed
+        // EDGE CASE #3 - Check if URL changed
         let current_url = self.queen_url.read().await.clone();
         if let Some(existing) = current_url {
             if existing != url {
@@ -439,24 +417,21 @@ impl HiveState {
     }
 }
 
-/// TEAM-205: Capabilities endpoint - returns detected GPU/CPU devices
-/// TEAM-206: Added comprehensive narration for device detection visibility
-/// TEAM-365: Enhanced with queen_url parameter for bidirectional discovery
+/// Capabilities endpoint - returns detected GPU/CPU devices
 async fn get_capabilities(
     Query(params): Query<CapabilitiesQuery>,
     State(state): State<Arc<HiveState>>,
 ) -> Json<CapabilitiesResponse> {
-    // TEAM-206: Narrate incoming request
-    // TEAM-340: Migrated to n!() macro
+    // Narrate incoming request
     n!("caps_request", "📡 Received capabilities request from queen");
     
-    // TEAM-365: Handle queen_url parameter for discovery
-    // TEAM-366: EDGE CASE #2 - Validate queen_url before using
+    // Handle queen_url parameter for discovery
+    // EDGE CASE #2 - Validate queen_url before using
     if let Some(queen_url) = params.queen_url {
         n!("caps_queen_url", "🔗 Queen URL received: {}", queen_url);
         
-        // TEAM-366: Validate and store URL
-        // TEAM-367: Pass Some(url) for optional parameter
+        // Validate and store URL
+        // Pass Some(url) for optional parameter
         match state.set_queen_url(queen_url.clone()).await {
             Ok(_) => {
                 state.start_heartbeat_task(Some(queen_url)).await;
@@ -467,15 +442,13 @@ async fn get_capabilities(
         }
     }
 
-    // TEAM-206: Narrate GPU detection attempt
-    // TEAM-340: Migrated to n!() macro
+    // Narrate GPU detection attempt
     n!("caps_gpu_check", "🔍 Detecting GPUs via nvidia-smi...");
 
     // Detect GPUs
     let gpu_info = rbee_hive_device_detection::detect_gpus();
 
-    // TEAM-206: Narrate GPU detection results
-    // TEAM-340: Migrated to n!() macro
+    // Narrate GPU detection results
     if gpu_info.count > 0 {
         n!("caps_gpu_found", "✅ Found {} GPU(s)", gpu_info.count);
     } else {
@@ -497,12 +470,11 @@ async fn get_capabilities(
         })
         .collect();
 
-    // TEAM-209: Get actual CPU system information
+    // Get actual CPU system information
     let cpu_cores = rbee_hive_device_detection::get_cpu_cores();
     let system_ram_gb = rbee_hive_device_detection::get_system_ram_gb();
 
-    // TEAM-206: Narrate CPU fallback
-    // TEAM-340: Migrated to n!() macro
+    // Narrate CPU fallback
     n!("caps_cpu_add", "🖥️  Adding CPU-0: {} cores, {} GB RAM", cpu_cores, system_ram_gb);
 
     // Add CPU device (always available) with actual system info
@@ -514,8 +486,7 @@ async fn get_capabilities(
         compute_capability: None,
     });
 
-    // TEAM-206: Narrate response being sent
-    // TEAM-340: Migrated to n!() macro
+    // Narrate response being sent
     n!("caps_response", "📤 Sending capabilities response ({} device(s))", devices.len());
 
     Json(CapabilitiesResponse { devices })

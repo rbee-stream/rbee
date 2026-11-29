@@ -1,5 +1,5 @@
-// TEAM-353: HiveClient - thin wrapper around job-client for Hive UI
-// Pattern: Same as QueenClient (TEAM-286)
+// HiveClient - thin wrapper around job-client for Hive UI
+// Pattern: Same as QueenClient
 
 use wasm_bindgen::prelude::*;
 use job_client::JobClient;
@@ -8,13 +8,13 @@ use crate::conversions::{js_to_operation, error_to_js};
 
 /// Main client for Hive UI operations
 ///
-/// TEAM-353: This is a thin wrapper around the existing JobClient
+/// This is a thin wrapper around the existing JobClient
 /// from the job-client shared crate. We just add WASM bindings.
 #[wasm_bindgen]
 pub struct HiveClient {
-    /// TEAM-353: Reuse existing job-client!
+    /// Reuse existing job-client!
     inner: JobClient,
-    /// TEAM-353: Store hive_id (hostname/IP of this Hive)
+    /// Store hive_id (hostname/IP of this Hive)
     hive_id: String,
 }
 
@@ -27,7 +27,7 @@ impl HiveClient {
     /// * `hive_id` - Hive identifier (hostname or IP, e.g., "192.168.1.100")
     #[wasm_bindgen(constructor)]
     pub fn new(base_url: String, hive_id: String) -> Self {
-        // TEAM-353: Wrap JobClient and store hive_id
+        // Wrap JobClient and store hive_id
         Self {
             inner: JobClient::new(base_url),
             hive_id,
@@ -48,7 +48,7 @@ impl HiveClient {
 
     /// Submit a job and stream results
     ///
-    /// TEAM-353: This wraps JobClient::submit_and_stream() from job-client crate
+    /// This wraps JobClient::submit_and_stream() from job-client crate
     ///
     /// # Arguments
     /// * `operation` - JavaScript object representing an operation
@@ -70,14 +70,14 @@ impl HiveClient {
         operation: JsValue,
         on_line: js_sys::Function,
     ) -> Result<String, JsValue> {
-        // TEAM-353: Convert JS operation to Rust
+        // Convert JS operation to Rust
         let op: Operation = js_to_operation(operation)?;
 
-        // TEAM-353: Clone callback for use in closure
+        // Clone callback for use in closure
         let callback = on_line.clone();
 
-        // TEAM-353: Use existing job-client!
-        // TEAM-404: submit_and_stream now returns (job_id, future)
+        // Use existing job-client!
+        // Submit_and_stream now returns (job_id, future)
         // We need to await the stream_future inline since it borrows self
         let (job_id, stream_future) = self
             .inner
@@ -93,7 +93,7 @@ impl HiveClient {
             .await
             .map_err(error_to_js)?;
 
-        // TEAM-404: Await the stream future inline (can't spawn it due to lifetime)
+        // Await the stream future inline (can't spawn it due to lifetime)
         stream_future.await.map_err(error_to_js)?;
 
         Ok(job_id)
@@ -101,7 +101,7 @@ impl HiveClient {
 
     /// Submit a job without streaming
     ///
-    /// TEAM-353: Wraps JobClient::submit()
+    /// Wraps JobClient::submit()
     ///
     /// # JavaScript Example
     /// ```javascript

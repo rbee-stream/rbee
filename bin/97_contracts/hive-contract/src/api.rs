@@ -1,6 +1,6 @@
 //! Hive HTTP API specification
 //!
-//! TEAM-284: Defines the HTTP endpoints all hives must implement
+//! Defines the HTTP endpoints all hives must implement
 
 use serde::{Deserialize, Serialize};
 

@@ -9,10 +9,10 @@
 //! - Keep checkpoint-driven validation
 //! - Maintain educational value
 //!
-//! Created by: TEAM-000 (Foundation)
-//! Modified by: TEAM-088 (added comprehensive error narration)
+//! Created by: (Foundation)
+//! Modified by: (added comprehensive error narration)
 
-// TEAM-XXX: Build metadata via shadow-rs
+// Build metadata via shadow-rs
 use shadow_rs::shadow;
 shadow!(build);
 
@@ -93,15 +93,15 @@ struct Args {
 /// 5. Run forever (until killed by pool-managerd)
 #[tokio::main(flavor = "current_thread")] // CRITICAL: Single-threaded!
 async fn main() -> anyhow::Result<()> {
-    // TEAM-XXX: Check for --build-info BEFORE parsing (to avoid required args check)
+    // Check for --build-info BEFORE parsing (to avoid required args check)
     if std::env::args().any(|arg| arg == "--build-info") {
         println!("{}", build::BUILD_RUST_CHANNEL);
         std::process::exit(0);
     }
 
-    let _args = Args::parse(); // TEAM-380: Parsed but not yet used - reserved for future config
+    let _args = Args::parse(); // Parsed but not yet used - reserved for future config
 
-    // TEAM-088: Initialize tracing with human-friendly format for development
+    // Initialize tracing with human-friendly format for development
     // Use LLORCH_LOG_FORMAT=json for machine-readable output (production/SSH)
     let log_format = std::env::var("LLORCH_LOG_FORMAT").unwrap_or_else(|_| "pretty".to_string());
 
@@ -110,7 +110,7 @@ async fn main() -> anyhow::Result<()> {
         tracing_subscriber::fmt().with_target(false).json().init();
     } else {
         // Pretty format for development (human-readable)
-        // TEAM-088: Use compact format with colors for better UX
+        // Use compact format with colors for better UX
         tracing_subscriber::fmt()
             .with_target(false)
             .with_level(true)
@@ -134,12 +134,12 @@ async fn main() -> anyhow::Result<()> {
     // ============================================================
     // STEP 1: Load model to memory
     // ============================================================
-    // TEAM-NARRATION-FIX: Device is compile-time (CPU), no runtime selection
+    // Device is compile-time (CPU), no runtime selection
     tracing::info!(model = %args.model, "Loading Llama model...");
 
     n!(ACTION_MODEL_LOAD, "Loading Llama model from {}", args.model);
 
-    // TEAM-088: Wrap model loading with error narration
+    // Wrap model loading with error narration
     let backend = match CandleInferenceBackend::load(&args.model) {
         Ok(backend) => {
             tracing::info!("Model loaded successfully");
@@ -149,7 +149,7 @@ async fn main() -> anyhow::Result<()> {
             backend
         }
         Err(e) => {
-            // TEAM-088: Narrate model loading failure with detailed error
+            // Narrate model loading failure with detailed error
             let error_msg = format!("{e:#}");
 
             n!("model_load_failed", "Model load failed: {}", error_msg.lines().next().unwrap_or("unknown error"));
@@ -167,11 +167,10 @@ async fn main() -> anyhow::Result<()> {
     // ============================================================
     // STEP 2: Create request queue and start generation engine
     // ============================================================
-    // TEAM-149: Real-time streaming architecture
+    // Real-time streaming architecture
     // - Request queue decouples HTTP from generation
     // - Generation engine runs in spawn_blocking
     // - Tokens flow through channels to SSE streams
-    // TEAM-154: Added job registry for dual-call pattern
     tracing::info!("Creating request queue, job registry, and generation engine");
 
     // Wrap backend in Arc<Mutex> for sharing between engine and warmup
@@ -181,7 +180,7 @@ async fn main() -> anyhow::Result<()> {
     let (request_queue, request_rx) = RequestQueue::new();
     let request_queue = Arc::new(request_queue);
 
-    // TEAM-154: Create job registry for dual-call pattern
+    // Create job registry for dual-call pattern
     // Generic over TokenResponse type from request_queue
     let job_server: Arc<JobRegistry<TokenResponse>> = Arc::new(JobRegistry::new());
 
@@ -194,7 +193,6 @@ async fn main() -> anyhow::Result<()> {
     // STEP 3: Start heartbeat task
     // ============================================================
     // Send periodic heartbeats to queen to indicate worker is alive
-    // TEAM-285: Updated to use WorkerInfo (TEAM-284 contract changes)
     tracing::info!("Starting heartbeat task");
 
     let worker_info = worker_contract::WorkerInfo {
@@ -209,7 +207,7 @@ async fn main() -> anyhow::Result<()> {
 
     let _heartbeat_handle = llm_worker_rbee::heartbeat::start_heartbeat_task(
         worker_info,
-        args.hive_url.clone(), // Actually queen URL (TEAM-261)
+        args.hive_url.clone(), // Actually queen URL
     );
     tracing::info!("Heartbeat task started (30s interval)");
 
@@ -239,11 +237,9 @@ async fn main() -> anyhow::Result<()> {
         (SocketAddr::from(([0, 0, 0, 0], args.port)), token)
     };
 
-    // TEAM-149: Create router with request queue (not backend directly)
+    // Create router with request queue (not backend directly)
     // HTTP handlers add requests to queue and return immediately
     // Generation happens in spawn_blocking, tokens stream in real-time
-    // TEAM-102: Added expected_token for authentication
-    // TEAM-154: Added job_server for dual-call pattern
     let router = create_router(request_queue, job_server, expected_token);
 
     // Start HTTP server (worker-http)

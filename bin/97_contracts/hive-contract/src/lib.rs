@@ -1,6 +1,6 @@
 //! hive-contract
 //!
-//! TEAM-284: Contract definition for hive implementations in the rbee system
+//! Contract definition for hive implementations in the rbee system
 //!
 //! # Overview
 //!
@@ -58,7 +58,7 @@ pub mod heartbeat;
 /// Hive HTTP API specification
 pub mod api;
 
-/// Telemetry types (TEAM-381: moved from rbee-hive-monitor)
+/// Telemetry types moved from rbee-hive-monitor)
 pub mod telemetry;
 
 // Re-export main types for convenience

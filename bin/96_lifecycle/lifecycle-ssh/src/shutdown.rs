@@ -67,7 +67,7 @@ use tokio::time::sleep;
 
 /// Configuration for shutting down daemon on remote machine
 ///
-/// TEAM-330: Includes optional job_id for SSE narration routing
+/// Includes optional job_id for SSE narration routing
 #[derive(Debug, Clone)]
 pub struct ShutdownConfig {
     /// Name of daemon to shutdown
@@ -88,7 +88,7 @@ pub struct ShutdownConfig {
 
 /// SSH-based shutdown of daemon on remote machine
 ///
-/// TEAM-330: Enforces 15-second timeout, SSH-only (no HTTP)
+/// Enforces 15-second timeout, SSH-only (no HTTP)
 ///
 /// # Implementation
 /// 1. Send SIGTERM via SSH (graceful)

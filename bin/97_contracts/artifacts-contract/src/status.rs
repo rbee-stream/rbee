@@ -1,4 +1,4 @@
-// TEAM-402: Artifact status type
+// Artifact status type
 //! Artifact status type
 //!
 //! Pure data type for artifact status.

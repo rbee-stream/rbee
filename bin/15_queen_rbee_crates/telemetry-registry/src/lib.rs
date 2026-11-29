@@ -1,7 +1,6 @@
 //! queen-rbee-telemetry-registry
 //!
-//! TEAM-284: Hive registry for queen-rbee
-//! TEAM-374: Renamed to TelemetryRegistry - stores both hives AND workers
+//! Hive registry for queen-rbee
 //!
 //! Hives send telemetry (hive info + worker stats) to queen via:
 //! - POST /v1/hive-heartbeat (legacy)
@@ -19,7 +18,7 @@ pub use registry::TelemetryRegistry;
 mod types;
 pub use types::HiveInfo;
 
-// TEAM-374: Backward compatibility type aliases
+// Backward compatibility type aliases
 /// Legacy type alias for TelemetryRegistry (hive operations)
 pub type HiveRegistry = TelemetryRegistry;
 

@@ -1,12 +1,11 @@
 //! Operation implementation methods
 //!
-//! TEAM-CLEANUP: Extracted from lib.rs to reduce clutter and improve maintainability
 
 use super::*;
 
 /// Target server for operation routing
 ///
-/// TEAM-CLEANUP: Helps rbee-keeper determine which server to talk to
+/// Helps rbee-keeper determine which server to talk to
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TargetServer {
     /// Send to queen-rbee (http://localhost:7833/v1/jobs)
@@ -23,18 +22,18 @@ impl Operation {
             Operation::Status => "status",
             Operation::Infer { .. } => "infer",
             
-            // Image generation operations (TEAM-397)
+            // Image generation operations
             Operation::ImageGeneration { .. } => "image_generation",
             Operation::ImageTransform { .. } => "image_transform",
             Operation::ImageInpaint { .. } => "image_inpaint",
             
             // Hive operations - Worker lifecycle
-            Operation::WorkerCatalogList { .. } => "worker_catalog_list", // TEAM-388: List available workers from catalog
-            Operation::WorkerCatalogGet { .. } => "worker_catalog_get", // TEAM-388: Get worker from catalog
-            Operation::WorkerListInstalled { .. } => "worker_list_installed", // TEAM-378: List installed workers
-            Operation::WorkerInstalledGet { .. } => "worker_installed_get", // TEAM-388: Get installed worker details
-            Operation::WorkerInstall { .. } => "worker_install", // TEAM-378: Worker binary installation
-            Operation::WorkerRemove { .. } => "worker_remove", // TEAM-388: Remove installed worker
+            Operation::WorkerCatalogList { .. } => "worker_catalog_list", // List available workers from catalog
+            Operation::WorkerCatalogGet { .. } => "worker_catalog_get", // Get worker from catalog
+            Operation::WorkerListInstalled { .. } => "worker_list_installed", // List installed workers
+            Operation::WorkerInstalledGet { .. } => "worker_installed_get", // Get installed worker details
+            Operation::WorkerInstall { .. } => "worker_install", // Worker binary installation
+            Operation::WorkerRemove { .. } => "worker_remove",
             Operation::WorkerSpawn { .. } => "worker_spawn",
             Operation::WorkerProcessList { .. } => "worker_process_list",
             Operation::WorkerProcessGet { .. } => "worker_process_get",
@@ -65,12 +64,12 @@ impl Operation {
     pub fn hive_id(&self) -> Option<&str> {
         match self {
             // Operations with hive_id in typed requests
-            Operation::WorkerCatalogList(req) => Some(&req.hive_id), // TEAM-388: List available workers
-            Operation::WorkerCatalogGet(req) => Some(&req.hive_id), // TEAM-388: Get worker from catalog
-            Operation::WorkerListInstalled(req) => Some(&req.hive_id), // TEAM-378: List installed workers
-            Operation::WorkerInstalledGet(req) => Some(&req.hive_id), // TEAM-388: Get installed worker
-            Operation::WorkerInstall(req) => Some(&req.hive_id), // TEAM-378: Worker binary installation
-            Operation::WorkerRemove(req) => Some(&req.hive_id), // TEAM-388: Remove installed worker
+            Operation::WorkerCatalogList(req) => Some(&req.hive_id), // List available workers
+            Operation::WorkerCatalogGet(req) => Some(&req.hive_id), // Get worker from catalog
+            Operation::WorkerListInstalled(req) => Some(&req.hive_id), // List installed workers
+            Operation::WorkerInstalledGet(req) => Some(&req.hive_id), // Get installed worker
+            Operation::WorkerInstall(req) => Some(&req.hive_id), // Worker binary installation
+            Operation::WorkerRemove(req) => Some(&req.hive_id),
             Operation::WorkerSpawn(req) => Some(&req.hive_id),
             Operation::WorkerProcessList(req) => Some(&req.hive_id),
             Operation::WorkerProcessGet(req) => Some(&req.hive_id),
@@ -83,7 +82,7 @@ impl Operation {
             Operation::ModelUnload(req) => Some(&req.hive_id),
             Operation::Infer(req) => Some(&req.hive_id),
             
-            // Image generation operations (TEAM-397)
+            // Image generation operations
             Operation::ImageGeneration(req) => Some(&req.hive_id),
             Operation::ImageTransform(req) => Some(&req.hive_id),
             Operation::ImageInpaint(req) => Some(&req.hive_id),
@@ -105,7 +104,6 @@ impl Operation {
 
     /// Get the target server for this operation
     ///
-    /// TEAM-CLEANUP: Replaced should_forward_to_hive() with target_server()
     /// 
     /// **Architecture:**
     /// - rbee-keeper talks directly to BOTH queen AND hive (NO proxying)
@@ -126,17 +124,17 @@ impl Operation {
             // Queen operations (orchestration)
             Operation::Status 
                 | Operation::Infer(_)
-                | Operation::ImageGeneration(_) // TEAM-397: Image operations route through Queen
+                | Operation::ImageGeneration(_) // Image operations route through Queen
                 | Operation::ImageTransform(_)
                 | Operation::ImageInpaint(_) => TargetServer::Queen,
             
             // Hive operations (worker/model lifecycle)
-            Operation::WorkerCatalogList(_) // TEAM-388: List available workers from catalog
-                | Operation::WorkerCatalogGet(_) // TEAM-388: Get worker from catalog
-                | Operation::WorkerListInstalled(_) // TEAM-378: List installed workers
-                | Operation::WorkerInstalledGet(_) // TEAM-388: Get installed worker details
-                | Operation::WorkerInstall(_) // TEAM-378: Worker binary installation
-                | Operation::WorkerRemove(_) // TEAM-388: Remove installed worker
+            Operation::WorkerCatalogList(_) // List available workers from catalog
+                | Operation::WorkerCatalogGet(_) // Get worker from catalog
+                | Operation::WorkerListInstalled(_) // List installed workers
+                | Operation::WorkerInstalledGet(_) // Get installed worker details
+                | Operation::WorkerInstall(_) // Worker binary installation
+                | Operation::WorkerRemove(_)
                 | Operation::WorkerSpawn(_)
                 | Operation::WorkerProcessList(_)
                 | Operation::WorkerProcessGet(_)

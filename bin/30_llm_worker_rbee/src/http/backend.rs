@@ -1,4 +1,4 @@
-// TEAM-110: Audited 2025-10-18 - ✅ CLEAN - Clean platform-agnostic trait with stateful backend support
+// Audited 2025-10-18 - ✅ CLEAN - Clean platform-agnostic trait with stateful backend support
 //
 //! Platform-agnostic inference backend trait
 //!
@@ -6,8 +6,8 @@
 //! to be platform-independent. Different workers (CUDA, Metal, etc.) implement
 //! this trait to provide their specific inference capabilities.
 //!
-//! Modified by: TEAM-017 (changed to &mut self for stateful models)
-//! Modified by: TEAM-035 (added loading progress channel)
+//! Modified by: (changed to &mut self for stateful models)
+//! Modified by: (added loading progress channel)
 
 use crate::common::{InferenceResult, SamplingConfig};
 use crate::http::loading::LoadingEvent;
@@ -20,15 +20,13 @@ use tokio::sync::{broadcast, Mutex};
 /// Implementations provide the actual inference execution (CUDA, Metal, etc.)
 /// while worker-http handles HTTP/SSE concerns.
 ///
-/// TEAM-017: Changed to &mut self to support stateful models with KV caches
 #[async_trait]
 pub trait InferenceBackend: Send + Sync {
     /// Execute inference with the given prompt and configuration
     ///
     /// Returns the complete inference result including tokens and stop reason.
-    /// TEAM-017: Changed to &mut self for stateful model backends
     ///
-    /// TEAM-149: This is now ONLY used for non-streaming requests (if any).
+    /// This is now ONLY used for non-streaming requests (if any).
     /// Real-time streaming uses the generation engine + request queue pattern.
     async fn execute(
         &mut self,
@@ -52,7 +50,7 @@ pub trait InferenceBackend: Send + Sync {
     /// Returns a broadcast receiver for loading progress events.
     /// Returns None if model is not loading or backend doesn't support progress tracking.
     ///
-    /// # TEAM-035: Added for SSE loading progress (Phase 2)
+    /// # Added for SSE loading progress (Phase 2)
     fn loading_progress_channel(&self) -> Option<broadcast::Receiver<LoadingEvent>> {
         None // Default: no loading progress
     }
@@ -61,7 +59,7 @@ pub trait InferenceBackend: Send + Sync {
     ///
     /// Returns true if model is fully loaded and ready to accept inference requests.
     ///
-    /// # TEAM-035: Added for readiness checks
+    /// # Added for readiness checks
     fn is_ready(&self) -> bool {
         true // Default: always ready
     }
@@ -69,7 +67,7 @@ pub trait InferenceBackend: Send + Sync {
 
 /// Shared application state for HTTP handlers
 ///
-/// TEAM-017: Wrapped backend in Mutex to support &mut self in execute
+/// Wrapped backend in Mutex to support &mut self in execute
 pub struct AppState<B: InferenceBackend> {
     pub backend: Arc<Mutex<B>>,
 }

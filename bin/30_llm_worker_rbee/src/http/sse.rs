@@ -50,7 +50,6 @@ pub enum InferenceEvent {
     },
 
     /// Narration event for user-facing progress updates
-    /// TEAM-039: Added for real-time visibility in rbee-keeper shell
     /// Shows what's happening behind the scenes (model loading, tokenization, etc.)
     Narration {
         /// Component emitting the narration (e.g., "candle-backend", "model-loader")
@@ -320,7 +319,7 @@ mod tests {
         assert!(!json.contains("stop_sequence_matched"));
     }
 
-    // TEAM-039: Tests for Narration event
+    // Tests for Narration event
     #[test]
     fn test_narration_event_serialization() {
         let event = InferenceEvent::Narration {
@@ -398,4 +397,4 @@ mod tests {
 
 // ---
 // Built by Foundation-Alpha 🏗️
-// Modified by: TEAM-039 (added Narration event type)
+// Modified by: (added Narration event type)

@@ -1,5 +1,5 @@
-// TEAM-488: ImageModel trait - unified interface for all model types
-// TEAM-482: Adopted sealed trait pattern from LLM Worker for API stability
+// ImageModel trait - unified interface for all model types
+// Adopted sealed trait pattern from LLM Worker for API stability
 //
 // This trait provides a clean abstraction for different image generation models:
 // - Stable Diffusion (1.5, 2.1, XL, Turbo)
@@ -16,7 +16,7 @@
 use crate::error::Result;
 use image::DynamicImage;
 
-/// TEAM-482: Sealed trait pattern - prevents external implementations
+/// Sealed trait pattern - prevents external implementations
 ///
 /// This ensures only our internal model types can implement `ImageModel`.
 /// External crates cannot add their own implementations, which:
@@ -26,7 +26,7 @@ use image::DynamicImage;
 mod sealed {
     pub trait Sealed {}
 
-    // TEAM-482: Only these types can implement ImageModel
+    // Only these types can implement ImageModel
     impl Sealed for crate::backend::models::stable_diffusion::StableDiffusionModel {}
     impl Sealed for crate::backend::models::flux::FluxModel {}
     // Add new models here
@@ -62,7 +62,6 @@ pub struct ModelCapabilities {
 
 /// Unified interface for all image generation models
 ///
-/// TEAM-482: Now sealed - only internal types can implement this trait.
 /// This prevents external crates from adding implementations and maintains API stability.
 ///
 /// Each model type implements this trait to provide:
@@ -74,43 +73,43 @@ pub struct ModelCapabilities {
 /// It just calls `generate()` and the model handles everything internally.
 pub trait ImageModel: sealed::Sealed + Send + Sync {
     /// Model type identifier (e.g., "stable-diffusion", "flux")
-    /// TEAM-482: Returns &'static str for zero-cost abstraction
+    /// Returns &'static str for zero-cost abstraction
     /// Note: Implementations should add #[inline] for performance
     fn model_type(&self) -> &'static str;
 
     /// Model variant (e.g., "v1-5", "flux-dev")
-    /// TEAM-482: Returns &'static str for zero-cost abstraction
+    /// Returns &'static str for zero-cost abstraction
     /// Note: Implementations should add #[inline] for performance
     fn model_variant(&self) -> &'static str;
 
     /// Get model capabilities
-    /// TEAM-482: Returns reference for zero-cost access
+    /// Returns reference for zero-cost access
     /// Note: Implementations should add #[inline] for performance
     fn capabilities(&self) -> &ModelCapabilities;
 
     /// Check if model supports image-to-image
-    /// TEAM-482: Default implementation with inline hint for zero-cost
+    /// Default implementation with inline hint for zero-cost
     #[inline]
     fn supports_img2img(&self) -> bool {
         self.capabilities().img2img
     }
 
     /// Check if model supports inpainting
-    /// TEAM-482: Default implementation with inline hint for zero-cost
+    /// Default implementation with inline hint for zero-cost
     #[inline]
     fn supports_inpainting(&self) -> bool {
         self.capabilities().inpainting
     }
 
     /// Check if model supports `LoRA`
-    /// TEAM-482: Default implementation with inline hint for zero-cost
+    /// Default implementation with inline hint for zero-cost
     #[inline]
     fn supports_lora(&self) -> bool {
         self.capabilities().lora
     }
 
     /// Check if model supports `ControlNet`
-    /// TEAM-482: Default implementation with inline hint for zero-cost
+    /// Default implementation with inline hint for zero-cost
     #[inline]
     fn supports_controlnet(&self) -> bool {
         self.capabilities().controlnet
@@ -118,7 +117,7 @@ pub trait ImageModel: sealed::Sealed + Send + Sync {
 
     /// Generate image with unified interface
     ///
-    /// TEAM-482: NOT inlined - this is already expensive (2-50s runtime).
+    /// NOT inlined - this is already expensive (2-50s runtime).
     /// Inlining would increase binary size with no performance benefit.
     ///
     /// This is the main generation function that all models implement.
@@ -135,7 +134,6 @@ pub trait ImageModel: sealed::Sealed + Send + Sync {
     /// Generated image on success
     ///
     /// # Object Safety
-    /// TEAM-481: Changed from generic `F` to `Box<dyn FnMut>` for object safety.
     /// This allows using `Box<dyn ImageModel>` instead of enum wrapper.
     /// Performance impact: ~100ns heap allocation vs 2-50s generation = negligible.
     fn generate(

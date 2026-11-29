@@ -1,10 +1,10 @@
-// TEAM-109: Audited 2025-10-18 - ✅ CLEAN - Inference implementation with proper error handling
+// Audited 2025-10-18 - ✅ CLEAN - Inference implementation with proper error handling
 
 //! Main inference backend implementation
 //!
-//! Created by: TEAM-015 (refactored from `candle_backend.rs`)
-//! Original code by: TEAM-000, TEAM-009, TEAM-011, TEAM-014
-//! Modified by: TEAM-017 (added multi-model support with enum pattern)
+//! Created by: (refactored from `candle_backend.rs`)
+//! Original code by:,,,
+//! Modified by: (added multi-model support with enum pattern)
 
 use super::models::{self, Model};
 use super::sampling;
@@ -23,7 +23,7 @@ use observability_narration_core::n;
 use std::path::Path;
 use tokenizers::Tokenizer;
 
-/// TEAM-487: Optimized repeat penalty that avoids allocations
+/// Optimized repeat penalty that avoids allocations
 ///
 /// Candle's `apply_repeat_penalty` allocates 3 times per call:
 /// 1. `to_vec1()` - converts tensor to Vec
@@ -43,7 +43,7 @@ fn apply_repeat_penalty_optimized(
     context: &[u32],
     vocab_size: usize,
 ) -> Result<Tensor> {
-    // TEAM-487: For GPU tensors, use Candle's implementation
+    // For GPU tensors, use Candle's implementation
     // (in-place modification requires CPU access anyway)
     if !matches!(logits.device(), Device::Cpu) {
         return Ok(candle_transformers::utils::apply_repeat_penalty(logits, penalty, context)?);
@@ -51,10 +51,9 @@ fn apply_repeat_penalty_optimized(
 
     let device = logits.device();
     
-    // TEAM-487: Convert to Vec once (unavoidable for CPU tensors)
+    // Convert to Vec once (unavoidable for CPU tensors)
     let mut logits_vec = logits.to_dtype(DType::F32)?.to_vec1::<f32>()?;
     
-    // TEAM-487: Use Vec instead of HashSet for small contexts (faster)
     // Most contexts are < 100 tokens, linear search is faster than hashing
     let mut seen_tokens = Vec::with_capacity(context.len().min(64));
     
@@ -75,48 +74,44 @@ fn apply_repeat_penalty_optimized(
         }
     }
     
-    // TEAM-487: Reuse the Vec to create output tensor (no extra allocation)
+    // Reuse the Vec to create output tensor (no extra allocation)
     Ok(Tensor::from_vec(logits_vec, vocab_size, device)?)
 }
 
 /// Candle inference backend using candle-transformers models
 ///
-/// TEAM-009: Complete rewrite to use Candle's models directly
 /// instead of building layers from scratch.
-/// TEAM-015: Refactored into focused modules
-/// TEAM-017: Changed to enum pattern for Candle idiomaticity
-/// TEAM-149: Made fields pub(crate) for `generation_engine` access
-/// TEAM-487: Added cached_eos_token for hot path optimization
+/// Made fields pub(crate) for `generation_engine` access
 pub struct CandleInferenceBackend {
     pub(crate) model: Model,
     pub(crate) tokenizer: Tokenizer,
     pub(crate) device: Device,
     model_size_bytes: u64,
-    /// TEAM-487: Cached EOS token ID to avoid repeated lookups in generation loop
+    /// Cached EOS token ID to avoid repeated lookups in generation loop
     cached_eos_token: Option<u32>,
 }
 
 impl CandleInferenceBackend {
     /// Load model from `SafeTensors` with auto-detected architecture
     ///
-    /// TEAM-009: Uses candle-transformers models directly
-    /// TEAM-015: Delegates to `model_loader` module
-    /// TEAM-017: Uses model factory with enum pattern (Candle-idiomatic)
-    /// TEAM-NARRATION-FIX: Device is now compile-time determined by feature flags
+    /// Uses candle-transformers models directly
+    /// Delegates to `model_loader` module
+    /// Uses model factory with enum pattern (Candle-idiomatic)
+    /// Device is now compile-time determined by feature flags
     #[cfg(feature = "cpu")]
     pub fn load(model_path: &str) -> Result<Self> {
         let path = Path::new(model_path);
         let device = Device::Cpu;
 
-        // TEAM-017: Load model using model factory (returns Model enum)
-        // TEAM-485: Pass None for dtype to use model defaults
+        // Load model using model factory (returns Model enum)
+        // Pass None for dtype to use model defaults
         let model = models::load_model(model_path, &device, None)?;
         let model_size_bytes = models::calculate_model_size(model_path)?;
 
-        // TEAM-017: Load tokenizer with auto-detection
+        // Load tokenizer with auto-detection
         let tokenizer = tokenizer_loader::load_tokenizer(path)?;
 
-        // TEAM-487: Cache EOS token ID for hot path optimization
+        // Cache EOS token ID for hot path optimization
         let cached_eos_token = tokenizer.token_to_id("</s>");
 
         tracing::info!(
@@ -144,15 +139,15 @@ impl CandleInferenceBackend {
         let path = Path::new(model_path);
         let device = Device::new_cuda(gpu_id)?;
 
-        // TEAM-017: Load model using model factory (returns Model enum)
-        // TEAM-485: Pass None for dtype to use model defaults
+        // Load model using model factory (returns Model enum)
+        // Pass None for dtype to use model defaults
         let model = models::load_model(model_path, &device, None)?;
         let model_size_bytes = models::calculate_model_size(model_path)?;
 
-        // TEAM-017: Load tokenizer with auto-detection
+        // Load tokenizer with auto-detection
         let tokenizer = tokenizer_loader::load_tokenizer(path)?;
 
-        // TEAM-487: Cache EOS token ID for hot path optimization
+        // Cache EOS token ID for hot path optimization
         let cached_eos_token = tokenizer.token_to_id("</s>");
 
         tracing::info!(
@@ -180,15 +175,15 @@ impl CandleInferenceBackend {
         let path = Path::new(model_path);
         let device = Device::new_metal(gpu_id)?;
 
-        // TEAM-017: Load model using model factory (returns Model enum)
-        // TEAM-485: Pass None for dtype to use model defaults
+        // Load model using model factory (returns Model enum)
+        // Pass None for dtype to use model defaults
         let model = models::load_model(model_path, &device, None)?;
         let model_size_bytes = models::calculate_model_size(model_path)?;
 
-        // TEAM-017: Load tokenizer with auto-detection
+        // Load tokenizer with auto-detection
         let tokenizer = tokenizer_loader::load_tokenizer(path)?;
 
-        // TEAM-487: Cache EOS token ID for hot path optimization
+        // Cache EOS token ID for hot path optimization
         let cached_eos_token = tokenizer.token_to_id("</s>");
 
         tracing::info!(
@@ -216,15 +211,15 @@ impl CandleInferenceBackend {
         let path = Path::new(model_path);
         let device = Device::new_rocm(gpu_id)?;
 
-        // TEAM-017: Load model using model factory (returns Model enum)
-        // TEAM-485: Pass None for dtype to use model defaults
+        // Load model using model factory (returns Model enum)
+        // Pass None for dtype to use model defaults
         let model = models::load_model(model_path, &device, None)?;
         let model_size_bytes = models::calculate_model_size(model_path)?;
 
-        // TEAM-017: Load tokenizer with auto-detection
+        // Load tokenizer with auto-detection
         let tokenizer = tokenizer_loader::load_tokenizer(path)?;
 
-        // TEAM-487: Cache EOS token ID for hot path optimization
+        // Cache EOS token ID for hot path optimization
         let cached_eos_token = tokenizer.token_to_id("</s>");
 
         tracing::info!(
@@ -254,12 +249,11 @@ impl CandleInferenceBackend {
 
     /// Warmup GPU with dummy inference
     ///
-    /// TEAM-014: Eliminates cold start by running a single token generation.
+    /// Eliminates cold start by running a single token generation.
     /// This initializes CUDA kernels and caches, preventing 9s overhead on first request.
-    /// TEAM-017: Updated to use Model enum
-    /// TEAM-021: Warmup uses inference cache, will be reset before actual inference
+    /// Warmup uses inference cache, will be reset before actual inference
     ///
-    /// 🎯 TEAM-021: Warmup doesn't pollute inference - cache reset handles it!
+    /// 🎯 Warmup doesn't pollute inference - cache reset handles it!
     pub fn warmup(&mut self) -> Result<()> {
         tracing::info!("Starting GPU warmup...");
 
@@ -283,8 +277,8 @@ impl CandleInferenceBackend {
             .unsqueeze(0)
             .context("Failed to unsqueeze warmup tensor")?;
 
-        // TEAM-017: Single forward pass using Model enum (delegates to specific model)
-        // TEAM-021: This uses the inference cache, but execute() will reset it before use
+        // Single forward pass using Model enum (delegates to specific model)
+        // This uses the inference cache, but execute() will reset it before use
         let _logits = self.model.forward(&input_ids, 0).context("Warmup forward pass failed")?;
 
         let duration = start.elapsed();
@@ -303,10 +297,6 @@ impl CandleInferenceBackend {
 impl InferenceBackend for CandleInferenceBackend {
     /// Execute inference with streaming token generation
     ///
-    /// TEAM-009: Complete implementation using candle-transformers
-    /// TEAM-014: Added warmup support, `LogitsProcessor`, `TokenOutputStream`
-    /// TEAM-015: Refactored into focused modules
-    /// TEAM-017: Updated to use Model enum (Candle-idiomatic)
     async fn execute(
         &mut self,
         prompt: &str,
@@ -336,20 +326,19 @@ impl InferenceBackend for CandleInferenceBackend {
 
         n!(ACTION_TOKENIZE, "Tokenized prompt ({} tokens)", tokens.len());
 
-        // TEAM-021: Reset cache to clear warmup pollution
+        // Reset cache to clear warmup pollution
         // Warmup leaves KV pairs in cache, causing mask broadcasting errors
-        // 🎯 TEAM-021 Victory: Clean cache = no mask mismatch!
+        // 🎯 Victory: Clean cache = no mask mismatch!
         self.model.reset_cache().context("Failed to reset cache before inference")?;
         tracing::debug!("Cache reset before inference to clear warmup pollution");
 
         n!(ACTION_CACHE_RESET, "Reset KV cache before inference to clear warmup pollution");
 
-        // TEAM-014: Create LogitsProcessor for proper sampling
-        // TEAM-015: Delegates to sampling module
+        // Create LogitsProcessor for proper sampling
+        // Delegates to sampling module
         let mut logits_processor = sampling::create_logits_processor(config);
 
-        // TEAM-014: Create TokenOutputStream for proper space handling
-        // TEAM-487: Use reference instead of clone to avoid allocation
+        // Create TokenOutputStream for proper space handling
         let mut token_stream = TokenOutputStream::new(&self.tokenizer);
 
         // Generate tokens
@@ -360,7 +349,7 @@ impl InferenceBackend for CandleInferenceBackend {
         for pos in 0..config.max_tokens {
             let pos_usize = pos as usize;
 
-            // TEAM-011: Prepare input tensor with correct shape [batch_size, seq_len]
+            // Prepare input tensor with correct shape [batch_size, seq_len]
             let input_ids = if pos == 0 {
                 // First iteration: use all prompt tokens
                 Tensor::new(&tokens[..], &self.device)
@@ -375,7 +364,7 @@ impl InferenceBackend for CandleInferenceBackend {
                     .map_err(|e| format!("Failed to unsqueeze input tensor: {e}"))?
             };
 
-            // TEAM-009: Verify device residency (log only, no comparison since Device doesn't impl PartialEq)
+            // Verify device residency (log only, no comparison since Device doesn't impl PartialEq)
             if pos == 0 {
                 tracing::debug!(
                     input_device = ?input_ids.device(),
@@ -384,13 +373,13 @@ impl InferenceBackend for CandleInferenceBackend {
                 );
             }
 
-            // TEAM-017: Forward pass using Model enum (delegates to specific model)
+            // Forward pass using Model enum (delegates to specific model)
             let logits = self
                 .model
                 .forward(&input_ids, pos_usize)
                 .map_err(|e| format!("Forward pass failed: {e}"))?;
 
-            // TEAM-009: Log output device residency
+            // Log output device residency
             if pos == 0 {
                 tracing::debug!(
                     output_device = ?logits.device(),
@@ -409,9 +398,9 @@ impl InferenceBackend for CandleInferenceBackend {
                 logits
             };
 
-            // TEAM-485: Apply repeat penalty before sampling (CRITICAL FIX)
+            // Apply repeat penalty before sampling (CRITICAL FIX)
             // This was missing - users setting repetition_penalty had no effect!
-            // TEAM-487: Use optimized version that avoids HashSet allocation
+            // Use optimized version that avoids HashSet allocation
             let logits = if config.repetition_penalty == 1.0 {
                 logits
             } else {
@@ -425,12 +414,11 @@ impl InferenceBackend for CandleInferenceBackend {
                 .map_err(|e| format!("Failed to apply repeat penalty: {e}"))?
             };
 
-            // TEAM-014: Sample next token using Candle's LogitsProcessor
+            // Sample next token using Candle's LogitsProcessor
             let next_token =
                 logits_processor.sample(&logits).map_err(|e| format!("Sampling failed: {e}"))?;
 
-            // TEAM-095: Debug logging for zero-token bug
-            // TEAM-487: Changed to trace level - info was causing hot path overhead
+            // Debug logging for zero-token bug
             tracing::trace!(
                 pos = pos,
                 next_token = next_token,
@@ -438,15 +426,14 @@ impl InferenceBackend for CandleInferenceBackend {
                 "Sampled token"
             );
 
-            // TEAM-485: Check for EOS - supports multiple EOS tokens
-            // TEAM-487: Use cached EOS token to avoid repeated HashMap lookups
+            // Check for EOS - supports multiple EOS tokens
+            // Use cached EOS token to avoid repeated HashMap lookups
             let is_eos = self.cached_eos_token.map_or_else(
                 || self.model.eos_tokens().is_eos(next_token),
                 |eos_id| next_token == eos_id,
             );
 
-            // TEAM-095: Debug EOS detection
-            // TEAM-487: Changed to trace level - info was causing hot path overhead
+            // Debug EOS detection
             tracing::trace!(
                 pos = pos,
                 next_token = next_token,
@@ -457,7 +444,7 @@ impl InferenceBackend for CandleInferenceBackend {
             );
 
             if is_eos {
-                // TEAM-487: Keep warn level for EOS detection (important event)
+                // Keep warn level for EOS detection (important event)
                 tracing::debug!(
                     pos = pos,
                     next_token = next_token,
@@ -466,7 +453,7 @@ impl InferenceBackend for CandleInferenceBackend {
                 break;
             }
 
-            // TEAM-014: Use TokenOutputStream for proper streaming decode with spaces
+            // Use TokenOutputStream for proper streaming decode with spaces
             if let Some(token_str) = token_stream
                 .next_token(next_token)
                 .map_err(|e| format!("Detokenization failed: {e}"))?
@@ -485,7 +472,7 @@ impl InferenceBackend for CandleInferenceBackend {
             }
         }
 
-        // TEAM-014: Get any remaining decoded bytes from token stream
+        // Get any remaining decoded bytes from token stream
         if let Some(rest) =
             token_stream.decode_rest().map_err(|e| format!("Failed to decode rest: {e}"))?
         {
@@ -496,9 +483,9 @@ impl InferenceBackend for CandleInferenceBackend {
         let tokens_per_sec =
             if duration_ms > 0 { (generated_tokens.len() as u64 * 1000) / duration_ms } else { 0 };
 
-        // TEAM-089: Join generated text for logging
+        // Join generated text for logging
         let full_text = generated_text.join("");
-        // TEAM-487: Avoid cloning when creating preview
+        // Avoid cloning when creating preview
         let text_preview = if full_text.len() > 100 { &full_text[..100] } else { &full_text };
 
         tracing::info!(
@@ -509,7 +496,7 @@ impl InferenceBackend for CandleInferenceBackend {
             "Inference completed"
         );
 
-        // TEAM-089: Narrate the actual answer (CRITICAL for debugging)
+        // Narrate the actual answer (CRITICAL for debugging)
         n!(
             ACTION_INFERENCE_COMPLETE,
             "Generated: \"{}\" ({} tokens, {} ms, {} tok/s)",

@@ -1,6 +1,6 @@
 //! macOS-specific implementations
 //!
-//! TEAM-293: Platform abstraction for macOS
+//! Platform abstraction for macOS
 
 use super::{PlatformPaths, PlatformProcess, PlatformRemote};
 use anyhow::{Context, Result};

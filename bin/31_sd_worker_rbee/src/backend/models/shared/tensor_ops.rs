@@ -1,4 +1,4 @@
-// TEAM-482: Shared tensor operations for SD and FLUX
+// Shared tensor operations for SD and FLUX
 //
 // Common tensor manipulation functions used across model implementations.
 

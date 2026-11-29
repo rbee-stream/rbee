@@ -1,5 +1,4 @@
-// TEAM-109: Audited 2025-10-18 - ✅ CLEAN - Llama model implementation
-// TEAM-482: Refactored into components and loader modules
+// Audited 2025-10-18 - ✅ CLEAN - Llama model implementation
 
 mod components;
 mod loader;
@@ -84,7 +83,7 @@ impl crate::backend::models::ModelTrait for LlamaModel {
     }
 
     fn eos_tokens(&self) -> crate::backend::traits::EosTokens {
-        // TEAM-486: Llama models support multiple EOS tokens (Llama 3)
+        // Llama models support multiple EOS tokens (Llama 3)
         match &self.config.eos_token_id {
             Some(LlamaEosToks::Single(id)) => crate::backend::traits::EosTokens::single(*id),
             Some(LlamaEosToks::Multiple(ids)) => crate::backend::traits::EosTokens::multiple(ids.clone()),

@@ -1,4 +1,4 @@
-// TEAM-XXX: Telemetry pipeline testing - HiveRegistry worker storage tests
+// Telemetry pipeline testing - HiveRegistry worker storage tests
 //!
 //! Tests for worker telemetry storage and scheduling queries
 //!
@@ -361,7 +361,7 @@ fn create_test_worker(
         uptime_s: 100,
         gpu_util_pct,
         vram_mb,
-        total_vram_mb: 24576, // TEAM-364: Default 24GB for tests
+        total_vram_mb: 24576, // Default 24GB for tests
         model: model.map(|s| s.to_string()),
     }
 }

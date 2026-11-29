@@ -1,4 +1,4 @@
-// TEAM-482: Shared SafeTensors loading utilities
+// Shared SafeTensors loading utilities
 //
 // Consolidates unsafe mmap operations with proper safety documentation
 

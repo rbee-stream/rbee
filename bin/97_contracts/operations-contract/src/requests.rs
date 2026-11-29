@@ -1,6 +1,6 @@
 //! Request types for operations
 //!
-//! TEAM-284: Typed request structures for all operations
+//! Typed request structures for all operations
 //!
 //! These types provide compile-time guarantees that requests are well-formed.
 
@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 
 /// Request to list available workers from catalog server
 /// 
-/// TEAM-388: Lists workers from the worker catalog (WORKER_CATALOG_URL, default https://gwc.rbee.stream)
+/// Lists workers from the worker catalog (WORKER_CATALOG_URL, default https://gwc.rbee.stream)
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct WorkerCatalogListRequest {
     /// Hive ID (for routing)
@@ -21,7 +21,7 @@ pub struct WorkerCatalogListRequest {
 
 /// Request to get worker details from catalog server
 /// 
-/// TEAM-388: Gets worker details from the worker catalog (/workers/:id)
+/// Gets worker details from the worker catalog (/workers/:id)
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct WorkerCatalogGetRequest {
     /// Hive ID (for routing)
@@ -32,7 +32,7 @@ pub struct WorkerCatalogGetRequest {
 
 /// Request to install a worker binary from catalog
 /// 
-/// TEAM-388: Downloads PKGBUILD, builds, and installs worker
+/// Downloads PKGBUILD, builds, and installs worker
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct WorkerInstallRequest {
     /// Hive ID where worker should be installed
@@ -43,7 +43,6 @@ pub struct WorkerInstallRequest {
 
 /// Request to remove an installed worker binary
 /// 
-/// TEAM-388: Removes worker from ~/.cache/rbee/workers/
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct WorkerRemoveRequest {
     /// Hive ID where worker is installed
@@ -54,7 +53,7 @@ pub struct WorkerRemoveRequest {
 
 /// Request to list installed worker binaries on hive
 /// 
-/// TEAM-378: Lists workers from the worker catalog (installed binaries)
+/// Lists workers from the worker catalog (installed binaries)
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct WorkerListInstalledRequest {
     /// Hive ID to list installed workers from
@@ -196,11 +195,11 @@ fn default_stream() -> bool {
 }
 
 // ============================================================================
-// Image Generation Requests (TEAM-397)
+// Image Generation Requests
 // ============================================================================
 
 /// LoRA configuration for image generation
-/// TEAM-488: Wire up LoRA support (TEAM-487 left it incomplete)
+/// Wire up LoRA support (TEAM-487 left it incomplete)
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct LoRAConfig {
     /// Path to LoRA .safetensors file
@@ -241,7 +240,7 @@ pub struct ImageGenerationRequest {
     /// Image height (default: 512)
     #[serde(default = "default_height")]
     pub height: usize,
-    /// LoRA configurations (TEAM-488: Finally wired up!)
+    /// LoRA configurations Finally wired up!)
     #[serde(default)]
     pub loras: Vec<LoRAConfig>,
     /// Specific worker ID (optional, for direct routing)
@@ -280,7 +279,7 @@ pub struct ImageTransformRequest {
     pub strength: f64,
     /// Input image (base64 encoded)
     pub input_image: String,
-    /// LoRA configurations (TEAM-488: Finally wired up!)
+    /// LoRA configurations Finally wired up!)
     #[serde(default)]
     pub loras: Vec<LoRAConfig>,
     /// Specific worker ID (optional)
@@ -315,7 +314,7 @@ pub struct ImageInpaintRequest {
     /// Random seed (optional)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub seed: Option<u64>,
-    /// LoRA configurations (TEAM-488: Finally wired up!)
+    /// LoRA configurations Finally wired up!)
     #[serde(default)]
     pub loras: Vec<LoRAConfig>,
     /// Specific worker ID (optional)
@@ -366,7 +365,7 @@ mod tests {
         assert!(!json.contains("\"top_k\""));
     }
 
-    // TEAM-397/398: Tests for image generation requests
+    // Tests for image generation requests
     #[test]
     fn test_image_generation_request_serialization() {
         let request = ImageGenerationRequest {
@@ -379,7 +378,7 @@ mod tests {
             width: 512,
             height: 512,
             seed: Some(42),
-            loras: vec![],  // TEAM-488: LoRA support
+            loras: vec![], // LoRA support
             worker_id: None,
         };
 
@@ -419,7 +418,7 @@ mod tests {
             seed: None,
             strength: 0.8,
             input_image: "base64encodedimage".to_string(),
-            loras: vec![],  // TEAM-488: LoRA support
+            loras: vec![], // LoRA support
             worker_id: None,
         };
 
@@ -442,7 +441,7 @@ mod tests {
             steps: 20,
             guidance_scale: 7.5,
             seed: None,
-            loras: vec![],  // TEAM-488: LoRA support
+            loras: vec![], // LoRA support
             worker_id: None,
         };
 

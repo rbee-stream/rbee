@@ -1,6 +1,6 @@
 //! keeper-config-contract
 //!
-//! TEAM-315: Keeper configuration contract
+//! Keeper configuration contract
 //!
 //! # Purpose
 //!

@@ -1,17 +1,14 @@
-// TEAM-390: HTTP server for SD worker (placeholder)
-// TEAM-394: Complete HTTP infrastructure implementation
-// TEAM-395: DELETED - Wrong approach (bypassed operations-contract)
-// TEAM-396: RESTORED - Now using operations-contract correctly
+// HTTP server for SD worker (placeholder)
 //
 // Provides HTTP infrastructure with operations-contract integration.
 
 pub mod backend;
 pub mod health;
-pub mod jobs; // TEAM-396: Job submission (operations-contract)
+pub mod jobs; // Job submission (operations-contract)
 pub mod ready;
 pub mod routes;
 pub mod server;
-pub mod stream; // TEAM-396: SSE streaming
+pub mod stream; // SSE streaming
 
 // Re-export commonly used types
 pub use backend::AppState;

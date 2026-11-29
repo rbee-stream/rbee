@@ -1,9 +1,9 @@
 //! Timeout Enforcer - Hard timeout enforcement with visual countdown
 //!
-//! Created by: TEAM-163
-//! Updated by: TEAM-197 (narration-core v0.5.0 migration)
-//! Updated by: TEAM-312 (narration-core v0.7.0 migration - n!() macro)
-//! Updated by: TEAM-330 (Universal context propagation - works everywhere)
+//! Created by:
+//! Updated by: (narration-core v0.5.0 migration)
+//! Updated by: (narration-core v0.7.0 migration - n!() macro)
+//! Updated by: (Universal context propagation - works everywhere)
 //!
 //! # Purpose
 //! Prevents hanging operations by enforcing hard timeouts with visual feedback.
@@ -65,7 +65,7 @@
 //! }
 //! ```
 
-// TEAM-330: Modular structure for better readability
+// Modular structure for better readability
 mod enforcement;
 mod enforcer;
 
@@ -75,7 +75,7 @@ mod tests;
 // Re-export main struct
 pub use enforcer::TimeoutEnforcer;
 
-// TEAM-330: Re-export attribute macro for ergonomic usage
+// Re-export attribute macro for ergonomic usage
 /// Attribute macro to enforce timeouts on async functions
 ///
 /// # Example
@@ -90,7 +90,7 @@ pub use enforcer::TimeoutEnforcer;
 /// ```
 pub use timeout_enforcer_macros::with_timeout;
 
-// TEAM-330: Core implementation moved to separate modules
+// Core implementation moved to separate modules
 // See enforcer.rs for struct definition
 // See enforcement.rs for timeout logic
 // See tests.rs for unit tests

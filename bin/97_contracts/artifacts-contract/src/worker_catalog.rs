@@ -1,4 +1,4 @@
-// TEAM-408: Worker catalog entry types
+// Worker catalog entry types
 //! Worker catalog entry types
 //!
 //! Represents workers available in the catalog for download/installation.

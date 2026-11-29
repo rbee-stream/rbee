@@ -1,4 +1,4 @@
-// TEAM-375: Critical tests for job_client.rs
+// Critical tests for job_client.rs
 //
 // Tests job submission, SSE streaming, timeout handling, and error detection.
 // Prevents timeout hangs and silent failures in HTTP communication.

@@ -1,5 +1,5 @@
 // Release management module
-// Created by: TEAM-451
+// Created by:
 
 mod cli;
 mod tiers;

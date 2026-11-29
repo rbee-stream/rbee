@@ -1,6 +1,6 @@
 //! Timeout Enforcer Macros - Ergonomic attribute macro for timeout enforcement
 //!
-//! Created by: TEAM-330
+//! Created by:
 //!
 //! # Purpose
 //! Provides `#[with_timeout]` attribute macro to wrap async functions with

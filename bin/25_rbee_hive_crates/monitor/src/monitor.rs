@@ -1,4 +1,4 @@
-//! TEAM-359: Process monitoring with cgroup support
+//! Process monitoring with cgroup support
 //!
 //! Architecture:
 //! - Linux: Use cgroup v2 for resource limits and monitoring
@@ -209,13 +209,13 @@ impl ProcessMonitor {
         // Calculate uptime (simplified - use process start time)
         let uptime_s = Self::get_process_uptime(pid)?;
         
-        // TEAM-360: Query GPU stats
+        // Query GPU stats
         let (gpu_util_pct, vram_mb) = Self::query_nvidia_smi(pid).unwrap_or((0.0, 0));
         
-        // TEAM-364: Query total GPU VRAM (Critical Issue #5)
+        // Query total GPU VRAM (Critical Issue #5)
         let total_vram_mb = Self::query_total_gpu_vram().unwrap_or(24576); // Default 24GB
         
-        // TEAM-360: Extract model from command line
+        // Extract model from command line
         let model = Self::extract_model_from_cmdline(pid).unwrap_or(None);
 
         Ok(ProcessStats {
@@ -227,10 +227,10 @@ impl ProcessMonitor {
             io_r_mb_s,
             io_w_mb_s,
             uptime_s,
-            gpu_util_pct,  // TEAM-360: GPU utilization
-            vram_mb,       // TEAM-360: GPU memory used
-            total_vram_mb, // TEAM-364: Total GPU memory available
-            model,         // TEAM-360: Model name
+            gpu_util_pct, // GPU utilization
+            vram_mb, // GPU memory used
+            total_vram_mb, // Total GPU memory available
+            model, // Model name
         })
     }
 
@@ -245,7 +245,7 @@ impl ProcessMonitor {
 
         let mut stats = Vec::new();
 
-        // TEAM-364: Walk rbee.slice/{group}/{instance} (Critical Issue #7)
+        // Walk rbee.slice/{group}/{instance} (Critical Issue #7)
         // Continue on errors - don't let one failed worker break entire collection
         for group_entry in fs::read_dir(base_path)? {
             let group_entry = match group_entry {
@@ -283,7 +283,7 @@ impl ProcessMonitor {
                     continue;
                 }
 
-                // TEAM-364: Collect stats for this instance, continue on error (Critical Issue #7)
+                // Collect stats for this instance, continue on error (Critical Issue #7)
                 match Self::collect_stats_linux(&group_name, &instance_name).await {
                     Ok(stat) => stats.push(stat),
                     Err(e) => {
@@ -328,7 +328,7 @@ impl ProcessMonitor {
         anyhow::bail!("Process monitoring not supported on this platform")
     }
     
-    // TEAM-360: Fallback stubs for non-Linux platforms
+    // Fallback stubs for non-Linux platforms
     #[cfg(not(target_os = "linux"))]
     fn query_nvidia_smi(_pid: u32) -> Result<(f64, u64)> {
         Ok((0.0, 0))
@@ -360,7 +360,7 @@ impl ProcessMonitor {
 
     #[cfg(target_os = "linux")]
     fn parse_cpu_stat(stat: &str) -> Result<f64> {
-        // TEAM-364: CPU% calculation from cgroup cpu.stat (Critical Issue #2)
+        // CPU% calculation from cgroup cpu.stat (Critical Issue #2)
         // Note: This is a simplified implementation that returns cumulative usage
         // A proper implementation would track deltas over time, but that requires
         // maintaining state between calls. For now, we return 0.0 as a safe default.
@@ -388,7 +388,7 @@ impl ProcessMonitor {
 
     #[cfg(target_os = "linux")]
     fn parse_io_stat(_stat: &str) -> Result<(f64, f64)> {
-        // TEAM-364: I/O rate calculation from cgroup io.stat (Critical Issue #3)
+        // I/O rate calculation from cgroup io.stat (Critical Issue #3)
         // Note: This requires tracking deltas over time to calculate rates
         // A proper implementation would maintain state between calls
         // For now, we return 0.0 as a safe default (I/O metrics not used for scheduling)
@@ -401,15 +401,14 @@ impl ProcessMonitor {
         Ok((0.0, 0.0))
     }
 
-    // TEAM-360: Query nvidia-smi for GPU stats
-    // TEAM-364: Added 5-second timeout to prevent hangs (Critical Issue #1)
+    // Query nvidia-smi for GPU stats
     #[cfg(target_os = "linux")]
     fn query_nvidia_smi(pid: u32) -> Result<(f64, u64)> {
         use std::process::Command;
         
         
         // Query: nvidia-smi --query-compute-apps=pid,used_memory,sm --format=csv
-        // TEAM-364: Use thread-based execution to prevent indefinite hangs
+        // Use thread-based execution to prevent indefinite hangs
         let output = std::thread::spawn(move || {
             Command::new("nvidia-smi")
                 .args(&[
@@ -450,7 +449,7 @@ impl ProcessMonitor {
         Ok((0.0, 0))
     }
     
-    // TEAM-364: Query total GPU VRAM (Critical Issue #5)
+    // Query total GPU VRAM (Critical Issue #5)
     #[cfg(target_os = "linux")]
     fn query_total_gpu_vram() -> Result<u64> {
         use std::process::Command;
@@ -484,7 +483,7 @@ impl ProcessMonitor {
         Ok(vram_mb)
     }
     
-    // TEAM-360: Extract model name from command line
+    // Extract model name from command line
     #[cfg(target_os = "linux")]
     fn extract_model_from_cmdline(pid: u32) -> Result<Option<String>> {
         use std::fs;

@@ -1,4 +1,4 @@
-// TEAM-488: Image-to-image generation
+// Image-to-image generation
 //
 // Transforms existing images using text prompts
 
@@ -37,7 +37,7 @@ where
     let use_guide_scale = request.guidance_scale > 1.0;
 
     // 1. Generate text embeddings (same as text-to-image)
-    // TEAM-482: Use parameter struct to avoid too_many_arguments
+    // Use parameter struct to avoid too_many_arguments
     let text_embeddings = text_embeddings(&TextEmbeddingParams {
         prompt: &request.prompt,
         uncond_prompt: request.negative_prompt.as_deref().unwrap_or(""),
@@ -69,7 +69,7 @@ where
 
     for (step_idx, &timestep) in timesteps.iter().enumerate().skip(start_step) {
         // Expand latents for classifier-free guidance
-        // TEAM-482: clone() is cheap (Arc-based), but cat() avoids it entirely for CFG
+        // Clone() is cheap (Arc-based), but cat() avoids it entirely for CFG
         let latent_model_input =
             if use_guide_scale { Tensor::cat(&[&latents, &latents], 0)? } else { latents.clone() };
 
@@ -91,7 +91,7 @@ where
         // Scheduler step
         latents = components.scheduler.step(&noise_pred, timestep, &latents)?;
 
-        // TEAM-487: Generate preview image every 5 steps
+        // Generate preview image every 5 steps
         if step_idx % 5 == 0 || step_idx == num_steps - 1 {
             let preview_images = components.vae.decode(&(&latents / components.vae_scale)?)?;
             match tensor_to_image(&preview_images) {

@@ -1,19 +1,16 @@
 //! Hive registry implementation
 //!
-//! TEAM-284: Thread-safe registry for tracking hive state
-//! TEAM-377: RULE ZERO - Removed heartbeat-based tracking
-//!           Connection state is source of truth, not timestamps
+//! Thread-safe registry for tracking hive state
 
 use hive_contract::{HiveHeartbeat, HiveInfo};
 use std::collections::HashMap;
 use std::sync::RwLock;
 
-// TEAM-362: Worker telemetry storage
+// Worker telemetry storage
 use rbee_hive_monitor::ProcessStats;
 
 /// Telemetry registry
 ///
-/// TEAM-377: BREAKING CHANGE - Connection-based tracking
 ///
 /// Stores hives that have active SSE connections.
 /// No timestamps, no timeouts - connection state IS the source of truth.
@@ -45,11 +42,11 @@ use rbee_hive_monitor::ProcessStats;
 /// registry.remove_hive("localhost");
 /// ```
 pub struct TelemetryRegistry {
-    // TEAM-377: Just store HiveInfo, not HiveHeartbeat
+    // Just store HiveInfo, not HiveHeartbeat
     // If it's in the map, it's online (has active connection)
     hives: RwLock<HashMap<String, HiveInfo>>,
 
-    // TEAM-362: Worker telemetry storage (hive_id -> workers)
+    // Worker telemetry storage (hive_id -> workers)
     workers: RwLock<HashMap<String, Vec<ProcessStats>>>,
 }
 
@@ -59,7 +56,7 @@ impl TelemetryRegistry {
         Self { hives: RwLock::new(HashMap::new()), workers: RwLock::new(HashMap::new()) }
     }
 
-    /// TEAM-377: Register hive when SSE connection opens
+    /// Register hive when SSE connection opens
     ///
     /// Call this when Queen establishes SSE connection to hive.
     /// Replaces update_hive() - no timestamps needed.
@@ -74,7 +71,6 @@ impl TelemetryRegistry {
         hives.get(hive_id).cloned()
     }
 
-    /// TEAM-377: Remove hive when SSE connection closes
     ///
     /// Call this immediately when connection fails/closes.
     /// No timeout needed - connection state is the source of truth.
@@ -85,7 +81,7 @@ impl TelemetryRegistry {
         hives.remove(hive_id).is_some()
     }
 
-    /// TEAM-377: List all online hives
+    /// List all online hives
     ///
     /// Returns all hives with active SSE connections.
     /// If it's in the map, it's online.
@@ -94,7 +90,7 @@ impl TelemetryRegistry {
         hives.values().cloned().collect()
     }
 
-    /// TEAM-377: Get count of online hives
+    /// Get count of online hives
     ///
     /// Returns number of hives with active SSE connections.
     /// No filtering needed - if it's in the map, it's online.
@@ -108,7 +104,7 @@ impl TelemetryRegistry {
         self.count_online()
     }
 
-    // TEAM-362: Worker telemetry methods
+    // Worker telemetry methods
 
     /// Store workers for a hive
     pub fn update_workers(&self, hive_id: &str, workers: Vec<ProcessStats>) {
@@ -139,12 +135,11 @@ impl TelemetryRegistry {
     }
 
     /// Find workers with available VRAM capacity
-    /// TEAM-364: Now uses worker's actual total_vram_mb instead of hardcoded limit (Critical Issue #5)
     pub fn find_workers_with_capacity(&self, required_vram_mb: u64) -> Vec<ProcessStats> {
         self.get_all_workers()
             .into_iter()
             .filter(|w| {
-                // TEAM-364: Use worker's actual total VRAM (queried from nvidia-smi)
+                // Use worker's actual total VRAM (queried from nvidia-smi)
                 // Falls back to 24GB if not available
                 let total_vram = if w.total_vram_mb > 0 { w.total_vram_mb } else { 24576 };
                 w.vram_mb + required_vram_mb < total_vram
@@ -154,7 +149,6 @@ impl TelemetryRegistry {
 
     /// Find best worker for model
     ///
-    /// TEAM-374: Added for scheduler compatibility (was in WorkerRegistry)
     /// Finds the best idle worker for a given model:
     /// 1. Must have the model loaded
     /// 2. Must be idle (gpu_util_pct == 0.0)
@@ -165,15 +159,13 @@ impl TelemetryRegistry {
 
     /// List online workers (compatibility method)
     ///
-    /// TEAM-374: Added for compatibility with old WorkerRegistry API
     /// Returns ProcessStats for all workers (not WorkerInfo)
     pub fn list_online_workers(&self) -> Vec<ProcessStats> {
         self.get_all_workers()
     }
 
-    /// TEAM-377: DELETED cleanup_stale() - not needed with connection-based tracking
 
-    // TEAM-374: Backward compatibility methods for WorkerRegistry/HiveRegistry API
+    // Backward compatibility methods for WorkerRegistry/HiveRegistry API
 
     /// Legacy method - update worker (compatibility)
     ///

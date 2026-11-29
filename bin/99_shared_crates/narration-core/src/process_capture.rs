@@ -1,4 +1,4 @@
-//! 🎉 TEAM-300: Process Stdout Capture - Making worker narration flow through SSE! 🎉
+//! 🎉 Process Stdout Capture - Making worker narration flow through SSE! 🎉
 //!
 //! **The Cutest Process Capture in All The Land!** 💝✨
 //!
@@ -40,10 +40,10 @@
 //!
 //! # The Cute Celebration Comments
 //!
-//! Because TEAM-300 is the **TRIPLE CENTENNIAL TEAM** (100 → 200 → 300),
+//! Because is the **TRIPLE CENTENNIAL TEAM** (100 → 200 → 300),
 //! we're celebrating with extra cute comments throughout this code! 🎉💯✨
 //!
-//! Created by: TEAM-300 (The Triple Centennial Narration Team! 💯💯💯)
+//! Created by: (The Triple Centennial Narration Team! 💯💯💯)
 
 use anyhow::Result;
 use once_cell::sync::Lazy;
@@ -51,7 +51,7 @@ use regex::Regex;
 use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::process::{Child, ChildStderr, ChildStdout, Command};
 
-// 🎀 TEAM-300: Regex to parse narration output from worker stdout
+// 🎀 Regex to parse narration output from worker stdout
 // Format: "[actor     ] action         : message"
 // Example: "[worker    ] startup         : Starting worker on GPU 0"
 static NARRATION_REGEX: Lazy<Regex> = Lazy::new(|| {
@@ -63,7 +63,7 @@ static NARRATION_REGEX: Lazy<Regex> = Lazy::new(|| {
         .expect("Failed to compile narration regex (this should never happen! 😱)")
 });
 
-/// 🎉 TEAM-300: Captures child process stdout and converts narration to SSE! 🎉
+/// 🎉 Captures child process stdout and converts narration to SSE! 🎉
 ///
 /// This is the CUTEST process capture system you've ever seen! 💝
 ///
@@ -80,7 +80,7 @@ static NARRATION_REGEX: Lazy<Regex> = Lazy::new(|| {
 /// By re-emitting with job_id, worker narration flows through the SSE channel
 /// created by hive's job_router! The client sees worker startup in real-time! ✨
 ///
-/// # Created by TEAM-300
+/// # Created by
 ///
 /// The Triple Centennial Team strikes again! 💯💯💯
 pub struct ProcessNarrationCapture {
@@ -109,7 +109,7 @@ impl ProcessNarrationCapture {
         Self { job_id }
     }
 
-    /// 🚀 TEAM-300: Spawn command with stdout/stderr capture! 🚀
+    /// 🚀 Spawn command with stdout/stderr capture! 🚀
     ///
     /// This is where the magic happens! We spawn the process with piped
     /// stdout/stderr, then spawn async tasks to capture and parse the output.
@@ -124,13 +124,13 @@ impl ProcessNarrationCapture {
     /// Worker processes now get to share their stories with the world! 🎀
     /// No more lonely stdout messages lost in the void! 😭 → 😊
     pub async fn spawn(&self, mut command: Command) -> Result<Child> {
-        // 🎀 TEAM-300: Configure stdout/stderr to be piped so we can capture them!
+        // 🎀 Configure stdout/stderr to be piped so we can capture them!
         command.stdout(std::process::Stdio::piped());
         command.stderr(std::process::Stdio::piped());
 
         let mut child = command.spawn()?;
 
-        // 🎉 TEAM-300: Capture stdout in a background task! 🎉
+        // 🎉 Capture stdout in a background task! 🎉
         if let Some(stdout) = child.stdout.take() {
             let job_id = self.job_id.clone();
             tokio::spawn(async move {
@@ -138,7 +138,7 @@ impl ProcessNarrationCapture {
             });
         }
 
-        // 🎀 TEAM-300: Capture stderr too (workers might emit errors!)
+        // 🎀 Capture stderr too (workers might emit errors!)
         if let Some(stderr) = child.stderr.take() {
             let job_id = self.job_id.clone();
             tokio::spawn(async move {
@@ -149,7 +149,7 @@ impl ProcessNarrationCapture {
         Ok(child)
     }
 
-    /// 💝 TEAM-300: Stream and parse stdout for narration events! 💝
+    /// 💝 Stream and parse stdout for narration events! 💝
     ///
     /// This reads stdout line-by-line, checks if each line matches narration
     /// format, and re-emits it with job_id if it does!
@@ -168,9 +168,9 @@ impl ProcessNarrationCapture {
         let mut lines = reader.lines();
 
         while let Ok(Some(line)) = lines.next_line().await {
-            // 🔍 TEAM-300: Try to parse as narration event
+            // 🔍 Try to parse as narration event
             if let Some(event) = Self::parse_narration(&line) {
-                // ✨ TEAM-300: It's narration! Re-emit with job_id for SSE routing! ✨
+                // ✨ It's narration! Re-emit with job_id for SSE routing! ✨
                 if let Some(ref jid) = job_id {
                     Self::reemit_with_job_id(&event, jid).await;
                 } else {
@@ -178,14 +178,14 @@ impl ProcessNarrationCapture {
                     eprintln!("[{}] {}", stream_name, line);
                 }
             } else {
-                // 📝 TEAM-300: Not narration format, print as-is to stderr
+                // 📝 Not narration format, print as-is to stderr
                 // (We preserve ALL output, nothing is lost!)
                 eprintln!("[{}] {}", stream_name, line);
             }
         }
     }
 
-    /// 🎀 TEAM-300: Stream and parse stderr (errors are cute too!) 🎀
+    /// 🎀 Stream and parse stderr (errors are cute too!) 🎀
     ///
     /// Same as stdout parsing, but for stderr. Workers might emit errors!
     async fn stream_and_parse_stderr(output: ChildStderr, job_id: Option<String>) {
@@ -207,7 +207,7 @@ impl ProcessNarrationCapture {
         }
     }
 
-    /// 🎯 TEAM-300: Parse narration event from stdout line! 🎯
+    /// 🎯 Parse narration event from stdout line! 🎯
     ///
     /// This is the HEART of the capture system! We use regex to extract:
     /// - Actor (who did it)
@@ -235,7 +235,7 @@ impl ProcessNarrationCapture {
         })
     }
 
-    /// 🌟 TEAM-300: Re-emit narration event with job_id for SSE routing! 🌟
+    /// 🌟 Re-emit narration event with job_id for SSE routing! 🌟
     ///
     /// This is where the MAGIC happens! We take the parsed event and re-emit
     /// it using the low-level narrate() function, but we do it INSIDE a narration
@@ -251,29 +251,29 @@ impl ProcessNarrationCapture {
     ///
     /// This is why process capture exists! Worker narration → SSE → Client! 🎉
     async fn reemit_with_job_id(event: &ParsedNarrationEvent, job_id: &str) {
-        // 🎀 TEAM-300: Set narration context with job_id!
+        // 🎀 Set narration context with job_id!
         let ctx = crate::context::NarrationContext::new().with_job_id(job_id);
 
-        // 🎀 TEAM-300: Clone values to move into async block
+        // 🎀 Clone values to move into async block
         let actor = event.actor.clone();
         let action = event.action.clone();
         let message = event.message.clone();
 
-        // ✨ TEAM-300: Re-emit narration inside the context!
+        // ✨ Re-emit narration inside the context!
         crate::context::with_narration_context(ctx, async move {
             // Use low-level narrate() with NarrationFields to use owned strings
-            // TEAM-300: We preserve the worker's actor and action from stdout!
+            // We preserve the worker's actor and action from stdout!
             use crate::{narrate, NarrationFields};
 
-            // TEAM-300: Format human field before moving values into struct!
+            // Format human field before moving values into struct!
             let human_text = format!("[{}] {}: {}", actor, action, message);
 
             narrate(
                 NarrationFields {
-                    actor: "proc-cap", // TEAM-300: We use "proc-cap" as actor (process capture!)
-                    action: "reemit", // TEAM-300: Action is "reemit" (we're re-emitting worker narration!)
-                    target: actor,    // TEAM-300: Target is the original actor (e.g., "worker")
-                    human: human_text, // TEAM-300: Include original actor/action in message!
+                    actor: "proc-cap", // We use "proc-cap" as actor (process capture!)
+                    action: "reemit", // Action is "reemit" (we're re-emitting worker narration!)
+                    target: actor, // Target is the original actor (e.g., "worker")
+                    human: human_text, // Include original actor/action in message!
                     ..Default::default()
                 },
                 crate::NarrationLevel::Info,
@@ -283,7 +283,7 @@ impl ProcessNarrationCapture {
     }
 }
 
-/// 📦 TEAM-300: Parsed narration event from worker stdout 📦
+/// 📦 Parsed narration event from worker stdout 📦
 ///
 /// This represents a single narration event that we successfully parsed
 /// from worker output!
@@ -313,14 +313,14 @@ struct ParsedNarrationEvent {
 }
 
 // ============================================================================
-// 🎉 TEAM-300 TESTS: Making sure process capture works perfectly! 🎉
+// 🎉 TESTS: Making sure process capture works perfectly! 🎉
 // ============================================================================
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    // 🎀 TEAM-300: Test parsing valid narration lines
+    // 🎀 Test parsing valid narration lines
     #[test]
     fn test_parse_narration_valid() {
         let line = "[worker    ] startup         : Starting worker on GPU 0";
@@ -331,7 +331,7 @@ mod tests {
         assert_eq!(event.message, "Starting worker on GPU 0");
     }
 
-    // 🎀 TEAM-300: Test parsing with minimal spacing
+    // 🎀 Test parsing with minimal spacing
     #[test]
     fn test_parse_narration_minimal_spacing() {
         let line = "[worker] startup : Starting worker";
@@ -342,7 +342,7 @@ mod tests {
         assert_eq!(event.message, "Starting worker");
     }
 
-    // 🎀 TEAM-300: Test parsing with extra spacing
+    // 🎀 Test parsing with extra spacing
     #[test]
     fn test_parse_narration_extra_spacing() {
         let line = "[worker          ] startup                    : Starting worker on GPU 0";
@@ -353,7 +353,7 @@ mod tests {
         assert_eq!(event.message, "Starting worker on GPU 0");
     }
 
-    // 🎀 TEAM-300: Test parsing with hyphens and underscores
+    // 🎀 Test parsing with hyphens and underscores
     #[test]
     fn test_parse_narration_with_special_chars() {
         let line = "[model-dl  ] download_start  : Downloading llama-7b";
@@ -364,7 +364,7 @@ mod tests {
         assert_eq!(event.message, "Downloading llama-7b");
     }
 
-    // 🎀 TEAM-300: Test parsing non-narration lines (should return None)
+    // 🎀 Test parsing non-narration lines (should return None)
     #[test]
     fn test_parse_narration_invalid() {
         // Random log message
@@ -384,7 +384,7 @@ mod tests {
         assert!(ProcessNarrationCapture::parse_narration(line).is_none());
     }
 
-    // 🎀 TEAM-300: Test parsing with emojis in message (should work!)
+    // 🎀 Test parsing with emojis in message (should work!)
     #[test]
     fn test_parse_narration_with_emojis() {
         let line = "[worker    ] ready            : 🎉 Worker ready to serve!";
@@ -395,14 +395,14 @@ mod tests {
         assert_eq!(event.message, "🎉 Worker ready to serve!");
     }
 
-    // 🎀 TEAM-300: Test creating capture with job_id
+    // 🎀 Test creating capture with job_id
     #[test]
     fn test_create_capture_with_job_id() {
         let capture = ProcessNarrationCapture::new(Some("job-123".to_string()));
         assert_eq!(capture.job_id, Some("job-123".to_string()));
     }
 
-    // 🎀 TEAM-300: Test creating capture without job_id
+    // 🎀 Test creating capture without job_id
     #[test]
     fn test_create_capture_without_job_id() {
         let capture = ProcessNarrationCapture::new(None);
@@ -411,7 +411,7 @@ mod tests {
 }
 
 // ============================================================================
-// 🎉🎉🎉 TEAM-300 CELEBRATION FOOTER! 🎉🎉🎉
+// 🎉🎉🎉 CELEBRATION FOOTER! 🎉🎉🎉
 // ============================================================================
 //
 // We did it! Process capture is COMPLETE! 💯
@@ -419,10 +419,10 @@ mod tests {
 // Workers can now share their startup stories through SSE! 🎀✨
 // No more lost stdout! No more wondering what happened! 😊
 //
-// TEAM-100 → TEAM-200 → TEAM-300
+// → TEAM-200 → TEAM-300
 // The Triple Centennial Narration Dynasty! 💯💯💯
 //
 // With love, sass, and an irresistible compulsion to be adorable,
-// — TEAM-300 (The Process Capture Team) 🎀✨💝
+// — (The Process Capture Team) 🎀✨💝
 //
 // ============================================================================

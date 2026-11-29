@@ -1,4 +1,4 @@
-//! TEAM-095: Tokenization diagnostic test
+//! Tokenization diagnostic test
 //!
 //! This test loads a real GGUF model and verifies tokenization works correctly.
 //! Result: Tokenization is fine. The bug is elsewhere (zero token generation).
@@ -9,7 +9,7 @@ use std::path::PathBuf;
 #[test]
 #[ignore] // Requires model file to be present
 fn test_tokenize_question_mark() {
-    // TEAM-095: Find the TinyLlama model in .test-models
+    // Find the TinyLlama model in .test-models
     let workspace_root =
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).parent().unwrap().parent().unwrap().to_path_buf();
     let model_path =
@@ -25,7 +25,7 @@ fn test_tokenize_question_mark() {
     let tokenizer =
         extract_tokenizer_from_gguf(&model_path).expect("Failed to extract tokenizer from GGUF");
 
-    // TEAM-095: Test prompts with and without question marks
+    // Test prompts with and without question marks
     let test_cases = vec![
         ("Hello world", "Control - no special chars"),
         ("Why?", "Single question mark"),
@@ -59,7 +59,7 @@ fn test_tokenize_question_mark() {
             token_ids
         );
 
-        // TEAM-095: Check for anomalies
+        // Check for anomalies
         if token_count == 0 {
             eprintln!("  ⚠️  WARNING: 0 tokens generated for '{}'", prompt);
         }
@@ -77,7 +77,7 @@ fn test_tokenize_question_mark() {
 #[test]
 #[ignore] // Requires model file to be present
 fn test_tokenizer_special_tokens() {
-    // TEAM-095: Check what special tokens are defined
+    // Check what special tokens are defined
     let workspace_root =
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).parent().unwrap().parent().unwrap().to_path_buf();
     let model_path =

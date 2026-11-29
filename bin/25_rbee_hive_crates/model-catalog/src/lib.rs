@@ -1,5 +1,4 @@
-// TEAM-267: Model catalog using artifact-catalog abstraction
-// TEAM-402: Now uses artifacts-contract for types
+// Model catalog using artifact-catalog abstraction
 #![warn(missing_docs)]
 #![warn(clippy::all)]
 
@@ -8,9 +7,9 @@
 //! Model catalog for managing LLM model files.
 //! Built on top of artifact-catalog for consistency.
 //!
-//! TEAM-402: Types now come from artifacts-contract
+//! Types now come from artifacts-contract
 
-// TEAM-402: Import types from artifacts-contract
+// Import types from artifacts-contract
 pub use artifacts_contract::{ArtifactStatus, ModelEntry};
 
 // Alias for backwards compatibility
@@ -92,7 +91,7 @@ impl Default for ModelCatalog {
     }
 }
 
-// TEAM-402: Artifact trait implementation for ModelEntry is in artifact-catalog
+// Artifact trait implementation for ModelEntry is in artifact-catalog
 
 #[cfg(test)]
 mod tests {

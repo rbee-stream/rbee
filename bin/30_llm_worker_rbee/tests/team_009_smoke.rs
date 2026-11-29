@@ -1,11 +1,11 @@
-//! TEAM-009 Smoke Tests
+//! Smoke Tests
 //!
 //! Basic smoke tests for each backend to verify:
 //! - Device initialization
 //! - Backend creation (stub mode)
 //! - Device residency
 //!
-//! Created by: TEAM-009
+//! Created by:
 
 use anyhow::Result;
 use llm_worker_rbee::backend::CandleInferenceBackend;
@@ -16,7 +16,7 @@ use llm_worker_rbee::device::verify_device;
 #[cfg(feature = "cpu")]
 #[test]
 fn test_cpu_device_init() -> Result<()> {
-    // TEAM-009: Verify CPU device can be initialized
+    // Verify CPU device can be initialized
     let device = init_cpu_device()?;
     verify_device(&device)?;
 
@@ -31,7 +31,7 @@ fn test_cpu_device_init() -> Result<()> {
 fn test_cuda_device_init() -> Result<()> {
     use llm_worker_rbee::device::init_cuda_device;
 
-    // TEAM-009: Verify CUDA device can be initialized
+    // Verify CUDA device can be initialized
     let device = init_cuda_device(0)?;
     verify_device(&device)?;
 
@@ -46,7 +46,7 @@ fn test_cuda_device_init() -> Result<()> {
 fn test_metal_device_init() -> Result<()> {
     use llm_worker_rbee::device::init_metal_device;
 
-    // TEAM-018: Verify Metal device can be initialized
+    // Verify Metal device can be initialized
     let device = init_metal_device(0)?;
     verify_device(&device)?;
 
@@ -59,7 +59,7 @@ fn test_metal_device_init() -> Result<()> {
 #[cfg(feature = "cpu")]
 #[test]
 fn test_backend_requires_model_file() {
-    // TEAM-009: Verify backend fails gracefully without model
+    // Verify backend fails gracefully without model
     let device = init_cpu_device().unwrap();
     let result = CandleInferenceBackend::load("/nonexistent/model.safetensors");
 
@@ -69,14 +69,14 @@ fn test_backend_requires_model_file() {
 #[cfg(feature = "cpu")]
 #[test]
 fn test_backend_rejects_gguf() {
-    // TEAM-009: Verify GGUF is properly rejected (not yet implemented)
+    // Verify GGUF is properly rejected (not yet implemented)
     let device = init_cpu_device().unwrap();
     let result = CandleInferenceBackend::load("/fake/model.gguf");
 
     assert!(result.is_err(), "Should reject GGUF format");
     if let Err(e) = result {
         let err_msg = e.to_string();
-        // TEAM-033: Accept file-not-found errors for non-existent paths
+        // Accept file-not-found errors for non-existent paths
         assert!(
             err_msg.contains("GGUF")
                 || err_msg.contains("SafeTensors")

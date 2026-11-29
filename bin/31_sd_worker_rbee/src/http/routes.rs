@@ -1,13 +1,13 @@
-// Created by: TEAM-394
-// TEAM-394: HTTP route configuration with middleware stack
+// Created by:
+// HTTP route configuration with middleware stack
 
 use crate::http::backend::AppState;
-use crate::http::{health, jobs, ready, stream}; // TEAM-396: Added jobs and stream
+use crate::http::{health, jobs, ready, stream};
 use crate::job_router::JobState;
 use axum::{
     routing::{get, post},
     Router,
-}; // TEAM-396: Added post
+};
 use job_server::JobRegistry;
 use std::sync::Arc;
 use std::time::Duration;
@@ -27,15 +27,15 @@ use tracing::Level;
 /// Router with all endpoints and middleware configured
 ///
 /// # Middleware Stack
-/// - **CORS** - Permissive CORS for development (TEAM-396 will tighten)
+/// - **CORS** - Permissive CORS for development will tighten)
 /// - **Logging** - Request/response tracing
 /// - **Timeout** - 300 second timeout for long-running generation
 ///
 /// # Endpoints
 /// - `GET /health` - Health check (liveness probe)
 /// - `GET /ready` - Readiness check (model loading status)
-/// - Future: `POST /v1/jobs` - Job submission (TEAM-395)
-/// - Future: `GET /v1/jobs/{job_id}/stream` - SSE streaming (TEAM-395)
+/// - Future: `POST /v1/jobs` - Job submission
+/// - Future: `GET /v1/jobs/{job_id}/stream` - SSE streaming
 ///
 /// # Example
 /// ```no_run
@@ -48,11 +48,9 @@ use tracing::Level;
 /// # }
 /// ```
 pub fn create_router(state: AppState) -> Router {
-    // TEAM-394: Simplified middleware stack (no ServiceBuilder needed)
-    // TEAM-396: Added job routes with operations-contract integration
 
     // Create JobState for job routing
-    // TEAM-396: JobRegistry uses GenerationResponse (not TokenResponse like LLM)
+    // JobRegistry uses GenerationResponse (not TokenResponse like LLM)
     let registry =
         Arc::new(JobRegistry::<crate::backend::request_queue::GenerationResponse>::new());
     let job_state = JobState { registry, queue: state.request_queue().clone() };
@@ -63,7 +61,7 @@ pub fn create_router(state: AppState) -> Router {
         .route("/ready", get(ready::readiness_check))
         .with_state(state)
         // Job endpoints (operations-contract integration)
-        // TEAM-396: Same endpoints as LLM worker!
+        // Same endpoints as LLM worker!
         .route("/v1/jobs", post(jobs::handle_create_job))
         .route("/v1/jobs/:job_id/stream", get(stream::handle_stream_job))
         .with_state(job_state)

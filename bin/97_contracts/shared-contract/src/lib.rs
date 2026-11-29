@@ -1,6 +1,6 @@
 //! shared-contract
 //!
-//! TEAM-284: Common contract types shared between workers and hives
+//! Common contract types shared between workers and hives
 //!
 //! # Purpose
 //!

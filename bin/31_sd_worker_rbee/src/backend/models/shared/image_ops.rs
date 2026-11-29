@@ -1,4 +1,4 @@
-// TEAM-482: Shared image operations for SD and FLUX
+// Shared image operations for SD and FLUX
 //
 // Common image manipulation functions used across model implementations.
 

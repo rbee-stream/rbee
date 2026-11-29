@@ -1,21 +1,19 @@
 //! Hive heartbeat protocol
 //!
-//! TEAM-284: Heartbeat types for hive → queen communication
-//! TEAM-367: Added capabilities support for Queen restart detection
+//! Heartbeat types for hive → queen communication
 
 use crate::types::HiveInfo;
 use crate::telemetry::ProcessStats;
 use serde::{Deserialize, Serialize};
 use shared_contract::{HeartbeatPayload, HeartbeatTimestamp, HEARTBEAT_TIMEOUT_SECS};
 
-// TEAM-381: Optional WASM support for TypeScript type generation
+// Optional WASM support for TypeScript type generation
 #[cfg(feature = "wasm")]
 use tsify::Tsify;
 
-/// TEAM-367: Device information for capabilities
-/// TEAM-380: Added field documentation
+/// Device information for capabilities
 /// 
-/// TEAM-381: This type is auto-generated for TypeScript via tsify.
+/// This type is auto-generated for TypeScript via tsify.
 /// DO NOT manually define this type in TypeScript - it will be generated automatically.
 /// Import from SDK: `import type { HiveDevice } from '@rbee/queen-rbee-sdk'`
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -84,12 +82,12 @@ pub struct HiveHeartbeat {
     /// Timestamp when heartbeat was sent
     pub timestamp: HeartbeatTimestamp,
 
-    /// TEAM-361: Worker telemetry (GPU, model, CPU, RAM, etc.)
+    /// Worker telemetry (GPU, model, CPU, RAM, etc.)
     /// Collected from cgroup + nvidia-smi + /proc/pid/cmdline
     #[serde(default)]
     pub workers: Vec<ProcessStats>,
 
-    /// TEAM-367: Capabilities (devices) - sent during discovery/rediscovery
+    /// Capabilities (devices) - sent during discovery/rediscovery
     /// When Queen restarts, Hive detects 400/404 and resends capabilities
     /// Queen must handle receiving capabilities via heartbeat endpoint
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -102,12 +100,12 @@ impl HiveHeartbeat {
         Self { hive, timestamp: HeartbeatTimestamp::now(), workers: Vec::new(), capabilities: None }
     }
 
-    /// TEAM-361: Create heartbeat with worker telemetry
+    /// Create heartbeat with worker telemetry
     pub fn with_workers(hive: HiveInfo, workers: Vec<ProcessStats>) -> Self {
         Self { hive, timestamp: HeartbeatTimestamp::now(), workers, capabilities: None }
     }
 
-    /// TEAM-367: Create heartbeat with capabilities (for discovery/rediscovery)
+    /// Create heartbeat with capabilities (for discovery/rediscovery)
     pub fn with_capabilities(hive: HiveInfo, workers: Vec<ProcessStats>, capabilities: Vec<HiveDevice>) -> Self {
         Self { hive, timestamp: HeartbeatTimestamp::now(), workers, capabilities: Some(capabilities) }
     }
@@ -128,8 +126,8 @@ impl HeartbeatPayload for HiveHeartbeat {
     }
 }
 
-// TEAM-285: Implement HeartbeatItem for generic registry
-// TEAM-381: Only available when heartbeat-registry feature is enabled (not for WASM)
+// Implement HeartbeatItem for generic registry
+// Only available when heartbeat-registry feature is enabled (not for WASM)
 #[cfg(feature = "heartbeat-registry")]
 impl heartbeat_registry::HeartbeatItem for HiveHeartbeat {
     type Info = HiveInfo;

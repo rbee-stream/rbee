@@ -1,4 +1,4 @@
-// TEAM-488: Inpainting generation
+// Inpainting generation
 //
 // Fills masked regions of images using text prompts
 
@@ -13,7 +13,7 @@ use image::DynamicImage;
 
 /// Prepare inpainting latents
 ///
-/// TEAM-487: Prepares the three inputs needed for inpainting models:
+/// Prepares the three inputs needed for inpainting models:
 /// 1. Original image latents (what to keep)
 /// 2. Mask latents (where to inpaint)
 /// 3. Masked image latents (original * (1 - mask))
@@ -54,7 +54,7 @@ where
     let use_guide_scale = request.guidance_scale > 1.0;
 
     // 1. Generate text embeddings
-    // TEAM-482: Use parameter struct to avoid too_many_arguments
+    // Use parameter struct to avoid too_many_arguments
     let text_embeddings = text_embeddings(&TextEmbeddingParams {
         prompt: &request.prompt,
         uncond_prompt: request.negative_prompt.as_deref().unwrap_or(""),
@@ -138,7 +138,7 @@ where
         let inverted_mask = (Tensor::ones_like(&mask_latents)? - &mask_latents)?;
         latents = ((&latents * &mask_latents)? + (&image_latents * &inverted_mask)?)?;
 
-        // TEAM-487: Generate preview image every 5 steps
+        // Generate preview image every 5 steps
         if step_idx % 5 == 0 || step_idx == num_steps - 1 {
             let preview_images = components.vae.decode(&(&latents / components.vae_scale)?)?;
             match tensor_to_image(&preview_images) {

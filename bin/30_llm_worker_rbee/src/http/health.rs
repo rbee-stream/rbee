@@ -1,10 +1,10 @@
-// TEAM-110: Audited 2025-10-18 - ✅ CLEAN - Standard health check endpoint with VRAM tracking
+// Audited 2025-10-18 - ✅ CLEAN - Standard health check endpoint with VRAM tracking
 //
 //! GET /health endpoint - Health check
 //!
 //! Returns a simple health status for the worker.
 //!
-//! Modified by: TEAM-017 (updated to use Mutex-wrapped backend)
+//! Modified by: (updated to use Mutex-wrapped backend)
 //!
 //! # Spec References
 //! - M0-W-1320: Health endpoint returns 200 OK with {"status": "healthy"}
@@ -32,7 +32,6 @@ pub struct HealthResponse {
 /// Handle GET /health
 ///
 /// Returns 200 OK with `{"status": "healthy"}` if the worker is operational.
-/// TEAM-017: Updated to use Mutex-wrapped backend
 pub async fn handle_health<B: InferenceBackend>(
     State(backend): State<Arc<Mutex<B>>>,
 ) -> Json<HealthResponse> {

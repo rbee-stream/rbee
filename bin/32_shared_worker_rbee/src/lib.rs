@@ -1,4 +1,4 @@
-// TEAM-390: Shared worker utilities
+// Shared worker utilities
 //
 // This crate provides common infrastructure for all worker types (LLM, SD, etc.)
 
@@ -12,7 +12,6 @@
 pub mod device;
 pub mod heartbeat;
 
-// TEAM-394: Fixed feature gate - init_cpu_device is behind cpu feature
 pub use device::verify_device;
 
 #[cfg(feature = "cpu")]

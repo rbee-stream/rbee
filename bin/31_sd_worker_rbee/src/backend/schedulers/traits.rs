@@ -1,4 +1,4 @@
-// TEAM-481: Scheduler traits - base interface for all schedulers
+// Scheduler traits - base interface for all schedulers
 //
 // This follows Candle's pattern for extensible scheduler architecture.
 // Each scheduler implements these traits to provide a consistent interface.
@@ -8,7 +8,7 @@ use candle_core::Tensor;
 
 /// Base trait that all schedulers must implement
 ///
-/// TEAM-481: This trait defines the core interface for diffusion schedulers.
+/// This trait defines the core interface for diffusion schedulers.
 /// Any new scheduler just needs to implement these methods.
 ///
 /// This matches Candle's Scheduler trait for full compatibility.
@@ -44,13 +44,13 @@ pub trait Scheduler: Send + Sync {
     /// # Returns
     /// The denoised sample for the next step
     ///
-    /// TEAM-481: Takes &self (not &mut self) since schedulers are stateless
+    /// Takes &self (not &mut self) since schedulers are stateless
     fn step(&self, model_output: &Tensor, timestep: usize, sample: &Tensor) -> Result<Tensor>;
 }
 
 /// Configuration trait for building schedulers
 ///
-/// TEAM-481: This trait allows schedulers to be built from configuration.
+/// This trait allows schedulers to be built from configuration.
 /// Each scheduler has a Config struct that implements this trait.
 pub trait SchedulerConfig: std::fmt::Debug + Send + Sync {
     /// Build a scheduler with the given number of inference steps

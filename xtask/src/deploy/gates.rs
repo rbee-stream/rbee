@@ -1,5 +1,5 @@
 // Deployment gates - tests that must pass before deployment
-// Created by: TEAM-451
+// Created by:
 
 use anyhow::Result;
 use std::process::Command;
@@ -49,7 +49,7 @@ pub fn check_gates(app: &str) -> Result<()> {
     println!("🚦 Running deployment gates for {}...", app);
     println!();
 
-    // TEAM-453: Run preflight checks first
+    // Run preflight checks first
     println!("🔧 Preflight checks...");
     run_preflight_checks(app)?;
     println!();
@@ -92,7 +92,7 @@ fn check_admin_gates() -> Result<()> {
     println!("  2. Lint check...");
     run_command("npm", &["run", "lint"], "frontend/apps/admin")?;
     
-    // TEAM-480: TEMPORARILY DISABLED - Unit tests and E2E tests hang
+    // TEMPORARILY DISABLED - Unit tests and E2E tests hang
     // TODO: Re-enable after fixing test infrastructure
     
     // // Gate 3: Unit tests (Vitest)
@@ -533,7 +533,7 @@ fn run_cargo_build(package: &str) -> Result<()> {
     Ok(())
 }
 
-// TEAM-453: Commercial site validation
+// Commercial site validation
 fn validate_commercial_env() -> Result<()> {
     use std::path::Path;
     

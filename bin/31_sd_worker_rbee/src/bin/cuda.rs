@@ -1,4 +1,4 @@
-// TEAM-390: CUDA binary for SD worker
+// CUDA binary for SD worker
 //
 // Stable Diffusion worker using CUDA backend.
 
@@ -13,7 +13,7 @@ use sd_worker_rbee::{
 };
 use shared_worker_rbee::device;
 use std::sync::Arc;
-use tokio::sync::Mutex; // TEAM-481: For wrapping trait object
+use tokio::sync::Mutex; // For wrapping trait object
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 
 #[derive(Parser, Debug)]
@@ -76,7 +76,6 @@ async fn main() -> anyhow::Result<()> {
         args.use_f16
     );
 
-    // TEAM-397: Complete implementation with CUDA-specific features
 
     // Initialize CUDA device
     log_device_init(&format!("CUDA:{}", args.cuda_device));
@@ -100,7 +99,6 @@ async fn main() -> anyhow::Result<()> {
     let (request_queue, request_rx) = RequestQueue::new();
 
     // Load model components
-    // TEAM-488: Updated to include LoRA support
     let model_components = model_loader::load_model(
         sd_version,
         &device,
@@ -111,7 +109,7 @@ async fn main() -> anyhow::Result<()> {
     tracing::info!("Model loaded successfully");
 
     // 2. Create generation engine with loaded models
-    // TEAM-481: model_components is now Box<dyn ImageModel>, wrap in Arc<Mutex<>>
+    // Model_components is now Box<dyn ImageModel>, wrap in Arc<Mutex<>>
     let engine = GenerationEngine::new(Arc::new(Mutex::new(model_components)), request_rx);
 
     // 3. Start engine (consumes self, spawns blocking task)

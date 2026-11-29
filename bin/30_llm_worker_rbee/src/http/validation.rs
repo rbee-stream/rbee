@@ -15,7 +15,6 @@ use serde::{Deserialize, Serialize};
 
 /// Execute request parameters
 ///
-/// TEAM-154: Removed `job_id` field - server generates it in dual-call pattern
 #[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct ExecuteRequest {
     /// Prompt text (1-32768 characters)
@@ -71,7 +70,7 @@ fn default_repetition_penalty() -> f32 {
 }
 
 fn default_repeat_last_n() -> usize {
-    128 // TEAM-485: Default context window for repeat penalty
+    128 // Default context window for repeat penalty
 }
 
 /// Single field validation error
@@ -123,7 +122,7 @@ impl IntoResponse for ValidationErrorResponse {
 impl ValidationErrorResponse {
     /// Create a single error response
     ///
-    /// TEAM-154: Helper for simple error cases
+    /// Helper for simple error cases
     pub fn single_error(field: &str, message: &str) -> Self {
         Self {
             errors: vec![FieldError {
@@ -448,7 +447,7 @@ mod tests {
             top_p: 1.0,
             top_k: 0,
             repetition_penalty: 1.0,
-            repeat_last_n: 128, // TEAM-485
+            repeat_last_n: 128,
             stop: vec![],
             min_p: 0.0,
         }
@@ -589,7 +588,7 @@ mod tests {
             top_p: 1.0,
             top_k: 0,
             repetition_penalty: 1.0,
-            repeat_last_n: 128, // TEAM-485
+            repeat_last_n: 128,
             stop: vec![],
             min_p: 0.0,
         };
@@ -875,7 +874,7 @@ mod tests {
             top_p: 1.5, // Invalid
             top_k: 0,
             repetition_penalty: 3.0, // Invalid
-            repeat_last_n: 128, // TEAM-485
+            repeat_last_n: 128,
             stop: vec![
                 "a".to_string(),
                 "b".to_string(),

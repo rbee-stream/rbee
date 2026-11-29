@@ -1,5 +1,5 @@
 // Deploy Rust binaries to GitHub Releases
-// Created by: TEAM-451
+// Created by:
 
 use anyhow::Result;
 use std::process::Command;

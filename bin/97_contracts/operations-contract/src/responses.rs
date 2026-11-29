@@ -1,7 +1,6 @@
 //! Response types for operations
 //!
-//! TEAM-284: Typed response structures for all operations
-//! TEAM-380: Added documentation about narration-based output
+//! Typed response structures for all operations
 //!
 //! These types provide compile-time guarantees that responses are well-formed.
 //!
@@ -26,7 +25,7 @@
 
 use serde::{Deserialize, Serialize};
 
-// TEAM-381: Optional WASM support for TypeScript type generation
+// Optional WASM support for TypeScript type generation
 #[cfg(feature = "wasm")]
 use tsify::Tsify;
 
@@ -36,7 +35,7 @@ use tsify::Tsify;
 
 /// Response from spawning a worker
 /// 
-/// TEAM-381: This type is auto-generated for TypeScript via tsify.
+/// This type is auto-generated for TypeScript via tsify.
 /// DO NOT manually define this type in TypeScript - it will be generated automatically.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[cfg_attr(feature = "wasm", derive(Tsify))]
@@ -54,7 +53,7 @@ pub struct WorkerSpawnResponse {
 
 /// Worker process information
 /// 
-/// TEAM-381: This type is auto-generated for TypeScript via tsify.
+/// This type is auto-generated for TypeScript via tsify.
 /// DO NOT manually define this type in TypeScript - it will be generated automatically.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[cfg_attr(feature = "wasm", derive(Tsify))]
@@ -74,7 +73,7 @@ pub struct WorkerProcessInfo {
 
 /// Response from listing worker processes
 /// 
-/// TEAM-381: This type is auto-generated for TypeScript via tsify.
+/// This type is auto-generated for TypeScript via tsify.
 /// DO NOT manually define this type in TypeScript - it will be generated automatically.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[cfg_attr(feature = "wasm", derive(Tsify))]

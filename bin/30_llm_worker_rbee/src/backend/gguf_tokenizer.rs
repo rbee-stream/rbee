@@ -1,8 +1,8 @@
-// TEAM-109: Audited 2025-10-18 - ✅ CLEAN - GGUF tokenizer extraction from metadata
+// Audited 2025-10-18 - ✅ CLEAN - GGUF tokenizer extraction from metadata
 
 //! GGUF tokenizer extraction
 //!
-//! Created by: TEAM-090
+//! Created by:
 //! Purpose: Extract embedded tokenizers from GGUF files
 //!
 //! GGUF files contain embedded tokenizers in metadata:
@@ -21,10 +21,10 @@ use tokenizers::{AddedToken, Tokenizer};
 
 /// Extract tokenizer from GGUF file metadata
 ///
-/// TEAM-090: GGUF files have embedded tokenizers - extract them!
+/// GGUF files have embedded tokenizers - extract them!
 /// This builds a proper `HuggingFace` Tokenizer from GGUF metadata.
 pub fn extract_tokenizer_from_gguf(gguf_path: &Path) -> Result<Tokenizer> {
-    // TEAM-090: Narrate tokenizer extraction start
+    // Narrate tokenizer extraction start
     n!("gguf_tokenizer_extract_start", "Extracting embedded tokenizer from GGUF: {}", gguf_path.display());
 
     // 1. Read GGUF file
@@ -38,7 +38,7 @@ pub fn extract_tokenizer_from_gguf(gguf_path: &Path) -> Result<Tokenizer> {
     let scores = extract_scores(&content)?;
     let merges = extract_merges(&content)?;
 
-    // TEAM-090: Narrate successful metadata extraction
+    // Narrate successful metadata extraction
     n!("gguf_tokenizer_metadata_extracted", "Extracted tokenizer metadata: {} tokens, {} merges", tokens.len(), merges.as_ref().map_or(0, std::vec::Vec::len));
 
     tracing::info!(
@@ -51,7 +51,7 @@ pub fn extract_tokenizer_from_gguf(gguf_path: &Path) -> Result<Tokenizer> {
     // 3. Build Tokenizer object
     let tokenizer = build_tokenizer(tokens, scores, merges)?;
 
-    // TEAM-090: Narrate successful tokenizer construction
+    // Narrate successful tokenizer construction
     n!("gguf_tokenizer_extracted", "Extracted tokenizer from GGUF ({} tokens)", tokenizer.get_vocab_size(false));
 
     tracing::info!(
@@ -64,7 +64,7 @@ pub fn extract_tokenizer_from_gguf(gguf_path: &Path) -> Result<Tokenizer> {
 
 /// Extract tokens from GGUF metadata
 ///
-/// TEAM-090: Tokens are stored in tokenizer.ggml.tokens as an array of strings
+/// Tokens are stored in tokenizer.ggml.tokens as an array of strings
 fn extract_tokens(content: &Content) -> Result<Vec<String>> {
     let tokens = content
         .metadata
@@ -102,7 +102,7 @@ fn extract_tokens(content: &Content) -> Result<Vec<String>> {
 
 /// Extract token scores from GGUF metadata
 ///
-/// TEAM-090: Scores are used for tokenization probability
+/// Scores are used for tokenization probability
 fn extract_scores(content: &Content) -> Result<Vec<f32>> {
     let scores = content
         .metadata
@@ -132,7 +132,7 @@ fn extract_scores(content: &Content) -> Result<Vec<f32>> {
 
 /// Extract BPE merges from GGUF metadata (optional)
 ///
-/// TEAM-090: Merges define BPE merge rules
+/// Merges define BPE merge rules
 fn extract_merges(content: &Content) -> Result<Option<Vec<(String, String)>>> {
     let merges = if let Some(val) = content.metadata.get("tokenizer.ggml.merges") {
         val
@@ -178,7 +178,7 @@ fn extract_merges(content: &Content) -> Result<Option<Vec<(String, String)>>> {
 
 /// Build a Tokenizer from extracted GGUF metadata
 ///
-/// TEAM-090: Construct a `HuggingFace` Tokenizer from raw token data
+/// Construct a `HuggingFace` Tokenizer from raw token data
 fn build_tokenizer(
     tokens: Vec<String>,
     _scores: Vec<f32>,
@@ -195,7 +195,7 @@ fn build_tokenizer(
 
     let mut builder = BpeBuilder::new();
     builder = builder.vocab_and_merges(vocab.clone(), merges);
-    // TEAM-094: Use <unk> to match Llama tokenizer convention (was [UNK])
+    // Use <unk> to match Llama tokenizer convention (was [UNK])
     builder = builder.unk_token("<unk>".to_string());
 
     let bpe = builder.build().map_err(|e| {
@@ -205,7 +205,7 @@ fn build_tokenizer(
     let mut tokenizer = Tokenizer::new(bpe);
 
     // Add special tokens
-    // TEAM-090: Common special tokens for Llama-style models
+    // Common special tokens for Llama-style models
     let special_tokens = vec![
         AddedToken::from("<unk>", true),
         AddedToken::from("<s>", true),
@@ -217,6 +217,5 @@ fn build_tokenizer(
     Ok(tokenizer)
 }
 
-// TEAM-095: Removed brittle unit tests that construct Content manually
 // The Content struct signature changed in candle and these tests break
 // Integration tests with real GGUF files are more reliable

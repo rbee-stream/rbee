@@ -1,6 +1,6 @@
 //! API specification for hive operations
 //!
-//! TEAM-284: Defines the HTTP API contract between queen and hive
+//! Defines the HTTP API contract between queen and hive
 //!
 //! This ensures both sides use the same endpoints and formats.
 

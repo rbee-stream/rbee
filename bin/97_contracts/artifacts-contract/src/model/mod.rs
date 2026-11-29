@@ -1,11 +1,9 @@
-// TEAM-405: Model module with trait system
-// TEAM-407: Added metadata module for marketplace compatibility
+// Model module with trait system
 //! Model types with trait-based configuration system
 //!
 //! Supports different model types (LLM, Image, Audio, Video) with
 //! type-specific configurations while maintaining a common interface.
 //!
-//! TEAM-407: Added ModelMetadata for marketplace filtering
 
 mod config;
 mod llm;
@@ -30,7 +28,7 @@ use crate::status::ArtifactStatus;
 
 /// Model file information from repository
 /// 
-/// TEAM-463: Canonical type for model files (siblings) in repositories.
+/// Canonical type for model files (siblings) in repositories.
 /// Used by marketplace SDK, catalog, and UI components.
 /// 
 /// This represents a single file in a model repository (e.g., HuggingFace).

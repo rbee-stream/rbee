@@ -1,4 +1,3 @@
-// TEAM-373: Created by TEAM-373
 //! Queen subscribes to Hive SSE streams
 //!
 //! After discovery handshake, Queen connects to each hive's
@@ -33,12 +32,12 @@ pub enum HiveHeartbeatEvent {
 
 /// Subscribe to a single hive's SSE stream
 ///
-/// TEAM-373: Queen calls this after receiving discovery callback.
+/// Queen calls this after receiving discovery callback.
 /// Runs continuously, forwarding events to Queen's broadcast channel.
 pub async fn subscribe_to_hive(
     hive_url: String,
     hive_id: String,
-    hive_registry: Arc<queen_rbee_telemetry_registry::TelemetryRegistry>, // TEAM-374
+    hive_registry: Arc<queen_rbee_telemetry_registry::TelemetryRegistry>,
     queen_event_tx: broadcast::Sender<crate::http::heartbeat::HeartbeatEvent>,
 ) -> Result<()> {
     let stream_url = format!("{}/v1/heartbeats/stream", hive_url);
@@ -48,7 +47,7 @@ pub async fn subscribe_to_hive(
     loop {
         let mut event_source = EventSource::get(&stream_url);
         
-        // TEAM-377: Register hive when connection opens
+        // Register hive when connection opens
         use hive_contract::{HiveInfo, OperationalStatus, HealthStatus};
         let hive_info = HiveInfo {
             id: hive_id.clone(),
@@ -76,7 +75,7 @@ pub async fn subscribe_to_hive(
                                     .filter_map(|w| serde_json::from_value(w).ok())
                                     .collect();
                                 
-                                // TEAM-377: Just store worker telemetry
+                                // Just store worker telemetry
                                 // Hive is already registered when connection opened
                                 hive_registry.update_workers(&hive_id, parsed_workers.clone());
                                 
@@ -102,7 +101,6 @@ pub async fn subscribe_to_hive(
             }
         }
         
-        // TEAM-377: Remove hive immediately when connection closes
         hive_registry.remove_hive(&hive_id);
         n!("hive_disconnected", "🔌 Hive {} disconnected and removed", hive_id);
         
@@ -114,12 +112,12 @@ pub async fn subscribe_to_hive(
 
 /// Start subscription task for a hive
 ///
-/// TEAM-373: Spawns background task that runs forever.
+/// Spawns background task that runs forever.
 /// Called when Queen receives discovery callback from hive.
 pub fn start_hive_subscription(
     hive_url: String,
     hive_id: String,
-    hive_registry: Arc<queen_rbee_telemetry_registry::TelemetryRegistry>, // TEAM-374
+    hive_registry: Arc<queen_rbee_telemetry_registry::TelemetryRegistry>,
     queen_event_tx: broadcast::Sender<crate::http::heartbeat::HeartbeatEvent>,
 ) -> tokio::task::JoinHandle<()> {
     tokio::spawn(async move {

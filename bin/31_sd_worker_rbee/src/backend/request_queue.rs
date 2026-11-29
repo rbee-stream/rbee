@@ -1,5 +1,4 @@
-// Created by: TEAM-393
-// TEAM-396: CRITICAL FIX - Rewritten to match LLM worker pattern
+// Created by:
 //
 // FIXED ISSUES:
 // 1. Removed Mutex anti-pattern (RequestQueue no longer owns receiver)
@@ -14,8 +13,7 @@ use tokio::sync::mpsc;
 
 /// Request for image generation
 ///
-/// TEAM-396: `response_tx` is now PART of the request (not passed separately)
-/// TEAM-487: Added `input_image`, mask, and strength for img2img and inpainting
+/// `response_tx` is now PART of the request (not passed separately)
 #[derive(Debug)]
 pub struct GenerationRequest {
     /// Unique request ID (`job_id` from HTTP request)
@@ -25,33 +23,31 @@ pub struct GenerationRequest {
     pub config: SamplingConfig,
 
     /// Optional input image for img2img/inpainting (None = text-to-image)
-    /// TEAM-487: For image-to-image and inpainting generation
+    /// For image-to-image and inpainting generation
     pub input_image: Option<DynamicImage>,
 
     /// Optional mask for inpainting (white = inpaint, black = keep)
-    /// TEAM-487: For inpainting generation
+    /// For inpainting generation
     /// If Some, this is inpainting. If None with `input_image`, this is img2img.
     pub mask: Option<DynamicImage>,
 
     /// Transformation strength for img2img (0.0-1.0)
-    /// TEAM-487: Only used for img2img (not inpainting)
+    /// Only used for img2img (not inpainting)
     /// Default: 0.8 (80% transformation)
     pub strength: f64,
 
     /// Channel to send responses back to HTTP handler
-    /// TEAM-396: Moved from separate parameter to struct field
     pub response_tx: mpsc::UnboundedSender<GenerationResponse>,
 }
 
 /// Response events from generation
 ///
-/// TEAM-487: Added Preview variant for intermediate images during generation
 #[derive(Debug, Clone)]
 pub enum GenerationResponse {
     /// Progress update during generation (step number only)
     Progress { step: usize, total: usize },
     /// Preview image during generation (intermediate result)
-    /// TEAM-487: Sent every N steps to show generation progress
+    /// Sent every N steps to show generation progress
     Preview { step: usize, total: usize, image: DynamicImage },
     /// Generation complete with final image
     Complete { image: DynamicImage },
@@ -61,7 +57,6 @@ pub enum GenerationResponse {
 
 /// Request queue for adding generation requests
 ///
-/// TEAM-396: Fixed to match LLM worker pattern
 /// - Queue only holds SENDER (not receiver)
 /// - Receiver returned from `new()` and given to `GenerationEngine`
 /// - No Mutex needed (sender is Clone + Send)
@@ -75,7 +70,7 @@ impl RequestQueue {
     /// Create a new request queue
     ///
     /// Returns the queue (for HTTP handlers) and receiver (for generation engine)
-    /// TEAM-396: Clean separation - caller decides who gets what
+    /// Clean separation - caller decides who gets what
     #[must_use]
     pub fn new() -> (Self, mpsc::UnboundedReceiver<GenerationRequest>) {
         let (tx, rx) = mpsc::unbounded_channel();
@@ -84,7 +79,6 @@ impl RequestQueue {
 
     /// Add a request to the queue
     ///
-    /// TEAM-396: Now takes complete request (with `response_tx` inside)
     /// Returns Ok(()) if request was queued successfully.
     /// Returns Err if the generation engine has stopped.
     pub fn add_request(&self, request: GenerationRequest) -> Result<(), String> {
@@ -112,10 +106,10 @@ mod tests {
         let request = GenerationRequest {
             request_id: "test-123".to_string(),
             config: SamplingConfig { prompt: "test".to_string(), ..Default::default() },
-            input_image: None, // TEAM-487: Text-to-image
-            mask: None,        // TEAM-487: No mask
-            strength: 0.8,     // TEAM-487: Default strength
-            response_tx,       // TEAM-396: Now part of request
+            input_image: None, // Text-to-image
+            mask: None, // No mask
+            strength: 0.8, // Default strength
+            response_tx,
         };
 
         assert!(queue.add_request(request).is_ok());
@@ -133,10 +127,10 @@ mod tests {
         let request = GenerationRequest {
             request_id: "test-123".to_string(),
             config: SamplingConfig { prompt: "test".to_string(), ..Default::default() },
-            input_image: None, // TEAM-487: Text-to-image
-            mask: None,        // TEAM-487: No mask
-            strength: 0.8,     // TEAM-487: Default strength
-            response_tx,       // TEAM-396: Now part of request
+            input_image: None, // Text-to-image
+            mask: None, // No mask
+            strength: 0.8, // Default strength
+            response_tx,
         };
 
         queue.add_request(request).unwrap();

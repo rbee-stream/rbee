@@ -1,7 +1,7 @@
-// TEAM-243: SSE channel lifecycle tests for narration-core
+// SSE channel lifecycle tests for narration-core
 // Purpose: Verify SSE channels handle concurrent operations without memory leaks
 // Scale: Reasonable for NUC (5-10 concurrent, 100 channels total)
-// Historical Context: TEAM-243 implemented Priority 1 critical tests for observability infrastructure
+// Historical Context: implemented Priority 1 critical tests for observability infrastructure
 
 use observability_narration_core::{sse_sink, NarrationFields, SseEvent};
 

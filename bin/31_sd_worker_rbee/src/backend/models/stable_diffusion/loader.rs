@@ -1,4 +1,4 @@
-// TEAM-390: Model loading from HuggingFace Hub
+// Model loading from HuggingFace Hub
 //
 // Downloads and loads SD model components using hf-hub and SafeTensors.
 
@@ -48,7 +48,7 @@ impl ModelLoader {
     }
 
     /// Load all model components
-    /// TEAM-399: Full implementation with actual model loading
+    /// Full implementation with actual model loading
     pub fn load_components(
         &self,
         device: &Device,
@@ -113,12 +113,10 @@ impl ModelLoader {
         )?;
 
         // Create scheduler (our implementation)
-        // TEAM-404: Box the scheduler to use as trait object
-        // TEAM-481: Updated to use new schedulers module
-        // TEAM-482: Now uses sampler + schedule architecture
+        // Box the scheduler to use as trait object
         let scheduler = crate::backend::schedulers::build_scheduler(
-            crate::backend::schedulers::SamplerType::Euler, // TEAM-482: Use Euler (fast and stable)
-            crate::backend::schedulers::NoiseSchedule::Simple, // TEAM-482: Use Simple schedule
+            crate::backend::schedulers::SamplerType::Euler, // Use Euler (fast and stable)
+            crate::backend::schedulers::NoiseSchedule::Simple, // Use Simple schedule
             self.version.default_steps(),
         )?;
 

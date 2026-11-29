@@ -2,13 +2,12 @@
 //!
 //! LOCAL daemon lifecycle management
 //!
-//! TEAM-358: Refactored to remove SSH code (lifecycle-local = LOCAL only)
-//! TEAM-380: Allow missing_docs for macro-generated wrapper functions
+//! Allow missing_docs for macro-generated wrapper functions
 //!
 //! This crate provides local process execution for daemon lifecycle operations.
 //! For remote/SSH operations, use lifecycle-ssh crate instead.
 //!
-#![allow(missing_docs)] // TEAM-380: #[with_job_id] macro generates undocumented wrappers
+#![allow(missing_docs)] // #[with_job_id] macro generates undocumented wrappers
 //! # Types/Utils Copied from daemon-lifecycle (REFERENCE)
 //!
 //! **IMPORTANT:** This crate is self-contained for LOCAL operations only.
@@ -75,7 +74,7 @@ pub mod stop;
 pub mod uninstall;
 pub mod utils;
 
-// TEAM-367: Re-export build types and function from shared crate
+// Re-export build types and function from shared crate
 pub use lifecycle_shared::{build_daemon, BuildConfig};
 
 // Re-export main functions

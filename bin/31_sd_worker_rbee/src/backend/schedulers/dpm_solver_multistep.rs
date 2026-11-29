@@ -1,4 +1,4 @@
-// TEAM-481: DPM-Solver++ Multistep Scheduler (Full Implementation)
+// DPM-Solver++ Multistep Scheduler (Full Implementation)
 //
 // DPM-Solver++ is a fast, high-quality scheduler popular in ComfyUI and Automatic1111.
 // This is a complete multistep implementation with proper state management.
@@ -17,7 +17,7 @@ use super::types::{BetaSchedule, PredictionType};
 use crate::error::Result;
 use candle_core::Tensor;
 
-// TEAM-481: DPM-Solver++ constants
+// DPM-Solver++ constants
 const BETA_START: f64 = 0.00085;
 const BETA_END: f64 = 0.012;
 const INITIAL_ALPHA_PROD: f64 = 1.0;
@@ -54,7 +54,7 @@ impl Default for SolverType {
 
 /// Configuration for DPM-Solver++ Multistep scheduler
 ///
-/// TEAM-481: Full-featured configuration with all options
+/// Full-featured configuration with all options
 #[derive(Debug, Clone, Copy)]
 pub struct DPMSolverMultistepSchedulerConfig {
     /// Beta schedule start value
@@ -110,7 +110,7 @@ impl SchedulerConfig for DPMSolverMultistepSchedulerConfig {
 
 /// DPM-Solver++ Multistep Scheduler
 ///
-/// TEAM-481: Full implementation with proper state management
+/// Full implementation with proper state management
 pub struct DPMSolverMultistepScheduler {
     timesteps: Vec<usize>,
     alphas_cumprod: Vec<f64>,
@@ -419,7 +419,7 @@ impl Scheduler for DPMSolverMultistepScheduler {
     }
 
     fn step(&self, model_output: &Tensor, timestep: usize, sample: &Tensor) -> Result<Tensor> {
-        // TEAM-481: This is a mutable operation but Scheduler trait requires &self
+        // This is a mutable operation but Scheduler trait requires &self
         // In a real implementation, we'd need interior mutability (RefCell/Mutex)
         // For now, we'll use a stateless approach with order detection
 

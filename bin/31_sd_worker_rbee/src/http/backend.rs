@@ -1,5 +1,4 @@
-// Created by: TEAM-394
-// TEAM-396: CRITICAL FIX - Rewritten to match LLM worker pattern
+// Created by:
 //
 // FIXED ISSUES:
 // 1. Stores RequestQueue (not GenerationEngine)
@@ -12,7 +11,6 @@ use std::sync::Arc;
 
 /// Shared application state for HTTP handlers
 ///
-/// TEAM-396: Fixed to match LLM worker pattern
 /// This state is cloned for each request (cheap - `RequestQueue` is Clone).
 /// Contains the request queue for submitting generation jobs.
 ///
@@ -21,7 +19,6 @@ use std::sync::Arc;
 #[derive(Clone)]
 pub struct AppState {
     /// Request queue for submitting generation requests
-    /// TEAM-396: Changed from `Arc<GenerationEngine>` to `RequestQueue`
     request_queue: RequestQueue,
 
     /// Model loading status (true = ready for inference)
@@ -34,7 +31,6 @@ impl AppState {
     /// # Arguments
     /// * `request_queue` - Request queue from initialization
     ///
-    /// TEAM-396: Simplified - just takes the queue
     /// The `GenerationEngine` is started separately in main.rs
     ///
     /// # Correct Setup Pattern
@@ -76,7 +72,6 @@ impl AppState {
 
     /// Get reference to request queue
     ///
-    /// TEAM-396: Changed from `generation_engine()` to `request_queue()`
     /// Used by job submission handlers to queue generation requests.
     #[must_use]
     pub fn request_queue(&self) -> &RequestQueue {

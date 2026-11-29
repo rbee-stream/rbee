@@ -1,8 +1,8 @@
-// TEAM-110: Audited 2025-10-18 - ✅ CLEAN - Industry-standard SSE with three-state machine and [DONE] marker
+// Audited 2025-10-18 - ✅ CLEAN - Industry-standard SSE with three-state machine and [DONE] marker
 //
 //! Model loading progress endpoint
 //!
-//! Created by: TEAM-035
+//! Created by:
 //!
 //! Per test-001-mvp.md Phase 7: Worker Health Check
 //! Implements SSE streaming for model loading progress following industry standards

@@ -1,6 +1,6 @@
 //! GET /`v1/inference/{job_id}/stream` - Stream job results via SSE
 //!
-//! Created by: TEAM-154 (dual-call pattern implementation)
+//! Created by: (dual-call pattern implementation)
 //!
 //! This endpoint implements the second half of the dual-call pattern:
 //! 1. POST /v1/inference creates job and returns `job_id` + `sse_url`
@@ -23,7 +23,6 @@ type EventStream = Box<dyn Stream<Item = Result<Event, Infallible>> + Send + Unp
 
 /// Handle GET /`v1/inference/{job_id}/stream`
 ///
-/// TEAM-154: New endpoint for dual-call pattern
 /// - Retrieves job from registry
 /// - Subscribes to token stream
 /// - Streams SSE events to client
@@ -72,7 +71,6 @@ pub async fn handle_stream_job(
         ));
     }
 
-    // TEAM-154 FIX: Take the receiver from the registry
     // This consumes it - can only be called once per job!
     let mut response_rx = state.registry.take_token_receiver(&job_id).ok_or_else(|| {
         warn!(job_id = %job_id, "Job has no token receiver");
@@ -111,7 +109,6 @@ pub async fn handle_stream_job(
         started_at: chrono::Utc::now().timestamp().to_string(),
     };
 
-    // TEAM-154 FIX: Convert token responses to SSE events
     // Tokens arrive in REAL-TIME as they're generated!
     // This is the SAME code that worked in the single-call implementation
     let mut token_count = 0u32;

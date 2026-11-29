@@ -6,26 +6,17 @@
 //! 3. GET /jobs/{job_id}/stream and stream narration to stdout
 //! 4. Cleanup queen handle
 //!
-//! TEAM-185: Updated narration to use operation field instead of embedding in human message
-//! TEAM-185: Added hive_id to narration context
-//! TEAM-185: Replaced hardcoded action strings with constants from operations module
-//! TEAM-186: Accept Operation directly, serialize internally (DRY)
-//! TEAM-216: Investigated - Complete behavior inventory created
-//! TEAM-259: Refactored to use job-client shared crate
+//! Accept Operation directly, serialize internally (DRY)
 
 use anyhow::Result;
 use job_client::JobClient;
 use observability_narration_core::n;
-use operations_contract::Operation; // TEAM-284: Renamed from rbee_operations
+use operations_contract::Operation;
 use std::time::Duration;
 use timeout_enforcer::TimeoutEnforcer;
 
 /// Submit a job and stream its narration output.
 ///
-/// TEAM-186: Now accepts Operation directly instead of pre-serialized JSON
-/// TEAM-259: Simplified to use shared JobClient
-/// TEAM-318: Removed auto-start + eliminated duplication
-/// TEAM-385: Added Ctrl+C cancellation support
 ///
 /// Works with any HTTP endpoint (queen or hive).
 ///
@@ -44,15 +35,15 @@ pub async fn submit_and_stream_job(target_url: &str, operation: Operation) -> Re
     n!("job_submit", "📋 Job submitted: {}", operation_name);
 
     // Wrap SSE streaming with timeout
-    // TEAM-385: Model downloads can take several minutes, use longer timeout
-    // TEAM-388: Worker installation (cargo build) can take 10-15 minutes
+    // Model downloads can take several minutes, use longer timeout
+    // Worker installation (cargo build) can take 10-15 minutes
     let timeout_secs = match operation_name {
         "model_download" => 600,  // 10 minutes for model downloads
         "worker_install" => 900,  // 15 minutes for worker builds (cargo can be slow)
         _ => 30,  // 30 seconds for other operations
     };
     
-    // TEAM-387: Simpler approach - spawn streaming task, get job_id via channel
+    // Simpler approach - spawn streaming task, get job_id via channel
     let (job_id_tx, job_id_rx) = tokio::sync::oneshot::channel();
     let target_url_clone = target_url.to_string();
     
@@ -70,8 +61,7 @@ pub async fn submit_and_stream_job(target_url: &str, operation: Operation) -> Re
     // Wait for job_id (should be immediate)
     let job_id = job_id_rx.await.map_err(|_| anyhow::anyhow!("Failed to get job_id"))?;
     
-    // TEAM-385: Make cancellable with Ctrl+C
-    // TEAM-387: Now we have job_id, can send cancel request
+    // Make cancellable with Ctrl+C
     let timeout_future = TimeoutEnforcer::new(Duration::from_secs(timeout_secs))
         .with_label("Streaming job results")
         .silent() // Don't show countdown - narration provides feedback
@@ -80,7 +70,7 @@ pub async fn submit_and_stream_job(target_url: &str, operation: Operation) -> Re
     tokio::select! {
         result = timeout_future => result,
         _ = tokio::signal::ctrl_c() => {
-            // TEAM-387: Send cancel request to server
+            // Send cancel request to server
             n!("job_cancelling", "🛑 Cancelling operation...");
             
             // Send DELETE request to cancel endpoint
@@ -100,8 +90,7 @@ pub async fn submit_and_stream_job(target_url: &str, operation: Operation) -> Re
 
 /// Submit job directly to hive (no queen) and stream results
 ///
-/// TEAM-314: For operations that talk directly to hive (HiveCheck, HiveStatus)
-/// TEAM-318: Now just an alias for submit_and_stream_job (same implementation)
+/// For operations that talk directly to hive (HiveCheck, HiveStatus)
 #[inline]
 pub async fn submit_and_stream_job_to_hive(hive_url: &str, operation: Operation) -> Result<()> {
     submit_and_stream_job(hive_url, operation).await
@@ -109,7 +98,7 @@ pub async fn submit_and_stream_job_to_hive(hive_url: &str, operation: Operation)
 
 /// Submit job and stream, sending job_id via channel
 ///
-/// TEAM-387: Helper for cancellation support - sends job_id immediately via channel
+/// Helper for cancellation support - sends job_id immediately via channel
 async fn submit_and_stream_with_id_callback(
     queen_url: &str,
     operation: Operation,
@@ -118,26 +107,25 @@ async fn submit_and_stream_with_id_callback(
 ) -> Result<()> {
     n!("job_stream", "📡 Streaming results for {}", operation_name);
 
-    // TEAM-259: Use shared JobClient for submission and streaming
-    // TEAM-387: RULE ZERO - API changed to return (job_id, stream_future)
+    // Use shared JobClient for submission and streaming
     let job_client = JobClient::new(queen_url);
 
     let (job_id, stream_future) = job_client
         .submit_and_stream(operation, {
-            // TEAM-387: Move captured variables into closure
-            let mut job_failed = false; // TEAM-189: Track job failures to show proper final status
+            // Move captured variables into closure
+            let mut job_failed = false; // Track job failures to show proper final status
             move |line| {
                 // Just print the data directly without wrapping in narration
                 println!("{}", line);
 
-                // TEAM-189: Track if the job failed
+                // Track if the job failed
                 if line.contains("failed:") || (line.contains("Job") && line.contains("failed")) {
                     job_failed = true;
                 }
 
                 // Check for [DONE] marker
                 if line.contains("[DONE]") {
-                    // TEAM-189: Show ❌ Failed for failures, ✅ Complete for successes
+                    // Show ❌ Failed for failures, ✅ Complete for successes
                     if job_failed {
                         n!("job_complete", "❌ Failed: {}", operation_name);
                     } else {
@@ -150,10 +138,10 @@ async fn submit_and_stream_with_id_callback(
         })
         .await?;
 
-    // TEAM-387: Send job_id immediately via channel
+    // Send job_id immediately via channel
     let _ = job_id_tx.send(job_id);
 
-    // TEAM-387: Await the stream future
+    // Await the stream future
     stream_future.await?;
 
     Ok(())

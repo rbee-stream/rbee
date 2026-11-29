@@ -1,4 +1,4 @@
-// TEAM-286: Main library entry point for WASM SDK
+// Main library entry point for WASM SDK
 
 #![warn(missing_docs)]
 
@@ -26,23 +26,23 @@
 
 use wasm_bindgen::prelude::*;
 
-// TEAM-286: Modules
+// Modules
 mod client;
 mod conversions;
 mod heartbeat;
 mod operations;
 mod rhai;
 
-// TEAM-381: Type exports for TypeScript generation
+// Type exports for TypeScript generation
 mod types;
 
-// TEAM-286: Re-export main client, operation builder, and heartbeat monitor
+// Re-export main client, operation builder, and heartbeat monitor
 pub use client::QueenClient;
 pub use heartbeat::HeartbeatMonitor;
 pub use operations::OperationBuilder;
 pub use rhai::{RhaiClient, RhaiScript, TestResult};
 
-// TEAM-381: Re-export Rust types for TypeScript generation
+// Re-export Rust types for TypeScript generation
 // hive-contract is a pure contract crate (types only, WASM-compatible)
 pub use hive_contract::{
     HeartbeatSnapshot, HiveDevice, HiveInfo, HiveTelemetry, ProcessStats, QueenHeartbeat,
@@ -50,10 +50,9 @@ pub use hive_contract::{
 
 /// Initialize the WASM module
 ///
-/// TEAM-286: This is called automatically when the WASM module is loaded
-/// TEAM-377: Added console logging to verify WASM loads
+/// This is called automatically when the WASM module is loaded
 #[wasm_bindgen(start)]
 pub fn init() {
-    // TEAM-377: Log to console so we know WASM loaded
+    // Log to console so we know WASM loaded
     web_sys::console::log_1(&"🎉 [Queen SDK] WASM module initialized successfully!".into());
 }

@@ -1,21 +1,19 @@
-// TEAM-109: Audited 2025-10-18 - ✅ CLEAN - Dual-output narration (stdout + SSE)
+// Audited 2025-10-18 - ✅ CLEAN - Dual-output narration (stdout + SSE)
 
 //! Narration constants and dual-output wrapper for llm-worker-rbee
 //!
 //! Defines all actor and action constants for triple-narration observability.
 //! Following the Narration Core Team's editorial standards.
 //!
-//! TEAM-039: Enhanced with dual-output narration (stdout + SSE)
 //!
 //! Created by: Narration Core Team 🎀
-//! Modified by: TEAM-039 (added SSE channel support)
+//! Modified by: (added SSE channel support)
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // ACTORS — Who's doing the work
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 /// Main worker daemon
-// TEAM-155: Added emoji prefix for visual identification
 pub const ACTOR_LLM_WORKER_RBEE: &str = "🐝 llm-worker-rbee";
 
 /// Inference backend (Candle)
@@ -82,7 +80,7 @@ pub const ACTION_ERROR: &str = "error";
 /// Tokenization
 pub const ACTION_TOKENIZE: &str = "tokenize";
 
-// TEAM-088: Additional actions for comprehensive debugging
+// Additional actions for comprehensive debugging
 /// Model load failed
 pub const ACTION_MODEL_LOAD_FAILED: &str = "model_load_failed";
 
@@ -95,13 +93,13 @@ pub const ACTION_GGUF_INSPECT_METADATA: &str = "gguf_inspect_metadata";
 pub const ACTION_GGUF_METADATA_KEYS: &str = "gguf_metadata_keys";
 pub const ACTION_GGUF_METADATA_MISSING: &str = "gguf_metadata_missing";
 pub const ACTION_GGUF_METADATA_LOADED: &str = "gguf_metadata_loaded";
-pub const ACTION_GGUF_VOCAB_SIZE_DERIVED: &str = "gguf_vocab_size_derived"; // TEAM-089
+pub const ACTION_GGUF_VOCAB_SIZE_DERIVED: &str = "gguf_vocab_size_derived";
 pub const ACTION_GGUF_LOAD_WEIGHTS: &str = "gguf_load_weights";
 pub const ACTION_GGUF_WEIGHTS_FAILED: &str = "gguf_weights_failed";
 pub const ACTION_GGUF_LOAD_COMPLETE: &str = "gguf_load_complete";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-// TEAM-039: Dual-output narration wrapper
+// Dual-output narration wrapper
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 use crate::http::{narration_channel, sse::InferenceEvent};
@@ -113,7 +111,7 @@ use observability_narration_core::NarrationFields;
 /// 1. Always emits to tracing (stdout → logs) for operators/debugging
 /// 2. If in HTTP request context, also emits to SSE stream for users
 ///
-/// TEAM-039: This enables real-time visibility in rbee-keeper shell
+/// This enables real-time visibility in rbee-keeper shell
 pub fn narrate_dual(fields: NarrationFields) {
     // 1. ALWAYS emit to tracing (for operators/developers)
     observability_narration_core::narrate(fields.clone(), observability_narration_core::NarrationLevel::Info);

@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use std::process::Stdio;
 use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::process::Command;
-use tokio_util::sync::CancellationToken; // TEAM-388: For cancellable builds
+use tokio_util::sync::CancellationToken; // For cancellable builds
 
 /// PKGBUILD execution errors
 #[derive(Debug, thiserror::Error)]
@@ -93,7 +93,7 @@ impl PkgBuildExecutor {
 
     /// Execute the build() function from PKGBUILD with cancellation support
     ///
-    /// TEAM-388: Cancellable version of build() - checks cancellation token periodically
+    /// Cancellable version of build() - checks cancellation token periodically
     /// This is critical for cargo builds which can take minutes.
     ///
     /// # Arguments
@@ -231,7 +231,7 @@ export pkgdir="{pkgdir}"
 
     /// Execute a shell script and stream output with cancellation support
     ///
-    /// TEAM-388: Cancellable version that kills the child process when cancelled
+    /// Cancellable version that kills the child process when cancelled
     async fn execute_script_with_cancellation<F>(
         &self,
         script: &str,
@@ -256,18 +256,18 @@ export pkgdir="{pkgdir}"
         }
 
         // Execute script
-        // TEAM-388: Create new process group so we can kill all subprocesses (including cargo)
+        // Create new process group so we can kill all subprocesses (including cargo)
         let mut cmd = Command::new("bash");
         cmd.arg(&script_path)
             .current_dir(&self.workdir)
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
 
-        // TEAM-388: On Unix, create a new process group
+        // On Unix, create a new process group
         #[cfg(unix)]
         {
             #[allow(unused_imports)]
-            // TEAM-420: Used via trait method, compiler doesn't detect it
+            // Used via trait method, compiler doesn't detect it
             use std::os::unix::process::CommandExt;
             cmd.process_group(0); // 0 = create new process group with PID as PGID
         }
@@ -308,14 +308,14 @@ export pkgdir="{pkgdir}"
         // Drop original tx so channel closes when tasks finish
         drop(tx);
 
-        // TEAM-388: Stream output and check for cancellation
+        // Stream output and check for cancellation
         loop {
             tokio::select! {
                 // Check for cancellation
                 _ = cancel_token.cancelled() => {
                     output_callback("==> Build cancelled, killing process group...");
 
-                    // TEAM-388: Kill the entire process group (bash + cargo + all subprocesses)
+                    // Kill the entire process group (bash + cargo + all subprocesses)
                     #[cfg(unix)]
                     {
                         if let Some(pid) = child.id() {
@@ -406,7 +406,7 @@ export pkgdir="{pkgdir}"
         let stdout = child.stdout.take().expect("Failed to capture stdout");
         let stderr = child.stderr.take().expect("Failed to capture stderr");
 
-        // TEAM-378: Stream output in REAL-TIME through callback
+        // Stream output in REAL-TIME through callback
         // We need to use channels to send output from tasks back to main thread
         let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<String>();
 
@@ -425,7 +425,7 @@ export pkgdir="{pkgdir}"
             let reader = BufReader::new(stderr);
             let mut lines = reader.lines();
 
-            // TEAM-384: Don't prefix normal cargo output with "ERROR:"
+            // Don't prefix normal cargo output with "ERROR:"
             // Cargo uses stderr for progress output, not just errors
             while let Ok(Some(line)) = lines.next_line().await {
                 // Only prefix actual error lines (contain "error:" or "failed")
@@ -875,7 +875,7 @@ mod tests {
         assert!(output.iter().any(|line| line.contains("Normal output")));
         assert!(output.iter().any(|line| line.contains("More output")));
 
-        // Verify stderr captured without ERROR prefix (TEAM-384: only prefix actual errors)
+        // Verify stderr captured without ERROR prefix only prefix actual errors)
         assert!(output.iter().any(|line| line.contains("Warning message")));
     }
 

@@ -1,4 +1,4 @@
-// TEAM-353: Job router for worker - mirrors Hive/Queen pattern
+// Job router for worker - mirrors Hive/Queen pattern
 //
 // This module routes Operation enums from operations-contract to appropriate handlers.
 // Pattern: Same as Hive (bin/20_rbee_hive/src/job_router.rs)
@@ -29,7 +29,7 @@ pub struct JobResponse {
 
 /// Create a new job and store its payload
 ///
-/// TEAM-353: Mirrors Hive pattern
+/// Mirrors Hive pattern
 /// Called by HTTP layer to create jobs.
 pub async fn create_job(state: JobState, payload: serde_json::Value) -> Result<JobResponse> {
     // Parse operation from JSON
@@ -45,7 +45,7 @@ pub async fn create_job(state: JobState, payload: serde_json::Value) -> Result<J
 
 /// Execute inference operation
 ///
-/// TEAM-353: Handles Operation::Infer
+/// Handles Operation::Infer
 async fn execute_infer(
     state: JobState,
     req: operations_contract::InferRequest,
@@ -66,7 +66,7 @@ async fn execute_infer(
         top_p: req.top_p.unwrap_or(0.9),
         top_k: req.top_k.unwrap_or(50),
         repetition_penalty: 1.1, // Not in InferRequest, use default
-        repeat_last_n: 128,      // TEAM-485: Default context window for repeat penalty
+        repeat_last_n: 128, // Default context window for repeat penalty
         min_p: 0.0,              // Not in InferRequest, use default (disabled)
         stop_sequences: vec![],
         stop_strings: vec![],    // Not in InferRequest

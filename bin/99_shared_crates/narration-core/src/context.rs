@@ -13,7 +13,7 @@ tokio::task_local! {
 pub struct NarrationContext {
     pub job_id: Option<String>,
     pub correlation_id: Option<String>,
-    // TEAM-300: Phase 2 - Add actor support
+    // Phase 2 - Add actor support
     // Actor identifies which component is narrating (e.g., "qn-router", "hive-mgr")
     pub actor: Option<&'static str>,
 }
@@ -33,7 +33,6 @@ impl NarrationContext {
         self
     }
 
-    // TEAM-380: DELETED with_actor() method (RULE ZERO - deprecated code removed)
     // Actor is now auto-detected from crate name via env!("CARGO_CRATE_NAME")
 }
 

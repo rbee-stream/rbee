@@ -1,6 +1,6 @@
 //! Windows-specific implementations
 //!
-//! TEAM-293: Platform abstraction for Windows
+//! Platform abstraction for Windows
 
 use super::{PlatformPaths, PlatformProcess, PlatformRemote};
 use anyhow::{bail, Context, Result};

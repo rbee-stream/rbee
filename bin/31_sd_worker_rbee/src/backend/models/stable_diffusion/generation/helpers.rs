@@ -1,6 +1,6 @@
-// TEAM-488: Helper functions for SD generation
+// Helper functions for SD generation
 // Shared utilities used across txt2img, img2img, and inpaint
-// TEAM-482: Uses shared helpers to avoid duplication with FLUX
+// Uses shared helpers to avoid duplication with FLUX
 
 use crate::backend::models::shared::{image_to_tensor, tensor_to_image_sd};
 use crate::error::{Error, Result};
@@ -11,7 +11,7 @@ use tokenizers::Tokenizer;
 
 /// Parameters for text embedding generation
 ///
-/// TEAM-482: Groups related parameters to avoid `too_many_arguments` warning
+/// Groups related parameters to avoid `too_many_arguments` warning
 pub(super) struct TextEmbeddingParams<'a> {
     pub prompt: &'a str,
     pub uncond_prompt: &'a str,
@@ -25,9 +25,9 @@ pub(super) struct TextEmbeddingParams<'a> {
 
 /// Generate text embeddings
 ///
-/// TEAM-397: Candle idiom - direct from reference example
+/// Candle idiom - direct from reference example
 /// Based on reference/candle/.../stable-diffusion/main.rs lines 345-433
-/// TEAM-482: Uses parameter struct to avoid `too_many_arguments`
+/// Uses parameter struct to avoid `too_many_arguments`
 pub(super) fn text_embeddings(params: &TextEmbeddingParams<'_>) -> Result<Tensor> {
     let TextEmbeddingParams {
         prompt,
@@ -105,7 +105,7 @@ pub(super) fn text_embeddings(params: &TextEmbeddingParams<'_>) -> Result<Tensor
 
 /// Convert tensor to image
 ///
-/// TEAM-482: Delegates to shared helper to avoid duplication
+/// Delegates to shared helper to avoid duplication
 pub(super) fn tensor_to_image(tensor: &Tensor) -> Result<DynamicImage> {
     tensor_to_image_sd(tensor)
 }
@@ -130,7 +130,6 @@ pub fn encode_image_to_latents(
     Ok(dist.sample()?)
 }
 
-// TEAM-482: Removed - now using shared::image_to_tensor
 
 pub(super) fn add_noise_for_img2img(
     latents: &Tensor,

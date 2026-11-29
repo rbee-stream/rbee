@@ -1,22 +1,20 @@
 //! Consolidated tracing initialization for rbee-keeper
 //!
-//! TEAM-336: Extracted repeated tracing setup from main.rs
-//! TEAM-336: Different behavior for CLI vs GUI modes
-//! TEAM-337: Use existing format_message_with_fn() for consistent formatting
+//! Different behavior for CLI vs GUI modes
+//! Use existing format_message_with_fn() for consistent formatting
 
 use observability_narration_core::format_message;
 use serde::{Deserialize, Serialize};
-use tauri::Emitter; // TEAM-336: Required for app_handle.emit() in Tauri v2
-use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt, EnvFilter, Layer}; // TEAM-337: Use existing formatting
+use tauri::Emitter; // Required for app_handle.emit() in Tauri v2
+use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt, EnvFilter, Layer}; // Use existing formatting
 
 /// Narration event payload for Tauri frontend
-/// TEAM-339: Include ALL narration fields for rich UI display
+/// Include ALL narration fields for rich UI display
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
 pub struct NarrationEvent {
     pub level: String,
     pub message: String,
     pub timestamp: String,
-    // TEAM-339: Add all narration-specific fields
     pub actor: Option<String>,
     pub action: Option<String>,
     pub context: Option<String>,
@@ -26,7 +24,7 @@ pub struct NarrationEvent {
 }
 
 /// Initialize tracing for CLI mode (stderr only)
-/// TEAM-385: Use custom StderrNarrationLayer for formatted output
+/// Use custom StderrNarrationLayer for formatted output
 pub fn init_cli_tracing() {
     let stderr_layer = StderrNarrationLayer;
     
@@ -38,8 +36,8 @@ pub fn init_cli_tracing() {
 
 /// Initialize tracing for GUI mode (stderr + Tauri events)
 ///
-/// TEAM-336: Dual output - stderr for debugging + Tauri events for React sidebar
-/// TEAM-337: Use existing format_message_with_fn() for consistent formatting
+/// Dual output - stderr for debugging + Tauri events for React sidebar
+/// Use existing format_message_with_fn() for consistent formatting
 pub fn init_gui_tracing(app_handle: tauri::AppHandle) {
     // Layer 1: stderr output - use format_message_with_fn() for consistent formatting
     let stderr_layer = StderrNarrationLayer;
@@ -48,7 +46,7 @@ pub fn init_gui_tracing(app_handle: tauri::AppHandle) {
     let tauri_layer = TauriNarrationLayer::new(app_handle);
 
     // Combine layers
-    // TEAM-337: Check if tracing is already initialized
+    // Check if tracing is already initialized
     tracing_subscriber::registry()
         .with(EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")))
         .with(stderr_layer)
@@ -79,7 +77,7 @@ where
         let fn_name = visitor.fn_name.clone().unwrap_or_else(|| "unknown".to_string());
         let message = visitor.extract_message();
 
-        // TEAM-337: Use EXISTING format_message_with_fn() from narration-core
+        // Use EXISTING format_message_with_fn() from narration-core
         eprint!("{}", format_message(&action, &message, &fn_name));
     }
 }
@@ -109,7 +107,7 @@ where
         let mut visitor = EventVisitor::default();
         event.record(&mut visitor);
 
-        // TEAM-339: Extract fields BEFORE calling extract_message() (which consumes visitor)
+        // Extract fields BEFORE calling extract_message() (which consumes visitor)
         let actor = visitor.actor.clone();
         let action = visitor.action.clone();
         let context = visitor.context.clone();
@@ -118,7 +116,7 @@ where
         let target = visitor.target.clone();
         let message = visitor.extract_message();
 
-        // TEAM-339: Include ALL narration fields in payload
+        // Include ALL narration fields in payload
         let payload = NarrationEvent {
             level: event.metadata().level().to_string(),
             message,
@@ -132,17 +130,17 @@ where
         };
 
         // Emit to Tauri frontend (non-blocking, ignore errors)
-        // TEAM-336: Tauri v2 uses emit() instead of emit_all()
-        // TEAM-337: Requires core:event:allow-listen permission in tauri.conf.json
+        // Tauri v2 uses emit() instead of emit_all()
+        // Requires core:event:allow-listen permission in tauri.conf.json
         let _ = self.app_handle.emit("narration", &payload);
     }
 }
 
 // ============================================================
-// BUG FIX: TEAM-337 | EventVisitor not extracting narration messages
+// BUG FIX: | EventVisitor not extracting narration messages
 // ============================================================
 // SUSPICION:
-// - TEAM-336 thought EventVisitor was correctly extracting messages
+// - thought EventVisitor was correctly extracting messages
 // - Events weren't appearing in NarrationPanel
 //
 // INVESTIGATION:
@@ -177,14 +175,14 @@ struct EventVisitor {
     human: Option<String>,
     actor: Option<String>,
     action: Option<String>,
-    fn_name: Option<String>, // TEAM-337: Extract fn_name for format_message_with_fn()
-    context: Option<String>, // TEAM-339: Extract context field
-    target: Option<String>,  // TEAM-339: Extract target field
+    fn_name: Option<String>, // Extract fn_name for format_message_with_fn()
+    context: Option<String>, // Extract context field
+    target: Option<String>, // Extract target field
 }
 
 impl tracing::field::Visit for EventVisitor {
     fn record_debug(&mut self, field: &tracing::field::Field, value: &dyn std::fmt::Debug) {
-        // TEAM-337: Extract specific fields from narration events
+        // Extract specific fields from narration events
         match field.name() {
             "human" => {
                 let msg = format!("{:?}", value);
@@ -253,7 +251,7 @@ impl tracing::field::Visit for EventVisitor {
     }
 
     fn record_str(&mut self, field: &tracing::field::Field, value: &str) {
-        // TEAM-337: Extract specific string fields
+        // Extract specific string fields
         match field.name() {
             "human" => {
                 self.human = Some(value.to_string());

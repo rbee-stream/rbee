@@ -1,4 +1,3 @@
-// TEAM-309: Extracted AutoUpdater struct and public API
 //! Core AutoUpdater struct and public methods
 
 use anyhow::Result;
@@ -11,7 +10,7 @@ use crate::workspace::WorkspaceFinder;
 
 /// Auto-updater for rbee binaries with full dependency tracking
 ///
-/// TEAM-311: Uses V2 narration format with six phases
+/// Uses V2 narration format with six phases
 ///
 /// # Example
 ///
@@ -68,7 +67,7 @@ impl AutoUpdater {
         let binary_name = binary_name.into();
         let source_dir = source_dir.into();
 
-        // TEAM-311: Phase 1 - Init
+        // Phase 1 - Init
         let start = Instant::now();
         n!("phase_init", "🚧 Initializing auto-updater for {}", binary_name);
 
@@ -78,10 +77,10 @@ impl AutoUpdater {
         let elapsed = start.elapsed().as_millis();
         n!("summary", "✅ Init ok · {}ms", elapsed);
 
-        // TEAM-311: Phase 2 - Workspace
+        // Phase 2 - Workspace
         let workspace_root = WorkspaceFinder::find()?;
 
-        // TEAM-311: Phase 3 - Dependencies
+        // Phase 3 - Dependencies
         let dependencies = DependencyParser::parse(&workspace_root, &source_dir)?;
 
         Ok(Self { binary_name, source_dir, workspace_root, dependencies, job_id: None })
@@ -89,7 +88,7 @@ impl AutoUpdater {
 
     /// Set job_id for narration context
     ///
-    /// TEAM-311: Enables context propagation for all narrations
+    /// Enables context propagation for all narrations
     pub fn with_job_id(mut self, job_id: impl Into<String>) -> Self {
         self.job_id = Some(job_id.into());
         self
@@ -141,7 +140,7 @@ impl AutoUpdater {
 
     /// Ensure binary is built (check + rebuild if needed)
     ///
-    /// TEAM-311: Uses V2 narration format with context propagation
+    /// Uses V2 narration format with context propagation
     ///
     /// Convenience method that combines `needs_rebuild()` and `rebuild()`.
     ///
@@ -161,7 +160,7 @@ impl AutoUpdater {
     /// Command::new(&binary_path).spawn()?;
     /// ```
     pub async fn ensure_built(self) -> Result<PathBuf> {
-        // TEAM-311: Wrap in context if job_id provided
+        // Wrap in context if job_id provided
         let ctx = self.job_id.as_ref().map(|jid| NarrationContext::new().with_job_id(jid));
 
         let impl_fn = async {

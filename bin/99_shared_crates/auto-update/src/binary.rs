@@ -1,4 +1,3 @@
-// TEAM-309: Extracted binary finding logic
 //! Binary location finder
 
 use anyhow::Result;
@@ -26,7 +25,7 @@ impl BinaryFinder {
 
     /// Internal method to find binary path
     ///
-    /// TEAM-311: Narration moved to Phase 4 in checker.rs
+    /// Narration moved to Phase 4 in checker.rs
     pub(crate) fn find_path(updater: &AutoUpdater) -> Result<PathBuf> {
         // Try debug first (development mode)
         let debug_path = updater.workspace_root.join("target/debug").join(&updater.binary_name);

@@ -5,7 +5,6 @@
 //! Provides HTTP health check polling with exponential backoff.
 //! Used by all lifecycle crates to verify daemon startup.
 //!
-//! TEAM-373: Added narration for user-visible progress updates
 
 use anyhow::{Context, Result};
 use observability_narration_core::n;
@@ -57,7 +56,6 @@ pub async fn poll_health(
             delay_ms = (delay_ms as f64 * backoff_multiplier) as u64;
         }
 
-        // TEAM-373: Add narration for user visibility
         n!("health_attempt", "⏳ Health check attempt {}/{}", attempt, max_attempts);
         tracing::debug!("Health check attempt {}/{}: {}", attempt, max_attempts, url);
 

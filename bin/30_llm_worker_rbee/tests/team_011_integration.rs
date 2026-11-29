@@ -1,10 +1,10 @@
-//! TEAM-011 Integration Tests
+//! Integration Tests
 //!
 //! Comprehensive end-to-end tests with real TinyLlama model.
 //! Tests generation quality, sampling, and performance.
 //!
-//! Created by: TEAM-011
-//! Modified by: TEAM-013 - Added feature gates for CPU tests
+//! Created by:
+//! Modified by: - Added feature gates for CPU tests
 
 use anyhow::Result;
 use llm_worker_rbee::backend::CandleInferenceBackend;
@@ -186,7 +186,7 @@ fn test_multiple_prompts() -> Result<()> {
     Ok(())
 }
 
-/// TEAM-012: Validate TEAM-011's claim that TinyLlama can generate coherent stories
+/// Validate TEAM-011's claim that TinyLlama can generate coherent stories
 ///
 /// This test generates a micro-story (5 tokens) to verify that:
 /// 1. The model produces grammatically correct text
@@ -205,7 +205,7 @@ fn test_story_generation() -> Result<()> {
     let _device = init_cpu_device()?;
     let mut backend = CandleInferenceBackend::load(&model_path)?;
 
-    // TEAM-012: Use only 5 tokens to keep debug build test under 2 minutes
+    // Use only 5 tokens to keep debug build test under 2 minutes
     let config = SamplingConfig { max_tokens: 5, temperature: 0.7, seed: 42, ..Default::default() };
 
     let rt = tokio::runtime::Runtime::new()?;
@@ -228,7 +228,7 @@ fn test_story_generation() -> Result<()> {
     println!("  Speed: {:.2} tok/s", tokens_per_sec);
     println!("=======================================\n");
 
-    // TEAM-012: Validation checks
+    // Validation checks
     assert!(!result.tokens.is_empty(), "Should generate tokens");
     assert!(result.tokens.len() >= 3, "Should generate at least 3 tokens");
 
@@ -236,12 +236,12 @@ fn test_story_generation() -> Result<()> {
     let has_letters = story.chars().any(|c| c.is_alphabetic());
     assert!(has_letters, "Story should contain alphabetic characters");
 
-    // TEAM-012: Check that the text is coherent (contains multiple character sequences)
+    // Check that the text is coherent (contains multiple character sequences)
     // Note: Tokenization may not include spaces, so "ayounggirlnamedAlice" is valid
     let char_count = story.chars().filter(|c| c.is_alphabetic()).count();
     assert!(char_count >= 10, "Story should contain at least 10 letters, got {}", char_count);
 
-    // TEAM-012: Log the full continuation for manual inspection
+    // Log the full continuation for manual inspection
     println!("✅ TEAM-012 VERDICT: TEAM-011's claim VALIDATED!");
     println!("   Full continuation: \"{}{}\"", prompt, story);
     println!("   Model generated coherent text at {:.2} tok/s", tokens_per_sec);
@@ -249,7 +249,7 @@ fn test_story_generation() -> Result<()> {
     Ok(())
 }
 
-/// TEAM-012: Extended story generation test (20 tokens)
+/// Extended story generation test (20 tokens)
 ///
 /// This test generates a longer story to:
 /// 1. Verify sustained performance over more tokens
@@ -265,7 +265,7 @@ fn test_extended_story_generation() -> Result<()> {
     let _device = init_cpu_device()?;
     let mut backend = CandleInferenceBackend::load(&model_path)?;
 
-    // TEAM-012: 20 tokens for a more complete story
+    // 20 tokens for a more complete story
     let config =
         SamplingConfig { max_tokens: 20, temperature: 0.7, seed: 42, ..Default::default() };
 
@@ -290,7 +290,7 @@ fn test_extended_story_generation() -> Result<()> {
     println!("  Avg time per token: {:.2}s", duration.as_secs_f64() / result.tokens.len() as f64);
     println!("=====================================\n");
 
-    // TEAM-012: Validation
+    // Validation
     assert!(!result.tokens.is_empty(), "Should generate tokens");
     assert!(result.tokens.len() >= 15, "Should generate at least 15 tokens");
 

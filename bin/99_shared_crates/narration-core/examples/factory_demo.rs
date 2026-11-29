@@ -1,4 +1,4 @@
-// TEAM-199: Example disabled due to API changes - needs update to current NarrationFactory API
+// Example disabled due to API changes - needs update to current NarrationFactory API
 // //! Demo of NarrationFactory pattern (v0.4.0)
 // //!
 // //! Run with: cargo run --example factory_demo --features test-support
@@ -7,7 +7,7 @@
 //     NarrationFactory, ACTION_HIVE_INSTALL, ACTION_HIVE_START, ACTION_STATUS,
 // };
 
-// // TEAM-199: Use short actor name (pre-existing constants exceed 10 char limit)
+// // Use short actor name (pre-existing constants exceed 10 char limit)
 // // Define factory at module level (compile-time constant)
 // const NARRATE: NarrationFactory = NarrationFactory::new("demo");
 

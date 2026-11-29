@@ -1,4 +1,4 @@
-// TEAM-109: Audited 2025-10-18 - ✅ CLEAN - Sampling configuration with validation
+// Audited 2025-10-18 - ✅ CLEAN - Sampling configuration with validation
 
 //! Unified sampling configuration
 //!
@@ -135,7 +135,7 @@ impl Default for SamplingConfig {
             top_p: 1.0,
             top_k: 0,
             repetition_penalty: 1.0,
-            repeat_last_n: 128, // TEAM-485: Default context window for repeat penalty
+            repeat_last_n: 128, // Default context window for repeat penalty
             min_p: 0.0,
             stop_sequences: vec![],
             stop_strings: vec![],
@@ -164,7 +164,7 @@ mod tests {
             top_p,
             top_k,
             repetition_penalty,
-            repeat_last_n: 128, // TEAM-485: Use default in tests
+            repeat_last_n: 128, // Use default in tests
             min_p,
             stop_sequences: vec![],
             stop_strings,

@@ -1,5 +1,4 @@
-// TEAM-488: Generation engine - processes request queue
-// TEAM-481: Now uses Box<dyn ImageModel> instead of generic (object-safe trait)
+// Generation engine - processes request queue
 //
 // Receives GenerationRequest from queue, calls ImageModel trait methods,
 // sends responses back via channels.
@@ -11,8 +10,8 @@ use tokio::sync::Mutex;
 
 /// Generation engine that processes requests from the queue
 ///
-/// TEAM-488: Clean architecture
-/// TEAM-481: Uses trait object (Box<dyn ImageModel>) for true polymorphism
+/// Clean architecture
+/// Uses trait object (Box<dyn ImageModel>) for true polymorphism
 /// - Receives requests from `RequestQueue`
 /// - Calls `ImageModel` trait methods (works with SD or FLUX)
 /// - Sends responses via channels
@@ -58,7 +57,7 @@ impl GenerationEngine {
 
     /// Process a single generation request
     ///
-    /// TEAM-482: Takes parameters by reference to avoid needless_pass_by_value
+    /// Takes parameters by reference to avoid needless_pass_by_value
     fn process_request(model: &Arc<Mutex<Box<dyn ImageModel>>>, request: &GenerationRequest) {
         let request_id = request.request_id.clone();
         let response_tx = request.response_tx.clone();
@@ -80,7 +79,7 @@ impl GenerationEngine {
             strength: request.strength,
         };
 
-        // Progress callback - TEAM-481: Box the closure for object safety
+        // Progress callback - Box the closure for object safety
         let progress_tx = response_tx.clone();
         let progress_callback: Box<dyn FnMut(usize, usize, Option<image::DynamicImage>) + Send> =
             Box::new(move |step: usize, total: usize, preview: Option<image::DynamicImage>| {

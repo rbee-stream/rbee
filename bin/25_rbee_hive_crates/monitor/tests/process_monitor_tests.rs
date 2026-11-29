@@ -1,4 +1,4 @@
-// TEAM-XXX: Telemetry pipeline testing - ProcessMonitor unit tests
+// Telemetry pipeline testing - ProcessMonitor unit tests
 //!
 //! Tests for worker spawn and telemetry collection via cgroups + nvidia-smi
 //!

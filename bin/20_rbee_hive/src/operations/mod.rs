@@ -1,6 +1,5 @@
 //! Operation handlers for rbee-hive
 //!
-//! TEAM-388: Split job_router.rs into focused modules
 //!
 //! This module contains handlers for different operation types:
 //! - hive: Hive management operations (check, status, etc.)

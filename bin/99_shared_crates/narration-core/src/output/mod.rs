@@ -1,4 +1,4 @@
-// TEAM-300: Modular reorganization - Output module
+// Modular reorganization - Output module
 //! Output mechanisms for narration
 //!
 //! This module contains the various output mechanisms:
@@ -9,5 +9,5 @@ pub mod capture;
 pub mod sse_sink;
 
 pub use capture::{CaptureAdapter, CapturedNarration};
-// TEAM-384: Export new SSE event types
+// Export new SSE event types
 pub use sse_sink::{DataEvent, NarrationEvent, SseEvent};

@@ -63,7 +63,6 @@ use tokio::time::sleep;
 
 /// Configuration for shutting down daemon LOCALLY
 ///
-/// TEAM-358: Removed ssh_config (lifecycle-local = LOCAL only)
 #[derive(Debug, Clone)]
 pub struct ShutdownConfig {
     /// Name of daemon to shutdown
@@ -81,7 +80,6 @@ pub struct ShutdownConfig {
 
 /// LOCAL shutdown of daemon
 ///
-/// TEAM-358: Refactored to remove SSH (lifecycle-local = LOCAL only)
 ///
 /// # Implementation
 /// 1. Send SIGTERM locally (graceful)

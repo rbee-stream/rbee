@@ -1,11 +1,9 @@
 //! Inference command handler
 //!
-//! TEAM-276: Extracted from main.rs
-//! TEAM-186: Use typed Operation enum instead of JSON strings
-//! TEAM-187: Eliminated all clones by moving owned values directly
+//! Eliminated all clones by moving owned values directly
 
 use anyhow::Result;
-use operations_contract::{InferRequest, Operation}; // TEAM-284: Renamed from rbee_operations
+use operations_contract::{InferRequest, Operation};
 
 use crate::job_client::submit_and_stream_job;
 
@@ -23,7 +21,7 @@ pub async fn handle_infer(
     stream: bool,
     queen_url: &str,
 ) -> Result<()> {
-    // TEAM-284: Use typed InferRequest
+    // Use typed InferRequest
     let operation = Operation::Infer(InferRequest {
         hive_id,
         model,

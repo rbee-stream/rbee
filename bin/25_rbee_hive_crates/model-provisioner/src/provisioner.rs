@@ -5,7 +5,7 @@
 use anyhow::Result;
 use observability_narration_core::n;
 use rbee_hive_artifact_catalog::{ArtifactProvisioner, VendorSource};
-// TEAM-402: Import ModelEntry from artifacts-contract instead of model-catalog
+// Import ModelEntry from artifacts-contract instead of model-catalog
 use artifacts_contract::ModelEntry;
 use std::path::PathBuf;
 use tokio_util::sync::CancellationToken;
@@ -113,7 +113,6 @@ impl ArtifactProvisioner<ModelEntry> for ModelProvisioner {
         // Determine destination path
         let dest_path = self.model_file_path(id);
 
-        // TEAM-379: Use cancel_token from caller instead of creating new one
         let size = self.vendor.download(id, &dest_path, job_id, cancel_token).await?;
 
         // Extract model name from ID

@@ -1,6 +1,6 @@
-// TEAM-483: Mixtral MoE model module
+// Mixtral MoE model module
 //
-// Created by: TEAM-483
+// Created by:
 // Purpose: Mixtral-8x7B MoE safetensors support
 // Reference: candle-transformers/src/models/mixtral.rs
 //
@@ -28,7 +28,7 @@ use candle_core::Tensor;
 impl MixtralModel {
     /// Forward pass through the model
     ///
-    /// TEAM-483: Delegates to candle's Mixtral model
+    /// Delegates to candle's Mixtral model
     pub fn forward(&mut self, input_ids: &Tensor, position: usize) -> Result<Tensor> {
         self.model
             .forward(input_ids, position)
@@ -57,14 +57,14 @@ impl MixtralModel {
 
     /// Reset KV cache
     ///
-    /// TEAM-483: Mixtral doesn't support cache clearing in candle's implementation
+    /// Mixtral doesn't support cache clearing in candle's implementation
     /// Returns error to indicate this is not supported
     pub fn reset_cache(&mut self) -> Result<()> {
         anyhow::bail!("Mixtral does not support cache reset")
     }
 }
 
-/// TEAM-483: Implement ModelTrait for MixtralModel
+/// Implement ModelTrait for MixtralModel
 impl crate::backend::models::ModelTrait for MixtralModel {
     fn forward(&mut self, input_ids: &Tensor, position: usize) -> Result<Tensor> {
         self.forward(input_ids, position)
@@ -75,7 +75,7 @@ impl crate::backend::models::ModelTrait for MixtralModel {
     }
 
     fn eos_tokens(&self) -> crate::backend::traits::EosTokens {
-        // TEAM-485: Single EOS token (default for most models)
+        // Single EOS token (default for most models)
         crate::backend::traits::EosTokens::single(self.eos_token_id())
     }
 

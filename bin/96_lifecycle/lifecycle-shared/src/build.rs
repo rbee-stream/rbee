@@ -1,6 +1,5 @@
 //! Build configuration and function shared between lifecycle-local and lifecycle-ssh
 //!
-//! TEAM-367: Extracted from lifecycle-local/src/build.rs and lifecycle-ssh/src/build.rs
 
 use anyhow::{Context, Result};
 use observability_narration_core::{n, process_capture::ProcessNarrationCapture};
@@ -10,8 +9,7 @@ use tokio::process::Command;
 
 /// Configuration for building daemon binary
 ///
-/// TEAM-330: Includes optional job_id for SSE streaming of cargo output
-/// TEAM-NARRATION-FIX: Added features support for worker binaries
+/// Includes optional job_id for SSE streaming of cargo output
 #[derive(Debug, Clone)]
 pub struct BuildConfig {
     /// Name of the daemon binary
@@ -25,7 +23,7 @@ pub struct BuildConfig {
     pub job_id: Option<String>,
 
     /// Optional features to enable (e.g., "cpu", "cuda", "metal")
-    /// TEAM-NARRATION-FIX: For worker binaries with feature-gated backends
+    /// For worker binaries with feature-gated backends
     pub features: Option<String>,
 }
 
@@ -61,8 +59,8 @@ impl BuildConfig {
 
 /// Build daemon binary locally
 ///
-/// TEAM-367: Shared implementation used by both lifecycle-local and lifecycle-ssh
-/// TEAM-330: Streams cargo build output through SSE when job_id is set
+/// Shared implementation used by both lifecycle-local and lifecycle-ssh
+/// Streams cargo build output through SSE when job_id is set
 ///
 /// # Implementation
 /// 1. Runs `cargo build --release --bin {daemon_name}` (or debug in dev mode)
@@ -91,7 +89,7 @@ pub async fn build_daemon(build_config: BuildConfig) -> Result<PathBuf> {
 
     n!("build_start", "🔨 Building {} from source...", daemon_name);
 
-    // TEAM-330: Extract job_id from config for SSE streaming
+    // Extract job_id from config for SSE streaming
     // The #[with_job_id] macro automatically wraps this in NarrationContext
     let job_id = build_config.job_id;
 
@@ -99,7 +97,7 @@ pub async fn build_daemon(build_config: BuildConfig) -> Result<PathBuf> {
     let capture = ProcessNarrationCapture::new(job_id);
 
     // Build cargo command
-    // TEAM-341: Environment-aware build mode
+    // Environment-aware build mode
     // Debug builds (cargo build) → build child daemons in debug mode
     // Release builds (cargo build --release) → build child daemons in release mode
     // This ensures dev builds can proxy to Vite dev servers
@@ -126,7 +124,6 @@ pub async fn build_daemon(build_config: BuildConfig) -> Result<PathBuf> {
         n!("build_target", "📦 Cross-compiling for target: {}", target_triple);
     }
 
-    // TEAM-NARRATION-FIX: Add features if specified (for worker binaries)
     if let Some(features) = &build_config.features {
         command.arg("--features").arg(features);
         n!("build_features", "🎯 Building with features: {}", features);
@@ -147,7 +144,7 @@ pub async fn build_daemon(build_config: BuildConfig) -> Result<PathBuf> {
     }
 
     // Determine binary path based on build mode
-    // TEAM-341: Match build mode (debug vs release)
+    // Match build mode (debug vs release)
     #[cfg(debug_assertions)]
     let build_mode = "debug";
     #[cfg(not(debug_assertions))]

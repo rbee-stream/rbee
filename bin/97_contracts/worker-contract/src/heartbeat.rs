@@ -1,10 +1,9 @@
-// TEAM-270: Heartbeat protocol
-// TEAM-284: Updated to use shared-contract types
+// Heartbeat protocol
 
 use crate::types::WorkerInfo;
 use serde::{Deserialize, Serialize};
 
-// TEAM-284: Re-export constants from shared-contract
+// Re-export constants from shared-contract
 pub use shared_contract::{HEARTBEAT_INTERVAL_SECS, HEARTBEAT_TIMEOUT_SECS};
 
 /// Worker heartbeat message
@@ -58,7 +57,7 @@ pub struct WorkerHeartbeat {
     pub worker: WorkerInfo,
 
     /// Timestamp when heartbeat was sent
-    /// TEAM-284: Using shared HeartbeatTimestamp
+    /// Using shared HeartbeatTimestamp
     pub timestamp: shared_contract::HeartbeatTimestamp,
 }
 
@@ -86,7 +85,7 @@ impl WorkerHeartbeat {
     }
 }
 
-// TEAM-284: Implement HeartbeatPayload trait
+// Implement HeartbeatPayload trait
 impl shared_contract::HeartbeatPayload for WorkerHeartbeat {
     fn component_id(&self) -> &str {
         &self.worker.id
@@ -97,7 +96,7 @@ impl shared_contract::HeartbeatPayload for WorkerHeartbeat {
     }
 }
 
-// TEAM-285: Implement HeartbeatItem for generic registry
+// Implement HeartbeatItem for generic registry
 impl heartbeat_registry::HeartbeatItem for WorkerHeartbeat {
     type Info = WorkerInfo;
 

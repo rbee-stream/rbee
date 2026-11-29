@@ -1,6 +1,6 @@
 //! Worker binary installation handler
 //!
-//! TEAM-378: Implements WorkerInstall operation
+//! Implements WorkerInstall operation
 //!
 //! This module handles the complete worker installation flow:
 //! 1. Fetch worker metadata from catalog
@@ -19,7 +19,7 @@ use observability_narration_core::n;
 use rbee_hive_worker_catalog::WorkerCatalog;
 use std::path::PathBuf;
 use std::sync::Arc;
-use tokio_util::sync::CancellationToken; // TEAM-388: For cancellable operations
+use tokio_util::sync::CancellationToken; // For cancellable operations
 
 /// Worker metadata from catalog
 ///
@@ -27,7 +27,7 @@ use tokio_util::sync::CancellationToken; // TEAM-388: For cancellable operations
 /// variant per backend; older entries had platforms/architectures at the top level.
 #[derive(Debug, serde::Deserialize)]
 struct WorkerMetadata {
-    #[allow(dead_code)]  // TEAM-420: Deserialized but not used
+    #[allow(dead_code)] // Deserialized but not used
     id: String,
     name: String,
     version: String,
@@ -85,8 +85,7 @@ fn worker_type_for_backend(backend: &str) -> Result<rbee_hive_worker_catalog::Wo
 
 /// Handle worker installation operation
 ///
-/// TEAM-378: Full implementation with PKGBUILD download and execution
-/// TEAM-388: Added cancellation token support for cancellable builds
+/// Full implementation with PKGBUILD download and execution
 ///
 /// `worker_id` is a catalog id, optionally with a backend suffix
 /// (`llm-worker-rbee`, `llm-worker-rbee-cuda`). Without a suffix the CPU build is installed.
@@ -109,7 +108,7 @@ pub async fn install_worker(
 ) -> Result<()> {
     let worker_id = catalog_id.to_string();
     let worker_type = worker_type_for_backend(backend)?;
-    // TEAM-388: Check cancellation before starting
+    // Check cancellation before starting
     if cancel_token.is_cancelled() {
         n!("install_cancelled", "❌ Installation cancelled before start");
         anyhow::bail!("Installation cancelled");
@@ -165,7 +164,7 @@ pub async fn install_worker(
     let temp_dir = create_temp_directories(&worker_id)?;
     n!("create_temp_ok", "✓ Temp directory: {}", temp_dir.display());
 
-    // TEAM-388: Preflight check - determine install directory before building
+    // Preflight check - determine install directory before building
     n!("preflight_check", "🔍 Checking installation permissions...");
     let install_dir = determine_install_directory()?;
     n!("preflight_ok", "✓ Will install to: {}", install_dir.display());
@@ -184,7 +183,7 @@ pub async fn install_worker(
         temp_dir.clone(),
     );
 
-    // TEAM-388: Build with cancellation support
+    // Build with cancellation support
     // The build phase is the longest operation (cargo build can take minutes)
     // Pass the cancel_token to the executor so it can check for cancellation
     if let Err(e) = executor
@@ -255,7 +254,6 @@ async fn fetch_worker_metadata(worker_id: &str) -> Result<WorkerMetadata> {
     let url = format!("{}/workers/{}", catalog_url.trim_end_matches('/'), worker_id);
     n!("fetch_url", "📡 Fetching from: {}", url);
 
-    // TEAM-378: Add 10-second timeout for catalog requests
     n!("build_client", "🔧 Building HTTP client with 10s timeout...");
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(10))
@@ -357,7 +355,6 @@ async fn download_pkgbuild(worker_id: &str, variant_path: Option<&str>) -> Resul
     n!("pkgbuild_url", "📡 Fetching from: {}", url);
 
     n!("pkgbuild_http_start", "🌐 Creating HTTP client...");
-    // TEAM-378: Add 10-second timeout for catalog requests
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(10))
         .build()
@@ -420,7 +417,7 @@ fn create_temp_directories(worker_id: &str) -> Result<PathBuf> {
 
 /// Determine where to install the binary
 /// 
-/// TEAM-388: Try /usr/local/bin first, fall back to ~/.local/bin
+/// Try /usr/local/bin first, fall back to ~/.local/bin
 fn determine_install_directory() -> Result<PathBuf> {
     let system_dir = PathBuf::from("/usr/local/bin");
     
@@ -452,7 +449,7 @@ fn determine_install_directory() -> Result<PathBuf> {
 
 /// Install binary to determined directory
 /// 
-/// TEAM-388: Install to user-provided directory (from preflight check)
+/// Install to user-provided directory (from preflight check)
 fn install_binary(
     temp_dir: &PathBuf, 
     pkgbuild: &crate::pkgbuild_parser::PkgBuild,
@@ -503,9 +500,8 @@ fn install_binary(
 
 /// Add installed worker to catalog
 /// 
-/// TEAM-378: Registers the installed binary in the worker catalog
+/// Registers the installed binary in the worker catalog
 /// so it shows up in the "Installed Workers" view
-/// TEAM-384: Use shared catalog instance instead of creating new one
 fn add_to_catalog(
     worker_id: &str, 
     worker_type: rbee_hive_worker_catalog::WorkerType,

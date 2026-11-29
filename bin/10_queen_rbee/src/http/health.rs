@@ -1,6 +1,5 @@
 //! Health check HTTP endpoint
 //!
-//! TEAM-217: Investigated Oct 22, 2025 - Behavior inventory complete
 //!
 //! Simple health check for queen-rbee
 

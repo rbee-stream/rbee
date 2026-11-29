@@ -1,5 +1,5 @@
 // Deploy worker catalog to Cloudflare Workers
-// Created by: TEAM-451
+// Created by:
 
 use anyhow::Result;
 use std::process::Command;
@@ -11,7 +11,7 @@ pub fn deploy(production: bool, dry_run: bool) -> Result<()> {
 
     let worker_dir = "bin/80-hono-worker-catalog";
 
-    // TEAM-452: Check if wrangler.jsonc exists (not .toml)
+    // Check if wrangler.jsonc exists (not .toml)
     let wrangler_path = format!("{}/wrangler.jsonc", worker_dir);
     if !std::path::Path::new(&wrangler_path).exists() {
         println!("⚠️  wrangler.jsonc not found, creating it...");
@@ -25,7 +25,6 @@ pub fn deploy(production: bool, dry_run: bool) -> Result<()> {
     }
 
     // Deploy
-    // TEAM-453: Use wrangler directly instead of pnpm (avoids workspace issues)
     println!("📦 Deploying worker...");
     let status = Command::new("pnpm")
         .args(&["wrangler", "deploy", "--minify"])

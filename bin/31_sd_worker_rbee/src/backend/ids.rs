@@ -1,4 +1,4 @@
-// TEAM-481: Newtype pattern for type-safe IDs
+// Newtype pattern for type-safe IDs
 //
 // Provides compile-time type safety for different ID types.
 // Prevents mixing up request_id, job_id, etc.
@@ -8,8 +8,8 @@ use std::fmt;
 
 /// Request ID for generation requests
 ///
-/// TEAM-481: Newtype pattern prevents mixing up with `JobId`
-/// TEAM-482: AGGRESSIVE - Store Uuid directly, convert to string only when needed
+/// Newtype pattern prevents mixing up with `JobId`
+/// AGGRESSIVE - Store Uuid directly, convert to string only when needed
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct RequestId(uuid::Uuid);
 
@@ -79,8 +79,8 @@ impl From<RequestId> for String {
 
 /// Job ID for HTTP job tracking
 ///
-/// TEAM-481: Newtype pattern prevents mixing up with `RequestId`
-/// TEAM-482: AGGRESSIVE - Store Uuid directly, convert to string only when needed
+/// Newtype pattern prevents mixing up with `RequestId`
+/// AGGRESSIVE - Store Uuid directly, convert to string only when needed
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct JobId(uuid::Uuid);
 
@@ -167,7 +167,7 @@ mod tests {
 
     #[test]
     fn test_request_id_display() {
-        // TEAM_527: Round-trip a valid UUID string instead of hardcoded non-UUID literal
+        // Round-trip a valid UUID string instead of hardcoded non-UUID literal
         let original = RequestId::new();
         let s = original.to_string();
         let parsed = RequestId::from_string(s.clone());
@@ -177,7 +177,7 @@ mod tests {
 
     #[test]
     fn test_job_id_display() {
-        // TEAM_527: Round-trip a valid UUID string instead of hardcoded non-UUID literal
+        // Round-trip a valid UUID string instead of hardcoded non-UUID literal
         let original = JobId::new();
         let s = original.to_string();
         let parsed = JobId::from_string(s.clone());

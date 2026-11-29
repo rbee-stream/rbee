@@ -1,6 +1,5 @@
 //! Install daemon binary LOCALLY
 //!
-//! TEAM-358: Refactored to remove SSH code (lifecycle-local = LOCAL only)
 //!
 //! # Types/Utils Used
 //! - utils::local::local_copy() - Copy files locally
@@ -58,7 +57,6 @@
 //! ```
 
 use lifecycle_shared::resolve_binary_path;
-// TEAM-378: RULE ZERO - Use check_binary_exists with CheckMode::InstalledOnly
 use crate::utils::{check_binary_exists, CheckMode};
 use crate::utils::local::local_copy;
 use anyhow::{Context, Result};
@@ -69,7 +67,6 @@ use std::path::PathBuf;
 
 /// Configuration for LOCAL daemon installation
 ///
-/// TEAM-358: Removed ssh_config (lifecycle-local = LOCAL only)
 #[derive(Debug, Clone)]
 pub struct InstallConfig {
     /// Name of the daemon binary
@@ -83,13 +80,12 @@ pub struct InstallConfig {
     pub job_id: Option<String>,
 
     /// Force reinstall even if binary already exists (used by rebuild)
-    /// TEAM-373: Allows rebuild_daemon to overwrite existing binaries
+    /// Allows rebuild_daemon to overwrite existing binaries
     pub force_reinstall: bool,
 }
 
 /// Install daemon binary LOCALLY
 ///
-/// TEAM-358: Refactored to remove SSH code, enforces 5-minute timeout
 ///
 /// # Implementation
 /// 1. Build or locate binary locally (environment-aware)
@@ -98,7 +94,7 @@ pub struct InstallConfig {
 /// 4. Make executable
 /// 5. Verify installation
 ///
-/// # Build Mode (TEAM-341)
+/// # Build Mode
 /// - Debug parent binary → builds child daemons in debug mode (target/debug/)
 /// - Release parent binary → builds child daemons in release mode (target/release/)
 /// - This ensures dev builds can proxy to Vite dev servers
@@ -118,15 +114,14 @@ pub async fn install_daemon(install_config: InstallConfig) -> Result<()> {
     n!("install_start", "📦 Installing {} locally", daemon_name);
 
     // Step 0: Check if already installed (skip if force_reinstall)
-    // TEAM-378: RULE ZERO - Use CheckMode::InstalledOnly
-    // TEAM-373: Skip check when force_reinstall=true (called from rebuild)
+    // Skip check when force_reinstall=true (called from rebuild)
     if !install_config.force_reinstall && check_binary_exists(daemon_name, CheckMode::InstalledOnly).await {
         n!("already_installed", "⚠️  {} is already installed in ~/.local/bin/", daemon_name);
         anyhow::bail!("{} is already installed in ~/.local/bin/. Use rebuild to update.", daemon_name);
     }
 
     // Step 1: Build or locate binary locally
-    // TEAM-367: Use shared resolve_binary_path function
+    // Use shared resolve_binary_path function
     let binary_path = resolve_binary_path(
         daemon_name,
         install_config.local_binary_path,
@@ -135,7 +130,6 @@ pub async fn install_daemon(install_config: InstallConfig) -> Result<()> {
     .await?;
 
     // Step 2: Create ~/.local/bin directory
-    // TEAM-377: RULE ZERO - Use constant for install directory
     use lifecycle_shared::BINARY_INSTALL_DIR;
     
     let home = std::env::var("HOME").context("HOME env var not set")?;
@@ -174,4 +168,4 @@ pub async fn install_daemon(install_config: InstallConfig) -> Result<()> {
     Ok(())
 }
 
-// TEAM-358: local_copy() is in utils/local.rs
+// Local_copy() is in utils/local.rs

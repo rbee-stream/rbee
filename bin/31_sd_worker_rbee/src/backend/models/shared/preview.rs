@@ -1,4 +1,4 @@
-// TEAM-482: Shared preview generation logic
+// Shared preview generation logic
 //
 // Consolidates preview generation across SD and FLUX to eliminate duplication
 

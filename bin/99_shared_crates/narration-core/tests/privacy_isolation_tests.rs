@@ -1,4 +1,4 @@
-// TEAM-299: Privacy isolation tests
+// Privacy isolation tests
 // Purpose: Verify multi-tenant isolation and no privacy leaks
 // Priority: CRITICAL (security requirement)
 //
@@ -20,7 +20,7 @@ use serial_test::serial;
 #[test]
 #[serial(capture_adapter)]
 fn test_no_stderr_output_ever() {
-    // TEAM-299: CRITICAL - Verify narration-core NEVER prints to stderr
+    // CRITICAL - Verify narration-core NEVER prints to stderr
     //
     // This is the foundation of the privacy fix. If code doesn't exist,
     // it cannot be exploited.
@@ -46,7 +46,7 @@ fn test_no_stderr_output_ever() {
 #[test]
 #[serial(capture_adapter)]
 fn test_all_tests_use_capture_adapter() {
-    // TEAM-299: All tests must use capture adapter
+    // All tests must use capture adapter
     // No test should depend on stderr output
 
     let adapter = CaptureAdapter::install();
@@ -65,7 +65,7 @@ fn test_all_tests_use_capture_adapter() {
 #[test]
 #[serial(capture_adapter)]
 fn test_narration_without_job_id() {
-    // TEAM-299: Narration without job_id should be captured but not sent to SSE
+    // Narration without job_id should be captured but not sent to SSE
     // This is SECURE behavior - no job_id means no routing possible
 
     let adapter = CaptureAdapter::install();
@@ -88,7 +88,7 @@ fn test_narration_without_job_id() {
 #[tokio::test]
 #[serial(sse_sink)]
 async fn test_multi_tenant_isolation() {
-    // TEAM-299: CRITICAL - Verify no cross-job data leaks
+    // CRITICAL - Verify no cross-job data leaks
     //
     // Scenario: Two users submit jobs simultaneously
     // Requirement: User A never sees User B's data (and vice versa)
@@ -177,7 +177,7 @@ async fn test_multi_tenant_isolation() {
 #[tokio::test]
 #[serial(sse_sink)]
 async fn test_concurrent_jobs_isolation() {
-    // TEAM-299: Test multiple concurrent jobs with isolation
+    // Test multiple concurrent jobs with isolation
 
     let jobs = vec!["job-1", "job-2", "job-3", "job-4", "job-5"];
     let mut receivers = Vec::new();
@@ -249,7 +249,7 @@ async fn test_concurrent_jobs_isolation() {
 #[tokio::test]
 #[serial(sse_sink)]
 async fn test_job_scoped_narration_only() {
-    // TEAM-299: Verify narration is job-scoped (fail-fast security)
+    // Verify narration is job-scoped (fail-fast security)
     //
     // Narration without job_id in context should not be routed to any SSE channel
 
@@ -291,7 +291,7 @@ async fn test_job_scoped_narration_only() {
 #[test]
 #[serial(capture_adapter)]
 fn test_no_exploitable_code_paths() {
-    // TEAM-299: Verify no environment variables can enable stderr
+    // Verify no environment variables can enable stderr
     //
     // Previous approach had RBEE_KEEPER_MODE env var (rejected as insecure)
     // This test verifies that approach was NOT implemented
@@ -325,7 +325,7 @@ fn test_no_exploitable_code_paths() {
 #[test]
 #[serial(capture_adapter)]
 fn test_defense_in_depth() {
-    // TEAM-299: Verify multiple security layers
+    // Verify multiple security layers
     //
     // Layer 1: No stderr code path (primary defense)
     // Layer 2: SSE is job-scoped (isolation)
@@ -351,7 +351,7 @@ fn test_defense_in_depth() {
 #[tokio::test]
 #[serial(sse_sink)]
 async fn test_gdpr_data_minimization() {
-    // TEAM-299: GDPR compliance - data minimization principle
+    // GDPR compliance - data minimization principle
     //
     // Data should only exist where necessary:
     //   ✅ In job-scoped SSE channel (necessary for user feedback)
@@ -384,7 +384,7 @@ async fn test_gdpr_data_minimization() {
 #[tokio::test]
 #[serial(sse_sink)]
 async fn test_soc2_access_control() {
-    // TEAM-299: SOC 2 compliance - access control
+    // SOC 2 compliance - access control
     //
     // Users should only access their own data:
     //   ✅ Job-scoped SSE channels (access control enforced)

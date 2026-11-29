@@ -53,7 +53,7 @@ use timeout_enforcer::with_timeout;
 
 /// Configuration for remote daemon uninstallation
 ///
-/// TEAM-330: Includes optional job_id for SSE narration routing
+/// Includes optional job_id for SSE narration routing
 ///
 /// # Example
 /// ```rust,ignore
@@ -68,7 +68,6 @@ use timeout_enforcer::with_timeout;
 ///     job_id: Some("job-123".to_string()),  // For SSE routing
 /// };
 /// ```
-// TEAM-358: Removed ssh_config field (lifecycle-local = LOCAL only)
 #[derive(Debug, Clone)]
 pub struct UninstallConfig {
     /// Name of the daemon binary
@@ -88,7 +87,6 @@ pub struct UninstallConfig {
 
 /// Uninstall daemon binary LOCALLY
 ///
-/// TEAM-358: Refactored to remove SSH (lifecycle-local = LOCAL only)
 ///
 /// # Implementation
 /// 1. Check if daemon is running (HTTP health check)
@@ -100,7 +98,7 @@ pub struct UninstallConfig {
 /// - Health check: 2 seconds (configurable)
 /// - SSH commands: <1 second each
 ///
-/// # Job ID Support (TEAM-330)
+/// # Job ID Support
 /// When called from hive daemon managing worker lifecycle, set job_id in config:
 ///
 /// ```rust,ignore
@@ -126,11 +124,10 @@ pub async fn uninstall_daemon(uninstall_config: UninstallConfig) -> Result<()> {
     if let Some(health_url) = &uninstall_config.health_url {
         n!("health_check", "🔍 Checking if daemon is running");
 
-        // TEAM-367: Use shared normalize_health_url function
+        // Use shared normalize_health_url function
         let full_health_url = normalize_health_url(health_url);
         n!("health_url", "📡 Checking health at: {}", full_health_url);
 
-        // TEAM-358: Updated to LOCAL-only signature (no ssh_config)
         let status =
             crate::status::check_daemon_health(&full_health_url, daemon_name).await;
 
@@ -147,7 +144,6 @@ pub async fn uninstall_daemon(uninstall_config: UninstallConfig) -> Result<()> {
     }
 
     // Step 2: Remove binary locally
-    // TEAM-377: RULE ZERO - Use constant for install directory
     use lifecycle_shared::BINARY_INSTALL_DIR;
     
     let home = std::env::var("HOME").context("HOME env var not set")?;
@@ -180,4 +176,4 @@ pub async fn uninstall_daemon(uninstall_config: UninstallConfig) -> Result<()> {
     Ok(())
 }
 
-// TEAM-358: Uses local file operations (std::fs)
+// Uses local file operations (std::fs)

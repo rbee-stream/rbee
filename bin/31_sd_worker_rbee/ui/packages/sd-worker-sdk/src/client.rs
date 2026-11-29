@@ -1,4 +1,4 @@
-// TEAM-391: SD Worker Client - WASM wrapper around job-client
+// SD Worker Client - WASM wrapper around job-client
 // Pattern: Same as llm-worker-sdk client
 
 use serde::{Deserialize, Serialize};
@@ -50,7 +50,7 @@ impl SDWorkerClient {
     /// Promise that resolves to the job ID
     #[wasm_bindgen(js_name = generateImage)]
     pub async fn generate_image(&self, request: JsValue) -> Result<String, JsValue> {
-        // TODO: TEAM-392+ will implement this using job-client
+        // TODO:+ will implement this using job-client
         // For now, return a stub
         web_sys::console::log_1(&"🎨 [SD Worker SDK] generateImage called (stub)".into());
         Ok("job_stub_123".to_string())
@@ -67,7 +67,7 @@ impl SDWorkerClient {
     /// Promise that resolves to job status
     #[wasm_bindgen(js_name = getJobStatus)]
     pub async fn get_job_status(&self, job_id: String) -> Result<JsValue, JsValue> {
-        // TODO: TEAM-392+ will implement this
+        // TODO:+ will implement this
         web_sys::console::log_1(
             &format!("🎨 [SD Worker SDK] getJobStatus({}) called (stub)", job_id).into(),
         );
@@ -86,7 +86,7 @@ impl SDWorkerClient {
         job_id: String,
         callback: js_sys::Function,
     ) -> Result<(), JsValue> {
-        // TODO: TEAM-392+ will implement SSE streaming
+        // TODO:+ will implement SSE streaming
         web_sys::console::log_1(
             &format!("🎨 [SD Worker SDK] streamProgress({}) called (stub)", job_id).into(),
         );

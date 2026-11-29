@@ -1,4 +1,3 @@
-// TEAM-309: Extracted dependency parsing logic
 //! Dependency graph parsing from Cargo.toml
 
 use anyhow::{Context, Result};
@@ -14,7 +13,7 @@ pub struct DependencyParser;
 impl DependencyParser {
     /// Parse all local path dependencies from Cargo.toml (recursive)
     ///
-    /// TEAM-311: Phase 3 - Dependencies with batching
+    /// Phase 3 - Dependencies with batching
     ///
     /// # Arguments
     /// * `workspace_root` - Workspace root directory
@@ -24,7 +23,7 @@ impl DependencyParser {
     /// * `Ok(Vec<PathBuf>)` - List of dependency paths relative to workspace root
     /// * `Err` - Failed to parse dependencies
     pub fn parse(workspace_root: &Path, source_dir: &Path) -> Result<Vec<PathBuf>> {
-        // TEAM-311: Phase 3 - Dependencies
+        // Phase 3 - Dependencies
         let start = Instant::now();
         n!("phase_deps", "📦 Dependency discovery");
         n!("parse_deps", "Scanning root crate: {}", source_dir.display());
@@ -41,7 +40,7 @@ impl DependencyParser {
             &mut toml_files,
         )?;
 
-        // TEAM-311: Batch summary
+        // Batch summary
         n!("collect_tomls", "Queued Cargo.toml files: {}", toml_files.len());
 
         let local_deps = all_deps.len();
@@ -54,7 +53,6 @@ impl DependencyParser {
             transitive_deps
         );
 
-        // TEAM-312: Removed nd!() debug logging (entropy)
 
         let elapsed = start.elapsed().as_millis();
         n!("summary", "✅ Deps ok · {}ms", elapsed);
@@ -63,7 +61,7 @@ impl DependencyParser {
     }
 
     // ============================================================
-    // BUG FIX: TEAM-260 | Dependency paths not resolved correctly
+    // BUG FIX: | Dependency paths not resolved correctly
     // ============================================================
     // SUSPICION:
     // - AutoUpdater was not detecting dependency changes
@@ -102,7 +100,6 @@ impl DependencyParser {
 
     /// Recursively collect dependencies from Cargo.toml
     ///
-    /// TEAM-311: Modified to track toml files for batching
     fn collect_recursive(
         workspace_root: &Path,
         source_dir: &Path,
@@ -131,7 +128,6 @@ impl DependencyParser {
         for (_name, dep) in manifest.dependencies {
             if let Some(detail) = dep.detail() {
                 if let Some(path) = &detail.path {
-                    // TEAM-260: FIX - Resolve dependency path correctly
                     // Path from Cargo.toml is relative to the crate's directory
                     // Example: if source_dir = "bin/00_rbee_keeper"
                     //          and path = "../99_shared_crates/narration-core"
@@ -171,7 +167,7 @@ impl DependencyParser {
             }
         }
 
-        // TEAM-311: Track this toml file for debug output
+        // Track this toml file for debug output
         toml_files.push((cargo_toml, local_count, transitive_count));
 
         Ok(())

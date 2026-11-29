@@ -1,6 +1,6 @@
 //! Configuration validation errors
 //!
-//! TEAM-315: Validation error types for keeper configuration
+//! Validation error types for keeper configuration
 
 use thiserror::Error;
 

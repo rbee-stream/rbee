@@ -1,4 +1,4 @@
-// TEAM-405: LLM model configuration
+// LLM model configuration
 //! LLM-specific model configuration
 
 use serde::{Deserialize, Serialize};

@@ -1,8 +1,6 @@
 //! Job creation and streaming HTTP endpoints
 //!
-//! TEAM-186: Job-based architecture - ALL operations go through POST /v1/jobs
-//! TEAM-189: Fixed SSE streaming - subscribe to narration broadcaster
-//! TEAM-217: Investigated Oct 22, 2025 - Behavior inventory complete
+//! Job-based architecture - ALL operations go through POST /v1/jobs
 //!
 //! This module is a thin HTTP wrapper that delegates to job_router for business logic.
 
@@ -15,10 +13,8 @@ use axum::{
 use futures::stream::Stream;
 use job_server::JobRegistry;
 use observability_narration_core::sse_sink;
-// TEAM-290: DELETED rbee_config import (file-based config deprecated)
 use std::{convert::Infallible, sync::Arc};
 
-// TEAM-205: Removed JobChannelGuard - it was dropping too early!
 // The receiver being taken and eventually dropped provides natural cleanup.
 // When the receiver drops, the sender's try_send will fail gracefully.
 
@@ -27,9 +23,7 @@ use std::{convert::Infallible, sync::Arc};
 pub struct SchedulerState {
     /// Registry for managing job lifecycle and payloads
     pub registry: Arc<JobRegistry<String>>,
-    // TEAM-290: DELETED config field (file-based config deprecated)
-    /// TEAM-190: Runtime registry for live hive/worker state
-    /// TEAM-374: Updated to use TelemetryRegistry
+    /// Runtime registry for live hive/worker state
     pub hive_registry: Arc<queen_rbee_telemetry_registry::TelemetryRegistry>,
 }
 
@@ -38,8 +32,7 @@ impl From<SchedulerState> for crate::job_router::JobState {
     fn from(state: SchedulerState) -> Self {
         Self {
             registry: state.registry,
-            // TEAM-290: DELETED config field (file-based config deprecated)
-            hive_registry: state.hive_registry, // TEAM-190
+            hive_registry: state.hive_registry,
         }
     }
 }
@@ -65,7 +58,6 @@ pub async fn handle_create_job(
 
 /// DELETE /v1/jobs/{job_id} - Cancel a job
 ///
-/// TEAM-305-FIX: Allow users to cancel running or queued jobs
 ///
 /// Returns:
 /// - 200 OK with job_id if cancelled successfully
@@ -91,11 +83,9 @@ pub async fn handle_cancel_job(
 
 /// GET /v1/jobs/{job_id}/stream - Stream job results via SSE
 ///
-/// TEAM-189: Fixed to subscribe to SSE narration broadcaster
-/// TEAM-200: Subscribe to JOB-SPECIFIC channel (not global!)
-/// TEAM-204: Proper error handling instead of panic
-/// TEAM-205: SIMPLIFIED - Use MPSC receiver (no broadcast complexity)
-/// TEAM-205: Natural cleanup - receiver drop triggers sender cleanup
+/// Subscribe to JOB-SPECIFIC channel (not global!)
+/// Proper error handling instead of panic
+/// Natural cleanup - receiver drop triggers sender cleanup
 ///
 /// This handler:
 /// 1. Takes the job-specific SSE receiver (MPSC - can only be done once)
@@ -110,7 +100,7 @@ pub async fn handle_stream_job(
     Path(job_id): Path<String>,
     State(state): State<SchedulerState>,
 ) -> Sse<impl Stream<Item = Result<Event, Infallible>>> {
-    // TEAM-205: Take the receiver (can only be done once per job)
+    // Take the receiver (can only be done once per job)
     let sse_rx_opt = sse_sink::take_job_receiver(&job_id);
 
     // Trigger job execution (spawns in background) - do this even if channel missing
@@ -135,15 +125,14 @@ pub async fn handle_stream_job(
             tokio::pin!(timeout_fut);
 
             tokio::select! {
-                // TEAM-205: MPSC recv() returns Option<T> (simpler than broadcast's Result)
+                // MPSC recv() returns Option<T> (simpler than broadcast's Result)
                 event_opt = sse_rx.recv() => {
                     match event_opt {
                         Some(event) => {
                             received_first_event = true;
                             last_event_time = std::time::Instant::now();
-                            // TEAM-350: Send JSON for frontend parsing (not formatted text)
+                            // Send JSON for frontend parsing (not formatted text)
                             // Frontend needs structured data to display in UI
-                            // TEAM-388: Fixed - SseEvent is an enum, serialize the whole thing
                             let json = serde_json::to_string(&event)
                                 .unwrap_or_else(|_| format!("{{\"type\":\"error\",\"message\":\"Failed to serialize event\"}}"));
                             yield Ok(Event::default().data(&json));
@@ -167,7 +156,7 @@ pub async fn handle_stream_job(
             }
         }
 
-        // TEAM-205: Cleanup - remove sender from HashMap to prevent memory leak
+        // Cleanup - remove sender from HashMap to prevent memory leak
         // Receiver is already dropped by moving out of this scope
         sse_sink::remove_job_channel(&job_id_for_stream);
     };

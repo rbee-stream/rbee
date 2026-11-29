@@ -1,7 +1,6 @@
 //! Job routing and operation dispatch for rbee-hive
 //!
-//! TEAM-261: Mirrors queen-rbee pattern for consistency
-//! TEAM-388: Refactored to use modular operation handlers
+//! Mirrors queen-rbee pattern for consistency
 //!
 //! This module handles:
 //! - Parsing operation payloads into typed Operation enum
@@ -24,20 +23,20 @@ pub struct JobState {
     pub model_catalog: Arc<ModelCatalog>,
     pub model_provisioner: Arc<ModelProvisioner>,
     pub worker_catalog: Arc<WorkerCatalog>,
-    pub port_assigner: port_assigner::PortAssigner,  // TEAM-XXX: Dynamic port allocation
+    pub port_assigner: port_assigner::PortAssigner, // Dynamic port allocation
 }
 
 pub use jobs_contract::JobResponse;
 
 /// Create a new job and store its payload
 ///
-/// TEAM-261: Server generates job_id, stores payload for deferred execution
+/// Server generates job_id, stores payload for deferred execution
 pub fn create_job(registry: Arc<JobRegistry<String>>, payload: serde_json::Value) -> String {
     // ============================================================
-    // BUG FIX: TEAM-389 | Missing SSE channel creation
+    // BUG FIX: | Missing SSE channel creation
     // ============================================================
     // SUSPICION:
-    // - TEAM-388 mentioned "Job channel not found" error
+    // - mentioned "Job channel not found" error
     // - Suspected it was pre-existing, but refactoring changed create_job()
     //
     // INVESTIGATION:
@@ -48,7 +47,7 @@ pub fn create_job(registry: Arc<JobRegistry<String>>, payload: serde_json::Value
     // - Checked queen-rbee/src/job_router.rs - it DOES create channels (line 62)
     //
     // ROOT CAUSE:
-    // - TEAM-388 refactoring simplified create_job() signature
+    // - refactoring simplified create_job() signature
     // - Changed from async fn returning Result<JobResponse> to sync fn returning String
     // - Accidentally deleted the sse_sink::create_job_channel() call (line 62 old version)
     // - Without channel creation, sse_sink::take_job_receiver() returns None
@@ -56,7 +55,7 @@ pub fn create_job(registry: Arc<JobRegistry<String>>, payload: serde_json::Value
     //
     // FIX:
     // - Restored the missing sse_sink::create_job_channel() call
-    // - Used 10000 buffer size (TEAM-378 increased for high-volume ops like cargo build)
+    // - Used 10000 buffer size increased for high-volume ops like cargo build)
     // - Placed AFTER set_payload() to match original order
     //
     // TESTING:
@@ -69,8 +68,8 @@ pub fn create_job(registry: Arc<JobRegistry<String>>, payload: serde_json::Value
     let job_id = registry.create_job();
     registry.set_payload(&job_id, payload);
     
-    // TEAM-389: Restore SSE channel creation (accidentally removed by TEAM-388)
-    // TEAM-378: 10000 buffer for high-volume operations (cargo build produces many messages)
+    // Restore SSE channel creation (accidentally removed by TEAM-388)
+    // 10000 buffer for high-volume operations (cargo build produces many messages)
     observability_narration_core::sse_sink::create_job_channel(job_id.clone(), 10000);
     
     n!("job_create", "Job {} created, waiting for client connection", job_id);
@@ -80,7 +79,7 @@ pub fn create_job(registry: Arc<JobRegistry<String>>, payload: serde_json::Value
 
 /// Execute a job and stream results via SSE
 ///
-/// TEAM-261: Mirrors queen-rbee pattern
+/// Mirrors queen-rbee pattern
 /// Called by HTTP layer when client connects to SSE stream.
 pub async fn execute_job(
     job_id: String,
@@ -100,9 +99,9 @@ pub async fn execute_job(
 
 /// Internal: Route operation to appropriate handler
 ///
-/// TEAM-261: Parse payload and dispatch to worker/model handlers
-/// TEAM-385: Context now injected by job-server, no manual setup needed!
-/// TEAM-388: Delegates to modular operation handlers
+/// Parse payload and dispatch to worker/model handlers
+/// Context now injected by job-server, no manual setup needed!
+/// Delegates to modular operation handlers
 async fn route_operation(
     job_id: String,
     payload: serde_json::Value,
@@ -119,7 +118,7 @@ async fn route_operation(
     execute_operation(operation, operation_name, job_id, state).await
 }
 
-/// TEAM-388: Execute the actual operation logic (delegates to operation modules)
+/// Execute the actual operation logic (delegates to operation modules)
 async fn execute_operation(
     operation: Operation,
     operation_name: String,
@@ -130,7 +129,7 @@ async fn execute_operation(
     // OPERATION ROUTING
     // ============================================================================
     //
-    // TEAM-388: Operations are now handled by focused modules:
+    // Operations are now handled by focused modules:
     // - operations::hive - Hive management operations
     // - operations::worker - Worker catalog and process operations
     // - operations::model - Model catalog and provisioning operations
@@ -156,7 +155,7 @@ async fn execute_operation(
                 &operation,
                 state.worker_catalog.clone(),
                 state.model_catalog.clone(),
-                &state.port_assigner,  // TEAM-XXX: Pass port assigner
+                &state.port_assigner, // Pass port assigner
                 &job_id,
                 || state.registry.get_cancellation_token(&job_id),
             )
@@ -181,7 +180,7 @@ async fn execute_operation(
         }
 
         // ========================================================================
-        // INFERENCE REJECTION - CRITICAL ARCHITECTURE NOTE (TEAM-261)
+        // INFERENCE REJECTION - CRITICAL ARCHITECTURE NOTE
         // ========================================================================
         //
         // ⚠️  INFER SHOULD NOT BE IN HIVE!

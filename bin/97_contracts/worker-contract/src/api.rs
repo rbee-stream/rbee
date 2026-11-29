@@ -1,4 +1,4 @@
-// TEAM-270: Worker HTTP API specification
+// Worker HTTP API specification
 
 use serde::{Deserialize, Serialize};
 

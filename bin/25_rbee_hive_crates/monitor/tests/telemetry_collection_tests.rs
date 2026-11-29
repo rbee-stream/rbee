@@ -1,4 +1,4 @@
-// TEAM-XXX: Telemetry pipeline testing - High-level collection API tests
+// Telemetry pipeline testing - High-level collection API tests
 //!
 //! Tests for collect_all_workers(), collect_group(), collect_instance()
 //!

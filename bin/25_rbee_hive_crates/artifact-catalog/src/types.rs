@@ -1,5 +1,5 @@
-// TEAM-273: Shared artifact types
-// TEAM-402: Re-export types from artifacts-contract and implement Artifact trait
+// Shared artifact types
+// Re-export types from artifacts-contract and implement Artifact trait
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
@@ -56,7 +56,7 @@ impl<T> ArtifactMetadata<T> {
     }
 }
 
-// TEAM-402: Implement Artifact trait for ModelEntry
+// Implement Artifact trait for ModelEntry
 impl Artifact for ModelEntry {
     fn id(&self) -> &str {
         &self.id
@@ -83,7 +83,7 @@ impl Artifact for ModelEntry {
     }
 }
 
-// TEAM-402: Implement Artifact trait for WorkerBinary
+// Implement Artifact trait for WorkerBinary
 impl Artifact for WorkerBinary {
     fn id(&self) -> &str {
         &self.id

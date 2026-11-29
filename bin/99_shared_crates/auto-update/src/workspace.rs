@@ -1,4 +1,3 @@
-// TEAM-309: Extracted workspace root finding logic
 //! Workspace root discovery
 
 use anyhow::{anyhow, Context, Result};
@@ -16,7 +15,7 @@ impl WorkspaceFinder {
     /// * `Ok(PathBuf)` - Workspace root directory
     /// * `Err` - Workspace root not found
     pub fn find() -> Result<PathBuf> {
-        // TEAM-311: Phase 2 - Workspace
+        // Phase 2 - Workspace
         let start = Instant::now();
         n!("phase_workspace", "🧭 Workspace detection");
 

@@ -1,4 +1,3 @@
-// TEAM-149: Created for real-time streaming implementation
 //! Request queue for decoupling HTTP handlers from generation
 //!
 //! This module implements the request queue pattern from candle-vllm:

@@ -1,16 +1,16 @@
-// TEAM-300: Modular reorganization - Emit functions
+// Modular reorganization - Emit functions
 //! Core narration emit functions
 //!
 //! This module contains the main functions for emitting narration events.
 
 use crate::core::{NarrationFields, NarrationLevel};
 use crate::mode;
-use crate::output::{capture, sse_sink}; // TEAM-306: Added capture for notify
+use crate::output::{capture, sse_sink};
 use tracing::{event, Level};
 
 /// Internal macro to emit a narration event at a specific level.
 /// Reduces duplication across TRACE/DEBUG/INFO/WARN/ERROR levels.
-/// TEAM-204: No redaction - narration is for debugging, not compliance
+/// No redaction - narration is for debugging, not compliance
 macro_rules! emit_event {
     ($level:expr, $fields:expr) => {
         event!(
@@ -19,7 +19,7 @@ macro_rules! emit_event {
             action = $fields.action,
             target = %$fields.target,
             human = %$fields.human,
-            fn_name = $fields.fn_name.as_deref(), // TEAM-311: Function name from #[narrate_fn]
+            fn_name = $fields.fn_name.as_deref(), // Function name from #[narrate_fn]
             cute = $fields.cute.as_deref(),
             story = $fields.story.as_deref(),
             correlation_id = $fields.correlation_id.as_deref(),
@@ -47,7 +47,7 @@ macro_rules! emit_event {
 /// Emit a narration event at a specific level.
 /// Implements ORCH-3300, ORCH-3301, ORCH-3303.
 ///
-/// TEAM-153: Outputs to both tracing (if configured) AND stderr for guaranteed visibility
+/// Outputs to both tracing (if configured) AND stderr for guaranteed visibility
 ///
 /// # ⚠️ NOT FOR COMPLIANCE
 ///
@@ -61,10 +61,10 @@ pub fn narrate(fields: NarrationFields, level: NarrationLevel) {
         return; // MUTE - no output
     };
 
-    // TEAM-204: No redaction - users need to see what's happening
+    // No redaction - users need to see what's happening
 
-    // TEAM-297: Select message based on current narration mode
-    // TEAM-299: Message selection still happens for tracing and SSE formatting,
+    // Select message based on current narration mode
+    // Message selection still happens for tracing and SSE formatting,
     // even though we removed stderr output
     let mode = mode::get_narration_mode();
     let _message = match mode {
@@ -73,14 +73,14 @@ pub fn narrate(fields: NarrationFields, level: NarrationLevel) {
         mode::NarrationMode::Story => fields.story.as_ref().unwrap_or(&fields.human),
     };
 
-    // TEAM-299: Phase 1 Privacy Fix - CRITICAL SECURITY CHANGE
-    // TEAM-310: Formatting now centralized in format.rs module
+    // Phase 1 Privacy Fix - CRITICAL SECURITY CHANGE
+    // Formatting now centralized in format.rs module
     //
     // REMOVED: Global stderr output (was line 559)
     //
     // WHY REMOVED:
     // Previous implementation printed ALL narration to global stderr:
-    //   ⚠️ DEPRECATED FORMAT (pre-TEAM-310):
+    //   ⚠️ DEPRECATED FORMAT (pre-
     //   eprintln!("[{:<10}] {:<15}: {}", fields.actor, fields.action, message);
     //
     //   This format is DEPRECATED. Use observability_narration_core::format::format_message() instead.
@@ -101,13 +101,13 @@ pub fn narrate(fields: NarrationFields, level: NarrationLevel) {
     //   - No global stderr in narration-core (not even conditional)
     //   - Keeper displays via separate SSE subscription (Phase 4)
     //   - Tests use capture adapter (no stderr dependency)
-    //   - Formatting: Centralized in format.rs (TEAM-310)
+    //   - Formatting: Centralized in format.rs
     //
     // See: .plan/PRIVACY_FIX_FINAL_APPROACH.md
     // See: .plan/PRIVACY_FIX_REQUIRED.md
     // See: TEAM_310_FORMAT_MODULE.md (formatting centralization)
 
-    // TEAM-299: SSE is PRIMARY and ONLY output in narration-core
+    // SSE is PRIMARY and ONLY output in narration-core
     // Job-scoped, secure, no privacy leaks.
     if sse_sink::is_enabled() {
         let _sse_sent = sse_sink::try_send(&fields);
@@ -128,9 +128,8 @@ pub fn narrate(fields: NarrationFields, level: NarrationLevel) {
     }
 
     // Notify capture adapter if active (ORCH-3306)
-    // TEAM-306: Always enabled - integration tests need this
+    // Always enabled - integration tests need this
     capture::notify(fields);
 }
 
-// TEAM-380: DELETED human() function (RULE ZERO - deprecated code removed)
 // Use narrate() with NarrationFields or n!() macro instead

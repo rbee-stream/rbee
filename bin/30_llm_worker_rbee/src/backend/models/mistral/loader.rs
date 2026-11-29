@@ -1,8 +1,7 @@
-// TEAM-482: Created during loader/component separation
 //! Mistral model loader
 //!
-//! Created by: TEAM-017
-//! Refactored by: TEAM-482 (split into components/loader)
+//! Created by:
+//! Refactored by: (split into components/loader)
 
 use anyhow::{Context, Result};
 use candle_core::{DType, Device};
@@ -15,8 +14,7 @@ use super::MistralModel;
 impl MistralModel {
     /// Load Mistral model from `SafeTensors`
     ///
-    /// TEAM-017: Candle-idiomatic pattern
-    /// TEAM-482: Moved to separate loader module
+    /// Candle-idiomatic pattern
     pub fn load(path: &Path, device: &Device, dtype: Option<candle_core::DType>) -> Result<Self> {
         let (parent, safetensor_files) = crate::backend::models::find_safetensors_files(path)?;
 
@@ -44,7 +42,7 @@ impl MistralModel {
             "Loaded Mistral model"
         );
 
-        // TEAM-482: Mistral capabilities (cache reset not yet implemented)
+        // Mistral capabilities (cache reset not yet implemented)
         let capabilities = crate::backend::models::ModelCapabilities::standard(crate::backend::models::arch::MISTRAL, 32768, dtype);
 
         Ok(Self::new(model, vocab_size, capabilities))

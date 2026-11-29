@@ -1,4 +1,4 @@
-// TEAM-488: SD-specific configuration
+// SD-specific configuration
 //
 // Configuration types specific to Stable Diffusion models.
 // This is separate from the unified GenerationRequest.

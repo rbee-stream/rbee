@@ -1,5 +1,4 @@
-// TEAM-273: Worker catalog using artifact-catalog abstraction
-// TEAM-402: Now uses artifacts-contract for types
+// Worker catalog using artifact-catalog abstraction
 #![warn(missing_docs)]
 #![warn(clippy::all)]
 
@@ -8,17 +7,17 @@
 //! Worker catalog for managing worker binaries.
 //! Built on top of artifact-catalog for consistency with model-catalog.
 //!
-//! # TEAM-277 Architecture Update
+//! # Architecture Update
 //!
 //! Worker catalog is READ ONLY from hive's perspective.
 //! Hive discovers workers installed by queen-rbee via SSH.
 //! Hive never installs workers itself - only manages their processes.
 //!
-//! # TEAM-402: Types from artifacts-contract
+//! # Types from artifacts-contract
 //!
 //! WorkerBinary, WorkerType, Platform now come from artifacts-contract
 
-// TEAM-402: Import types from artifacts-contract
+// Import types from artifacts-contract
 pub use artifacts_contract::{ArtifactStatus, Platform, WorkerBinary, WorkerType};
 
 // Alias for backwards compatibility
@@ -77,12 +76,11 @@ impl WorkerCatalog {
 
     /// Get hardcoded worker definitions for the 3 worker binaries
     ///
-    /// TEAM-NARRATION-FIX: Hardcoded worker catalog entries for:
+    /// Hardcoded worker catalog entries for:
     /// - llm-worker-rbee-cpu
     /// - llm-worker-rbee-cuda  
     /// - llm-worker-rbee-metal
     ///
-    /// TEAM-404: Updated to use simplified WorkerType enum (Cpu, Cuda, Metal)
     /// These are the binaries that can be built and installed by lifecycle-local.
     pub fn hardcoded_workers() -> Vec<(WorkerType, &'static str, &'static str)> {
         vec![

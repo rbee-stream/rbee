@@ -1,5 +1,3 @@
-// TEAM-193: Created by TEAM-193
-// TEAM-309: Refactored into modular structure
 // Purpose: Shared auto-update logic with full dependency tracking
 //
 // CRITICAL: This crate is closely coupled with:
@@ -79,7 +77,7 @@
 //! - **Binary search** - When looking for binary in target directories
 //! - **Rebuilding** - When running cargo build
 //!
-//! TEAM-309: Uses #[with_actor("auto-update")] macro to set actor for all narration
+//! Uses #[with_actor("auto-update")] macro to set actor for all narration
 //!
 //! All narration supports 3 modes (human/cute/story) and can be configured at runtime.
 

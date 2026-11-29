@@ -1,5 +1,4 @@
-// TEAM-402: Artifact types contract
-// TEAM-405: Enhanced with trait-based model system
+// Artifact types contract
 //! Artifact types contract
 //!
 //! Pure data types for models and workers.
@@ -18,14 +17,12 @@ pub mod worker;
 pub mod worker_catalog;
 /// Artifact status type
 pub mod status;
-/// NSFW filtering levels (TEAM-464)
+/// NSFW filtering levels
 pub mod nsfw;
-/// Marketplace filter types (TEAM-464)
+/// Marketplace filter types
 pub mod filters;
 
 // Re-export main types
-// TEAM-407: Added ModelMetadata exports
-// TEAM-463: Added ModelFile and CivitAI types export
 pub use model::{
     ModelEntry, ModelType, ModelSource, ModelFile,
     ModelConfig, InferenceParams,

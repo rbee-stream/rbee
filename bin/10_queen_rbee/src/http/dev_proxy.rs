@@ -1,6 +1,6 @@
 //! Development proxy for Vite dev server
 //!
-//! TEAM-350: Proxy /dev/* to Vite dev server (port 7834) during development
+//! Proxy /dev/* to Vite dev server (port 7834) during development
 //!
 //! This allows rbee-keeper to load the queen UI in dev mode without rebuilding:
 //! - Production: http://localhost:7833/ → Embedded static files
@@ -17,7 +17,7 @@ use axum::{
 
 /// Proxy handler for /dev/* routes
 ///
-/// TEAM-350: Forwards requests to Vite dev server at localhost:7834
+/// Forwards requests to Vite dev server at localhost:7834
 /// Strips /dev prefix before forwarding
 ///
 /// Example:

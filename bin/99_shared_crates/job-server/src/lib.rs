@@ -4,10 +4,6 @@
 //! **Pattern:** Registry Pattern
 //! **Standard:** See `/bin/CRATE_INTERFACE_STANDARD.md`
 //!
-//! TEAM-154: Created by TEAM-154
-//! TEAM-154 FIX: Fixed dual-call pattern by storing receiver instead of sender
-//! TEAM-197: Migrated to narration-core v0.5.0 pattern
-//! TEAM-312: Split into modules, migrated to n!() macro
 //!
 //! This crate provides in-memory job state management for the dual-call pattern:
 //! 1. POST creates job, returns job_id + sse_url
@@ -20,7 +16,7 @@
 //! - `registry` - Job registry implementation
 //! - `execution` - Job execution and streaming
 
-// TEAM-312: Module organization
+// Module organization
 mod error;
 mod execution;
 mod registry;
@@ -30,10 +26,10 @@ mod state;
 pub use error::JobError;
 pub use execution::execute_and_stream;
 pub use registry::{Job, JobRegistry, TokenReceiver, TokenSender};
-pub use state::JobState; // TEAM-312: Deleted execute_and_stream_with_timeout (backwards compat trap)
+pub use state::JobState;
 
 // ============================================================================
-// TEAM-305/312: Trait Implementation for jobs-contract
+// Trait Implementation for jobs-contract
 // ============================================================================
 
 impl<T> jobs_contract::JobRegistryInterface<T> for JobRegistry<T>

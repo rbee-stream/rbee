@@ -1,4 +1,4 @@
-// TEAM-295: Build script to compile UI before Rust compilation
+// Build script to compile UI before Rust compilation
 //
 // This ensures the UI dist folder exists before rust-embed tries to include it.
 // Pattern: Run pnpm build for the UI package before cargo build.
@@ -7,7 +7,7 @@ use std::path::Path;
 use std::process::Command;
 
 fn main() {
-    // TEAM-XXX: Generate build metadata using shadow-rs
+    // Generate build metadata using shadow-rs
     shadow_rs::new().expect("Failed to generate shadow-rs build metadata");
 
     println!("cargo:rerun-if-changed=ui/app/src");
@@ -17,9 +17,8 @@ fn main() {
 
     // Get workspace root (2 levels up from bin/10_queen_rbee)
     let manifest_dir = std::env::var("CARGO_MANIFEST_DIR").unwrap();
-    let _workspace_root = Path::new(&manifest_dir).parent().unwrap().parent().unwrap(); // TEAM-380: Reserved for future use
+    let _workspace_root = Path::new(&manifest_dir).parent().unwrap().parent().unwrap();
 
-    // TEAM-350: REAL FIX - Build packages FIRST, then app
     // This allows cargo watch to rebuild everything without needing turbo dev server
 
     // rust-embed fails to compile if the folder is missing, so always create it.
@@ -41,9 +40,8 @@ fn main() {
     let ui_app_dir = ui_base_dir.join("app");
     let ui_dist = ui_app_dir.join("dist");
 
-    // TEAM-350: Skip ALL UI builds if Vite dev server is running (port 7834)
+    // Skip ALL UI builds if Vite dev server is running (port 7834)
     // This avoids conflicts with the dev server and speeds up cargo builds during development
-    // TEAM-381: Use HTTP check instead of TCP to avoid false positives from TIME_WAIT sockets
     let vite_dev_running = Command::new("curl")
         .args(&["-s", "-o", "/dev/null", "-w", "%{http_code}", "http://127.0.0.1:7834"])
         .output()
@@ -62,13 +60,13 @@ fn main() {
     println!("cargo:warning=🔨 Building queen-rbee UI packages and app...");
 
     // Step 1: Build the WASM SDK package (queen-rbee-sdk)
-    // TEAM_528: Skip WASM SDK build during cargo build to avoid lock contention
+    // Skip WASM SDK build during cargo build to avoid lock contention
     println!("cargo:warning=  📦 Building @rbee/queen-rbee-sdk (WASM)...");
     let sdk_dir = ui_base_dir.join("packages/queen-rbee-sdk");
     let sdk_status = Command::new("pnpm")
         .args(&["build"])
         .current_dir(&sdk_dir)
-        .env("RBEE_SKIP_WASM", "1") // TEAM_528: Skip wasm-pack during cargo build
+        .env("RBEE_SKIP_WASM", "1") // Skip wasm-pack during cargo build
         .status()
         .expect("Failed to build queen-rbee-sdk");
 

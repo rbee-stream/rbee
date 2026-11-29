@@ -1,4 +1,4 @@
-// TEAM-487: Model test fixtures for verification
+// Model test fixtures for verification
 //
 // Defines test configurations for all 7 SD model variants
 
@@ -70,7 +70,7 @@ pub const TEST_MODELS: &[ModelFixture] = &[
 
 /// Get model path from environment or default cache location
 ///
-/// TEAM-487: Tries environment variable first, then default cache
+/// Tries environment variable first, then default cache
 pub fn get_model_path(version: SDVersion) -> Option<PathBuf> {
     // Try environment variable first (e.g., SD_MODEL_V1_5)
     let env_var = format!("SD_MODEL_{:?}", version).to_uppercase();

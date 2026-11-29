@@ -1,4 +1,4 @@
-// TEAM-482: Helper functions module
+// Helper functions module
 //
 // Organized helper functions for model loading and detection.
 // Extracted from models/mod.rs for better code organization.

@@ -57,7 +57,7 @@
 
 use lifecycle_shared::{build_daemon, BuildConfig};
 use crate::install::{install_daemon, InstallConfig};
-use crate::start::HttpDaemonConfig; // TEAM-330: Moved from types/
+use crate::start::HttpDaemonConfig;
 use crate::start::{start_daemon, StartConfig};
 use crate::stop::{stop_daemon, StopConfig};
 use crate::SshConfig;
@@ -68,7 +68,7 @@ use timeout_enforcer::with_timeout;
 
 /// Configuration for rebuilding daemon on remote machine
 ///
-/// TEAM-330: Includes optional job_id for SSE narration routing
+/// Includes optional job_id for SSE narration routing
 ///
 /// # Example
 /// ```rust,ignore
@@ -104,7 +104,7 @@ pub struct RebuildConfig {
 
 /// Rebuild and hot-reload daemon on remote machine
 ///
-/// TEAM-330: Enforces 10-minute timeout for entire rebuild process
+/// Enforces 10-minute timeout for entire rebuild process
 ///
 /// # Implementation
 /// 1. Build binary locally (build_daemon)
@@ -119,7 +119,7 @@ pub struct RebuildConfig {
 /// - Install: up to 5 minutes (handled by install_daemon)
 /// - Start: 2 minutes (handled by start_daemon)
 ///
-/// # Job ID Support (TEAM-330)
+/// # Job ID Support
 /// When called with job_id in RebuildConfig, all narration routes through SSE:
 ///
 /// ```rust,ignore
@@ -191,7 +191,7 @@ pub async fn rebuild_daemon(rebuild_config: RebuildConfig) -> Result<()> {
         ssh_config: ssh_config.clone(),
         local_binary_path: Some(binary_path),
         job_id: rebuild_config.job_id.clone(),
-        force_reinstall: true, // TEAM-373: Allow overwriting existing binary
+        force_reinstall: true, // Allow overwriting existing binary
     };
 
     install_daemon(install_config).await.context("Failed to install new binary")?;
@@ -221,5 +221,5 @@ pub async fn rebuild_daemon(rebuild_config: RebuildConfig) -> Result<()> {
     Ok(())
 }
 
-// TEAM-330: Orchestrates build, stop, install, start operations
+// Orchestrates build, stop, install, start operations
 // See: src/build.rs, src/stop.rs, src/install.rs, src/start.rs

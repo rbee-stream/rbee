@@ -1,14 +1,11 @@
 //! Queen info endpoint
 //!
-//! TEAM-292: Added /v1/info endpoint for service discovery
-//! TEAM-CLEANUP: Consolidated /v1/build-info into /v1/info (Rule Zero)
 
 use axum::Json;
 use serde::Serialize;
 
 /// Queen information response
 ///
-/// TEAM-CLEANUP: Consolidated build info and service discovery into one endpoint
 #[derive(Debug, Serialize)]
 pub struct QueenInfo {
     /// Queen's base URL
@@ -25,9 +22,7 @@ pub struct QueenInfo {
 
 /// GET /v1/info - Get queen information
 ///
-/// TEAM-292: Service discovery endpoint
-/// TEAM-CLEANUP: Consolidated /v1/build-info into this endpoint (Rule Zero)
-/// TEAM-XXX: Now uses env-config for dynamic port/URL configuration
+/// Service discovery endpoint
 ///
 /// Returns queen's address, version, features, and build info.
 /// Used for:
@@ -47,7 +42,7 @@ pub struct QueenInfo {
 pub async fn handle_info() -> Json<QueenInfo> {
     let features = vec![];
 
-    // TEAM-XXX: Use env-config for dynamic configuration
+    // Use env-config for dynamic configuration
     Json(QueenInfo {
         base_url: env_config::queen_url(),
         port: env_config::queen_port(),
@@ -64,7 +59,7 @@ mod tests {
     #[tokio::test]
     async fn test_handle_info() {
         let response = handle_info().await;
-        // TEAM-XXX: Test uses env-config defaults
+        // Test uses env-config defaults
         assert_eq!(response.0.base_url, env_config::queen_url());
         assert_eq!(response.0.port, env_config::queen_port());
         assert!(!response.0.version.is_empty());

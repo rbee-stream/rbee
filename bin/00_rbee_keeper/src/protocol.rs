@@ -1,6 +1,5 @@
-// TEAM-412: Protocol handler for rbee:// URLs
+// Protocol handler for rbee:// URLs
 // Handles one-click model installation from marketplace
-// TEAM-416: Added auto-run integration for one-click downloads
 
 use tauri::{AppHandle, Emitter};
 use serde::{Deserialize, Serialize};
@@ -60,7 +59,7 @@ pub fn parse_protocol_url(url: &str) -> Result<ProtocolUrl, String> {
         for param in query.split('&') {
             if let Some((key, value)) = param.split_once('=') {
                 match key {
-                    // TEAM-412: No URL decoding needed - Tauri handles it
+                    // No URL decoding needed - Tauri handles it
                     "id" => model_id = Some(value.to_string()),
                     "worker" => worker_type = Some(value.to_string()),
                     _ => {} // Ignore unknown parameters
@@ -82,14 +81,14 @@ pub async fn handle_protocol_url(app: &AppHandle, url: &str) -> Result<(), Strin
     
     match parsed.action {
         ProtocolAction::Marketplace => {
-            // TEAM-412: Navigate to marketplace page (Tauri v2 uses emit() not emit_all())
+            // Navigate to marketplace page (Tauri v2 uses emit() not emit_all())
             app.emit("navigate", "/marketplace/llm-models")
                 .map_err(|e| format!("Failed to navigate: {}", e))?;
         }
         
         ProtocolAction::Model => {
             if let Some(model_id) = parsed.model_id {
-                // TEAM-412: Navigate to model details page
+                // Navigate to model details page
                 app.emit("navigate", format!("/marketplace/llm-models/{}", model_id))
                     .map_err(|e| format!("Failed to navigate: {}", e))?;
             } else {
@@ -99,18 +98,18 @@ pub async fn handle_protocol_url(app: &AppHandle, url: &str) -> Result<(), Strin
         
         ProtocolAction::Install => {
             if let Some(model_id) = parsed.model_id {
-                // TEAM-416: Emit event to frontend for UI feedback
+                // Emit event to frontend for UI feedback
                 app.emit("install-model", serde_json::json!({
                     "modelId": model_id.clone(),
                     "workerType": parsed.worker_type,
                 }))
                 .map_err(|e| format!("Failed to trigger install: {}", e))?;
                 
-                // TEAM-416: Navigate to marketplace to show progress
+                // Navigate to marketplace to show progress
                 app.emit("navigate", "/marketplace/llm-models")
                     .map_err(|e| format!("Failed to navigate: {}", e))?;
                 
-                // TEAM-416: Auto-run model installation in background
+                // Auto-run model installation in background
                 // Clone app handle for async task
                 let app_clone = app.clone();
                 let model_id_clone = model_id.clone();
@@ -118,13 +117,13 @@ pub async fn handle_protocol_url(app: &AppHandle, url: &str) -> Result<(), Strin
                 tauri::async_runtime::spawn(async move {
                     if let Err(e) = auto_run_model(model_id_clone.clone(), "localhost".to_string()).await {
                         eprintln!("❌ Auto-run failed for {}: {}", model_id_clone, e);
-                        // TEAM-416: Emit error event to frontend
+                        // Emit error event to frontend
                         let _ = app_clone.emit("install-error", serde_json::json!({
                             "modelId": model_id_clone,
                             "error": e.to_string(),
                         }));
                     } else {
-                        // TEAM-416: Emit success event to frontend
+                        // Emit success event to frontend
                         let _ = app_clone.emit("install-success", serde_json::json!({
                             "modelId": model_id_clone,
                         }));

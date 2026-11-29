@@ -21,7 +21,7 @@ pub struct DownloadTracker {
     bytes_downloaded: Arc<AtomicU64>,
     /// Expected total size (if known)
     total_size: Option<u64>,
-    /// TEAM-379: Percentage (stored as 0-10000 for 0.00%-100.00%)
+    /// Percentage (stored as 0-10000 for 0.00%-100.00%)
     percentage: Arc<AtomicU64>,
     /// Cancellation token
     cancel_token: CancellationToken,
@@ -63,7 +63,7 @@ impl DownloadTracker {
         let tracker = Self {
             bytes_downloaded: Arc::new(AtomicU64::new(0)),
             total_size,
-            percentage: Arc::new(AtomicU64::new(0)),  // TEAM-379: Start at 0%
+            percentage: Arc::new(AtomicU64::new(0)), // Start at 0%
             cancel_token,
             progress_tx,
             job_id,
@@ -104,7 +104,7 @@ impl DownloadTracker {
         self.update_progress(new_total);
     }
 
-    /// TEAM-379: Update percentage from progress callback
+    /// Update percentage from progress callback
     ///
     /// # Arguments
     /// * `pct` - Percentage as 0.0-1.0 (e.g., 0.365 = 36.5%)
@@ -118,7 +118,7 @@ impl DownloadTracker {
     pub fn current_progress(&self) -> DownloadProgress {
         let bytes = self.bytes_downloaded.load(Ordering::Relaxed);
         
-        // TEAM-379: Use percentage from callback if available
+        // Use percentage from callback if available
         let pct_int = self.percentage.load(Ordering::Relaxed);
         let percentage = if pct_int > 0 {
             Some(pct_int as f64 / 100.0)  // Convert 3650 -> 36.50%
@@ -166,7 +166,7 @@ impl DownloadTracker {
                         _ = interval.tick() => {
                             let progress = tracker.current_progress();
                             
-                            // TEAM-379: Show percentage if available from progress callback
+                            // Show percentage if available from progress callback
                             if let Some(pct) = progress.percentage {
                                 n!(
                                     "download_progress",

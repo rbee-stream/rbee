@@ -1,8 +1,5 @@
 //! Operations contract for queen-rbee ↔ rbee-hive communication
 //!
-//! TEAM-186: Created to ensure type safety between client (rbee-keeper) and server (queen-rbee)
-//! TEAM-284: Renamed from rbee-operations to operations-contract
-//! TEAM-CLEANUP: Reorganized for clarity and maintainability
 //!
 //! # Quick Reference
 //!
@@ -49,7 +46,7 @@ pub mod responses;
 /// API specification
 pub mod api;
 
-/// Operation implementation methods (TEAM-CLEANUP: extracted from lib.rs)
+/// Operation implementation methods extracted from lib.rs)
 pub mod operation_impl;
 
 // Re-export commonly used types
@@ -63,8 +60,7 @@ pub use responses::*;
 
 /// All supported operations in the rbee system
 ///
-/// TEAM-186: Single source of truth for operation types
-/// TEAM-190: Added Status operation for live hive/worker overview
+/// Single source of truth for operation types
 ///
 /// # Adding a New Operation (3-File Pattern)
 ///
@@ -97,7 +93,7 @@ pub enum Operation {
     /// Schedule inference and route to worker
     Infer(InferRequest),
 
-    // Image Generation Operations (TEAM-397)
+    // Image Generation Operations
     // ───────────────────────────────────────────────────────────────────────
     /// Generate image from text prompt (Stable Diffusion)
     ImageGeneration(ImageGenerationRequest),
@@ -136,20 +132,19 @@ pub enum Operation {
     // Worker Lifecycle
     // ───────────────────────────────────────────────────────────────────────
     /// List available workers from catalog server (Hono)
-    /// TEAM-388: Queries the worker catalog (WORKER_CATALOG_URL, default https://gwc.rbee.stream)
+    /// Queries the worker catalog (WORKER_CATALOG_URL, default https://gwc.rbee.stream)
     WorkerCatalogList(WorkerCatalogListRequest),
     /// Get worker details from catalog server (Hono)
-    /// TEAM-388: Queries the worker catalog at /workers/:id
+    /// Queries the worker catalog at /workers/:id
     WorkerCatalogGet(WorkerCatalogGetRequest),
     /// List installed worker binaries on hive (from worker catalog)
     WorkerListInstalled(WorkerListInstalledRequest),
     /// Get details of a specific installed worker binary
-    /// TEAM-388: Shows details from ~/.cache/rbee/workers/
+    /// Shows details from ~/.cache/rbee/workers/
     WorkerInstalledGet(WorkerCatalogGetRequest),
     /// Install a worker binary from catalog (download PKGBUILD, build, install)
     WorkerInstall(WorkerInstallRequest),
     /// Remove an installed worker binary
-    /// TEAM-388: Removes from ~/.cache/rbee/workers/
     WorkerRemove(WorkerRemoveRequest),
     /// Spawn a worker process on hive
     WorkerSpawn(WorkerSpawnRequest),
@@ -278,7 +273,7 @@ mod tests {
         assert_eq!(op.hive_id(), None);
     }
 
-    // TEAM-397/398: Tests for image generation operations
+    // Tests for image generation operations
     #[test]
     fn test_serialize_image_generation() {
         let op = Operation::ImageGeneration(ImageGenerationRequest {

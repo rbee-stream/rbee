@@ -1,6 +1,6 @@
 //! SSH and SCP helper functions for remote operations
 //!
-//! Created by: TEAM-330
+//! Created by:
 //!
 //! # Purpose
 //! Provides reusable SSH and SCP operations for all remote-daemon-lifecycle functions.
@@ -30,8 +30,7 @@ use std::path::PathBuf;
 
 /// Execute SSH command on remote machine
 ///
-/// TEAM-330: Shared helper function for SSH operations
-/// TEAM-358: Removed localhost bypass - ALWAYS uses SSH
+/// Shared helper function for SSH operations
 ///
 /// # Arguments
 /// * `ssh_config` - SSH connection configuration
@@ -48,10 +47,10 @@ use std::path::PathBuf;
 /// println!("Remote user: {}", output.trim());
 /// ```
 pub async fn ssh_exec(ssh_config: &SshConfig, command: &str) -> Result<String> {
-    // TEAM-358: Always use SSH, even for localhost
+    // Always use SSH, even for localhost
     // If you want local operations, use lifecycle-local crate
 
-    // TEAM-340: Narrate SSH execution for visibility
+    // Narrate SSH execution for visibility
     n!("ssh_exec", "📡 SSH: {}@{}: {}", ssh_config.user, ssh_config.hostname, command);
 
     use tokio::process::Command;
@@ -77,8 +76,7 @@ pub async fn ssh_exec(ssh_config: &SshConfig, command: &str) -> Result<String> {
 
 /// Upload file to remote machine via SCP
 ///
-/// TEAM-330: Shared helper function for SCP operations
-/// TEAM-358: Removed localhost bypass - ALWAYS uses SCP
+/// Shared helper function for SCP operations
 ///
 /// # Arguments
 /// * `ssh_config` - SSH connection configuration
@@ -100,10 +98,10 @@ pub async fn scp_upload(
     local_path: &PathBuf,
     remote_path: &str,
 ) -> Result<()> {
-    // TEAM-358: Always use SCP, even for localhost
+    // Always use SCP, even for localhost
     // If you want local operations, use lifecycle-local crate
 
-    // TEAM-340: Narrate SCP upload for visibility
+    // Narrate SCP upload for visibility
     n!(
         "scp_upload",
         "📤 SCP: {} → {}@{}:{}",

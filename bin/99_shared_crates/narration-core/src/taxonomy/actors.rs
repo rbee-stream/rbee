@@ -1,4 +1,4 @@
-// TEAM-300: Modular reorganization - Actor constants
+// Modular reorganization - Actor constants
 //! Actor taxonomy for narration system
 //!
 //! Actors represent WHO performed an action in the system.
@@ -13,9 +13,9 @@ pub const ACTOR_WORKER_ORCD: &str = "worker-orcd";
 pub const ACTOR_INFERENCE_ENGINE: &str = "inference-engine";
 /// VRAM residency manager
 pub const ACTOR_VRAM_RESIDENCY: &str = "vram-residency";
-/// Queen-rbee main service (TEAM-191: Added for queen-rbee operations)
+/// Queen-rbee main service Added for queen-rbee operations)
 pub const ACTOR_QUEEN_RBEE: &str = "👑 queen-rbee";
-/// Queen router (job routing and operation dispatch) (TEAM-191: Added for job routing)
+/// Queen router (job routing and operation dispatch) Added for job routing)
 pub const ACTOR_QUEEN_ROUTER: &str = "👑 queen-router";
 
 /// Extract service name from a module path string.

@@ -1,9 +1,9 @@
-// Created by: TEAM-393
-// TEAM-393: Image utilities for SD worker
+// Created by:
+// Image utilities for SD worker
 
 use crate::error::Result;
 use base64::{engine::general_purpose::STANDARD, Engine};
-use image::{DynamicImage, GenericImageView, ImageFormat}; // TEAM-394: Added GenericImageView trait
+use image::{DynamicImage, GenericImageView, ImageFormat};
 use std::io::Cursor;
 
 /// Convert image to base64-encoded PNG
@@ -31,7 +31,7 @@ pub fn resize_image(image: &DynamicImage, width: u32, height: u32) -> DynamicIma
 
 /// Ensure image dimensions are multiples of 8 (required for SD)
 ///
-/// TEAM-482: AGGRESSIVE PERFORMANCE - Inline + Cow pattern (zero-cost when no resize)
+/// AGGRESSIVE PERFORMANCE - Inline + Cow pattern (zero-cost when no resize)
 #[must_use]
 #[inline(always)]
 pub fn ensure_multiple_of_8(image: &DynamicImage) -> std::borrow::Cow<'_, DynamicImage> {
@@ -48,7 +48,7 @@ pub fn ensure_multiple_of_8(image: &DynamicImage) -> std::borrow::Cow<'_, Dynami
 
 /// Process mask image for inpainting
 ///
-/// TEAM-487: Converts mask to proper format for inpainting
+/// Converts mask to proper format for inpainting
 /// - White (255) = inpaint this region
 /// - Black (0) = keep this region  
 /// - Resize to target dimensions
@@ -87,7 +87,7 @@ pub fn process_mask(
 
 /// Convert mask to latent space tensor
 ///
-/// TEAM-487: Inpainting models need mask in latent space (1/8 resolution)
+/// Inpainting models need mask in latent space (1/8 resolution)
 ///
 /// # Arguments
 /// * `mask` - Processed mask (binary, full resolution)

@@ -3,7 +3,7 @@
 //! # Types/Utils Used
 //! - types::start::HttpDaemonConfig - Daemon configuration
 //! - utils::ssh::ssh_exec() - Execute SSH commands
-//! - health_poll::poll_health() - Health polling with exponential backoff (TEAM-358)
+//! - health_poll::poll_health() - Health polling with exponential backoff
 //!
 //! # Requirements
 //!
@@ -26,7 +26,7 @@
 //! 3. Poll health endpoint via HTTP (NO SSH)
 //!    - Use: `http://{hostname}:{port}/health`
 //!    - Retry with exponential backoff (30 attempts)
-//!    - Use health-poll crate (TEAM-358)
+//!    - Use health-poll crate
 //!
 //! 4. Return PID
 //!
@@ -67,10 +67,9 @@ use observability_narration_core::n;
 use timeout_enforcer::with_timeout;
 
 
-// TEAM-367: Import shared types and utilities
+// Import shared types and utilities
 pub use lifecycle_shared::{build_start_command, HttpDaemonConfig};
 
-// TEAM-378: RULE ZERO - Move SSH-only code to SSH crate
 /// Generate shell command to find daemon binary on remote machine
 ///
 /// Searches in order:
@@ -98,7 +97,7 @@ fn find_binary_command(daemon_name: &str) -> String {
 
 /// Configuration for starting daemon on remote machine
 ///
-/// TEAM-330: Includes optional job_id for SSE narration routing
+/// Includes optional job_id for SSE narration routing
 #[derive(Debug, Clone)]
 pub struct StartConfig {
     /// SSH connection configuration
@@ -114,7 +113,7 @@ pub struct StartConfig {
 
 /// Start daemon on remote machine via SSH
 ///
-/// TEAM-330: Enforces 2-minute timeout for entire start process
+/// Enforces 2-minute timeout for entire start process
 ///
 /// # Implementation
 /// 1. Find binary on remote machine (ssh call)
@@ -151,7 +150,7 @@ pub async fn start_daemon(start_config: StartConfig) -> Result<u32> {
     // Step 1: Find binary on remote machine
     n!("find_binary", "🔍 Locating {} binary on remote...", daemon_name);
 
-    // TEAM-367: Use shared find_binary_command function
+    // Use shared find_binary_command function
     let find_cmd = find_binary_command(daemon_name);
     let binary_path =
         ssh_exec(ssh_config, &find_cmd).await.context("Failed to find binary on remote")?;
@@ -175,7 +174,7 @@ pub async fn start_daemon(start_config: StartConfig) -> Result<u32> {
         n!("start_with_args", "⚙️  Starting with args: {}", daemon_config.args.join(" "));
     }
 
-    // TEAM-367: Use shared build_start_command function
+    // Use shared build_start_command function
     let start_cmd = build_start_command(binary_path, &daemon_config.args);
     let pid_output = ssh_exec(ssh_config, &start_cmd).await.context("Failed to start daemon")?;
 
@@ -186,7 +185,6 @@ pub async fn start_daemon(start_config: StartConfig) -> Result<u32> {
     // Step 3: Poll health endpoint via HTTP
     n!("health_check", "🏥 Polling health endpoint: {}", daemon_config.health_url);
 
-    // TEAM-358: Use health-poll crate instead of duplicated polling logic
     health_poll::poll_health(
         &daemon_config.health_url,
         30,    // max_attempts

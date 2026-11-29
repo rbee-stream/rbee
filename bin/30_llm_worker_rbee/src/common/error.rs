@@ -1,4 +1,4 @@
-// TEAM-109: Audited 2025-10-18 - ✅ CLEAN - Error types with HTTP responses
+// Audited 2025-10-18 - ✅ CLEAN - Error types with HTTP responses
 
 //! Worker error types
 
@@ -27,11 +27,11 @@ pub enum WorkerError {
     #[error("Internal error: {0}")]
     Internal(String),
 
-    /// TEAM-130: Insufficient resources (RAM, CPU, etc.)
+    /// Insufficient resources (RAM, CPU, etc.)
     #[error("Insufficient resources: {0}")]
     InsufficientResources(String),
 
-    /// TEAM-130: Insufficient VRAM for model
+    /// Insufficient VRAM for model
     #[error("Insufficient VRAM: {0}")]
     InsufficientVram(String),
 }
@@ -190,7 +190,6 @@ mod tests {
         assert_eq!(WorkerError::Timeout.code(), "INFERENCE_TIMEOUT");
         assert_eq!(WorkerError::Unhealthy("".to_string()).code(), "WORKER_UNHEALTHY");
         assert_eq!(WorkerError::Internal("".to_string()).code(), "INTERNAL");
-        // TEAM-130: New resource error codes
         assert_eq!(
             WorkerError::InsufficientResources("".to_string()).code(),
             "INSUFFICIENT_RESOURCES"
@@ -272,7 +271,6 @@ mod tests {
         let internal_err = WorkerError::Internal("crash".to_string());
         assert_eq!(internal_err.to_string(), "Internal error: crash");
 
-        // TEAM-130: New resource error messages
         let resources_err = WorkerError::InsufficientResources("not enough RAM".to_string());
         assert_eq!(resources_err.to_string(), "Insufficient resources: not enough RAM");
 
@@ -280,7 +278,7 @@ mod tests {
         assert_eq!(vram_err.to_string(), "Insufficient VRAM: need 8GB, have 2GB");
     }
 
-    // TEAM-130: Tests for new resource error types
+    // Tests for new resource error types
     #[test]
     fn test_insufficient_resources_error() {
         let err = WorkerError::InsufficientResources("not enough RAM".to_string());

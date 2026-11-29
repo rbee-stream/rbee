@@ -1,8 +1,7 @@
-// TEAM-482: Created during loader/component separation
 //! Phi model loader
 //!
-//! Created by: TEAM-017
-//! Refactored by: TEAM-482 (split into components/loader)
+//! Created by:
+//! Refactored by: (split into components/loader)
 
 use anyhow::{Context, Result};
 use candle_core::{DType, Device};
@@ -15,8 +14,7 @@ use super::PhiModel;
 impl PhiModel {
     /// Load Phi model from `SafeTensors`
     ///
-    /// TEAM-017: Candle-idiomatic pattern
-    /// TEAM-482: Moved to separate loader module
+    /// Candle-idiomatic pattern
     pub fn load(path: &Path, device: &Device, dtype: Option<candle_core::DType>) -> Result<Self> {
         let (parent, safetensor_files) = crate::backend::models::find_safetensors_files(path)?;
 
@@ -34,7 +32,7 @@ impl PhiModel {
         let model = candle_transformers::models::phi::Model::new(&config, vb)
             .context("Failed to load Phi model")?;
 
-        // TEAM-017: Extract vocab_size from JSON since fields are private
+        // Extract vocab_size from JSON since fields are private
         let config_json: serde_json::Value = serde_json::from_reader(
             std::fs::File::open(&config_path)
                 .with_context(|| format!("Failed to reopen config.json at {config_path:?}"))?,
@@ -55,7 +53,7 @@ impl PhiModel {
             "Loaded Phi model"
         );
 
-        // TEAM-482: Phi has special capabilities - doesn't use position, manages cache internally
+        // Phi has special capabilities - doesn't use position, manages cache internally
         let capabilities = crate::backend::models::ModelCapabilities::standard(crate::backend::models::arch::PHI, 2048, dtype);
 
         Ok(Self::new(model, vocab_size, capabilities))

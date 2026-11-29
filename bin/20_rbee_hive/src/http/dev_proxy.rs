@@ -1,7 +1,7 @@
 //! Development proxy for Vite dev server
 //!
-//! TEAM-374: Proxy /dev/* to Vite dev server (port 7836) during development
-//! TEAM-378: Support remote dev servers by extracting hostname from queen_url
+//! Proxy /dev/* to Vite dev server (port 7836) during development
+//! Support remote dev servers by extracting hostname from queen_url
 //!
 //! This allows rbee-keeper to load the hive UI in dev mode without rebuilding:
 //! - Production: http://localhost:7835/ → Embedded static files
@@ -19,7 +19,7 @@ use axum::{
 use std::sync::Arc;
 
 /// State for dev proxy handler
-/// TEAM-378: Contains Vite dev server URL (derived from queen_url)
+/// Contains Vite dev server URL (derived from queen_url)
 #[derive(Clone)]
 pub struct DevProxyState {
     pub vite_url: Arc<String>,
@@ -27,7 +27,7 @@ pub struct DevProxyState {
 
 /// Proxy handler for /dev/* routes
 ///
-/// TEAM-378: Forwards requests to Vite dev server (hostname from queen_url, port 7836)
+/// Forwards requests to Vite dev server (hostname from queen_url, port 7836)
 /// Strips /dev prefix before forwarding
 ///
 /// Example:

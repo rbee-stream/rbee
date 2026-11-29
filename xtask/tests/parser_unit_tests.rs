@@ -1,4 +1,4 @@
-// TEAM-111: Unit tests for parser module
+// Unit tests for parser module
 // Testing behavior, not coverage
 
 // Mock the parser functions for testing

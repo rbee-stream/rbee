@@ -1,4 +1,4 @@
-// TEAM-416: Auto-run logic for models/workers
+// Auto-run logic for models/workers
 // Implements one-click installation from marketplace
 
 use anyhow::Result;
@@ -25,7 +25,7 @@ use operations_contract::{Operation, ModelDownloadRequest, WorkerSpawnRequest};
 pub async fn auto_run_model(model_id: String, hive_id: String) -> Result<()> {
     println!("🚀 Auto-running model: {}", model_id);
     
-    // TEAM-416: Step 1 - Download model from HuggingFace
+    // Step 1 - Download model from HuggingFace
     let client = JobClient::new("http://localhost:7835"); // rbee-hive port
     
     let download_op = Operation::ModelDownload(ModelDownloadRequest {
@@ -40,7 +40,7 @@ pub async fn auto_run_model(model_id: String, hive_id: String) -> Result<()> {
     }).await?;
     stream_fut.await?;
     
-    // TEAM-416: Step 2 - Spawn worker with the model
+    // Step 2 - Spawn worker with the model
     // Default to CPU worker for maximum compatibility
     let spawn_op = Operation::WorkerSpawn(WorkerSpawnRequest {
         hive_id: hive_id.clone(),
@@ -103,7 +103,7 @@ pub async fn auto_run_worker(worker_type: String, hive_id: String) -> Result<()>
 mod tests {
     use super::*;
     
-    // TEAM-416: Unit tests for auto-run functions
+    // Unit tests for auto-run functions
     // Note: These are integration tests that require rbee-hive to be running
     // They are marked as #[ignore] to prevent CI failures
     

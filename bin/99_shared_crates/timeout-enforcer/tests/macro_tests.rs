@@ -1,6 +1,6 @@
 //! Tests for #[with_timeout] attribute macro
 //!
-//! Created by: TEAM-330
+//! Created by:
 //!
 //! Verifies that the macro correctly wraps async functions with timeout enforcement.
 
@@ -8,42 +8,42 @@ use anyhow::Result;
 use std::time::Duration;
 use timeout_enforcer::with_timeout;
 
-// TEAM-330: Basic macro usage
+// Basic macro usage
 #[with_timeout(secs = 1)]
 async fn quick_operation() -> Result<String> {
     tokio::time::sleep(Duration::from_millis(100)).await;
     Ok("success".to_string())
 }
 
-// TEAM-330: With label
+// With label
 #[with_timeout(secs = 1, label = "Labeled operation")]
 async fn labeled_operation() -> Result<String> {
     tokio::time::sleep(Duration::from_millis(100)).await;
     Ok("success".to_string())
 }
 
-// TEAM-330: With countdown (won't show in tests due to TTY detection)
+// With countdown (won't show in tests due to TTY detection)
 #[with_timeout(secs = 1, label = "Countdown operation", countdown = true)]
 async fn countdown_operation() -> Result<String> {
     tokio::time::sleep(Duration::from_millis(100)).await;
     Ok("success".to_string())
 }
 
-// TEAM-330: Operation that should timeout
+// Operation that should timeout
 #[with_timeout(secs = 1)]
 async fn slow_operation() -> Result<String> {
     tokio::time::sleep(Duration::from_secs(10)).await;
     Ok("should not reach here".to_string())
 }
 
-// TEAM-330: With parameters
+// With parameters
 #[with_timeout(secs = 1, label = "Operation with params")]
 async fn operation_with_params(x: i32, y: i32) -> Result<i32> {
     tokio::time::sleep(Duration::from_millis(100)).await;
     Ok(x + y)
 }
 
-// TEAM-330: With mutable parameters
+// With mutable parameters
 #[with_timeout(secs = 1)]
 async fn operation_with_mut_params(mut x: i32) -> Result<i32> {
     x += 10;
@@ -51,7 +51,7 @@ async fn operation_with_mut_params(mut x: i32) -> Result<i32> {
     Ok(x)
 }
 
-// TEAM-330: With reference parameters
+// With reference parameters
 #[with_timeout(secs = 1)]
 async fn operation_with_ref_params(s: &str) -> Result<String> {
     tokio::time::sleep(Duration::from_millis(100)).await;
@@ -108,7 +108,7 @@ async fn test_macro_with_ref_params() {
     assert_eq!(result.unwrap(), "HELLO");
 }
 
-// TEAM-330: Test with context propagation
+// Test with context propagation
 #[tokio::test]
 async fn test_macro_with_context() {
     use observability_narration_core::{with_narration_context, NarrationContext};
@@ -125,7 +125,7 @@ async fn test_macro_with_context() {
     assert_eq!(result.unwrap(), "success");
 }
 
-// TEAM-330: Test multiple operations in sequence
+// Test multiple operations in sequence
 #[tokio::test]
 async fn test_macro_sequential_operations() {
     let result1 = quick_operation().await;

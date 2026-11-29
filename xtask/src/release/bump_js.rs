@@ -1,5 +1,5 @@
 // Bump JavaScript package versions
-// Created by: TEAM-451
+// Created by:
 
 use anyhow::Result;
 use semver::Version;
@@ -73,7 +73,7 @@ fn find_and_bump_package(
     // Write back (unless dry-run)
     if !dry_run {
         let pretty = serde_json::to_string_pretty(&json)?;
-        fs::write(&package_json_path, format!("{}\n", pretty))?;  // TEAM-452: Add newline
+        fs::write(&package_json_path, format!("{}\n", pretty))?;
     }
 
     Ok((old_version, version))

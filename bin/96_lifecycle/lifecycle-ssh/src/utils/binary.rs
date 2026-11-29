@@ -1,6 +1,5 @@
 //! Binary installation utilities
 //!
-//! TEAM-338: Extracted from status.rs - reusable across install/uninstall/status
 
 use crate::utils::ssh::ssh_exec;
 use crate::SshConfig;
@@ -8,9 +7,7 @@ use observability_narration_core::n;
 
 /// Check if daemon binary is installed on REMOTE machine
 ///
-/// TEAM-338: Reusable utility for install/uninstall/status operations
-/// TEAM-358: Removed localhost bypass - ALWAYS uses SSH
-/// TEAM-378: RULE ZERO - Only checks ~/.local/bin/ (we never build remotely)
+/// Reusable utility for install/uninstall/status operations
 ///
 /// # Arguments
 /// - `daemon_name`: Binary name (e.g., "queen-rbee", "rbee-hive")
@@ -24,10 +21,9 @@ use observability_narration_core::n;
 /// SSH workflow: Build locally → SCP to ~/.local/bin/ → Never build remotely
 /// We never have target/debug or target/release on remote machines.
 pub async fn check_binary_installed(daemon_name: &str, ssh_config: &SshConfig) -> bool {
-    // TEAM-378: Narrate binary check for visibility
+    // Narrate binary check for visibility
     n!("check_binary", "🔍 Checking if {} is installed in ~/.local/bin/ on {}@{}", daemon_name, ssh_config.user, ssh_config.hostname);
 
-    // TEAM-378: RULE ZERO - Only check ~/.local/bin/ (we never build remotely)
     let check_cmd = format!("test -f ~/.local/bin/{}", daemon_name);
     
     let is_installed = match ssh_exec(ssh_config, &check_cmd).await {
@@ -46,7 +42,7 @@ pub async fn check_binary_installed(daemon_name: &str, ssh_config: &SshConfig) -
 
 /// Get build mode of a remote binary by executing it with --build-info via SSH
 ///
-/// TEAM-379: Remote binary mode detection for UI display
+/// Remote binary mode detection for UI display
 ///
 /// # Arguments
 /// * `daemon_name` - Binary name (e.g., "queen-rbee", "rbee-hive")
@@ -76,7 +72,7 @@ pub async fn check_binary_installed(daemon_name: &str, ssh_config: &SshConfig) -
 pub async fn get_remote_binary_mode(daemon_name: &str, ssh_config: &SshConfig) -> anyhow::Result<String> {
     use anyhow::Context;
 
-    // TEAM-379: Execute binary with --build-info flag via SSH
+    // Execute binary with --build-info flag via SSH
     let check_cmd = format!("~/.local/bin/{} --build-info", daemon_name);
     
     n!("check_build_mode", "🔍 Checking build mode of {} on {}@{}", daemon_name, ssh_config.user, ssh_config.hostname);
@@ -104,7 +100,7 @@ pub async fn get_remote_binary_mode(daemon_name: &str, ssh_config: &SshConfig) -
 
 /// Check if a remote binary is a release build
 ///
-/// TEAM-379: Helper function for release binary detection
+/// Helper function for release binary detection
 ///
 /// # Arguments
 /// * `daemon_name` - Binary name (e.g., "queen-rbee", "rbee-hive")

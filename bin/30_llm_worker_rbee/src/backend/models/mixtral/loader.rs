@@ -1,6 +1,6 @@
-// TEAM-483: Mixtral MoE model loader
+// Mixtral MoE model loader
 //
-// Created by: TEAM-483
+// Created by:
 // Purpose: Load Mixtral-8x7B MoE from safetensors
 // Reference: candle-transformers/src/models/mixtral.rs
 
@@ -15,7 +15,7 @@ use std::path::Path;
 impl MixtralModel {
     /// Load Mixtral MoE model from safetensors directory
     ///
-    /// TEAM-483: Loads Mixtral-8x7B and other Mixtral MoE models
+    /// Loads Mixtral-8x7B and other Mixtral MoE models
     ///
     /// # Arguments
     /// * `path` - Path to model directory containing config.json and safetensors files
@@ -29,14 +29,14 @@ impl MixtralModel {
     pub fn load(path: &Path, device: &Device, dtype: Option<candle_core::DType>) -> Result<Self> {
         tracing::info!("Loading Mixtral MoE model from {:?}", path);
 
-        // TEAM-483: Use helper to find safetensors files
+        // Use helper to find safetensors files
         let (parent, safetensor_files) = find_safetensors_files(path)?;
 
-        // TEAM-483: Load config as JSON first to extract private fields
+        // Load config as JSON first to extract private fields
         let config_json: Value = load_config(&parent, "Mixtral")?;
 
         // Extract MoE-specific parameters from config JSON
-        // TEAM-483: Config fields are pub(crate), so we extract from JSON like DeepSeek
+        // Config fields are pub(crate), so we extract from JSON like DeepSeek
         let num_experts = config_json["num_local_experts"]
             .as_u64()
             .context("Missing num_local_experts in config")? as usize;
@@ -52,7 +52,7 @@ impl MixtralModel {
         );
 
         // Extract metadata from config JSON
-        // TEAM-483: Config fields are pub(crate), extract from JSON
+        // Config fields are pub(crate), extract from JSON
         let vocab_size =
             config_json["vocab_size"].as_u64().context("Missing vocab_size in config")? as usize;
         let max_position_embeddings = config_json["max_position_embeddings"]
@@ -64,7 +64,7 @@ impl MixtralModel {
         let config: Config =
             serde_json::from_value(config_json).context("Failed to parse Mixtral config")?;
 
-        // TEAM-483: Use helper to create VarBuilder
+        // Use helper to create VarBuilder
         let vb = create_varbuilder(&safetensor_files, device)?;
 
         // Create Mixtral model
@@ -73,7 +73,7 @@ impl MixtralModel {
         // EOS token ID - Mixtral uses same as Mistral (2)
         let eos_token_id = 2;
 
-        // TEAM-483: Mixtral doesn't have clear_kv_cache in candle's implementation
+        // Mixtral doesn't have clear_kv_cache in candle's implementation
         // Set supports_cache_reset to false
         let capabilities = crate::backend::models::ModelCapabilities::standard(
             crate::backend::models::arch::MIXTRAL,

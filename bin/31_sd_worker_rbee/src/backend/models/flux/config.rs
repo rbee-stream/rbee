@@ -1,4 +1,4 @@
-// TEAM-488: FLUX configuration
+// FLUX configuration
 // Model-specific settings for FLUX.1-dev and FLUX.1-schnell
 
 use super::super::SDVersion;

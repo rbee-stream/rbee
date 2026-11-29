@@ -1,4 +1,4 @@
-// TEAM-353: Worker WASM SDK - thin wrapper around job-client
+// Worker WASM SDK - thin wrapper around job-client
 // Pattern: Same as hive-sdk and queen-sdk
 
 #![warn(missing_docs)]
@@ -26,17 +26,17 @@
 
 use wasm_bindgen::prelude::*;
 
-// TEAM-353: Modules (same structure as hive-sdk)
+// Modules (same structure as hive-sdk)
 mod client;
 mod conversions;
 
-// TEAM-353: Re-export main client
+// Re-export main client
 pub use client::WorkerClient;
 
 /// Initialize the WASM module
 ///
-/// TEAM-353: This is called automatically when the WASM module is loaded
+/// This is called automatically when the WASM module is loaded
 #[wasm_bindgen(start)]
 pub fn init() {
-    // TEAM-353: Panic hook can be added later if needed
+    // Panic hook can be added later if needed
 }

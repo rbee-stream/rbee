@@ -1,6 +1,4 @@
-// TEAM-487: Image transform job handler (img2img)
-// TEAM-481: Added tracing instrumentation for better observability
-// TEAM-481: Added anyhow::Context for better error messages
+// Image transform job handler (img2img)
 
 use anyhow::{anyhow, Context, Result};
 use base64::engine::general_purpose::STANDARD;
@@ -15,13 +13,13 @@ use crate::jobs::JobResponse;
 
 /// Execute image transform operation (img2img)
 ///
-/// TEAM-481: Instrumented for tracing - automatically logs function entry/exit
-/// TEAM-487: Full implementation with VAE encoding and noise addition
-/// TEAM-482: Takes `state` by reference (`clippy::needless_pass_by_value`)
+/// Instrumented for tracing - automatically logs function entry/exit
+/// Full implementation with VAE encoding and noise addition
+/// Takes `state` by reference (`clippy::needless_pass_by_value`)
 #[tracing::instrument(skip(state), fields(job_id))]
 pub fn execute(state: &JobState, req: ImageTransformRequest) -> Result<JobResponse> {
     // 1. Decode base64 input image
-    // TEAM-481: Using .context() preserves full error chain
+    // Using .context() preserves full error chain
     let input_image_bytes =
         STANDARD.decode(&req.input_image).context("Failed to decode base64 input image")?;
     let input_image =
@@ -39,8 +37,8 @@ pub fn execute(state: &JobState, req: ImageTransformRequest) -> Result<JobRespon
         seed: req.seed,
         width: img_width as usize,
         height: img_height as usize,
-        sampler: crate::backend::schedulers::SamplerType::default(), // TEAM-482: Use default sampler (Euler)
-        schedule: crate::backend::schedulers::NoiseSchedule::default(), // TEAM-482: Use default schedule (Simple)
+        sampler: crate::backend::schedulers::SamplerType::default(), // Use default sampler (Euler)
+        schedule: crate::backend::schedulers::NoiseSchedule::default(), // Use default schedule (Simple)
         loras: req
             .loras
             .iter()
@@ -48,7 +46,7 @@ pub fn execute(state: &JobState, req: ImageTransformRequest) -> Result<JobRespon
                 path: l.path.clone(),
                 strength: f64::from(l.strength),
             })
-            .collect(), // TEAM-488: LoRA support wired up!
+            .collect(), // LoRA support wired up!
     };
 
     // 4. Create job and SSE sink
@@ -62,9 +60,9 @@ pub fn execute(state: &JobState, req: ImageTransformRequest) -> Result<JobRespon
     let request = GenerationRequest {
         request_id: job_id.clone(),
         config,
-        input_image: Some(input_image), // TEAM-487: Enable img2img
-        mask: None,                     // TEAM-487: No mask for img2img
-        strength: req.strength,         // TEAM-487: From request (has default)
+        input_image: Some(input_image), // Enable img2img
+        mask: None, // No mask for img2img
+        strength: req.strength, // From request (has default)
         response_tx: tx,
     };
 

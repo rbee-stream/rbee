@@ -1,7 +1,7 @@
-// TEAM-488: FLUX model module
+// FLUX model module
 //
 // Self-contained FLUX implementation mirroring stable_diffusion structure
-// TEAM-488: FLUX model
+// FLUX model
 // Self-contained module for FLUX.1-dev and FLUX.1-schnell
 
 mod components;
@@ -21,7 +21,7 @@ use crate::error::Result;
 use image::DynamicImage;
 
 /// FLUX model with `ImageModel` trait implementation
-/// TEAM-488: Wraps `ModelComponents` and implements the unified trait
+/// Wraps `ModelComponents` and implements the unified trait
 pub struct FluxModel {
     components: ModelComponents,
     capabilities: ModelCapabilities,
@@ -50,7 +50,7 @@ impl FluxModel {
     }
 }
 
-/// TEAM-482: Implement `ImageModel` for `FluxModel`
+/// Implement `ImageModel` for `FluxModel`
 ///
 /// Provides text-to-image capabilities using the FLUX architecture.
 /// Note: FLUX models don't support img2img or inpainting due to Candle limitations.
@@ -86,7 +86,7 @@ impl ImageModel for FluxModel {
         request: &GenerationRequest,
         mut progress_callback: Box<dyn FnMut(usize, usize, Option<DynamicImage>) + Send>,
     ) -> Result<DynamicImage> {
-        // TEAM-481: Unbox the callback and pass it to generation function
+        // Unbox the callback and pass it to generation function
         // FLUX only supports txt2img
         if request.input_image.is_some() {
             return Err(crate::error::Error::InvalidInput(

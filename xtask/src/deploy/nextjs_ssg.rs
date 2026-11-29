@@ -1,4 +1,4 @@
-// TEAM-463: Shared Next.js SSG deployment logic
+// Shared Next.js SSG deployment logic
 // Abstraction for deploying Next.js static exports to Cloudflare Pages
 // Used by: commercial, marketplace, docs
 

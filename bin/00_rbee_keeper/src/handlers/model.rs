@@ -1,11 +1,6 @@
 //! Model command handlers
 //!
-//! TEAM-276: Extracted from main.rs
-//! TEAM-186: Use typed Operation enum instead of JSON strings
-//! TEAM-187: Match on &action to avoid cloning hive_id multiple times
-//! TEAM-324: Moved ModelAction enum here to eliminate duplication
-//! TEAM-384: Changed to connect directly to hive (no queen) - queen doesn't handle model ops anyway
-//! TEAM-385: Added default test model (TinyLlama) for development
+//! Match on &action to avoid cloning hive_id multiple times
 
 /// Default test model for development and testing
 /// 
@@ -20,7 +15,7 @@ use clap::Subcommand;
 use operations_contract::{
     ModelDeleteRequest, ModelDownloadRequest, ModelGetRequest, ModelListRequest,
     ModelLoadRequest, ModelUnloadRequest, Operation,
-}; // TEAM-284: Renamed from rbee_operations
+};
 
 use crate::job_client::submit_and_stream_job_to_hive;
 use crate::handlers::hive_jobs::get_hive_url;
@@ -82,10 +77,10 @@ pub enum ModelAction {
 }
 
 pub async fn handle_model(hive_id: String, action: ModelAction) -> Result<()> {
-    // TEAM-384: Build operation
+    // Build operation
     let operation = match &action {
         ModelAction::Download { model } => {
-            // TEAM-385: Use default test model if none specified
+            // Use default test model if none specified
             let model_id = model.as_deref().unwrap_or(DEFAULT_TEST_MODEL);
             Operation::ModelDownload(ModelDownloadRequest { 
                 hive_id: hive_id.clone(), 
@@ -96,7 +91,7 @@ pub async fn handle_model(hive_id: String, action: ModelAction) -> Result<()> {
             Operation::ModelList(ModelListRequest { hive_id: hive_id.clone() })
         }
         ModelAction::Get { id } => {
-            // TEAM-385: Use default test model if none specified
+            // Use default test model if none specified
             let model_id = id.as_deref().unwrap_or(DEFAULT_TEST_MODEL);
             Operation::ModelGet(ModelGetRequest { 
                 hive_id: hive_id.clone(), 
@@ -104,8 +99,7 @@ pub async fn handle_model(hive_id: String, action: ModelAction) -> Result<()> {
             })
         }
         ModelAction::Remove { id } => {
-            // TEAM-385: Use default test model if none specified
-            // TEAM-388: Renamed from Delete to Remove for Unix consistency
+            // Use default test model if none specified
             let model_id = id.as_deref().unwrap_or(DEFAULT_TEST_MODEL);
             Operation::ModelDelete(ModelDeleteRequest { 
                 hive_id: hive_id.clone(), 
@@ -127,7 +121,7 @@ pub async fn handle_model(hive_id: String, action: ModelAction) -> Result<()> {
         }
     };
     
-    // TEAM-384: Connect directly to hive (no queen)
+    // Connect directly to hive (no queen)
     // Queen doesn't handle model operations anyway, it just forwards to hive
     let hive_url = get_hive_url(&hive_id);
     submit_and_stream_job_to_hive(&hive_url, operation).await

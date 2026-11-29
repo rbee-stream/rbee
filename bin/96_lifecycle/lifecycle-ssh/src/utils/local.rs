@@ -1,11 +1,11 @@
 //! Local process execution helpers
 //!
-//! Created by: TEAM-331
-//! Updated by: TEAM-358
+//! Created by:
+//! Updated by:
 //!
 //! # ⚠️ WARNING - DO NOT USE FOR LOCALHOST BYPASS
 //! 
-//! TEAM-358: This module exists for historical reasons but should NOT be used
+//! This module exists for historical reasons but should NOT be used
 //! to bypass SSH for localhost operations.
 //!
 //! **If you want local operations, use the `lifecycle-local` crate instead!**
@@ -29,7 +29,7 @@ use std::path::{Path, PathBuf};
 
 /// Execute command locally
 ///
-/// TEAM-358: ⚠️ DO NOT USE THIS TO BYPASS SSH!
+/// ⚠️ DO NOT USE THIS TO BYPASS SSH!
 /// This function exists for historical reasons but should not be used.
 /// Use lifecycle-local crate for local operations instead.
 ///
@@ -65,7 +65,7 @@ pub async fn local_exec(command: &str) -> Result<String> {
 
 /// Copy file locally
 ///
-/// TEAM-358: ⚠️ DO NOT USE THIS TO BYPASS SSH!
+/// ⚠️ DO NOT USE THIS TO BYPASS SSH!
 /// This function exists for historical reasons but should not be used.
 /// Use lifecycle-local crate for local operations instead.
 ///

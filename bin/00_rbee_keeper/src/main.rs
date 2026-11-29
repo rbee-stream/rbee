@@ -1,9 +1,5 @@
 //! rbee-keeper - Thin HTTP client for queen-rbee
 //!
-//! TEAM-151: Migrated CLI from old.rbee-keeper to numbered architecture
-//! TEAM-158: Cleaned up over-engineering - rbee-keeper is just a thin HTTP client!
-//! TEAM-216: Investigated - Complete behavior inventory created
-//! TEAM-276: Refactored into modular structure for maintainability
 //!
 //! # CRITICAL ARCHITECTURE PRINCIPLE
 //!
@@ -31,18 +27,12 @@
 //! rbee-keeper infer "hello" --model HF:author/minillama
 //! ```
 //!
-//! TEAM-185: Consolidated queen-lifecycle crate into this binary
-//! TEAM-185: Renamed actions module to operations_contract
-//! TEAM-185: Updated all operation strings to use constants
 
-// TEAM-332: Use library modules instead of redefining them
-// TEAM-334: Removed unused config import
 use rbee_keeper::{cli, handlers, Config};
 
 use anyhow::Result;
 use clap::Parser;
 
-// TEAM-334: DELETED NarrationFormatter - RULE ZERO VIOLATION
 // Formatting belongs in narration-core/src/format.rs, not in main.rs
 // Use standard tracing compact formatter instead
 
@@ -51,14 +41,12 @@ use handlers::{
     handle_hive_jobs, handle_hive_lifecycle, handle_infer, handle_model, handle_queen,
     handle_self_check, handle_status, handle_worker,
 };
-// TEAM-284: DELETED handle_migrate, handle_package_status, handle_sync, handle_validate
-// TEAM-380: Updated to use handle_hive_lifecycle and handle_hive_jobs
 
 #[tokio::main]
 async fn main() -> Result<()> {
     let cli = Cli::parse();
 
-    // TEAM-295: If no subcommand provided, launch Tauri GUI instead
+    // If no subcommand provided, launch Tauri GUI instead
     if cli.command.is_none() {
         launch_gui();
         return Ok(());
@@ -67,12 +55,10 @@ async fn main() -> Result<()> {
     handle_command(cli).await
 }
 
-// TEAM-295: Launch Tauri GUI (synchronous, blocks until window closes)
-// TEAM-334: Cleaned up - only ssh_list command active, rest to be re-implemented
-// TEAM-336: Narration events stream to React sidebar via Tauri events
-// TEAM-412: Added rbee:// protocol handler for one-click installs
+// Launch Tauri GUI (synchronous, blocks until window closes)
+// Narration events stream to React sidebar via Tauri events
 //
-// TEAM-334 NOTE: Desktop entry integration
+// NOTE: Desktop entry integration
 // - This function is called when rbee-keeper is launched with no arguments
 // - Desktop entry: ~/.local/share/applications/rbee-dev.desktop
 // - Flow: Desktop entry → ./rbee → xtask rbee → rbee-keeper (no args) → launch_gui()
@@ -82,11 +68,11 @@ async fn main() -> Result<()> {
 // - See: DESKTOP_ENTRY.md for debugging
 fn launch_gui() {
     use rbee_keeper::tauri_commands::*;
-    // TEAM-XXX: mac compat - Temporarily disabled deep-link plugin
+    // Mac compat - Temporarily disabled deep-link plugin
     // use rbee_keeper::protocol::handle_protocol_url;
     // use tauri_plugin_deep_link::DeepLinkExt;
 
-    // TEAM-XXX: mac compat - Log what we're trying to load
+    // Mac compat - Log what we're trying to load
     #[cfg(debug_assertions)]
     eprintln!("🚀 Launching Tauri GUI in DEBUG mode");
     #[cfg(debug_assertions)]
@@ -95,45 +81,45 @@ fn launch_gui() {
     eprintln!("🚀 Launching Tauri GUI in RELEASE mode");
 
     tauri::Builder::default()
-        // TEAM-412: Register deep link plugin for rbee:// protocol
-        // TEAM-XXX: mac compat - Temporarily disabled
+        // Register deep link plugin for rbee:// protocol
+        // Mac compat - Temporarily disabled
         // .plugin(tauri_plugin_deep_link::init())
-        // TEAM_529: Register HTTP plugin for TLS support in fetch/XHR requests
+        // Register HTTP plugin for TLS support in fetch/XHR requests
         .plugin(tauri_plugin_http::init())
         .invoke_handler(tauri::generate_handler![
-            // TEAM-336: Test command for narration
+            // Test command for narration
             test_narration,
-            // TEAM-333: SSH list command
+            // SSH list command
             ssh_list,
-            // TEAM-367: Get installed hives
+            // Get installed hives
             get_installed_hives,
-            // TEAM-338: SSH config editor
+            // SSH config editor
             ssh_open_config,
-            // TEAM-335: Queen lifecycle commands (thin wrappers)
+            // Queen lifecycle commands (thin wrappers)
             queen_start,
             queen_stop,
             queen_status,
             queen_install,
             queen_rebuild,
             queen_uninstall,
-            // TEAM-338: Hive lifecycle commands
+            // Hive lifecycle commands
             hive_start,
             hive_stop,
             hive_status,
             hive_install,
             hive_uninstall,
             hive_rebuild,
-            // TEAM-413: Download commands
+            // Download commands
             model_download,
             worker_download,
-            // TEAM-420: Compatibility commands removed (incomplete stubs)
+            // Compatibility commands removed (incomplete stubs)
         ])
         .setup(|app| {
-            // TEAM-336: Initialize tracing with Tauri event streaming
+            // Initialize tracing with Tauri event streaming
             // Events emitted on "narration" channel for React sidebar
             rbee_keeper::init_gui_tracing(app.handle().clone());
 
-            // TEAM-464: Open DevTools in debug mode
+            // Open DevTools in debug mode
             #[cfg(debug_assertions)]
             {
                 use tauri::Manager;
@@ -151,7 +137,7 @@ fn launch_gui() {
 
 async fn handle_command(cli: Cli) -> Result<()> {
     // ============================================================
-    // TEAM-336: CLI tracing setup (stderr only)
+    // CLI tracing setup (stderr only)
     // ============================================================
     rbee_keeper::init_cli_tracing();
 
@@ -171,14 +157,14 @@ async fn handle_command(cli: Cli) -> Result<()> {
     //   3. Handler constructs Operation and submits to queen
     // ============================================================================
 
-    // TEAM-295: Command is now Option, unwrap it here since we checked is_some earlier
+    // Command is now Option, unwrap it here since we checked is_some earlier
     let command = cli.command.expect("Command should be Some if we reach here");
 
     match command {
         Commands::Status => handle_status(&queen_url).await,
         Commands::SelfCheck => handle_self_check().await,
         Commands::QueenCheck => {
-            // TEAM-312: Deep narration test through queen job server
+            // Deep narration test through queen job server
             use operations_contract::Operation;
             use rbee_keeper::job_client::submit_and_stream_job;
 
@@ -187,7 +173,7 @@ async fn handle_command(cli: Cli) -> Result<()> {
         Commands::Queen { action } => handle_queen(action, &queen_url).await,
         Commands::Hive { action } => handle_hive_lifecycle(action, &queen_url).await,
         Commands::HiveJobs { hive_id, action } => handle_hive_jobs(hive_id, action).await,
-        Commands::Worker { hive_id, action } => handle_worker(hive_id, action).await, // TEAM-388: Removed queen_url param
+        Commands::Worker { hive_id, action } => handle_worker(hive_id, action).await,
         Commands::Model { hive_id, action } => handle_model(hive_id, action).await,
         Commands::Infer {
             hive_id,
@@ -216,7 +202,6 @@ async fn handle_command(cli: Cli) -> Result<()> {
             )
             .await
         } // ========================================================================
-          // TEAM-284: DELETED PACKAGE MANAGER COMMANDS
           // ========================================================================
           // Sync, PackageStatus, Validate, Migrate removed (SSH/remote operations)
     }

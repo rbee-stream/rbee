@@ -57,7 +57,7 @@ use timeout_enforcer::with_timeout;
 
 /// Configuration for remote daemon uninstallation
 ///
-/// TEAM-330: Includes optional job_id for SSE narration routing
+/// Includes optional job_id for SSE narration routing
 ///
 /// # Example
 /// ```rust,ignore
@@ -94,7 +94,7 @@ pub struct UninstallConfig {
 
 /// Uninstall daemon binary from remote machine
 ///
-/// TEAM-330: Enforces 1-minute timeout for uninstallation process
+/// Enforces 1-minute timeout for uninstallation process
 ///
 /// # Implementation
 /// 1. Check if daemon is running (HTTP health check)
@@ -106,7 +106,7 @@ pub struct UninstallConfig {
 /// - Health check: 2 seconds (configurable)
 /// - SSH commands: <1 second each
 ///
-/// # Job ID Support (TEAM-330)
+/// # Job ID Support
 /// When called from hive daemon managing worker lifecycle, set job_id in config:
 ///
 /// ```rust,ignore
@@ -139,11 +139,10 @@ pub async fn uninstall_daemon(uninstall_config: UninstallConfig) -> Result<()> {
     if let Some(health_url) = &uninstall_config.health_url {
         n!("health_check", "🔍 Checking if daemon is running");
 
-        // TEAM-367: Use shared normalize_health_url function
+        // Use shared normalize_health_url function
         let full_health_url = normalize_health_url(health_url);
         n!("health_url", "📡 Checking health at: {}", full_health_url);
 
-        // TEAM-338: RULE ZERO - Updated to new signature
         let status =
             crate::status::check_daemon_health(&full_health_url, daemon_name, ssh_config).await;
 
@@ -187,5 +186,5 @@ pub async fn uninstall_daemon(uninstall_config: UninstallConfig) -> Result<()> {
     Ok(())
 }
 
-// TEAM-330: ssh_exec() is in utils/ssh.rs
+// Ssh_exec() is in utils/ssh.rs
 // See: src/utils/ssh.rs

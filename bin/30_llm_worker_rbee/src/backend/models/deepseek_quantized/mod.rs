@@ -1,6 +1,6 @@
-// TEAM-482: Quantized DeepSeek model module
+// Quantized DeepSeek model module
 //
-// Created by: TEAM-482
+// Created by:
 // Purpose: DeepSeek-R1 / DeepSeek-V2 GGUF support
 
 mod components;
@@ -34,7 +34,7 @@ impl QuantizedDeepSeekModel {
     }
 }
 
-/// TEAM-482: Implement ModelTrait for QuantizedDeepSeekModel
+/// Implement ModelTrait for QuantizedDeepSeekModel
 impl crate::backend::models::ModelTrait for QuantizedDeepSeekModel {
     fn forward(&mut self, input_ids: &Tensor, position: usize) -> Result<Tensor> {
         self.forward(input_ids, position)
@@ -45,7 +45,7 @@ impl crate::backend::models::ModelTrait for QuantizedDeepSeekModel {
     }
 
     fn eos_tokens(&self) -> crate::backend::traits::EosTokens {
-        // TEAM-485: Single EOS token (default for most models)
+        // Single EOS token (default for most models)
         crate::backend::traits::EosTokens::single(self.eos_token_id())
     }
 

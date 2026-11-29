@@ -1,12 +1,12 @@
-// TEAM-109: Audited 2025-10-18 - ⚠️ KNOWN ISSUE - Secrets in env vars (line 101)
+// Audited 2025-10-18 - ⚠️ KNOWN ISSUE - Secrets in env vars (line 101)
 
 //! CPU-only worker binary
 //!
 //! Uses MKL (Linux/Windows) or Accelerate (macOS) for CPU inference.
 //! This binary is feature-gated to CPU backend only.
 //!
-//! Created by: TEAM-007
-//! Modified by: TEAM-017 (updated for multi-model support)
+//! Created by:
+//! Modified by: (updated for multi-model support)
 
 use anyhow::Result;
 use clap::Parser;
@@ -56,8 +56,8 @@ async fn main() -> Result<()> {
     // ============================================================
     // STEP 1: Load model to memory
     // ============================================================
-    // TEAM-017: Load model with auto-detected architecture
-    // TEAM-NARRATION-FIX: Device is compile-time (CPU), no runtime selection
+    // Load model with auto-detected architecture
+    // Device is compile-time (CPU), no runtime selection
     tracing::info!(model = %args.model, "Loading model...");
     let backend = CandleInferenceBackend::load(&args.model)?;
     tracing::info!("Model loaded successfully");
@@ -65,7 +65,6 @@ async fn main() -> Result<()> {
     // ============================================================
     // STEP 3: Start heartbeat task
     // ============================================================
-    // TEAM-285: Updated to use WorkerInfo (TEAM-284 contract changes)
     tracing::info!("Starting heartbeat task");
 
     let worker_info = worker_contract::WorkerInfo {
@@ -89,7 +88,7 @@ async fn main() -> Result<()> {
 
     let addr = env_config::worker_bind_addr(args.port);
 
-    // TEAM-102: Load API token for authentication
+    // Load API token for authentication
     let expected_token = std::env::var("LLORCH_API_TOKEN").unwrap_or_else(|_| {
         tracing::info!("⚠️  LLORCH_API_TOKEN not set - using dev mode (no auth)");
         String::new()
@@ -99,7 +98,7 @@ async fn main() -> Result<()> {
         tracing::info!("✅ API token loaded (authentication enabled)");
     }
 
-    // TEAM-NARRATION-FIX: Use helper to setup job-based architecture
+    // Use helper to setup job-based architecture
     let router = setup_worker_with_backend(backend, expected_token);
     let server = HttpServer::new(addr, router).await?;
 

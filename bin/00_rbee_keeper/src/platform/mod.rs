@@ -1,6 +1,5 @@
 //! Platform-specific abstractions for rbee-keeper
 //!
-//! TEAM-293: Created for cross-platform support (Linux, Windows, macOS)
 //!
 //! This module provides platform-specific implementations for operations
 //! that differ across operating systems:

@@ -1,4 +1,4 @@
-// TEAM-310: Centralized formatting logic for narration
+// Centralized formatting logic for narration
 //! Formatting utilities for narration messages
 //!
 //! This module centralizes all formatting logic for narration events:
@@ -31,12 +31,12 @@ pub const SHORT_JOB_ID_SUFFIX: usize = 6;
 // MESSAGE FORMATTING
 // ============================================================================
 
-// TEAM-312: ENTROPY REMOVED - Deleted deprecated format_message()
+// ENTROPY REMOVED - Deleted deprecated format_message()
 // Use format_message_with_fn() instead (pass None for fn_name if not needed)
 
 /// Format a narration message with optional function name.
 ///
-/// TEAM-311: Internal formatting function - use `NarrationFields::format()` for public API!
+/// Internal formatting function - use `NarrationFields::format()` for public API!
 ///
 /// ⭐ **PREFER:** `NarrationFields::format()` for consistent formatting
 ///
@@ -241,7 +241,7 @@ mod tests {
 
     #[test]
     fn test_format_message() {
-        // TEAM-312: Use format_message_with_fn() with None for fn_name
+        // Use format_message_with_fn() with None for fn_name
         let formatted = format_message("start", "Starting hive", "queen");
         // Format: Bold first line with actor/action, message on second line, blank line after
         // Actor: 20 chars, Action: 20 chars
@@ -253,7 +253,7 @@ mod tests {
 
     #[test]
     fn test_format_message_long_names() {
-        // TEAM-312: Use format_message_with_fn() with None for fn_name
+        // Use format_message_with_fn() with None for fn_name
         let formatted = format_message("very-long-action", "Message", "very-long-actor");
         assert!(formatted.contains("very-long-actor"));
         assert!(formatted.contains("very-long-action"));
@@ -262,7 +262,6 @@ mod tests {
         assert!(formatted.contains("\x1b[0m")); // Contains reset
     }
 
-    // TEAM-312: DELETED test_interpolate_context tests
     // Use Rust's format!() macro instead - no need to test legacy {0}, {1} syntax
 
     #[test]

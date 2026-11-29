@@ -1,10 +1,9 @@
-// TEAM-109: Audited 2025-10-18 - ✅ CLEAN - Quantized Phi GGUF support
-// TEAM-482: Refactored into components/loader pattern
+// Audited 2025-10-18 - ✅ CLEAN - Quantized Phi GGUF support
 
 //! Quantized Phi model wrapper for GGUF files
 //!
-//! Created by: TEAM-090
-//! Refactored by: TEAM-482 (split into components/loader)
+//! Created by:
+//! Refactored by: (split into components/loader)
 //! Purpose: Load and run GGUF quantized Phi models
 
 mod components;
@@ -34,7 +33,7 @@ impl QuantizedPhiModel {
     }
 }
 
-/// TEAM-482: Implement ModelTrait for QuantizedPhiModel
+/// Implement ModelTrait for QuantizedPhiModel
 impl crate::backend::models::ModelTrait for QuantizedPhiModel {
     fn forward(&mut self, input_ids: &Tensor, position: usize) -> Result<Tensor> {
         self.forward(input_ids, position)
@@ -45,7 +44,7 @@ impl crate::backend::models::ModelTrait for QuantizedPhiModel {
     }
 
     fn eos_tokens(&self) -> crate::backend::traits::EosTokens {
-        // TEAM-485: Single EOS token (default for most models)
+        // Single EOS token (default for most models)
         crate::backend::traits::EosTokens::single(self.eos_token_id())
     }
 

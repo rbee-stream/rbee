@@ -1,11 +1,8 @@
 //! Binary installation utilities
 //!
-//! TEAM-338: Extracted from status.rs - reusable across install/uninstall/status
-//! TEAM-358: Removed SSH code (lifecycle-local = LOCAL only)
 
 use observability_narration_core::n;
 
-/// TEAM-378: RULE ZERO - Consolidated binary check with mode parameter
 /// Determines what locations to check for binary existence
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CheckMode {
@@ -17,9 +14,7 @@ pub enum CheckMode {
 
 /// Check if binary exists locally
 ///
-/// TEAM-358: Checks multiple locations for binary existence
-/// TEAM-377: Renamed to clarify it checks ANY location, not just installed
-/// TEAM-378: RULE ZERO - Added CheckMode parameter, deleted check_binary_actually_installed()
+/// Checks multiple locations for binary existence
 ///
 /// # Arguments
 /// - `daemon_name`: Binary name (e.g., "queen-rbee", "rbee-hive")
@@ -37,7 +32,7 @@ pub enum CheckMode {
 /// # Search Order (CheckMode::InstalledOnly)
 /// 1. ~/.local/bin/{daemon} (installed binaries only)
 pub async fn check_binary_exists(daemon_name: &str, mode: CheckMode) -> bool {
-    // TEAM-378: Narrate binary check with mode context
+    // Narrate binary check with mode context
     match mode {
         CheckMode::Any => n!("check_binary", "🔍 Checking if {} exists (any location)", daemon_name),
         CheckMode::InstalledOnly => n!("check_binary", "🔍 Checking if {} is installed in ~/.local/bin/", daemon_name),
@@ -46,7 +41,7 @@ pub async fn check_binary_exists(daemon_name: &str, mode: CheckMode) -> bool {
     use lifecycle_shared::BINARY_INSTALL_DIR;
     use std::path::PathBuf;
 
-    // TEAM-378: Phase 3 - When checking ANY location, prefer production binary if installed
+    // Phase 3 - When checking ANY location, prefer production binary if installed
     if mode == CheckMode::Any {
         // Step 1: Check if ~/.local/bin exists AND is release mode (production install)
         if let Ok(home) = std::env::var("HOME") {
@@ -108,12 +103,11 @@ pub async fn check_binary_exists(daemon_name: &str, mode: CheckMode) -> bool {
     is_installed
 }
 
-// TEAM-378: RULE ZERO - Deleted check_binary_actually_installed()
 // Use check_binary_exists(daemon_name, CheckMode::InstalledOnly) instead
 
 /// Get build mode of a binary by executing it with --build-info
 ///
-/// TEAM-378: Phase 2 - Binary mode detection for smart binary selection
+/// Phase 2 - Binary mode detection for smart binary selection
 ///
 /// # Arguments
 /// * `binary_path` - Path to the binary to check
@@ -170,7 +164,7 @@ pub fn get_binary_mode(binary_path: &std::path::Path) -> anyhow::Result<String> 
 
 /// Check if a binary is a release build
 ///
-/// TEAM-378: Phase 2 - Helper function for release binary detection
+/// Phase 2 - Helper function for release binary detection
 ///
 /// # Arguments
 /// * `binary_path` - Path to the binary to check

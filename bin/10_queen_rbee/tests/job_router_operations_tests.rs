@@ -1,4 +1,4 @@
-// TEAM-247: Job router operations tests
+// Job router operations tests
 // Purpose: Test all operation routing and execution
 // Priority: HIGH (core routing logic)
 // Scale: Reasonable for NUC (5-10 concurrent, no overkill)
@@ -11,7 +11,7 @@ use serde_json::json;
 
 #[test]
 fn test_parse_valid_hive_list_operation() {
-    // TEAM-247: Test HiveList operation parses correctly
+    // Test HiveList operation parses correctly
 
     let payload = json!({
         "type": "HiveList"
@@ -22,7 +22,7 @@ fn test_parse_valid_hive_list_operation() {
 
 #[test]
 fn test_parse_valid_hive_start_operation() {
-    // TEAM-247: Test HiveStart operation parses correctly
+    // Test HiveStart operation parses correctly
 
     let payload = json!({
         "type": "HiveStart",
@@ -35,7 +35,7 @@ fn test_parse_valid_hive_start_operation() {
 
 #[test]
 fn test_parse_valid_hive_stop_operation() {
-    // TEAM-247: Test HiveStop operation parses correctly
+    // Test HiveStop operation parses correctly
 
     let payload = json!({
         "type": "HiveStop",
@@ -48,7 +48,7 @@ fn test_parse_valid_hive_stop_operation() {
 
 #[test]
 fn test_parse_valid_status_operation() {
-    // TEAM-247: Test Status operation parses correctly
+    // Test Status operation parses correctly
 
     let payload = json!({
         "type": "Status"
@@ -57,11 +57,10 @@ fn test_parse_valid_status_operation() {
     assert_eq!(payload["type"], "Status");
 }
 
-// TEAM-278: DELETED test_parse_valid_ssh_test_operation - SshTest operation deleted
 
 #[test]
 fn test_parse_invalid_operation_missing_type() {
-    // TEAM-247: Test invalid operation (missing type field)
+    // Test invalid operation (missing type field)
 
     let payload = json!({
         "alias": "localhost"
@@ -72,7 +71,7 @@ fn test_parse_invalid_operation_missing_type() {
 
 #[test]
 fn test_parse_invalid_operation_wrong_type() {
-    // TEAM-247: Test invalid operation (wrong type)
+    // Test invalid operation (wrong type)
 
     let payload = json!({
         "type": "InvalidOperation"
@@ -84,7 +83,7 @@ fn test_parse_invalid_operation_wrong_type() {
 
 #[test]
 fn test_parse_operation_missing_required_field() {
-    // TEAM-247: Test operation missing required field
+    // Test operation missing required field
 
     let payload = json!({
         "type": "HiveStart"
@@ -97,7 +96,7 @@ fn test_parse_operation_missing_required_field() {
 
 #[test]
 fn test_parse_operation_with_extra_fields() {
-    // TEAM-247: Test operation with extra fields (should ignore)
+    // Test operation with extra fields (should ignore)
 
     let payload = json!({
         "type": "HiveList",
@@ -115,7 +114,7 @@ fn test_parse_operation_with_extra_fields() {
 
 #[test]
 fn test_status_operation_with_no_hives() {
-    // TEAM-247: Test Status with no active hives
+    // Test Status with no active hives
 
     let active_hives: Vec<String> = vec![];
 
@@ -125,7 +124,7 @@ fn test_status_operation_with_no_hives() {
 
 #[test]
 fn test_status_operation_with_single_hive() {
-    // TEAM-247: Test Status with single hive
+    // Test Status with single hive
 
     let active_hives = vec!["hive-local"];
 
@@ -135,7 +134,7 @@ fn test_status_operation_with_single_hive() {
 
 #[test]
 fn test_status_operation_with_multiple_hives() {
-    // TEAM-247: Test Status with 5 hives
+    // Test Status with 5 hives
 
     let active_hives = vec!["hive-1", "hive-2", "hive-3", "hive-4", "hive-5"];
 
@@ -144,7 +143,7 @@ fn test_status_operation_with_multiple_hives() {
 
 #[test]
 fn test_status_operation_with_workers() {
-    // TEAM-247: Test Status displays workers
+    // Test Status displays workers
 
     let hive_with_workers = json!({
         "hive": "hive-local",
@@ -164,7 +163,7 @@ fn test_status_operation_with_workers() {
 
 #[test]
 fn test_status_operation_table_formatting() {
-    // TEAM-247: Test Status table formatting
+    // Test Status table formatting
 
     let rows = vec![
         json!({
@@ -194,7 +193,7 @@ fn test_status_operation_table_formatting() {
 
 #[test]
 fn test_hive_list_operation_payload() {
-    // TEAM-247: Test HiveList operation payload structure
+    // Test HiveList operation payload structure
 
     let payload = json!({
         "type": "HiveList"
@@ -206,7 +205,7 @@ fn test_hive_list_operation_payload() {
 
 #[test]
 fn test_hive_get_operation_payload() {
-    // TEAM-247: Test HiveGet operation payload structure
+    // Test HiveGet operation payload structure
 
     let payload = json!({
         "type": "HiveGet",
@@ -219,7 +218,7 @@ fn test_hive_get_operation_payload() {
 
 #[test]
 fn test_hive_status_operation_payload() {
-    // TEAM-247: Test HiveStatus operation payload structure
+    // Test HiveStatus operation payload structure
 
     let payload = json!({
         "type": "HiveStatus",
@@ -232,7 +231,7 @@ fn test_hive_status_operation_payload() {
 
 #[test]
 fn test_hive_refresh_capabilities_payload() {
-    // TEAM-247: Test HiveRefreshCapabilities operation payload
+    // Test HiveRefreshCapabilities operation payload
 
     let payload = json!({
         "type": "HiveRefreshCapabilities",
@@ -249,7 +248,7 @@ fn test_hive_refresh_capabilities_payload() {
 
 #[test]
 fn test_ssh_test_operation_success() {
-    // TEAM-247: Test SSH test success response
+    // Test SSH test success response
 
     let response = json!({
         "success": true,
@@ -262,7 +261,7 @@ fn test_ssh_test_operation_success() {
 
 #[test]
 fn test_ssh_test_operation_failure() {
-    // TEAM-247: Test SSH test failure response
+    // Test SSH test failure response
 
     let response = json!({
         "success": false,
@@ -275,7 +274,7 @@ fn test_ssh_test_operation_failure() {
 
 #[test]
 fn test_ssh_test_operation_timeout() {
-    // TEAM-247: Test SSH test timeout
+    // Test SSH test timeout
 
     let response = json!({
         "success": false,
@@ -292,7 +291,7 @@ fn test_ssh_test_operation_timeout() {
 
 #[test]
 fn test_hive_not_found_error() {
-    // TEAM-247: Test hive not found error
+    // Test hive not found error
 
     let error_message =
         "Hive alias 'nonexistent' not found in hives.conf.\n\nAvailable hives:\n  - localhost\n";
@@ -304,7 +303,7 @@ fn test_hive_not_found_error() {
 
 #[test]
 fn test_binary_not_found_error() {
-    // TEAM-247: Test binary not found error
+    // Test binary not found error
 
     let error_message =
         "rbee-hive binary not found.\n\nPlease build it first:\n\n  cargo build --bin rbee-hive\n";
@@ -315,7 +314,7 @@ fn test_binary_not_found_error() {
 
 #[test]
 fn test_operation_timeout_error() {
-    // TEAM-247: Test operation timeout error
+    // Test operation timeout error
 
     let error_message = "Operation timed out after 15s";
 
@@ -329,7 +328,7 @@ fn test_operation_timeout_error() {
 
 #[test]
 fn test_job_creation_generates_uuid() {
-    // TEAM-247: Test job creation generates UUID
+    // Test job creation generates UUID
 
     let job_id = "550e8400-e29b-41d4-a716-446655440000";
 
@@ -339,7 +338,7 @@ fn test_job_creation_generates_uuid() {
 
 #[test]
 fn test_job_response_structure() {
-    // TEAM-247: Test job response structure
+    // Test job response structure
 
     let response = json!({
         "job_id": "550e8400-e29b-41d4-a716-446655440000",
@@ -353,7 +352,7 @@ fn test_job_response_structure() {
 
 #[test]
 fn test_job_payload_storage() {
-    // TEAM-247: Test job payload stored correctly
+    // Test job payload stored correctly
 
     let payload = json!({
         "type": "HiveStart",
@@ -371,7 +370,7 @@ fn test_job_payload_storage() {
 
 #[tokio::test]
 async fn test_concurrent_operation_parsing() {
-    // TEAM-247: Test 10 concurrent operation parsings
+    // Test 10 concurrent operation parsings
 
     let mut handles = vec![];
 
@@ -399,14 +398,13 @@ async fn test_concurrent_operation_parsing() {
 
 #[test]
 fn test_operation_name_extraction() {
-    // TEAM-247: Test operation name extraction
+    // Test operation name extraction
 
     let operations = vec![
         ("HiveList", "HiveList"),
         ("HiveStart", "HiveStart"),
         ("HiveStop", "HiveStop"),
         ("Status", "Status"),
-        // TEAM-278: DELETED ("SshTest", "SshTest")
     ];
 
     for (op_type, expected_name) in operations {

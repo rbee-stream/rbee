@@ -1,4 +1,4 @@
-// TEAM-273: Generic catalog implementation
+// Generic catalog implementation
 use crate::types::{Artifact, ArtifactMetadata};
 use anyhow::{anyhow, Result};
 use std::path::PathBuf;

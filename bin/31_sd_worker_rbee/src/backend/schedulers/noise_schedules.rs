@@ -1,4 +1,4 @@
-// TEAM-482: Noise schedule calculations
+// Noise schedule calculations
 //
 // Noise schedules control how noise is distributed across timesteps.
 // Different schedules can dramatically affect image quality.
@@ -18,7 +18,7 @@ use super::types::NoiseSchedule;
 ///
 /// ✅ RULE ZERO: Now uses shared KarrasSigmaSchedule - no duplication!
 ///
-/// TEAM-482: Karras schedule is VERY popular in ComfyUI/A1111.
+/// Karras schedule is VERY popular in ComfyUI/A1111.
 /// It produces high-quality results by concentrating more steps
 /// in the important noise range.
 ///
@@ -47,7 +47,7 @@ pub fn calculate_karras_sigmas(
 ///
 /// ✅ RULE ZERO: Now uses shared ExponentialSigmaSchedule - no duplication!
 ///
-/// TEAM-482: Exponential schedule is an alternative to Karras.
+/// Exponential schedule is an alternative to Karras.
 /// It provides smooth exponential decay of noise.
 ///
 /// # Arguments
@@ -65,7 +65,7 @@ pub fn calculate_exponential_sigmas(num_steps: usize, sigma_min: f64, sigma_max:
 
 /// Calculate sigmas using simple linear schedule
 ///
-/// TEAM-482: Simple linear schedule is the most compatible.
+/// Simple linear schedule is the most compatible.
 /// It's the default for maximum compatibility.
 ///
 /// # Arguments
@@ -91,7 +91,7 @@ pub fn calculate_simple_sigmas(num_steps: usize, sigma_min: f64, sigma_max: f64)
 
 /// Calculate sigmas for a given noise schedule
 ///
-/// TEAM-482: Main entry point for calculating sigmas.
+/// Main entry point for calculating sigmas.
 /// Dispatches to the appropriate schedule function.
 ///
 /// # Arguments
@@ -114,7 +114,7 @@ pub fn calculate_sigmas(
         NoiseSchedule::Karras => calculate_karras_sigmas(num_steps, sigma_min, sigma_max, 7.0),
         NoiseSchedule::Exponential => calculate_exponential_sigmas(num_steps, sigma_min, sigma_max),
         NoiseSchedule::SgmUniform | NoiseSchedule::DdimUniform => {
-            // TEAM-482: For now, use simple schedule for uniform schedules
+            // For now, use simple schedule for uniform schedules
             // TODO: Implement proper uniform schedules
             calculate_simple_sigmas(num_steps, sigma_min, sigma_max)
         }

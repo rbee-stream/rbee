@@ -1,6 +1,6 @@
 //! Environment variable configuration helpers
 //!
-//! TEAM-XXX: Centralized environment variable loading
+//! Centralized environment variable loading
 //!
 //! Provides type-safe access to environment variables with sensible defaults.
 //! All hardcoded ports and URLs should use this module instead.

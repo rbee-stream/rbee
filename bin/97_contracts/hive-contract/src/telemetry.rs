@@ -1,17 +1,17 @@
 //! Telemetry types for hive monitoring
 //!
-//! TEAM-381: Process statistics for worker telemetry
+//! Process statistics for worker telemetry
 //! Moved from rbee-hive-monitor to contract crate (types only, no runtime deps)
 
 use serde::{Deserialize, Serialize};
 
-// TEAM-381: Optional WASM support for TypeScript type generation
+// Optional WASM support for TypeScript type generation
 #[cfg(feature = "wasm")]
 use tsify::Tsify;
 
 /// Process statistics
 /// 
-/// TEAM-381: This type is auto-generated for TypeScript via tsify.
+/// This type is auto-generated for TypeScript via tsify.
 /// DO NOT manually define this type in TypeScript - it will be generated automatically.
 /// Import from SDK: `import type { ProcessStats } from '@rbee/queen-rbee-sdk'`
 /// 
@@ -50,7 +50,7 @@ pub struct ProcessStats {
     pub model: Option<String>,
 }
 
-/// TEAM-381: Hive telemetry event with worker details
+/// Hive telemetry event with worker details
 /// 
 /// This type is auto-generated for TypeScript via tsify.
 /// Source: bin/10_queen_rbee/src/http/heartbeat.rs
@@ -66,7 +66,7 @@ pub struct HiveTelemetry {
     pub workers: Vec<ProcessStats>,
 }
 
-/// TEAM-381: Queen's own heartbeat
+/// Queen's own heartbeat
 /// 
 /// This type is auto-generated for TypeScript via tsify.
 /// Source: bin/10_queen_rbee/src/http/heartbeat.rs
@@ -90,7 +90,7 @@ pub struct QueenHeartbeat {
     pub timestamp: String,
 }
 
-/// TEAM-381: Heartbeat snapshot for SSE stream
+/// Heartbeat snapshot for SSE stream
 /// 
 /// This type is auto-generated for TypeScript via tsify.
 /// Aggregated view of all workers across all hives
@@ -108,7 +108,7 @@ pub struct HeartbeatSnapshot {
     pub workers: Vec<ProcessStats>,
 }
 
-/// TEAM-381: Hive heartbeat event for SSE stream
+/// Hive heartbeat event for SSE stream
 /// 
 /// This type is auto-generated for TypeScript via tsify.
 /// Sent from rbee-hive to UI every 1 second via SSE

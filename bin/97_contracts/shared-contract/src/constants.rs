@@ -1,6 +1,6 @@
 //! Shared constants for heartbeat protocol
 //!
-//! TEAM-284: Common constants used by both workers and hives
+//! Common constants used by both workers and hives
 
 /// Heartbeat interval in seconds
 ///

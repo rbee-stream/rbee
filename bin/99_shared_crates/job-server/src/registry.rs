@@ -1,6 +1,5 @@
 //! Job registry implementation
 //!
-//! TEAM-312: Extracted to separate module
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -10,28 +9,27 @@ use crate::state::JobState;
 
 /// Generic token response type
 ///
-/// TEAM-154: Generic type parameter allows worker/queen/hive to use their own token types
+/// Generic type parameter allows worker/queen/hive to use their own token types
 pub type TokenSender<T> = tokio::sync::mpsc::UnboundedSender<T>;
 pub type TokenReceiver<T> = tokio::sync::mpsc::UnboundedReceiver<T>;
 
 /// Job information stored in registry
 ///
-/// TEAM-154: Generic over token type T
-/// TEAM-305: Added cancellation_token for job cancellation
+/// Generic over token type T
 pub struct Job<T> {
     pub job_id: String,
     pub state: JobState,
     pub created_at: chrono::DateTime<chrono::Utc>,
     pub token_receiver: Option<TokenReceiver<T>>,
-    /// TEAM-186: Store operation payload for deferred execution
+    /// Store operation payload for deferred execution
     pub payload: Option<serde_json::Value>,
-    /// TEAM-305: Cancellation token for graceful job cancellation
+    /// Cancellation token for graceful job cancellation
     pub cancellation_token: CancellationToken,
 }
 
 /// Job registry - tracks all active jobs
 ///
-/// TEAM-154: Generic over token type T
+/// Generic over token type T
 pub struct JobRegistry<T> {
     jobs: Arc<Mutex<HashMap<String, Job<T>>>>,
 }
@@ -47,8 +45,8 @@ where
 
     /// Create a new job and return job_id
     ///
-    /// TEAM-154: Server generates job_id
-    /// TEAM-305: Initialize with cancellation token
+    /// Server generates job_id
+    /// Initialize with cancellation token
     pub fn create_job(&self) -> String {
         let job_id = format!("job-{}", uuid::Uuid::new_v4());
 
@@ -123,7 +121,7 @@ where
 
     /// Cancel a job
     ///
-    /// TEAM-305: Gracefully cancel a running job
+    /// Gracefully cancel a running job
     pub fn cancel_job(&self, job_id: &str) -> bool {
         let mut jobs = self.jobs.lock().unwrap();
         if let Some(job) = jobs.get_mut(job_id) {

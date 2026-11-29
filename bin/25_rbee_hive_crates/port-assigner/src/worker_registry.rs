@@ -1,4 +1,4 @@
-// TEAM-XXX: Worker registry for tracking port assignments
+// Worker registry for tracking port assignments
 //
 // Maps worker PIDs to their assigned ports for cleanup
 

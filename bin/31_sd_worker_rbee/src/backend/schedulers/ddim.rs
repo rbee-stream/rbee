@@ -1,4 +1,4 @@
-// TEAM-481: DDIM Scheduler - Denoising Diffusion Implicit Models
+// DDIM Scheduler - Denoising Diffusion Implicit Models
 //
 // DDIM is a deterministic scheduler that provides high-quality results.
 // It's the default scheduler for most Stable Diffusion models.
@@ -9,7 +9,7 @@ use super::traits::{Scheduler, SchedulerConfig};
 use crate::error::Result;
 use candle_core::Tensor;
 
-// TEAM-481: DDIM scheduler constants
+// DDIM scheduler constants
 const BETA_START: f64 = 0.00085;
 const BETA_END: f64 = 0.012;
 const INITIAL_ALPHA_PROD: f64 = 1.0;
@@ -18,7 +18,7 @@ const DEFAULT_TIMESTEP: usize = 0;
 
 /// Configuration for DDIM scheduler
 ///
-/// TEAM-481: This struct holds all configuration for DDIM.
+/// This struct holds all configuration for DDIM.
 /// Implements Default for easy instantiation.
 #[derive(Debug, Clone, Copy)]
 pub struct DDIMSchedulerConfig {
@@ -49,7 +49,7 @@ impl SchedulerConfig for DDIMSchedulerConfig {
 
 /// DDIM Scheduler implementation
 ///
-/// TEAM-481: Deterministic scheduler with high quality results
+/// Deterministic scheduler with high quality results
 pub struct DDIMScheduler {
     timesteps: Vec<usize>,
     alphas_cumprod: Vec<f64>,

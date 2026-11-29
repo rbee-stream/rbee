@@ -8,7 +8,7 @@
 //! This is a HARD REQUIREMENT. DO NOT CHANGE THIS.
 //! DO NOT nest under /ui. DO NOT add prefixes.
 //! 
-//! TEAM-378: Always serves embedded static files from ui/app/dist/ at ROOT (/)
+//! Always serves embedded static files from ui/app/dist/ at ROOT (/)
 //! No dev proxy - UI changes require hive rebuild (cargo build -p rbee-hive)
 //!
 //! API routes (/health, /v1/*, /capabilities) take priority via router merge order.
@@ -27,7 +27,7 @@ use rust_embed::RustEmbed;
 
 /// Embedded static assets from rbee-hive UI production build
 ///
-/// TEAM-378: Files are embedded at compile time from ui/app/dist/
+/// Files are embedded at compile time from ui/app/dist/
 /// This allows the binary to be distributed as a single executable
 /// The build.rs script ensures UI is built before Rust compilation
 #[derive(RustEmbed)]
@@ -36,7 +36,7 @@ struct Assets;
 
 /// Create router for static file serving
 ///
-/// TEAM-378: Always serve embedded static files from dist/
+/// Always serve embedded static files from dist/
 /// No dev proxy - UI changes require hive rebuild
 /// Simpler workflow, no port confusion
 pub fn create_static_router() -> Router {
@@ -46,7 +46,7 @@ pub fn create_static_router() -> Router {
 
 /// Handler for serving embedded static files
 ///
-/// TEAM-378: Used in both debug and release modes
+/// Used in both debug and release modes
 /// UI changes require hive rebuild
 async fn static_handler(uri: Uri) -> impl IntoResponse {
     eprintln!("[STATIC] Serving: {}", uri.path());

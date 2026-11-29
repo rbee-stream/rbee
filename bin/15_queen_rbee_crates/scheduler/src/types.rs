@@ -1,4 +1,4 @@
-// TEAM-275: Scheduler types
+// Scheduler types
 use serde::{Deserialize, Serialize};
 
 /// Job request for scheduling

@@ -1,4 +1,4 @@
-// TEAM-489: UniPC Scheduler - STUB IMPLEMENTATION
+// UniPC Scheduler - STUB IMPLEMENTATION
 //
 // UniPC is a training-free framework designed for fast sampling of diffusion models.
 // It consists of a corrector (UniC) and a predictor (UniP) that share a unified analytical form.
@@ -27,7 +27,7 @@ use std::collections::HashSet;
 use std::sync::Mutex;
 
 // ============================================================================
-// UTILITY FUNCTIONS (TEAM-491)
+// UTILITY FUNCTIONS
 // ============================================================================
 // Helper functions for timestep calculations
 // Reference: Candle stable_diffusion/utils.rs
@@ -97,17 +97,17 @@ fn interp(x: &[f64], xp: &[f64], fp: &[f64]) -> Vec<f64> {
 }
 
 // ============================================================================
-// WORK PACKAGE 1: Sigma Schedules (TEAM-490)
+// WORK PACKAGE 1: Sigma Schedules
 // ============================================================================
 // ✅ MOVED TO sigma_schedules.rs - Shared across all schedulers
 // No duplication! Import from super::sigma_schedules
 
 // ============================================================================
-// WORK PACKAGE 2: Configuration Types (TEAM-491)
+// WORK PACKAGE 2: Configuration Types
 // ============================================================================
 // Complexity: ~100 lines
 // Time: 2-3 hours
-// Dependencies: TEAM-490 (sigma schedules)
+// Dependencies: (sigma schedules)
 
 /// Solver type for UniPC
 ///
@@ -161,7 +161,7 @@ pub enum TimestepSchedule {
 impl TimestepSchedule {
     /// Calculate timesteps based on schedule type
     ///
-    /// TEAM-491: ✅ FULLY IMPLEMENTED - Both FromSigmas and Linspace
+    /// ✅ FULLY IMPLEMENTED - Both FromSigmas and Linspace
     /// Reference: Candle uni_pc.rs:126-171
     fn timesteps(
         &self,
@@ -171,7 +171,7 @@ impl TimestepSchedule {
     ) -> Result<Vec<usize>> {
         match self {
             Self::FromSigmas => {
-                // TEAM-491: ✅ IMPLEMENTED - Full sigma-based timestep interpolation
+                // ✅ IMPLEMENTED - Full sigma-based timestep interpolation
                 // Reference: Candle uni_pc.rs:134-158
 
                 // Generate sigmas from 1.0 to 0.0
@@ -208,7 +208,7 @@ impl TimestepSchedule {
                 Ok(timesteps)
             }
             Self::Linspace => {
-                // TEAM-491: ✅ IMPLEMENTED
+                // ✅ IMPLEMENTED
                 // Simple linear spacing from (num_training_steps-1) to 0
                 // Reference: Candle uni_pc.rs:160-168
                 Ok(linspace(
@@ -251,11 +251,11 @@ impl CorrectorConfiguration {
 }
 
 // ============================================================================
-// WORK PACKAGE 3: Main Configuration (TEAM-492)
+// WORK PACKAGE 3: Main Configuration
 // ============================================================================
 // Complexity: ~50 lines
 // Time: 1-2 hours
-// Dependencies: TEAM-490, TEAM-491
+// Dependencies:,
 
 /// UniPC Scheduler Configuration
 ///
@@ -313,7 +313,7 @@ impl SchedulerConfig for UniPCSchedulerConfig {
 }
 
 // ============================================================================
-// WORK PACKAGE 4: State Management (TEAM-493)
+// WORK PACKAGE 4: State Management
 // ============================================================================
 // Complexity: ~100 lines
 // Time: 2-3 hours
@@ -321,7 +321,7 @@ impl SchedulerConfig for UniPCSchedulerConfig {
 
 /// Internal state for UniPC scheduler
 ///
-/// TEAM-493: ✅ IMPLEMENTED with Mutex for thread-safe interior mutability
+/// ✅ IMPLEMENTED with Mutex for thread-safe interior mutability
 /// Reference: Candle uni_pc.rs:248-296
 struct State {
     model_outputs: Mutex<Vec<Option<Tensor>>>,
@@ -374,11 +374,11 @@ impl State {
 }
 
 // ============================================================================
-// WORK PACKAGE 5: Main Scheduler (TEAM-494)
+// WORK PACKAGE 5: Main Scheduler
 // ============================================================================
 // Complexity: ~600 lines (MOST COMPLEX!)
 // Time: 2-3 days
-// Dependencies: TEAM-490, TEAM-491, TEAM-492, TEAM-493
+// Dependencies:,,,
 
 /// Internal schedule helper for alpha/sigma/lambda calculations
 #[derive(Debug, Clone)]
@@ -437,7 +437,7 @@ pub struct UniPCScheduler {
 impl UniPCScheduler {
     /// Create new UniPC scheduler
     ///
-    /// TEAM-494: ✅ IMPLEMENTED with Schedule helper
+    /// ✅ IMPLEMENTED with Schedule helper
     /// Reference: Candle uni_pc.rs:305-318
     pub fn new(config: UniPCSchedulerConfig, inference_steps: usize) -> Result<Self> {
         let schedule = Schedule::new(
@@ -475,7 +475,7 @@ impl UniPCScheduler {
 
     /// Convert model output to different prediction types
     ///
-    /// TEAM-494: ✅ IMPLEMENTED
+    /// ✅ IMPLEMENTED
     /// Reference: Candle uni_pc.rs:345-367
     fn convert_model_output(
         &self,
@@ -504,7 +504,7 @@ impl UniPCScheduler {
 
     /// Predictor step (UniP) - FULL IMPLEMENTATION
     ///
-    /// TEAM-494: ✅ FULLY IMPLEMENTED - Up to 3rd order multistep
+    /// ✅ FULLY IMPLEMENTED - Up to 3rd order multistep
     /// Supports 1st, 2nd, and 3rd order predictors with polynomial extrapolation
     /// Reference: Candle uni_pc.rs:383-483
     fn multistep_uni_p_bh_update(&self, sample: &Tensor, timestep: usize) -> Result<Tensor> {
@@ -666,7 +666,7 @@ impl UniPCScheduler {
 
     /// Corrector step (UniC) - FULL IMPLEMENTATION
     ///
-    /// TEAM-494: ✅ FULLY IMPLEMENTED - Up to 3rd order corrector
+    /// ✅ FULLY IMPLEMENTED - Up to 3rd order corrector
     /// Corrects the predictor output using the new model evaluation
     /// Reference: Candle uni_pc.rs:485-598
     fn multistep_uni_c_bh_update(
@@ -856,7 +856,7 @@ impl Scheduler for UniPCScheduler {
     }
 
     fn add_noise(&self, original: &Tensor, noise: Tensor, timestep: usize) -> Result<Tensor> {
-        // TEAM-494: ✅ IMPLEMENTED
+        // ✅ IMPLEMENTED
         // Reference: Candle uni_pc.rs:661-668
         let alpha_t = self.schedule.alpha_t(timestep);
         let sigma_t = self.schedule.sigma_t(timestep);
@@ -865,7 +865,7 @@ impl Scheduler for UniPCScheduler {
     }
 
     fn init_noise_sigma(&self) -> f64 {
-        // TEAM-494: ✅ IMPLEMENTED
+        // ✅ IMPLEMENTED
         // Reference: Candle uni_pc.rs:670-672
         self.schedule.sigma_t(self.schedule.num_training_steps)
     }
@@ -877,7 +877,7 @@ impl Scheduler for UniPCScheduler {
 
     /// Main denoising step
     ///
-    /// TEAM-494: ✅ FULLY IMPLEMENTED - Full predictor-corrector with all orders
+    /// ✅ FULLY IMPLEMENTED - Full predictor-corrector with all orders
     /// Implements the complete UniPC algorithm with optional corrector
     /// Reference: Candle uni_pc.rs:602-651
     fn step(&self, model_output: &Tensor, timestep: usize, sample: &Tensor) -> Result<Tensor> {
@@ -940,7 +940,7 @@ impl Scheduler for UniPCScheduler {
 }
 
 // ============================================================================
-// TESTS (TEAM-495)
+// TESTS
 // ============================================================================
 // Complexity: ~50 lines
 // Time: 2-3 hours
@@ -955,7 +955,7 @@ mod tests {
 
     #[test]
     fn test_unipc_scheduler_creation() {
-        // TEAM-495: ✅ Test scheduler creation
+        // ✅ Test scheduler creation
         let config = UniPCSchedulerConfig::default();
         assert_eq!(config.solver_order, 2);
         assert_eq!(config.num_training_timesteps, 1000);
@@ -963,7 +963,7 @@ mod tests {
 
     #[test]
     fn test_unipc_timesteps_linspace() {
-        // TEAM-495: ✅ Test Linspace timestep generation
+        // ✅ Test Linspace timestep generation
         let mut config = UniPCSchedulerConfig::default();
         config.timestep_schedule = TimestepSchedule::Linspace;
         let scheduler = UniPCScheduler::new(config, 20).unwrap();
@@ -974,7 +974,7 @@ mod tests {
 
     #[test]
     fn test_unipc_timesteps_from_sigmas() {
-        // TEAM-495: ✅ Test FromSigmas timestep generation
+        // ✅ Test FromSigmas timestep generation
         let mut config = UniPCSchedulerConfig::default();
         config.timestep_schedule = TimestepSchedule::FromSigmas;
         let scheduler = UniPCScheduler::new(config, 20).unwrap();
@@ -987,7 +987,7 @@ mod tests {
 
     #[test]
     fn test_karras_schedule_defaults() {
-        // TEAM-495: ✅ Test Karras schedule defaults
+        // ✅ Test Karras schedule defaults
         let schedule = KarrasSigmaSchedule::default();
         assert_eq!(schedule.sigma_min, 0.1);
         assert_eq!(schedule.sigma_max, 10.0);
@@ -996,7 +996,7 @@ mod tests {
 
     #[test]
     fn test_karras_sigma_calculation() {
-        // TEAM-495: ✅ Test Karras sigma calculation
+        // ✅ Test Karras sigma calculation
         let schedule = KarrasSigmaSchedule::default();
         let sigma_start = schedule.sigma_t(0.0);
         let sigma_end = schedule.sigma_t(1.0);
@@ -1008,7 +1008,7 @@ mod tests {
 
     #[test]
     fn test_exponential_schedule_defaults() {
-        // TEAM-495: ✅ Test Exponential schedule defaults
+        // ✅ Test Exponential schedule defaults
         let schedule = ExponentialSigmaSchedule::default();
         assert_eq!(schedule.sigma_min, 0.1);
         assert_eq!(schedule.sigma_max, 80.0);
@@ -1016,7 +1016,7 @@ mod tests {
 
     #[test]
     fn test_exponential_sigma_calculation() {
-        // TEAM-495: ✅ Test Exponential sigma calculation
+        // ✅ Test Exponential sigma calculation
         let schedule = ExponentialSigmaSchedule::default();
         let sigma_start = schedule.sigma_t(0.0);
         let sigma_end = schedule.sigma_t(1.0);

@@ -1,4 +1,4 @@
-// TEAM-353: WorkerClient - thin wrapper around job-client for Worker UI
+// WorkerClient - thin wrapper around job-client for Worker UI
 // Pattern: Same as HiveClient
 
 use wasm_bindgen::prelude::*;
@@ -8,13 +8,13 @@ use crate::conversions::{js_to_operation, error_to_js};
 
 /// Main client for Worker UI operations
 ///
-/// TEAM-353: This is a thin wrapper around the existing JobClient
+/// This is a thin wrapper around the existing JobClient
 /// from the job-client shared crate. We just add WASM bindings.
 #[wasm_bindgen]
 pub struct WorkerClient {
-    /// TEAM-353: Reuse existing job-client!
+    /// Reuse existing job-client!
     inner: JobClient,
-    /// TEAM-353: Store worker_id (identifier for this worker)
+    /// Store worker_id (identifier for this worker)
     worker_id: String,
 }
 
@@ -27,7 +27,7 @@ impl WorkerClient {
     /// * `worker_id` - Worker identifier (e.g., "worker-1" or hostname)
     #[wasm_bindgen(constructor)]
     pub fn new(base_url: String, worker_id: String) -> Self {
-        // TEAM-353: Wrap JobClient and store worker_id
+        // Wrap JobClient and store worker_id
         Self {
             inner: JobClient::new(base_url),
             worker_id,
@@ -48,8 +48,7 @@ impl WorkerClient {
 
     /// Submit a job and stream results
     ///
-    /// TEAM-353: This wraps JobClient::submit_and_stream() from job-client crate
-    /// TEAM-410: Fixed to await the stream future inline (can't spawn due to lifetime)
+    /// This wraps JobClient::submit_and_stream() from job-client crate
     ///
     /// # Arguments
     /// * `operation` - JavaScript object representing an operation
@@ -71,13 +70,13 @@ impl WorkerClient {
         operation: JsValue,
         on_line: js_sys::Function,
     ) -> Result<String, JsValue> {
-        // TEAM-353: Convert JS operation to Rust
+        // Convert JS operation to Rust
         let op: Operation = js_to_operation(operation)?;
 
-        // TEAM-353: Clone callback for use in closure
+        // Clone callback for use in closure
         let callback = on_line.clone();
 
-        // TEAM-353: Use existing job-client!
+        // Use existing job-client!
         let (job_id, stream_future) = self.inner
             .submit_and_stream(op, move |line| {
                 // Call JavaScript callback
@@ -92,7 +91,7 @@ impl WorkerClient {
             .await
             .map_err(error_to_js)?;
 
-        // TEAM-410: Await the stream future inline (can't spawn due to lifetime constraints)
+        // Await the stream future inline (can't spawn due to lifetime constraints)
         // This means the Promise won't resolve until streaming completes
         stream_future.await.map_err(error_to_js)?;
 
@@ -101,7 +100,7 @@ impl WorkerClient {
 
     /// Submit a job without streaming
     ///
-    /// TEAM-353: Wraps JobClient::submit()
+    /// Wraps JobClient::submit()
     ///
     /// # JavaScript Example
     /// ```javascript

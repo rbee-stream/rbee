@@ -1,7 +1,7 @@
-// TEAM-375: Critical tests for tracing_init.rs
+// Critical tests for tracing_init.rs
 //
 // Tests EventVisitor field extraction, dual-layer tracing setup, and narration mode switching.
-// Prevents regression of TEAM-337 bug fix (EventVisitor not extracting narration messages).
+// Prevents regression of bug fix (EventVisitor not extracting narration messages).
 //
 // COMPLEXITY: HIGH - EventVisitor has 150+ LOC of field extraction logic
 
@@ -234,10 +234,10 @@ async fn test_async_narration_does_not_panic() {
 }
 
 // ============================================================================
-// REGRESSION TESTS FOR TEAM-337 BUG FIX
+// REGRESSION TESTS FOR BUG FIX
 // ============================================================================
 //
-// TEAM-337 Bug: EventVisitor was extracting wrong field
+// Bug: EventVisitor was extracting wrong field
 // - Narration events have structured fields: actor, action, human, fn_name, etc.
 // - EventVisitor::record_str() was grabbing first field (actor) instead of message
 // - For n!("action", "message"), fields are: actor="rbee_keeper", action="action", human="message"
@@ -250,7 +250,7 @@ async fn test_async_narration_does_not_panic() {
 
 #[test]
 fn test_narration_extracts_human_field() {
-    // This test verifies the TEAM-337 fix
+    // This test verifies the fix
     // EventVisitor should extract "human" field, not "actor"
 
     // Create a test subscriber that captures events
@@ -287,7 +287,7 @@ fn test_narration_with_all_fields() {
 #[test]
 fn test_narration_does_not_extract_actor_as_message() {
     // Regression test: Ensure we don't extract "actor" field as the message
-    // (This was the TEAM-337 bug)
+    // (This was the bug)
 
     let (captured_events, _guard) = setup_test_subscriber();
 

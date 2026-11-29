@@ -1,4 +1,3 @@
-// TEAM-372: Created by TEAM-372
 //! Hive SSE heartbeat stream
 //!
 //! Exposes GET /v1/heartbeats/stream for Queen and Hive SDK to subscribe.
@@ -43,7 +42,7 @@ pub struct HeartbeatStreamState {
 
 /// GET /v1/heartbeats/stream - SSE endpoint for hive telemetry
 ///
-/// TEAM-372: Queen subscribes to this after discovery handshake completes.
+/// Queen subscribes to this after discovery handshake completes.
 /// Broadcasts worker telemetry every 1 second.
 pub async fn handle_heartbeat_stream(
     State(state): State<Arc<HeartbeatStreamState>>,
@@ -73,7 +72,7 @@ pub async fn handle_heartbeat_stream(
 
 /// Background task to collect and broadcast telemetry
 ///
-/// TEAM-372: Replaces `start_normal_telemetry_task()` POST loop.
+/// Replaces `start_normal_telemetry_task()` POST loop.
 /// Collects worker telemetry every 1s and broadcasts to SSE subscribers.
 pub fn start_telemetry_broadcaster(
     hive_info: HiveInfo,
@@ -88,7 +87,7 @@ pub fn start_telemetry_broadcaster(
         loop {
             interval.tick().await;
             
-            // TEAM-361: Collect worker telemetry (same as before)
+            // Collect worker telemetry (same as before)
             let workers = rbee_hive_monitor::collect_all_workers()
                 .await
                 .unwrap_or_else(|e| {

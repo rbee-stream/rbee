@@ -1,6 +1,6 @@
-// TEAM-488: Helper functions for FLUX generation
+// Helper functions for FLUX generation
 // Shared utilities based on candle-transformers/models/flux/sampling.rs
-// TEAM-482: Uses shared helpers to avoid duplication with SD
+// Uses shared helpers to avoid duplication with SD
 
 use crate::backend::models::shared::tensor_to_image_flux;
 use crate::error::Result;
@@ -52,7 +52,7 @@ pub(super) fn clip_embeddings(
 
 /// Convert tensor to image
 ///
-/// TEAM-482: Delegates to shared helper to avoid duplication
+/// Delegates to shared helper to avoid duplication
 pub(super) fn tensor_to_image(tensor: &Tensor) -> Result<DynamicImage> {
     tensor_to_image_flux(tensor)
 }

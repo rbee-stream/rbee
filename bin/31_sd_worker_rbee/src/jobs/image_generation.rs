@@ -1,5 +1,4 @@
-// TEAM-487: Image generation job handler (text-to-image)
-// TEAM-481: Added tracing instrumentation for better observability
+// Image generation job handler (text-to-image)
 
 use anyhow::{anyhow, Result};
 use operations_contract::ImageGenerationRequest;
@@ -11,8 +10,8 @@ use crate::jobs::JobResponse;
 
 /// Execute image generation operation (text-to-image)
 ///
-/// TEAM-481: Instrumented for tracing - automatically logs function entry/exit
-/// TEAM-482: Takes `state` by reference (`clippy::needless_pass_by_value`)
+/// Instrumented for tracing - automatically logs function entry/exit
+/// Takes `state` by reference (`clippy::needless_pass_by_value`)
 #[tracing::instrument(skip(state), fields(job_id))]
 pub fn execute(state: &JobState, req: ImageGenerationRequest) -> Result<JobResponse> {
     let job_id = state.registry.create_job();
@@ -30,8 +29,8 @@ pub fn execute(state: &JobState, req: ImageGenerationRequest) -> Result<JobRespo
         seed: req.seed,
         width: req.width,
         height: req.height,
-        sampler: crate::backend::schedulers::SamplerType::default(), // TEAM-482: Use default sampler (Euler)
-        schedule: crate::backend::schedulers::NoiseSchedule::default(), // TEAM-482: Use default schedule (Simple)
+        sampler: crate::backend::schedulers::SamplerType::default(), // Use default sampler (Euler)
+        schedule: crate::backend::schedulers::NoiseSchedule::default(), // Use default schedule (Simple)
         loras: req
             .loras
             .iter()
@@ -39,15 +38,15 @@ pub fn execute(state: &JobState, req: ImageGenerationRequest) -> Result<JobRespo
                 path: l.path.clone(),
                 strength: f64::from(l.strength),
             })
-            .collect(), // TEAM-488: LoRA support wired up!
+            .collect(), // LoRA support wired up!
     };
 
     let request = GenerationRequest {
         request_id: job_id.clone(),
         config,
-        input_image: None, // TEAM-487: Text-to-image (no input image)
-        mask: None,        // TEAM-487: No mask for text-to-image
-        strength: 0.8,     // TEAM-487: Not used for text-to-image
+        input_image: None, // Text-to-image (no input image)
+        mask: None, // No mask for text-to-image
+        strength: 0.8, // Not used for text-to-image
         response_tx,
     };
 

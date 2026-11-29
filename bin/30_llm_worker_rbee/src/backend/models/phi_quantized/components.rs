@@ -1,15 +1,13 @@
-// TEAM-482: Created during loader/component separation
 //! Quantized Phi model components
 //!
-//! Created by: TEAM-090
-//! Refactored by: TEAM-482 (split into components/loader)
+//! Created by:
+//! Refactored by: (split into components/loader)
 
 use candle_transformers::models::quantized_phi3::ModelWeights;
 
 /// Quantized Phi model wrapper for GGUF files
 ///
-/// TEAM-090: Wraps candle-transformers `quantized_phi3` with GGUF support
-/// TEAM-482: Added capabilities
+/// Wraps candle-transformers `quantized_phi3` with GGUF support
 pub struct QuantizedPhiModel {
     pub(super) model: ModelWeights,
     pub(super) eos_token_id: u32,
@@ -20,7 +18,7 @@ pub struct QuantizedPhiModel {
 impl QuantizedPhiModel {
     /// Create a new QuantizedPhiModel instance
     ///
-    /// TEAM-482: Constructor for internal use by loader
+    /// Constructor for internal use by loader
     pub(super) fn new(
         model: ModelWeights,
         eos_token_id: u32,

@@ -1,4 +1,4 @@
-// TEAM-487: Inpainting model verification tests
+// Inpainting model verification tests
 //
 // Tests that inpainting models are correctly identified and work
 
@@ -9,7 +9,7 @@ use fixtures::models::get_model_path;
 
 /// Test that inpainting models are correctly identified
 ///
-/// TEAM-487: Verify is_inpainting() method
+/// Verify is_inpainting() method
 #[test]
 fn test_inpainting_model_detection() {
     println!("\n🖌️  Testing Inpainting Model Detection");
@@ -43,7 +43,7 @@ fn test_inpainting_model_detection() {
 
 /// Test that inpainting models load correctly
 ///
-/// TEAM-487: Verify inpainting models can be loaded
+/// Verify inpainting models can be loaded
 /// Run with: cargo test --test inpainting_models test_inpainting_models_load -- --ignored --nocapture
 #[test]
 #[cfg(feature = "cpu")]
@@ -74,8 +74,8 @@ fn test_inpainting_models_load() {
             version,
             &device,
             false,
-            &[],   // TEAM-487: No LoRAs
-            false, // TEAM-483: Not quantized
+            &[], // No LoRAs
+            false, // Not quantized
         )
         .unwrap();
 
@@ -102,11 +102,10 @@ fn test_inpainting_models_load() {
     }
 }
 
-// TEAM_527: Removed legacy inpainting generation test that depended on old backend::generation API.
 
 /// Test XL vs non-XL model detection
 ///
-/// TEAM-487: Verify is_xl() method
+/// Verify is_xl() method
 #[test]
 fn test_xl_model_detection() {
     println!("\n🔍 Testing XL Model Detection");

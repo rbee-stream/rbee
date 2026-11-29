@@ -1,9 +1,6 @@
 //! Worker command handlers
 //!
-//! TEAM-276: Extracted from main.rs
-//! TEAM-274: Updated worker actions for new architecture
-//! TEAM-324: Moved WorkerAction and WorkerProcessAction enums here to eliminate duplication
-//! TEAM-388: Rewritten to match model.rs pattern with catalog operations
+//! Rewritten to match model.rs pattern with catalog operations
 
 use anyhow::Result;
 use clap::Subcommand;
@@ -11,7 +8,7 @@ use operations_contract::{
     Operation, WorkerCatalogGetRequest, WorkerCatalogListRequest, WorkerInstallRequest,
     WorkerListInstalledRequest, WorkerProcessDeleteRequest, WorkerProcessGetRequest,
     WorkerProcessListRequest, WorkerRemoveRequest, WorkerSpawnRequest,
-}; // TEAM-284: Renamed from rbee_operations
+};
 
 use crate::handlers::hive_jobs::get_hive_url;
 use crate::job_client::submit_and_stream_job_to_hive;
@@ -94,7 +91,7 @@ pub enum WorkerProcessAction {
 }
 
 pub async fn handle_worker(hive_id: String, action: WorkerAction) -> Result<()> {
-    // TEAM-388: Build operation
+    // Build operation
     let operation = match &action {
         WorkerAction::Available => Operation::WorkerCatalogList(WorkerCatalogListRequest {
             hive_id: hive_id.clone(),
@@ -150,7 +147,7 @@ pub async fn handle_worker(hive_id: String, action: WorkerAction) -> Result<()> 
         },
     };
 
-    // TEAM-388: Connect directly to hive (no queen)
+    // Connect directly to hive (no queen)
     let hive_url = get_hive_url(&hive_id);
     submit_and_stream_job_to_hive(&hive_url, operation).await
 }

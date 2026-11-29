@@ -1,5 +1,5 @@
-// Created by: TEAM-394
-// TEAM-394: Health check endpoint for liveness probes
+// Created by:
+// Health check endpoint for liveness probes
 
 use axum::{extract::State, http::StatusCode, response::IntoResponse, Json};
 use serde::Serialize;

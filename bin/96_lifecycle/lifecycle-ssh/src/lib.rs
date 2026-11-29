@@ -2,13 +2,12 @@
 //!
 //! SSH-based daemon lifecycle management
 //!
-//! TEAM-358: Refactored from daemon-lifecycle (SSH operations only)
-//! TEAM-380: Allow missing_docs for macro-generated wrapper functions
+//! Allow missing_docs for macro-generated wrapper functions
 //!
 //! This crate provides SSH-based remote execution for daemon lifecycle operations.
 //! For local operations, use lifecycle-local crate instead.
 //!
-#![allow(missing_docs)] // TEAM-380: #[with_job_id] macro generates undocumented wrappers to work over SSH connections.
+#![allow(missing_docs)] // #[with_job_id] macro generates undocumented wrappers to work over SSH connections.
 #![warn(clippy::all)]
 
 pub mod install;
@@ -20,7 +19,7 @@ pub mod stop;
 pub mod uninstall;
 pub mod utils;
 
-// TEAM-367: Re-export build types and function from shared crate
+// Re-export build types and function from shared crate
 pub use lifecycle_shared::{build_daemon, BuildConfig};
 
 // Re-export main functions
@@ -51,7 +50,6 @@ impl SshConfig {
         Self { hostname, user, port }
     }
 
-    // TEAM-358: Removed localhost() and is_localhost() methods
     // lifecycle-ssh should ALWAYS use SSH, even for localhost
     // If you want local operations, use lifecycle-local crate instead
 }

@@ -1,6 +1,6 @@
 //! Local process execution helpers (bypasses SSH for localhost)
 //!
-//! Created by: TEAM-331
+//! Created by:
 //!
 //! # Purpose
 //! Provides direct process execution for localhost operations, bypassing SSH overhead.
@@ -27,7 +27,7 @@ use std::path::{Path, PathBuf};
 
 /// Execute command locally (bypasses SSH)
 ///
-/// TEAM-331: Direct process execution for localhost operations
+/// Direct process execution for localhost operations
 ///
 /// # Arguments
 /// * `command` - Command to execute locally
@@ -61,7 +61,7 @@ pub async fn local_exec(command: &str) -> Result<String> {
 
 /// Copy file locally (bypasses SCP)
 ///
-/// TEAM-331: Direct file copy for localhost operations
+/// Direct file copy for localhost operations
 ///
 /// # Arguments
 /// * `local_path` - Source file path

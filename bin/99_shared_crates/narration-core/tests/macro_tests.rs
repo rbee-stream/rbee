@@ -1,4 +1,4 @@
-// TEAM-297: Phase 0 - Tests for ultra-concise narration macro
+// Phase 0 - Tests for ultra-concise narration macro
 //! Comprehensive tests for the n!() macro and narration mode system
 
 use observability_narration_core::*;
@@ -171,7 +171,7 @@ fn test_explicit_cute_mode() {
 
     let captured = adapter.captured();
     assert_eq!(captured.len(), 1);
-    // TEAM-309: When only cute is provided, it's used as fallback for human
+    // When only cute is provided, it's used as fallback for human
     assert_eq!(captured[0].human, "🐝 Cute message");
     assert_eq!(captured[0].cute, Some("🐝 Cute message".to_string()));
     assert_eq!(captured[0].story, None);
@@ -186,7 +186,7 @@ fn test_explicit_story_mode() {
 
     let captured = adapter.captured();
     assert_eq!(captured.len(), 1);
-    // TEAM-309: When only story is provided, it's used as fallback for human
+    // When only story is provided, it's used as fallback for human
     assert_eq!(captured[0].human, "'Hello', said the system");
     assert_eq!(captured[0].cute, None);
     assert_eq!(captured[0].story, Some("'Hello', said the system".to_string()));
@@ -286,7 +286,7 @@ fn test_comparison_old_vs_new() {
     assert_eq!(captured[0].action, "test-action");
     assert_eq!(captured[0].human, "Old way message");
 
-    // New way - TEAM-312: Actor is now auto-detected from crate name
+    // New way - Actor is now auto-detected from crate name
     assert_eq!(captured[1].actor, "macro_tests"); // Auto-detected from test crate name
     assert_eq!(captured[1].action, "test-action");
     assert_eq!(captured[1].human, "New way message");
@@ -313,7 +313,7 @@ fn test_backward_compatibility_builder_still_works() {
     assert_eq!(captured[0].human, "Message value1 and value2");
 }
 
-/// TEAM-309: Test partial combination - human + cute only
+/// Test partial combination - human + cute only
 #[test]
 #[serial(capture_adapter)]
 fn test_partial_human_cute() {
@@ -332,7 +332,7 @@ fn test_partial_human_cute() {
     assert_eq!(captured[0].story, None);
 }
 
-/// TEAM-309: Test partial combination - human + story only
+/// Test partial combination - human + story only
 #[test]
 #[serial(capture_adapter)]
 fn test_partial_human_story() {
@@ -351,7 +351,7 @@ fn test_partial_human_story() {
     assert_eq!(captured[0].story, Some("'Message arg1', said the system".to_string()));
 }
 
-/// TEAM-309: Test fallback behavior when mode doesn't match
+/// Test fallback behavior when mode doesn't match
 #[test]
 #[serial(capture_adapter)]
 fn test_fallback_cute_to_human_mode() {

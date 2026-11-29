@@ -1,5 +1,5 @@
-//! TEAM_531: Turbo dev scope selector (interactive xtask wrapper for `turbo dev`).
-//! TEAM_531: Replaces the Python helper with a Rust-based workflow rooted in xtask.
+//! Turbo dev scope selector (interactive xtask wrapper for `turbo dev`).
+//! Replaces the Python helper with a Rust-based workflow rooted in xtask.
 
 use anyhow::{anyhow, Context, Result};
 use inquire::{MultiSelect, Select};
@@ -9,7 +9,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-// TEAM_531: Representation of a workspace package discovered from pnpm-workspace.yaml
+// Representation of a workspace package discovered from pnpm-workspace.yaml
 #[derive(Debug)]
 struct WorkspacePackage {
     name: String,
@@ -17,7 +17,7 @@ struct WorkspacePackage {
     has_dev: bool,
 }
 
-// TEAM_531: Minimal view of pnpm-workspace.yaml
+// Minimal view of pnpm-workspace.yaml
 #[derive(Debug, Deserialize)]
 struct PnpmWorkspace {
     packages: Vec<String>,
@@ -26,7 +26,7 @@ struct PnpmWorkspace {
     onlyBuiltDependencies: Vec<String>,
 }
 
-// TEAM_531: Dev bundle configuration loaded from dev-bundles.yaml
+// Dev bundle configuration loaded from dev-bundles.yaml
 #[derive(Debug, Deserialize)]
 struct DevBundlesFile {
     #[serde(default)]
@@ -41,7 +41,7 @@ struct DevBundle {
     packages: Vec<String>,
 }
 
-// TEAM_531: Entry point from xtask main
+// Entry point from xtask main
 pub fn run(print_only: bool) -> Result<()> {
     let root = workspace_root()?;
     let packages = load_workspace_packages(&root)?;
@@ -58,7 +58,7 @@ pub fn run(print_only: bool) -> Result<()> {
         return Ok(());
     }
 
-    // TEAM_531: Build display options with path for better context
+    // Build display options with path for better context
     let options: Vec<String> = dev_pkgs
         .iter()
         .map(|p| {
@@ -96,7 +96,7 @@ pub fn run(print_only: bool) -> Result<()> {
         return Ok(());
     }
 
-    // TEAM_531: Extract package names from display strings (format: "name (path)")
+    // Extract package names from display strings (format: "name (path)")
     let mut filters: Vec<String> =
         selected.iter().filter_map(|s| s.split(" (").next().map(|n| n.to_string())).collect();
     filters.sort();
@@ -121,7 +121,7 @@ pub fn run(print_only: bool) -> Result<()> {
     Ok(())
 }
 
-// TEAM_531: Resolve workspace root from xtask's manifest location
+// Resolve workspace root from xtask's manifest location
 fn workspace_root() -> Result<PathBuf> {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .parent()
@@ -130,7 +130,7 @@ fn workspace_root() -> Result<PathBuf> {
     Ok(root)
 }
 
-// TEAM_531: Load workspace packages from pnpm-workspace.yaml and their package.json files
+// Load workspace packages from pnpm-workspace.yaml and their package.json files
 fn load_workspace_packages(root: &Path) -> Result<Vec<WorkspacePackage>> {
     let ws_path = root.join("pnpm-workspace.yaml");
     let text = fs::read_to_string(&ws_path)
@@ -169,14 +169,14 @@ fn load_workspace_packages(root: &Path) -> Result<Vec<WorkspacePackage>> {
         out.push(WorkspacePackage { name: pkg.name, path: pkg_dir, has_dev });
     }
 
-    // TEAM_531: De-duplicate by package name, keep first occurrence, then sort for stable UI
+    // De-duplicate by package name, keep first occurrence, then sort for stable UI
     out.sort_by(|a, b| a.name.cmp(&b.name));
     out.dedup_by(|a, b| a.name == b.name);
 
     Ok(out)
 }
 
-// TEAM_531: Load dev bundles from dev-bundles.yaml (single source of truth for bundles)
+// Load dev bundles from dev-bundles.yaml (single source of truth for bundles)
 fn load_dev_bundles(root: &Path) -> Result<BTreeMap<String, Vec<String>>> {
     let bundles_path = root.join("dev-bundles.yaml");
     if !bundles_path.exists() {
@@ -200,7 +200,7 @@ fn load_dev_bundles(root: &Path) -> Result<BTreeMap<String, Vec<String>>> {
     Ok(out)
 }
 
-// TEAM_531: Print discovered packages and bundles (for --print-only)
+// Print discovered packages and bundles (for --print-only)
 fn print_summary(
     root: &Path,
     packages: &[WorkspacePackage],
@@ -224,7 +224,7 @@ fn print_summary(
     }
 }
 
-// TEAM_531: Ask user which bundle to base the selection on, and convert to default indices
+// Ask user which bundle to base the selection on, and convert to default indices
 fn choose_base_bundle_indices(
     options: &[String],
     bundles: &BTreeMap<String, Vec<String>>,
@@ -251,13 +251,13 @@ fn choose_base_bundle_indices(
     let mut default_indices = Vec::new();
 
     let Some(choice) = choice else {
-        // TEAM_531: User hit Esc at preset selection – treat as abort.
+        // User hit Esc at preset selection – treat as abort.
         return Ok(default_indices);
     };
 
     match choice.as_str() {
         "none" => {
-            // TEAM_531: Leave defaults empty
+            // Leave defaults empty
         }
         "all dev packages" => {
             default_indices = (0..options.len()).collect();
@@ -276,7 +276,7 @@ fn choose_base_bundle_indices(
     Ok(default_indices)
 }
 
-// TEAM_531: Build the final `turbo dev` command for the selected filters
+// Build the final `turbo dev` command for the selected filters
 fn build_turbo_command(filters: &[String]) -> Result<Vec<String>> {
     if filters.is_empty() {
         return Err(anyhow!("TEAM_531: No filters provided"));

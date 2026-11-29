@@ -1,5 +1,5 @@
 // Bump Rust crate versions
-// Created by: TEAM-451
+// Created by:
 
 use anyhow::Result;
 use semver::Version;

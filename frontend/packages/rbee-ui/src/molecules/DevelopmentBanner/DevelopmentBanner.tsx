@@ -65,7 +65,7 @@ export function DevelopmentBanner({
   }, [icon, config.icon])
 
   return (
-    <div className={className || `${config.bgClass} border-b -mt-16 pt-16`}>
+    <div className={className || `${config.bgClass} border-b`}>
       <div className="container mx-auto px-4 py-3">
         <div className="flex items-start justify-center gap-3 text-sm">
           {/* Icon */}

@@ -11,10 +11,10 @@ export const userDocsNavConfig: NavigationConfig = {
       links: [
         { label: 'Home', href: urls.commercial },
         { label: 'Marketplace', href: urls.marketplace.home },
-        { label: 'Docs', href: '/docs' },
-        { label: 'Quick Start', href: '/docs/getting-started/installation' },
-        { label: 'API', href: '/docs/reference/api-openai-compatible' },
-        { label: 'Architecture', href: '/docs/architecture/overview' },
+        { label: 'Docs', href: '/' },
+        { label: 'Quick Start', href: '/getting-started/installation' },
+        { label: 'API', href: '/reference/api-openai-compatible' },
+        { label: 'Architecture', href: '/architecture/overview' },
       ],
     },
   ],
@@ -24,7 +24,7 @@ export const userDocsNavConfig: NavigationConfig = {
     },
     cta: {
       label: 'Download',
-      href: '/docs/getting-started/installation',
+      href: '/getting-started/installation',
       ariaLabel: 'Download rbee stream',
     },
   },

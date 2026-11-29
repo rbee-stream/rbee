@@ -7,6 +7,7 @@ export default {
   reference: 'Reference',
   troubleshooting: 'Troubleshooting',
   guide: 'Guides',
-  components: 'Components',
-  'test-components': 'Test Components',
+  // Developer showcase pages: built, but kept out of the sidebar.
+  components: { display: 'hidden' },
+  'test-components': { display: 'hidden' },
 }

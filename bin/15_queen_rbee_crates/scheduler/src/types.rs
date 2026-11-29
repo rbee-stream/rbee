@@ -24,6 +24,14 @@ pub struct JobRequest {
     pub top_p: Option<f32>,
     /// Top-k for top-k sampling
     pub top_k: Option<u32>,
+    /// Chat messages; the worker applies the model's chat template (overrides `prompt`)
+    pub messages: Option<Vec<operations_contract::ChatMessage>>,
+    /// Stop strings
+    pub stop: Vec<String>,
+    /// Sampling seed (random if not set)
+    pub seed: Option<u64>,
+    /// Repetition penalty (1.0 = off)
+    pub repetition_penalty: Option<f32>,
 }
 
 /// Result of scheduling decision

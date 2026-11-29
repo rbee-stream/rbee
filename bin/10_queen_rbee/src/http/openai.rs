@@ -3,8 +3,8 @@
 //! Requests are scheduled on the same workers as `rbee infer`. Streaming responses use
 //! `chat.completion.chunk` events ending in `data: [DONE]`, like the OpenAI API.
 //!
-//! Limitation: workers take a plain prompt and have no chat templates yet, so the
-//! messages are flattened into a "role: content" transcript ending in "assistant:".
+//! Messages are passed to the worker, which renders them with the model's chat template.
+//! The flattened "role: content" prompt is only used by workers without template support.
 
 use super::jobs::SchedulerState;
 use axum::{
@@ -51,6 +51,31 @@ pub struct ChatCompletionRequest {
     /// Stream the response as server-sent events
     #[serde(default)]
     pub stream: bool,
+    /// Up to 4 strings at which to stop generating
+    #[serde(default)]
+    pub stop: Option<Stop>,
+    /// Sampling seed
+    #[serde(default)]
+    pub seed: Option<u64>,
+}
+
+/// OpenAI accepts `stop` as a single string or a list
+#[derive(Debug, Clone, Deserialize)]
+#[serde(untagged)]
+pub enum Stop {
+    /// One stop string
+    One(String),
+    /// Several stop strings
+    Many(Vec<String>),
+}
+
+impl Stop {
+    fn into_vec(self) -> Vec<String> {
+        match self {
+            Stop::One(s) => vec![s],
+            Stop::Many(v) => v,
+        }
+    }
 }
 
 /// `GET /v1/models` - models served by at least one online worker
@@ -79,11 +104,21 @@ pub async fn handle_chat_completions(
     let job = JobRequest {
         job_id: id.clone(),
         model: req.model.clone(),
+        // Fallback for workers that ignore `messages`
         prompt: flatten_messages(&req.messages),
         max_tokens: req.max_tokens.unwrap_or(DEFAULT_MAX_TOKENS),
         temperature: req.temperature.unwrap_or(1.0),
         top_p: req.top_p,
         top_k: None,
+        messages: Some(
+            req.messages
+                .iter()
+                .map(|m| operations_contract::ChatMessage { role: m.role.clone(), content: m.content.clone() })
+                .collect(),
+        ),
+        stop: req.stop.clone().map(Stop::into_vec).unwrap_or_default(),
+        seed: req.seed,
+        repetition_penalty: None,
     };
 
     let scheduler = SimpleScheduler::new(state.hive_registry.clone());

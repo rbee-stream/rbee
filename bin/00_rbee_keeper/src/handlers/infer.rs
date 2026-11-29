@@ -33,6 +33,10 @@ pub async fn handle_infer(
         device,
         worker_id,
         stream,
+        messages: None,
+        stop: Vec::new(),
+        seed: None,
+        repetition_penalty: None,
     });
     submit_and_stream_job(queen_url, operation).await
 }

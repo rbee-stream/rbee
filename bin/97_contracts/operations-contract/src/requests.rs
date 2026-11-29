@@ -188,6 +188,28 @@ pub struct InferRequest {
     /// Stream response
     #[serde(default = "default_stream")]
     pub stream: bool,
+    /// Chat messages. When set, the worker renders them with the model's chat
+    /// template and `prompt` is ignored.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub messages: Option<Vec<ChatMessage>>,
+    /// Stop generating before any of these strings would be output
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub stop: Vec<String>,
+    /// Random seed for sampling (random if not set)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seed: Option<u64>,
+    /// Penalty for repeating recent tokens (1.0 = off, the default)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub repetition_penalty: Option<f32>,
+}
+
+/// One message of a chat conversation
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct ChatMessage {
+    /// "system", "user" or "assistant"
+    pub role: String,
+    /// Message text
+    pub content: String,
 }
 
 fn default_stream() -> bool {
@@ -354,6 +376,10 @@ mod tests {
             device: None,
             worker_id: None,
             stream: true,
+            messages: None,
+            stop: Vec::new(),
+            seed: None,
+            repetition_penalty: None,
         };
 
         let json = serde_json::to_string(&request).unwrap();

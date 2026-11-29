@@ -168,6 +168,10 @@ async fn route_operation(
                 temperature: req.temperature,
                 top_p: req.top_p,
                 top_k: req.top_k,
+                messages: req.messages.clone(),
+                stop: req.stop.clone(),
+                seed: req.seed,
+                repetition_penalty: req.repetition_penalty,
             };
 
             let scheduler = SimpleScheduler::new(state.hive_registry.clone());

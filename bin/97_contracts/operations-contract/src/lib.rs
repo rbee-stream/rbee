@@ -222,6 +222,10 @@ mod tests {
             device: None,
             worker_id: None,
             stream: true,
+            messages: None,
+            stop: Vec::new(),
+            seed: None,
+            repetition_penalty: None,
         });
         let json = serde_json::to_string(&op).unwrap();
         assert!(json.contains(r#""operation":"infer"#));

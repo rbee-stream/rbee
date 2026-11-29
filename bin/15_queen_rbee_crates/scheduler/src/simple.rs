@@ -67,6 +67,10 @@ impl SimpleScheduler {
                 device: None,
                 worker_id: Some(result.worker_id.clone()),
                 stream: true,
+                messages: request.messages.clone(),
+                stop: request.stop.clone(),
+                seed: request.seed,
+                repetition_penalty: request.repetition_penalty,
             });
 
             let response = client.post(format!("{}/v1/jobs", worker_url)).json(&operation).send().await?;

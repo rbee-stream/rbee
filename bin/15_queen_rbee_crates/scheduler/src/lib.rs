@@ -94,6 +94,10 @@ pub use types::{JobRequest, ScheduleResult, SchedulerError};
 ///     temperature: 0.7,
 ///     top_p: None,
 ///     top_k: None,
+///     messages: None,
+///     stop: Vec::new(),
+///     seed: None,
+///     repetition_penalty: None,
 /// };
 ///
 /// let result = scheduler.schedule(request).await?;

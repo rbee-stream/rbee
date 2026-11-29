@@ -128,6 +128,10 @@ fn infer(model: &str, prompt: &str) -> Operation {
         device: None,
         worker_id: None,
         stream: true,
+        messages: None,
+        stop: Vec::new(),
+        seed: None,
+        repetition_penalty: None,
     })
 }
 

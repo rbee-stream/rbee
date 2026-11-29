@@ -569,8 +569,11 @@ This project is **99% AI-generated code** via Character-Driven Development. Six 
 **CRITICAL:** This is 99% AI-generated code. **DO NOT use in production without security audit.**
 
 - Read [SECURITY.md](./SECURITY.md) for vulnerability reporting
-- Five security crates (auth-min, audit-logging, input-validation, secrets-management, deadline-propagation)
-- GDPR compliance built-in (7-year audit retention)
+- queen-rbee, rbee-hive and the workers listen on `127.0.0.1` by default. Their job APIs
+  do not yet require a token from non-browser clients, so anything that can reach the port
+  can start, stop and delete things.
+- To reach a daemon from another machine, set `RBEE_BIND_ADDR=0.0.0.0` (queen, hive) or
+  `RBEE_WORKER_BIND_ADDR` (workers) — only on a network you trust.
 - Process isolation (workers run separately)
 
 **We take security seriously, but you must audit before production use.**

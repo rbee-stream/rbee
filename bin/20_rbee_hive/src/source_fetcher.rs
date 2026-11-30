@@ -17,9 +17,12 @@ use tokio::process::Command;
 /// - Plain URLs (future: tarballs, etc.)
 ///
 /// Automatically converts HTTPS GitHub URLs to SSH (git@github.com:user/repo.git)
+/// A PKGBUILD without sources is fine: its build() may download what it needs itself
+/// (the worker catalog's release PKGBUILDs do).
 pub async fn fetch_sources(sources: &[String], srcdir: &Path) -> Result<()> {
     if sources.is_empty() {
-        anyhow::bail!("No sources specified in PKGBUILD. Cannot proceed.");
+        n!("fetch_source_none", "No sources to fetch; build() provides them");
+        return Ok(());
     }
 
     for (idx, source) in sources.iter().enumerate() {

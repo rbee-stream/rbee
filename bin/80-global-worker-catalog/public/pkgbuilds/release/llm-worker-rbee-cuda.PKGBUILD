@@ -9,7 +9,9 @@ pkgdesc="rbee stream LLM worker for NVIDIA GPUs (CUDA 13) (prebuilt)"
 arch=('x86_64')
 url="https://github.com/rbee-stream/rbee"
 license=('GPL-3.0-or-later')
-source=()
+# build() downloads the tarball itself. rbee-hive 0.1.0 refuses an empty source list and
+# skips entries it doesn't recognise, so this placeholder keeps that hive working.
+source=("downloaded-by-build")
 
 build() {
     case "$(uname -s)" in

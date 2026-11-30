@@ -51,13 +51,13 @@ const FAVICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
 const CARDS = [
   {
     file: 'og/default.png',
-    eyebrow: 'Self-hosted AI',
-    title: 'Run AI models on your own GPUs',
-    body: 'Pick a model from HuggingFace or CivitAI and install it on the machines you already own.',
+    eyebrow: 'Open source',
+    title: 'One AI cloud from every GPU you own',
+    body: 'rbee stream joins the GPUs in all your machines behind one OpenAI-compatible API.',
   },
   {
     file: 'og/models.png',
-    eyebrow: 'Models',
+    eyebrow: 'Model catalog',
     title: 'Chat, code and image models',
     body: 'Browse HuggingFace and CivitAI, see what fits your GPU, and install it in one click.',
   },

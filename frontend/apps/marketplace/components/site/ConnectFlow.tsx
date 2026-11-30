@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { useState } from 'react'
+import { urls } from '@/lib/env'
 import {
   checkHealth,
   DEFAULT_HIVE_URL,
@@ -23,7 +24,13 @@ const OS_TABS: { id: Os; label: string }[] = [
   { id: 'windows', label: 'Windows' },
 ]
 
-const INSTALL_COMMAND = 'curl -fsSL https://rbee.stream/install | sh'
+// No prebuilt releases yet, so this builds rbee-hive from source and starts it.
+const INSTALL_COMMAND = [
+  'git clone https://github.com/rbee-stream/rbee && cd rbee',
+  'git submodule update --init deps/candle deps/rocm-rs deps/ug',
+  'RBEE_SKIP_UI_BUILD=1 cargo build --release -p rbee-hive',
+  './target/release/rbee-hive',
+].join('\n')
 
 function StepCard({
   n,
@@ -168,14 +175,17 @@ export function ConnectFlow() {
         </div>
         {os === 'windows' ? (
           <p className="leading-relaxed text-muted-foreground">
-            Windows support is on the way. Until then, install rbee stream inside WSL 2 with the Linux command; your NVIDIA GPU
-            works there too.
+            Windows support is on the way. Until then, install rbee stream inside WSL 2 with the Linux command; your
+            NVIDIA GPU works there too.
           </p>
         ) : (
           <div className="flex flex-col gap-2.5">
-            <p className="text-muted-foreground">Paste this into a terminal on that machine:</p>
+            <p className="text-muted-foreground">
+              Prebuilt releases are coming. For now, build the hive from source in a terminal on that machine (needs
+              Rust and Git):
+            </p>
             <div className="flex items-stretch overflow-hidden rounded border border-border bg-[#0a111e]">
-              <code className="flex-1 overflow-x-auto whitespace-nowrap px-4 py-3.5 font-mono text-sm">
+              <code className="flex-1 overflow-x-auto whitespace-pre px-4 py-3.5 font-mono text-sm leading-relaxed">
                 {INSTALL_COMMAND}
               </code>
               <button
@@ -188,9 +198,11 @@ export function ConnectFlow() {
               </button>
             </div>
             <span className="text-[13px] text-[#8794a8]">
-              {os === 'mac'
-                ? 'Works on Apple Silicon and Intel Macs.'
-                : 'Detects NVIDIA GPUs, and falls back to the CPU.'}
+              The first build takes a few minutes. The{' '}
+              <a href={`${urls.docs}/getting-started/installation`} className="text-amber-400 hover:text-amber-300">
+                installation guide
+              </a>{' '}
+              covers GPU backends and starting it at boot.
             </span>
           </div>
         )}
@@ -265,8 +277,8 @@ export function ConnectFlow() {
                 role="alert"
                 className="rounded border border-[#5c2a2a] bg-[#2a1414] p-4 text-sm leading-relaxed text-red-200"
               >
-                rbee stream is running there, but it doesn’t accept requests from this website. Update rbee stream on that machine and
-                try again.
+                rbee stream is running there, but it doesn’t accept requests from this website. Update rbee stream on
+                that machine and try again.
               </p>
             )}
           </div>
@@ -333,7 +345,9 @@ export function ConnectFlow() {
           </form>
         ) : (
           <p className="text-muted-foreground">
-            {step === 'done' ? `Saved as ${name}.` : 'Once rbee stream answers, give the machine a name you’ll recognise.'}
+            {step === 'done'
+              ? `Saved as ${name}.`
+              : 'Once rbee stream answers, give the machine a name you’ll recognise.'}
           </p>
         )}
       </StepCard>

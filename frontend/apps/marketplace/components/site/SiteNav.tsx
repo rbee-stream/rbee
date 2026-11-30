@@ -7,10 +7,11 @@ import { urls } from '@/lib/env'
 import { useMachines } from '@/lib/useMachines'
 
 const LINKS = [
-  { label: 'Models', href: '/models' },
-  { label: 'Workers', href: '/workers' },
-  { label: 'My machines', href: '/machines' },
+  { label: 'How it works', href: '/#how-it-works', external: true },
   { label: 'Docs', href: urls.docs, external: true },
+  { label: 'Models', href: '/models' },
+  { label: 'My machines', href: '/machines' },
+  { label: 'GitHub', href: urls.github.repo, external: true },
 ] as const
 
 export function SiteNav() {
@@ -56,12 +57,12 @@ export function SiteNav() {
             {onlineCount} of {machines.length} {machines.length === 1 ? 'machine' : 'machines'} online
           </Link>
         ) : (
-          <Link
-            href="/connect"
+          <a
+            href={`${urls.docs}/getting-started/installation`}
             className="flex min-h-11 items-center rounded bg-primary px-4 text-[15px] font-semibold text-primary-foreground hover:bg-amber-400"
           >
-            Connect a machine
-          </Link>
+            Get started
+          </a>
         )}
       </nav>
     </header>

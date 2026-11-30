@@ -3,7 +3,16 @@ import { urls } from '@/lib/env'
 
 const COLUMNS = [
   {
-    title: 'Product',
+    title: 'rbee stream',
+    links: [
+      { label: 'How it works', href: '/#how-it-works' },
+      { label: 'Installation', href: `${urls.docs}/getting-started/installation` },
+      { label: 'Docs', href: urls.docs },
+      { label: 'GitHub', href: urls.github.repo },
+    ],
+  },
+  {
+    title: 'On this site',
     links: [
       { label: 'Models', href: '/models' },
       { label: 'Workers', href: '/workers' },
@@ -12,11 +21,10 @@ const COLUMNS = [
     ],
   },
   {
-    title: 'Learn',
+    title: 'Community',
     links: [
-      { label: 'Docs', href: urls.docs },
-      { label: 'GitHub', href: urls.github.repo },
       { label: 'Discussions', href: urls.github.discussions },
+      { label: 'Issues', href: urls.github.issues },
     ],
   },
 ]
@@ -27,7 +35,9 @@ export function SiteFooter() {
       <div className="mx-auto flex max-w-7xl flex-wrap justify-between gap-10 px-4 py-14 sm:px-8">
         <div className="flex max-w-72 flex-col gap-2.5">
           <span className="text-xl font-bold tracking-tight">rbee stream</span>
-          <span className="text-sm leading-relaxed text-muted-foreground">Your GPUs, one catalog. Open source.</span>
+          <span className="text-sm leading-relaxed text-muted-foreground">
+            One AI cloud from every GPU you own. Free and open source, GPL-3.0.
+          </span>
         </div>
         <div className="flex flex-wrap gap-16 text-sm">
           {COLUMNS.map((col) => (

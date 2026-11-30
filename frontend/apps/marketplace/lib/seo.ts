@@ -5,17 +5,17 @@ import type { Metadata } from 'next'
 export const SITE = {
   name: 'rbee stream',
   url: 'https://rbee.stream',
-  tagline: 'Run AI models on your own GPUs',
+  tagline: 'One AI cloud from every GPU you own',
   /** Home page title, also the fallback for pages without one. */
-  homeTitle: 'rbee stream: run AI models on your own GPUs',
+  homeTitle: 'rbee stream: one AI cloud from every GPU you own',
   description:
-    'Pick a model from HuggingFace or CivitAI and install it on the machines you already own. Your browser talks to them directly.',
+    'Open-source software that joins the GPUs in all your machines into one system with an OpenAI-compatible API. Mix NVIDIA, AMD, Apple Silicon and CPU. No Kubernetes.',
 } as const
 
 export type OgImage = 'default' | 'models' | 'model-text' | 'model-image' | 'workers' | 'connect'
 
 const OG_ALT: Record<OgImage, string> = {
-  default: 'rbee stream: run AI models on your own GPUs',
+  default: 'rbee stream: one AI cloud from every GPU you own',
   models: 'rbee stream: chat, code and image models',
   'model-text': 'rbee stream: run this model on your own GPU',
   'model-image': 'rbee stream: generate images on your own GPU',

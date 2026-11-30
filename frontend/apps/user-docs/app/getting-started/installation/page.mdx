@@ -54,6 +54,18 @@ curl -fsSL https://rbee.stream/install | VERSION=0.1.0 INSTALL_DIR=/usr/local/bi
 
 The release `rbee` is the command line only. The desktop app needs a build from source.
 
+### Workers
+
+You don't install workers yourself. The first time you start a model on a machine, `rbee-hive` downloads the LLM worker for that machine's backend from the same release:
+
+| Backend | Platforms | Needs |
+|---|---|---|
+| CPU | Linux and macOS, x86_64 and ARM | nothing extra |
+| Metal | macOS on Apple Silicon | nothing extra |
+| CUDA | Linux x86_64 | an RTX 30-series or newer GPU, a driver for CUDA 13, and the CUDA 13 runtime libraries (cuBLAS, cuRAND, NVRTC) |
+
+ROCm (AMD) workers aren't in the release yet; build them from source.
+
 ### Manual Installation (Pre-Built Binaries)
 
 1. Download `rbee-<platform>-<arch>.tar.gz` for your machine from the [latest release](https://github.com/rbee-stream/rbee/releases/latest), for example `rbee-linux-x86_64.tar.gz`.

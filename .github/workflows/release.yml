@@ -2,6 +2,8 @@ name: Release
 
 # Push a tag like v0.1.0 to publish a GitHub release with prebuilt binaries.
 # install.sh (served at https://rbee.stream/install) downloads them from the latest release.
+# Run it by hand with an existing tag to rebuild that release; platforms that don't build
+# this time keep the tarball already in the release.
 #
 # Each tarball holds rbee (the CLI, without the desktop app), queen-rbee and rbee-hive.
 # Workers are not included: rbee-hive installs them on the GPU machine for its GPU backend.
@@ -9,11 +11,17 @@ name: Release
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to build, e.g. v0.1.0
+        required: true
 
 permissions:
   contents: write
 
 env:
+  TAG: ${{ inputs.tag || github.ref_name }}
   CARGO_TERM_COLOR: always
   # The daemons' web UIs are not part of the release yet; they serve no UI without them.
   RBEE_SKIP_UI_BUILD: '1'
@@ -23,14 +31,16 @@ jobs:
     name: Tag matches crate version
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.TAG }}
       - name: Compare
         run: |
-          tag="${GITHUB_REF_NAME#v}"
+          tag="${TAG#v}"
           for crate in bin/00_rbee_keeper bin/10_queen_rbee bin/20_rbee_hive; do
             version="$(sed -n 's/^version = "\(.*\)"/\1/p' "$crate/Cargo.toml" | head -1)"
             if [ "$version" != "$tag" ]; then
-              echo "::error::$crate is version $version but the tag is $GITHUB_REF_NAME"
+              echo "::error::$crate is version $version but the tag is $TAG"
               exit 1
             fi
           done
@@ -45,10 +55,12 @@ jobs:
         include:
           - { platform: linux, arch: x86_64, os: ubuntu-22.04 }
           - { platform: linux, arch: aarch64, os: ubuntu-22.04-arm }
-          - { platform: macos, arch: aarch64, os: macos-14 }
+          - { platform: macos, arch: aarch64, os: macos-15 }
           - { platform: macos, arch: x86_64, os: macos-15-intel }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.TAG }}
 
       # Cargo.toml patches candle to deps/candle. The frontend submodules are private and not needed.
       - name: Fetch Rust dependency submodules
@@ -80,7 +92,7 @@ jobs:
           tar -czf "dist/$name.tar.gz" -C "dist/$name" .
           echo "file=dist/$name.tar.gz" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: rbee-${{ matrix.platform }}-${{ matrix.arch }}
           path: ${{ steps.package.outputs.file }}
@@ -94,12 +106,19 @@ jobs:
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.TAG }}
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v5
         with:
           path: dist
           merge-multiple: true
+
+      - name: Keep tarballs already in the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p '*.tar.gz' -D dist --skip-existing || true
 
       - name: Checksums
         run: |
@@ -110,9 +129,17 @@ jobs:
       # Versions with a hyphen (v0.2.0-rc.1) are pre-releases, which "latest" skips.
       - uses: softprops/action-gh-release@v2
         with:
-          name: rbee stream ${{ github.ref_name }}
-          generate_release_notes: true
-          prerelease: ${{ contains(github.ref_name, '-') }}
+          tag_name: ${{ env.TAG }}
+          name: rbee stream ${{ env.TAG }}
+          prerelease: ${{ contains(env.TAG, '-') }}
+          body: |
+            Install or upgrade on Linux and macOS:
+
+            ```sh
+            curl -fsSL https://rbee.stream/install | sh
+            ```
+
+            Each `rbee-<platform>-<arch>.tar.gz` holds `rbee` (the command line), `queen-rbee` and `rbee-hive`. `SHA256SUMS` lists their checksums. See the [installation guide](https://docs.rbee.stream/getting-started/installation).
           files: |
             dist/*.tar.gz
             dist/install.sh

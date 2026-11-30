@@ -16,6 +16,7 @@ use fixtures::models::{get_model_path, TEST_MODELS};
 /// Smoke test for model loading
 #[test]
 #[cfg(feature = "cpu")]
+#[ignore = "needs Stable Diffusion models downloaded to disk"]
 fn test_all_models_load() {
     let mut loaded_count = 0;
     let mut skipped_count = 0;

@@ -16,7 +16,7 @@ use tokio::process::Command;
 /// - `git+https://github.com/user/repo.git#commit=abc123`
 /// - Plain URLs (future: tarballs, etc.)
 ///
-/// Automatically converts HTTPS GitHub URLs to SSH (git@github.com:user/repo.git)
+/// URLs are used as given: public repositories clone over HTTPS without a GitHub SSH key.
 /// A PKGBUILD without sources is fine: its build() may download what it needs itself
 /// (the worker catalog's release PKGBUILDs do).
 pub async fn fetch_sources(sources: &[String], srcdir: &Path) -> Result<()> {
@@ -61,7 +61,6 @@ async fn fetch_git_source(source: &str, srcdir: &Path) -> Result<()> {
     };
 
     // Convert HTTPS GitHub URLs to SSH
-    let url = convert_https_to_ssh(url);
     
     n!("git_clone_start", "🔄 Cloning repository: {}", url);
     
@@ -180,47 +179,4 @@ async fn fetch_git_source(source: &str, srcdir: &Path) -> Result<()> {
     }
 
     Ok(())
-}
-
-/// Convert HTTPS GitHub URLs to SSH format
-///
-/// Converts https://github.com/user/repo.git to git@github.com:user/repo.git
-fn convert_https_to_ssh(url: &str) -> String {
-    // Check if it's a GitHub HTTPS URL
-    if url.starts_with("https://github.com/") {
-        // Extract the path after github.com/
-        let path = url.strip_prefix("https://github.com/").unwrap();
-        let ssh_url = format!("git@github.com:{}", path);
-        n!("url_convert", "🔄 Converting HTTPS to SSH: {} -> {}", url, ssh_url);
-        ssh_url
-    } else {
-        // Return as-is for non-GitHub URLs or already SSH URLs
-        url.to_string()
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_convert_https_to_ssh() {
-        let https_url = "https://github.com/veighnsche/llama-orch.git";
-        let ssh_url = convert_https_to_ssh(https_url);
-        assert_eq!(ssh_url, "git@github.com:veighnsche/llama-orch.git");
-    }
-
-    #[test]
-    fn test_convert_non_github_url() {
-        let url = "https://gitlab.com/user/repo.git";
-        let result = convert_https_to_ssh(url);
-        assert_eq!(result, url); // Should return unchanged
-    }
-
-    #[test]
-    fn test_convert_already_ssh() {
-        let ssh_url = "git@github.com:user/repo.git";
-        let result = convert_https_to_ssh(ssh_url);
-        assert_eq!(result, ssh_url); // Should return unchanged
-    }
 }

@@ -31,8 +31,8 @@ describe('Route Logic (Isolated)', () => {
     it('should have correct PKGBUILD URLs from variant', () => {
       const worker = WORKERS.find((w) => w.id === 'llm-worker-rbee')
       const cpuVariant = worker?.variants.find((v) => v.backend === 'cpu')
-      expect(cpuVariant?.pkgbuildUrl).toBe('/pkgbuilds/arch/llm-worker-rbee-bin.PKGBUILD')
-      expect(cpuVariant?.pkgbuildUrlGit).toBe('/pkgbuilds/arch/llm-worker-rbee-git.PKGBUILD')
+      expect(cpuVariant?.pkgbuildUrl).toBe('/pkgbuilds/release/llm-worker-rbee-cpu.PKGBUILD')
+      expect(cpuVariant?.pkgbuildUrlGit).toBe('/pkgbuilds/source/llm-worker-rbee-cpu.PKGBUILD')
       expect(cpuVariant?.homebrewFormula).toBe('/pkgbuilds/homebrew/llm-worker-rbee-bin.rb')
       expect(cpuVariant?.homebrewFormulaGit).toBe('/pkgbuilds/homebrew/llm-worker-rbee-git.rb')
     })

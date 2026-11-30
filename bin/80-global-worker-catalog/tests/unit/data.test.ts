@@ -35,8 +35,9 @@ describe('Worker Catalog Data', () => {
   it('should have valid PKGBUILD URLs in variants', () => {
     WORKERS.forEach((worker) => {
       worker.variants.forEach((variant) => {
-        expect(variant.pkgbuildUrl).toMatch(/^\/pkgbuilds\/arch\/[\w-]+\.PKGBUILD$/)
-        expect(variant.pkgbuildUrlGit).toMatch(/^\/pkgbuilds\/arch\/[\w-]+\.PKGBUILD$/)
+        // release/ downloads a prebuilt binary, source/ builds from source, arch/ is the old layout
+        expect(variant.pkgbuildUrl).toMatch(/^\/pkgbuilds\/(arch|release|source)\/[\w-]+\.PKGBUILD$/)
+        expect(variant.pkgbuildUrlGit).toMatch(/^\/pkgbuilds\/(arch|source)\/[\w-]+\.PKGBUILD$/)
         expect(variant.homebrewFormula).toMatch(/^\/pkgbuilds\/homebrew\/[\w-]+\.rb$/)
         expect(variant.homebrewFormulaGit).toMatch(/^\/pkgbuilds\/homebrew\/[\w-]+\.rb$/)
       })

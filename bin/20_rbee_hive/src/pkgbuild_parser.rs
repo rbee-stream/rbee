@@ -693,4 +693,29 @@ pkgrel=5
             assert!(package_fn.contains(&format!("$pkgdir/usr/local/bin/llm-worker-rbee-{backend}")));
         }
     }
+
+    #[test]
+    fn test_source_worker_pkgbuilds_parse() {
+        let files = [
+            ("llm-worker-rbee", "llm-worker-rbee-cpu", include_str!("../../80-global-worker-catalog/public/pkgbuilds/source/llm-worker-rbee-cpu.PKGBUILD")),
+            ("llm-worker-rbee", "llm-worker-rbee-cuda", include_str!("../../80-global-worker-catalog/public/pkgbuilds/source/llm-worker-rbee-cuda.PKGBUILD")),
+            ("llm-worker-rbee", "llm-worker-rbee-metal", include_str!("../../80-global-worker-catalog/public/pkgbuilds/source/llm-worker-rbee-metal.PKGBUILD")),
+            ("llm-worker-rbee", "llm-worker-rbee-rocm", include_str!("../../80-global-worker-catalog/public/pkgbuilds/source/llm-worker-rbee-rocm.PKGBUILD")),
+            ("sd-worker-rbee", "sd-worker-cpu", include_str!("../../80-global-worker-catalog/public/pkgbuilds/source/sd-worker-rbee-cpu.PKGBUILD")),
+            ("sd-worker-rbee", "sd-worker-cuda", include_str!("../../80-global-worker-catalog/public/pkgbuilds/source/sd-worker-rbee-cuda.PKGBUILD")),
+            ("sd-worker-rbee", "sd-worker-metal", include_str!("../../80-global-worker-catalog/public/pkgbuilds/source/sd-worker-rbee-metal.PKGBUILD")),
+            ("sd-worker-rbee", "sd-worker-rocm", include_str!("../../80-global-worker-catalog/public/pkgbuilds/source/sd-worker-rbee-rocm.PKGBUILD")),
+        ];
+        for (crate_name, binary, content) in files {
+            let pkgbuild = PkgBuild::parse(content).unwrap();
+            assert!(pkgbuild.pkgname.starts_with(crate_name) && pkgbuild.pkgname.ends_with("-git"));
+            let build_fn = pkgbuild.build_fn.expect("build()");
+            assert!(build_fn.contains(&format!("-p {crate_name} ")), "{binary}: builds the crate");
+            assert!(build_fn.contains(&format!("--bin {binary}")), "{binary}: builds the binary");
+            // Whole function body, through the last line
+            assert!(build_fn.contains(&format!("cp \"$CARGO_TARGET_DIR/release/{binary}\"")));
+            let package_fn = pkgbuild.package_fn.expect("package()");
+            assert!(package_fn.contains(&format!("$pkgdir/usr/local/bin/{binary}")));
+        }
+    }
 }

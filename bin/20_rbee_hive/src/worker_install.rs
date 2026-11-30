@@ -53,8 +53,11 @@ struct WorkerVariant {
     architectures: Vec<String>,
     #[serde(default)]
     depends: Vec<String>,
-    /// Catalog-relative PKGBUILD path, e.g. "/pkgbuilds/arch/llm-worker-rbee-bin.PKGBUILD"
+    /// Catalog-relative PKGBUILD path for the prebuilt binary,
+    /// e.g. "/pkgbuilds/release/llm-worker-rbee-cuda.PKGBUILD"
     pkgbuild_url: Option<String>,
+    /// Catalog-relative PKGBUILD path that builds the worker from source
+    pkgbuild_url_git: Option<String>,
     /// Name of the installed binary
     binary_name: Option<String>,
 }
@@ -134,10 +137,17 @@ pub async fn install_worker(
     check_platform_compatibility(&worker, variant.as_ref())?;
     n!("check_platform_ok", "✓ Platform compatible");
 
-    // 3. Download PKGBUILD
-    n!("download_pkgbuild", "📄 Downloading PKGBUILD...");
-    let pkgbuild_content =
-        download_pkgbuild(&worker_id, variant.as_ref().and_then(|v| v.pkgbuild_url.as_deref())).await?;
+    // 3. Download PKGBUILD: the prebuilt binary's, or the from-source one
+    let from_source = build_from_source(variant.as_ref());
+    n!(
+        "download_pkgbuild",
+        "📄 Downloading PKGBUILD ({})...",
+        if from_source { "build from source" } else { "prebuilt binary" }
+    );
+    let pkgbuild_path = variant.as_ref().and_then(|v| {
+        if from_source { v.pkgbuild_url_git.as_deref() } else { v.pkgbuild_url.as_deref() }
+    });
+    let pkgbuild_content = download_pkgbuild(&worker_id, pkgbuild_path).await?;
     n!(
         "download_pkgbuild_ok",
         "✓ PKGBUILD downloaded ({} bytes)",
@@ -307,6 +317,14 @@ fn select_variant(worker: &WorkerMetadata, backend: &str) -> Result<Option<Worke
                 available.join(", ")
             )
         })
+}
+
+/// Whether to build the worker from source instead of downloading the prebuilt binary:
+/// when `RBEE_WORKER_BUILD=source` is set, or when the variant has no prebuilt binary.
+fn build_from_source(variant: Option<&WorkerVariant>) -> bool {
+    let Some(v) = variant else { return false };
+    let wanted = std::env::var("RBEE_WORKER_BUILD").is_ok_and(|s| s.eq_ignore_ascii_case("source"));
+    v.pkgbuild_url_git.is_some() && (wanted || v.pkgbuild_url.is_none())
 }
 
 /// Check platform compatibility

@@ -5,8 +5,10 @@ name: Release
 # Run it by hand with an existing tag to rebuild that release; platforms that don't build
 # this time keep the tarball already in the release.
 #
-# Each tarball holds rbee (the CLI, without the desktop app), queen-rbee and rbee-hive.
-# Workers are not included: rbee-hive installs them on the GPU machine for its GPU backend.
+# rbee-<platform>-<arch>.tar.gz holds rbee (the CLI, without the desktop app), queen-rbee
+# and rbee-hive. llm-worker-rbee-<platform>-<arch>-<backend>.tar.gz holds one LLM worker;
+# rbee-hive downloads the one it needs through the worker catalog's PKGBUILDs
+# (bin/80-global-worker-catalog/public/pkgbuilds/release).
 
 on:
   push:
@@ -53,10 +55,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { platform: linux, arch: x86_64, os: ubuntu-22.04 }
-          - { platform: linux, arch: aarch64, os: ubuntu-22.04-arm }
-          - { platform: macos, arch: aarch64, os: macos-15 }
-          - { platform: macos, arch: x86_64, os: macos-15-intel }
+          - { platform: linux, arch: x86_64, os: ubuntu-22.04, worker: cpu }
+          - { platform: linux, arch: aarch64, os: ubuntu-22.04-arm, worker: cpu }
+          - { platform: macos, arch: aarch64, os: macos-15, worker: metal }
+          - { platform: macos, arch: x86_64, os: macos-15-intel, worker: cpu }
     steps:
       - uses: actions/checkout@v5
         with:
@@ -78,6 +80,8 @@ jobs:
         run: |
           cargo build --release --locked -p rbee-keeper --no-default-features
           cargo build --release --locked -p queen-rbee -p rbee-hive
+          cargo build --release --locked -p llm-worker-rbee --no-default-features \
+            --features ${{ matrix.worker }} --bin llm-worker-rbee-${{ matrix.worker }}
 
       - name: Package
         id: package
@@ -90,19 +94,79 @@ jobs:
           cp LICENSE README.md "dist/$name/"
           "dist/$name/rbee" --version
           tar -czf "dist/$name.tar.gz" -C "dist/$name" .
-          echo "file=dist/$name.tar.gz" >> "$GITHUB_OUTPUT"
+
+          worker="llm-worker-rbee-${{ matrix.worker }}"
+          mkdir -p dist/worker
+          cp "target/release/$worker" dist/worker/
+          tar -czf "dist/llm-worker-rbee-${{ matrix.platform }}-${{ matrix.arch }}-${{ matrix.worker }}.tar.gz" -C dist/worker .
 
       - uses: actions/upload-artifact@v5
         with:
           name: rbee-${{ matrix.platform }}-${{ matrix.arch }}
-          path: ${{ steps.package.outputs.file }}
+          path: dist/*.tar.gz
+          if-no-files-found: error
+
+  # The CUDA worker, built against CUDA 13.0 for compute capability 8.0 and newer
+  # (RTX 30-series and later). It links the CUDA runtime libraries, so the GPU machine
+  # needs the CUDA 13 toolkit's cuBLAS, cuRAND and NVRTC, plus a driver for CUDA 13.
+  cuda-worker:
+    name: Build linux-x86_64-cuda worker
+    needs: check-version
+    runs-on: ubuntu-22.04
+    env:
+      CUDA_COMPUTE_CAP: '80'
+      CUDARC_CUDA_VERSION: '13000'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.TAG }}
+
+      - name: Fetch Rust dependency submodules
+        run: |
+          git -c url."https://github.com/".insteadOf="git@github.com:" \
+            submodule update --init --depth 1 deps/candle deps/rocm-rs deps/ug
+
+      - name: Install the CUDA 13.0 toolkit
+        run: |
+          wget -q https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2204/x86_64/cuda-keyring_1.1-1_all.deb
+          sudo dpkg -i cuda-keyring_1.1-1_all.deb
+          sudo apt-get update
+          sudo apt-get install -y cuda-nvcc-13-0 cuda-cudart-dev-13-0 cuda-driver-dev-13-0 \
+            cuda-nvrtc-dev-13-0 libcublas-dev-13-0 libcurand-dev-13-0
+          echo "/usr/local/cuda-13.0/bin" >> "$GITHUB_PATH"
+          echo "CUDA_ROOT=/usr/local/cuda-13.0" >> "$GITHUB_ENV"
+          echo "CUDA_PATH=/usr/local/cuda-13.0" >> "$GITHUB_ENV"
+          echo "LIBRARY_PATH=/usr/local/cuda-13.0/lib64:/usr/local/cuda-13.0/lib64/stubs" >> "$GITHUB_ENV"
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release-linux-x86_64-cuda
+
+      - name: Build
+        run: |
+          nvcc --version
+          cargo build --release --locked -p llm-worker-rbee --no-default-features \
+            --features cuda --bin llm-worker-rbee-cuda
+
+      - name: Package
+        run: |
+          mkdir -p dist/worker
+          cp target/release/llm-worker-rbee-cuda dist/worker/
+          tar -czf dist/llm-worker-rbee-linux-x86_64-cuda.tar.gz -C dist/worker .
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: llm-worker-rbee-linux-x86_64-cuda
+          path: dist/llm-worker-rbee-linux-x86_64-cuda.tar.gz
           if-no-files-found: error
 
   # Publishes whatever built: if one platform fails, the others still ship and
   # install.sh reports that platform's tarball as missing.
   publish:
     name: Publish release
-    needs: build
+    needs: [build, cuda-worker]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
@@ -122,7 +186,7 @@ jobs:
 
       - name: Checksums
         run: |
-          ls dist/*.tar.gz >/dev/null 2>&1 || { echo "::error::no platform built"; exit 1; }
+          ls dist/rbee-*.tar.gz >/dev/null 2>&1 || { echo "::error::no platform built"; exit 1; }
           cp install.sh dist/
           cd dist && sha256sum *.tar.gz install.sh > SHA256SUMS && cat SHA256SUMS
 
@@ -139,7 +203,7 @@ jobs:
             curl -fsSL https://rbee.stream/install | sh
             ```
 
-            Each `rbee-<platform>-<arch>.tar.gz` holds `rbee` (the command line), `queen-rbee` and `rbee-hive`. `SHA256SUMS` lists their checksums. See the [installation guide](https://docs.rbee.stream/getting-started/installation).
+            Each `rbee-<platform>-<arch>.tar.gz` holds `rbee` (the command line), `queen-rbee` and `rbee-hive`. The `llm-worker-rbee-*` tarballs are the LLM workers; `rbee-hive` downloads the right one itself. The CUDA worker needs the CUDA 13 runtime libraries (cuBLAS, cuRAND, NVRTC) and an RTX 30-series or newer GPU. `SHA256SUMS` lists all checksums. See the [installation guide](https://docs.rbee.stream/getting-started/installation).
           files: |
             dist/*.tar.gz
             dist/install.sh

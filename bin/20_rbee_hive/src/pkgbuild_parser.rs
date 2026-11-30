@@ -669,4 +669,27 @@ pkgrel=5
         assert_eq!(pkgbuild.pkgver, "2.0.0");
         assert_eq!(pkgbuild.pkgrel, "5");
     }
+
+    // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    // BEHAVIOR: The worker catalog's release PKGBUILDs parse
+    // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+    #[test]
+    fn test_release_worker_pkgbuilds_parse() {
+        let files = [
+            ("cpu", include_str!("../../80-global-worker-catalog/public/pkgbuilds/release/llm-worker-rbee-cpu.PKGBUILD")),
+            ("cuda", include_str!("../../80-global-worker-catalog/public/pkgbuilds/release/llm-worker-rbee-cuda.PKGBUILD")),
+            ("metal", include_str!("../../80-global-worker-catalog/public/pkgbuilds/release/llm-worker-rbee-metal.PKGBUILD")),
+        ];
+        for (backend, content) in files {
+            let pkgbuild = PkgBuild::parse(content).unwrap();
+            assert_eq!(pkgbuild.pkgname, format!("llm-worker-rbee-{backend}-bin"));
+            assert!(pkgbuild.source.is_empty(), "build() downloads the tarball itself");
+            let build_fn = pkgbuild.build_fn.expect("build()");
+            assert!(build_fn.contains(&format!("llm-worker-rbee-$os-$cpu-{backend}.tar.gz")));
+            assert!(build_fn.contains("SHA256SUMS"));
+            let package_fn = pkgbuild.package_fn.expect("package()");
+            assert!(package_fn.contains(&format!("$pkgdir/usr/local/bin/llm-worker-rbee-{backend}")));
+        }
+    }
 }

@@ -3,7 +3,7 @@
 
 [package]
 name = "rbee-keeper"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 license = "GPL-3.0-or-later"
 # TEAM-333: RULE ZERO - Single entry point for both CLI and GUI

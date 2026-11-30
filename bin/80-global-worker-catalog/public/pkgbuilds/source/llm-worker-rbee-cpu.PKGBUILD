@@ -4,7 +4,7 @@
 # builds reuse it. Needs git, Rust (https://rustup.rs) and a C compiler.
 
 pkgname=llm-worker-rbee-cpu-git
-pkgver=0.1.0
+pkgver=0.1.1
 pkgrel=1
 pkgdesc="rbee stream llm-worker-rbee for CPU (built from source)"
 arch=('x86_64' 'aarch64')

@@ -3775,7 +3775,7 @@ checksum = "02b614978e47ce529faee66579f2b2fe19c94aa96d910a6a9a8043b2b02d8175"
 
 [[package]]
 name = "llm-worker-rbee"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "approx",
@@ -5100,7 +5100,7 @@ checksum = "d55d956fa96f5ec02be2e13af0e20391a5aa83d6a074e3ad368959d0fab299ea"
 
 [[package]]
 name = "queen-rbee"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "async-stream",
@@ -5423,7 +5423,7 @@ dependencies = [
 
 [[package]]
 name = "rbee-hive"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "async-stream",
@@ -5561,7 +5561,7 @@ dependencies = [
 
 [[package]]
 name = "rbee-keeper"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "artifacts-contract",
@@ -6141,7 +6141,7 @@ dependencies = [
 
 [[package]]
 name = "sd-worker-rbee"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "async-stream",

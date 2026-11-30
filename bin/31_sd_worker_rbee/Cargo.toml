@@ -1,6 +1,6 @@
 [package]
 name = "sd-worker-rbee"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 authors = ["TEAM-XXX Foundation"]
 description = "Candle-based Stable Diffusion inference worker daemon with CUDA/Metal/CPU acceleration"

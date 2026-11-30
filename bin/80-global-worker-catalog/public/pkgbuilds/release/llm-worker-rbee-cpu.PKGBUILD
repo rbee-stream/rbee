@@ -3,7 +3,7 @@
 # llm-worker-rbee-<os>-<arch>-cpu.tar.gz and checks it against the release's SHA256SUMS.
 
 pkgname=llm-worker-rbee-cpu-bin
-pkgver=0.1.0
+pkgver=0.1.1
 pkgrel=1
 pkgdesc="rbee stream LLM worker for CPU (prebuilt)"
 arch=('x86_64' 'aarch64')

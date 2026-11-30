@@ -18,6 +18,24 @@ path = "src/lib.rs"
 name = "rbee-keeper"
 path = "src/main.rs"
 
+[features]
+default = ["gui"]
+# The desktop app (Tauri). Without it rbee-keeper is a plain CLI that needs no GTK or
+# WebKit to build or run: what servers and the release tarballs use.
+gui = [
+    "dep:tauri",
+    "dep:tauri-plugin-deep-link",
+    "dep:tauri-plugin-http",
+    "dep:specta",
+    "dep:tauri-specta",
+    "dep:specta-typescript",
+    "dep:tauri-build",
+    "lifecycle-local/tauri",
+    "lifecycle-ssh/tauri",
+    "dep:artifacts-contract",
+    "artifacts-contract/specta",
+]
+
 [dependencies]
 # CLI parsing
 clap = { version = "4", features = ["derive"] }
@@ -60,8 +78,8 @@ chrono = { version = "0.4", features = ["serde"] }  # TEAM-336: Timestamps for G
 # TEAM-185: Consolidated queen-lifecycle crate dependencies directly into rbee-keeper
 # TEAM-338: RULE ZERO FIX - Enable tauri feature for DaemonStatus specta::Type
 # TEAM-XXX: Split daemon-lifecycle into lifecycle-local (local queen) and lifecycle-ssh (remote hive)
-lifecycle-local = { path = "../96_lifecycle/lifecycle-local", features = ["tauri"] }
-lifecycle-ssh = { path = "../96_lifecycle/lifecycle-ssh", features = ["tauri"] }
+lifecycle-local = { path = "../96_lifecycle/lifecycle-local" }
+lifecycle-ssh = { path = "../96_lifecycle/lifecycle-ssh" }
 timeout-enforcer = { path = "../99_shared_crates/timeout-enforcer" }
 operations-contract = { path = "../97_contracts/operations-contract" }  # TEAM-186/284: Operations contract
 # TEAM-290: DELETED rbee-config dependency (file-based config deprecated)
@@ -69,22 +87,22 @@ job-client = { path = "../99_shared_crates/job-client" }  # TEAM-259: Shared job
 # TEAM-323: DELETED queen-lifecycle and hive-lifecycle - use daemon-lifecycle directly (RULE ZERO)
 keeper-config-contract = { path = "../97_contracts/keeper-config-contract" }  # TEAM-315: Keeper configuration contract
 ssh-config-parser = { path = "../99_shared_crates/ssh-config-parser" }  # TEAM-365: Shared SSH config parser
-artifacts-contract = { path = "../97_contracts/artifacts-contract", features = ["specta"] }  # TEAM-429: Filter types for marketplace
+artifacts-contract = { path = "../97_contracts/artifacts-contract", optional = true }  # TEAM-429: Filter types for marketplace
 
 # TEAM-293/294: Tauri v2 dependencies for GUI
 # TEAM-297: Using tauri-specta v2.0.0-rc.21 for Tauri v2 support
 # TEAM-412: Added deep-link plugin for rbee:// protocol
 # TEAM_529: Added http plugin for TLS support in fetch/XHR requests
-tauri = { version = "2", features = [] }
-tauri-plugin-deep-link = "2"
-tauri-plugin-http = "2"
-specta = { version = "=2.0.0-rc.22" }
-tauri-specta = { version = "=2.0.0-rc.21", features = ["derive", "typescript"] }
-specta-typescript = "=0.0.9"
+tauri = { version = "2", features = [], optional = true }
+tauri-plugin-deep-link = { version = "2", optional = true }
+tauri-plugin-http = { version = "2", optional = true }
+specta = { version = "=2.0.0-rc.22", optional = true }
+tauri-specta = { version = "=2.0.0-rc.21", features = ["derive", "typescript"], optional = true }
+specta-typescript = { version = "=0.0.9", optional = true }
 
 [build-dependencies]
 # TEAM-293/294: Tauri v2 build dependencies
-tauri-build = { version = "2", features = [] }
+tauri-build = { version = "2", features = [], optional = true }
 
 [dev-dependencies]
 tempfile = "3.8" # TEAM-332: For SSH config parser tests

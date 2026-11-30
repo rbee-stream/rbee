@@ -1,6 +1,14 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+	// `curl -fsSL https://rbee.stream/install | sh` runs the installer from the latest release.
+	async redirects() {
+		const installer = 'https://github.com/rbee-stream/rbee/releases/latest/download/install.sh';
+		return [
+			{ source: '/install', destination: installer, permanent: false },
+			{ source: '/install.sh', destination: installer, permanent: false },
+		];
+	},
 	images: {
 		remotePatterns: [
 			{

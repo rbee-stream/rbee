@@ -5,12 +5,14 @@
 
 use observability_narration_core::format_message;
 use serde::{Deserialize, Serialize};
+#[cfg(feature = "gui")]
 use tauri::Emitter; // Required for app_handle.emit() in Tauri v2
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt, EnvFilter, Layer}; // Use existing formatting
 
 /// Narration event payload for Tauri frontend
 /// Include ALL narration fields for rich UI display
-#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "gui", derive(specta::Type))]
 pub struct NarrationEvent {
     pub level: String,
     pub message: String,
@@ -38,6 +40,7 @@ pub fn init_cli_tracing() {
 ///
 /// Dual output - stderr for debugging + Tauri events for React sidebar
 /// Use existing format_message_with_fn() for consistent formatting
+#[cfg(feature = "gui")]
 pub fn init_gui_tracing(app_handle: tauri::AppHandle) {
     // Layer 1: stderr output - use format_message_with_fn() for consistent formatting
     let stderr_layer = StderrNarrationLayer;
@@ -83,16 +86,19 @@ where
 }
 
 /// Custom tracing layer that emits narration events to Tauri frontend
+#[cfg(feature = "gui")]
 struct TauriNarrationLayer {
     app_handle: tauri::AppHandle,
 }
 
+#[cfg(feature = "gui")]
 impl TauriNarrationLayer {
     fn new(app_handle: tauri::AppHandle) -> Self {
         Self { app_handle }
     }
 }
 
+#[cfg(feature = "gui")]
 impl<S> Layer<S> for TauriNarrationLayer
 where
     S: tracing::Subscriber,

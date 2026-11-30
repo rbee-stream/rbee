@@ -24,13 +24,8 @@ const OS_TABS: { id: Os; label: string }[] = [
   { id: 'windows', label: 'Windows' },
 ]
 
-// No prebuilt releases yet, so this builds rbee-hive from source and starts it.
-const INSTALL_COMMAND = [
-  'git clone https://github.com/rbee-stream/rbee && cd rbee',
-  'git submodule update --init deps/candle deps/rocm-rs deps/ug',
-  'RBEE_SKIP_UI_BUILD=1 cargo build --release -p rbee-hive',
-  './target/release/rbee-hive',
-].join('\n')
+// Installs rbee, queen-rbee and rbee-hive from the latest GitHub release, then starts the hive.
+const INSTALL_COMMAND = 'curl -fsSL https://rbee.stream/install | sh && ~/.local/bin/rbee-hive'
 
 function StepCard({
   n,
@@ -180,12 +175,9 @@ export function ConnectFlow() {
           </p>
         ) : (
           <div className="flex flex-col gap-2.5">
-            <p className="text-muted-foreground">
-              Prebuilt releases are coming. For now, build the hive from source in a terminal on that machine (needs
-              Rust and Git):
-            </p>
+            <p className="text-muted-foreground">Paste this into a terminal on that machine:</p>
             <div className="flex items-stretch overflow-hidden rounded border border-border bg-[#0a111e]">
-              <code className="flex-1 overflow-x-auto whitespace-pre px-4 py-3.5 font-mono text-sm leading-relaxed">
+              <code className="flex-1 overflow-x-auto whitespace-nowrap px-4 py-3.5 font-mono text-sm">
                 {INSTALL_COMMAND}
               </code>
               <button
@@ -198,7 +190,7 @@ export function ConnectFlow() {
               </button>
             </div>
             <span className="text-[13px] text-[#8794a8]">
-              The first build takes a few minutes. The{' '}
+              This installs rbee stream and starts its hive. The{' '}
               <a href={`${urls.docs}/getting-started/installation`} className="text-amber-400 hover:text-amber-300">
                 installation guide
               </a>{' '}

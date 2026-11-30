@@ -1,160 +1,94 @@
-#!/bin/bash
-# rbee Universal Installer
-# Usage: curl -fsSL https://install.rbee.dev | sh
-# Or: curl -fsSL https://raw.githubusercontent.com/rbee-stream/rbee/production/install.sh | sh
+#!/bin/sh
+# rbee stream installer: downloads the latest release from GitHub and installs
+# rbee (the CLI), queen-rbee and rbee-hive.
+#
+#   curl -fsSL https://rbee.stream/install | sh
+#
+# Settings (environment variables):
+#   VERSION      release to install, e.g. 0.1.0 (default: latest)
+#   INSTALL_DIR  where the binaries go (default: ~/.local/bin)
+#   RBEE_RELEASE_URL  download from here instead of GitHub (a mirror, or for testing)
+#
+# POSIX sh on purpose: `curl … | sh` runs dash on Debian and Ubuntu.
+set -eu
 
-set -e
-
-# Colors
-RED='\033[0;31m'
-GREEN='\033[0;32m'
-YELLOW='\033[1;33m'
-BLUE='\033[0;34m'
-NC='\033[0m' # No Color
-
-# Configuration
+REPO="rbee-stream/rbee"
 VERSION="${VERSION:-latest}"
 INSTALL_DIR="${INSTALL_DIR:-$HOME/.local/bin}"
-GITHUB_REPO="rbee-stream/rbee"
+BINARIES="rbee queen-rbee rbee-hive"
 
-echo -e "${BLUE}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
-echo -e "${BLUE}🐝 rbee Installer${NC}"
-echo -e "${BLUE}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
-echo ""
+say() { printf '%s\n' "$*"; }
+fail() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
-# Detect platform
-OS="$(uname -s)"
-ARCH="$(uname -m)"
+command -v curl >/dev/null 2>&1 || fail "curl is required"
+command -v tar >/dev/null 2>&1 || fail "tar is required"
 
-case "$OS" in
-    Linux*)
-        PLATFORM="linux"
-        ;;
-    Darwin*)
-        PLATFORM="macos"
-        ;;
-    *)
-        echo -e "${RED}❌ Unsupported OS: $OS${NC}"
-        echo "rbee currently supports Linux and macOS"
-        exit 1
-        ;;
+case "$(uname -s)" in
+  Linux) PLATFORM=linux ;;
+  Darwin) PLATFORM=macos ;;
+  *) fail "unsupported OS: $(uname -s). rbee stream supports Linux and macOS (on Windows, use WSL 2)." ;;
 esac
 
-# Normalize architecture
-case "$ARCH" in
-    x86_64|amd64)
-        ARCH="x86_64"
-        ;;
-    aarch64|arm64)
-        ARCH="aarch64"
-        ;;
-    *)
-        echo -e "${RED}❌ Unsupported architecture: $ARCH${NC}"
-        exit 1
-        ;;
+case "$(uname -m)" in
+  x86_64 | amd64) ARCH=x86_64 ;;
+  aarch64 | arm64) ARCH=aarch64 ;;
+  *) fail "unsupported CPU architecture: $(uname -m)" ;;
 esac
 
-echo -e "Platform: ${GREEN}$PLATFORM-$ARCH${NC}"
-echo -e "Version: ${GREEN}$VERSION${NC}"
-echo -e "Install directory: ${GREEN}$INSTALL_DIR${NC}"
-echo ""
-
-# Get latest version if not specified
-if [ "$VERSION" = "latest" ]; then
-    echo "🔍 Fetching latest version..."
-    VERSION=$(curl -fsSL "https://api.github.com/repos/$GITHUB_REPO/releases/latest" | grep '"tag_name":' | sed -E 's/.*"([^"]+)".*/\1/')
-    VERSION="${VERSION#v}"  # Remove 'v' prefix
-    echo -e "Latest version: ${GREEN}$VERSION${NC}"
-    echo ""
+if [ -n "${RBEE_RELEASE_URL:-}" ]; then
+  BASE="$RBEE_RELEASE_URL"
+elif [ "$VERSION" = "latest" ]; then
+  BASE="https://github.com/$REPO/releases/latest/download"
+else
+  BASE="https://github.com/$REPO/releases/download/v${VERSION#v}"
 fi
 
-# Construct download URL
 TARBALL="rbee-$PLATFORM-$ARCH.tar.gz"
-DOWNLOAD_URL="https://github.com/$GITHUB_REPO/releases/download/v$VERSION/$TARBALL"
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT INT TERM
 
-echo "📥 Downloading rbee..."
-echo -e "${BLUE}$DOWNLOAD_URL${NC}"
-echo ""
+say "Downloading rbee stream ($VERSION) for $PLATFORM-$ARCH…"
+curl -fsSL "$BASE/$TARBALL" -o "$TMP/$TARBALL" ||
+  fail "download failed: $BASE/$TARBALL
+  Releases: https://github.com/$REPO/releases"
 
-# Create temp directory
-TMP_DIR=$(mktemp -d)
-trap "rm -rf $TMP_DIR" EXIT
-
-# Download and extract
-if ! curl -fsSL "$DOWNLOAD_URL" -o "$TMP_DIR/$TARBALL"; then
-    echo -e "${RED}❌ Download failed${NC}"
-    echo ""
-    echo "Possible reasons:"
-    echo "  - Version $VERSION doesn't exist"
-    echo "  - No build for $PLATFORM-$ARCH"
-    echo "  - Network error"
-    echo ""
-    echo "Available releases:"
-    echo "  https://github.com/$GITHUB_REPO/releases"
-    exit 1
+# Verify the download against the release's checksums.
+if curl -fsSL "$BASE/SHA256SUMS" -o "$TMP/SHA256SUMS" 2>/dev/null; then
+  expected="$(grep " $TARBALL\$" "$TMP/SHA256SUMS" | cut -d' ' -f1)"
+  if command -v sha256sum >/dev/null 2>&1; then
+    actual="$(sha256sum "$TMP/$TARBALL" | cut -d' ' -f1)"
+  else
+    actual="$(shasum -a 256 "$TMP/$TARBALL" | cut -d' ' -f1)"
+  fi
+  [ -n "$expected" ] && [ "$expected" = "$actual" ] || fail "checksum mismatch for $TARBALL"
+else
+  say "warning: this release has no SHA256SUMS; skipping the checksum check"
 fi
 
-echo "📦 Extracting..."
-tar -xzf "$TMP_DIR/$TARBALL" -C "$TMP_DIR"
-
-# Create install directory
+tar -xzf "$TMP/$TARBALL" -C "$TMP"
 mkdir -p "$INSTALL_DIR"
-
-# Install binaries
-echo "📥 Installing binaries to $INSTALL_DIR..."
-
-BINARIES=("rbee-keeper" "queen-rbee" "rbee-hive")
-for binary in "${BINARIES[@]}"; do
-    if [ -f "$TMP_DIR/$binary" ]; then
-        cp "$TMP_DIR/$binary" "$INSTALL_DIR/"
-        chmod +x "$INSTALL_DIR/$binary"
-        echo -e "  ${GREEN}✓${NC} $binary"
-    else
-        echo -e "  ${YELLOW}⚠${NC} $binary not found (optional)"
-    fi
+for bin in $BINARIES; do
+  [ -f "$TMP/$bin" ] || fail "$bin is missing from $TARBALL"
+  install -m 755 "$TMP/$bin" "$INSTALL_DIR/$bin"
+  say "  installed $INSTALL_DIR/$bin"
 done
 
-echo ""
-echo -e "${GREEN}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
-echo -e "${GREEN}✅ rbee installed successfully!${NC}"
-echo -e "${GREEN}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
-echo ""
+say ""
+say "rbee stream $("$INSTALL_DIR/rbee" --version 2>/dev/null | awk '{print $NF}') is installed."
 
-# Check if install dir is in PATH
-if [[ ":$PATH:" != *":$INSTALL_DIR:"* ]]; then
-    echo -e "${YELLOW}⚠️  $INSTALL_DIR is not in your PATH${NC}"
-    echo ""
-    echo "Add to your shell profile:"
-    echo ""
-    
-    # Detect shell
-    SHELL_NAME=$(basename "$SHELL")
-    case "$SHELL_NAME" in
-        bash)
-            PROFILE="$HOME/.bashrc"
-            ;;
-        zsh)
-            PROFILE="$HOME/.zshrc"
-            ;;
-        fish)
-            PROFILE="$HOME/.config/fish/config.fish"
-            ;;
-        *)
-            PROFILE="$HOME/.profile"
-            ;;
-    esac
-    
-    echo -e "  ${BLUE}echo 'export PATH=\"$INSTALL_DIR:\$PATH\"' >> $PROFILE${NC}"
-    echo -e "  ${BLUE}source $PROFILE${NC}"
-    echo ""
-fi
+case ":$PATH:" in
+  *":$INSTALL_DIR:"*) ;;
+  *)
+    say ""
+    say "$INSTALL_DIR is not on your PATH. Add it, for example:"
+    say "  echo 'export PATH=\"$INSTALL_DIR:\$PATH\"' >> ~/.profile"
+    ;;
+esac
 
-echo "🚀 Get started:"
-echo ""
-echo -e "  ${BLUE}rbee-keeper --help${NC}    # CLI tool"
-echo -e "  ${BLUE}queen-rbee --help${NC}     # Orchestrator daemon"
-echo -e "  ${BLUE}rbee-hive --help${NC}      # Pool manager"
-echo ""
-echo "📚 Documentation:"
-echo "  https://github.com/$GITHUB_REPO"
-echo ""
+say ""
+say "Next steps:"
+say "  rbee-hive            start the hive on this machine (port 7835)"
+say "  queen-rbee           start the queen (port 7833, OpenAI-compatible API)"
+say "  rbee --help          the command line"
+say ""
+say "Guide: https://docs.rbee.stream/getting-started/installation"

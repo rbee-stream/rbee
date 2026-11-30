@@ -46,9 +46,15 @@ use handlers::{
 async fn main() -> Result<()> {
     let cli = Cli::parse();
 
-    // If no subcommand provided, launch Tauri GUI instead
+    // With no subcommand, open the desktop app; a CLI-only build prints help instead.
     if cli.command.is_none() {
+        #[cfg(feature = "gui")]
         launch_gui();
+        #[cfg(not(feature = "gui"))]
+        {
+            use clap::CommandFactory;
+            Cli::command().print_help()?;
+        }
         return Ok(());
     }
 
@@ -66,6 +72,7 @@ async fn main() -> Result<()> {
 // - Works fine when launched directly: ./rbee
 // - Possible issues: Display environment, Wayland/X11, permissions
 // - See: DESKTOP_ENTRY.md for debugging
+#[cfg(feature = "gui")]
 fn launch_gui() {
     use rbee_keeper::tauri_commands::*;
     // Mac compat - Temporarily disabled deep-link plugin

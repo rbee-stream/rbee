@@ -3,8 +3,7 @@
 This guide covers installing rbee stream on your system. rbee stream consists of several components that work together to create your AI colony.
 
 <Callout variant="info" title="Current Status">
-**Version:** 0.1.0 (M0 - Core Orchestration)  
-**Completion:** 68% (42/62 BDD scenarios passing)  
+**Version:** 0.1.0, an early release  
 **License:** GPL-3.0-or-later (free and open source, copyleft)
 </Callout>
 
@@ -35,85 +34,80 @@ rbee stream supports heterogeneous GPU configurations:
 
 ### Quick Install (Recommended)
 
-<Callout variant="warning" title="Not Available Yet">
-The quick install script is **not yet available**. Use manual installation or build from source.
-</Callout>
+Run this on every machine that should take part: the one that runs the queen, and each machine with a GPU.
 
-**Planned for future release:**
 ```bash
-# NOT AVAILABLE YET
-curl -sSL https://install.rbee.dev | sh
+curl -fsSL https://rbee.stream/install | sh
 ```
 
-**Will install:**
-- `rbee-keeper` - The CLI tool for managing rbee stream infrastructure
-- `queen-rbee` - The orchestrator daemon (port 7833)
-- `rbee-hive` - The worker host daemon (port 7835)
+It downloads the latest [GitHub release](https://github.com/rbee-stream/rbee/releases) for your platform, checks it against the release's `SHA256SUMS`, and installs three binaries into `~/.local/bin`:
+
+- `rbee` - the command line
+- `queen-rbee` - the scheduler and OpenAI-compatible API (port 7833)
+- `rbee-hive` - the daemon on each GPU machine (port 7835)
+
+Builds exist for Linux and macOS, on x86_64 and ARM (aarch64). To pick a version or location:
+
+```bash
+curl -fsSL https://rbee.stream/install | VERSION=0.1.0 INSTALL_DIR=/usr/local/bin sh
+```
+
+The release `rbee` is the command line only. The desktop app needs a build from source.
 
 ### Manual Installation (Pre-Built Binaries)
 
-<Callout variant="warning" title="Not Available Yet">
-Pre-built binaries are **not yet available**. Use "Building from Source" method below.
-</Callout>
+1. Download `rbee-<platform>-<arch>.tar.gz` for your machine from the [latest release](https://github.com/rbee-stream/rbee/releases/latest), for example `rbee-linux-x86_64.tar.gz`.
 
-**Planned for future release:**
-
-1. **Download the latest release:**
-
-   Visit [github.com/veighnsche/llama-orch/releases](https://github.com/veighnsche/llama-orch/releases) and download the appropriate binaries for your platform.
-
-2. **Extract and install:**
+2. Extract it and put the binaries on your `PATH`:
 
    ```bash
-   tar -xzf rbee-*.tar.gz
-   sudo mv rbee-* /usr/local/bin/
+   tar -xzf rbee-linux-x86_64.tar.gz
+   install -m 755 rbee queen-rbee rbee-hive ~/.local/bin/
    ```
 
-3. **Verify installation:**
+3. Check the versions:
 
    ```bash
-   rbee-keeper --build-info
-   queen-rbee --build-info
-   rbee-hive --build-info
+   rbee --version
+   queen-rbee --version
+   rbee-hive --version
    ```
 
-### Building from Source (Current Method)
-
-**This is currently the ONLY way to install rbee.**
+### Building from Source
 
 **Requirements:**
-- Rust 1.75+ (`rustup` recommended)
+- Rust (stable, via `rustup`)
 - Git
-- C compiler (gcc/clang)
-- OpenSSL development headers
+- A C compiler and OpenSSL development headers
+- For the desktop app only: the GTK and WebKit development libraries (`libwebkit2gtk-4.1-dev` on Debian and Ubuntu)
 
 **Steps:**
 
 ```bash
-# 1. Clone the repository
-git clone https://github.com/veighnsche/llama-orch.git
-cd llama-orch
+# 1. Clone the repository and the Rust dependencies it patches in
+git clone https://github.com/rbee-stream/rbee.git
+cd rbee
+git -c url."https://github.com/".insteadOf="git@github.com:" \
+  submodule update --init deps/candle deps/rocm-rs deps/ug
 
-# 2. Build all binaries (requires Rust 1.75+)
-cargo build --release
+# 2. Build the binaries (the web UIs need pnpm; skip them with RBEE_SKIP_UI_BUILD=1)
+RBEE_SKIP_UI_BUILD=1 cargo build --release -p rbee-keeper --no-default-features
+RBEE_SKIP_UI_BUILD=1 cargo build --release -p queen-rbee -p rbee-hive
 
-# 3. Binaries will be in target/release/
-ls -lh target/release/
-
-# 4. Install to system (optional)
-sudo cp target/release/rbee-keeper /usr/local/bin/
-sudo cp target/release/queen-rbee /usr/local/bin/
-sudo cp target/release/rbee-hive /usr/local/bin/
-sudo cp target/release/llm-worker-rbee /usr/local/bin/
+# 3. Install them (rbee-keeper is the `rbee` command)
+install -m 755 target/release/rbee-keeper ~/.local/bin/rbee
+install -m 755 target/release/queen-rbee target/release/rbee-hive ~/.local/bin/
 ```
+
+Drop `--no-default-features` to build `rbee-keeper` with the desktop app.
 
 **Build time:** 5-15 minutes depending on your machine.
 
 <Callout variant="info" title="Workspace Structure">
-rbee stream uses a Cargo workspace with **100+ crates**. The main binaries are:
-- `bin/00_rbee_keeper` - CLI tool
-- `bin/10_queen_rbee` - Orchestrator daemon
-- `bin/20_rbee_hive` - Worker host daemon
+rbee stream is a Cargo workspace. The main binaries are:
+- `bin/00_rbee_keeper` - command line and desktop app
+- `bin/10_queen_rbee` - scheduler daemon
+- `bin/20_rbee_hive` - daemon on each GPU machine
 - `bin/30_llm_worker_rbee` - LLM inference worker
 </Callout>
 
@@ -162,21 +156,9 @@ rbee-keeper hive install gaming-pc
 Check that all components are installed correctly:
 
 ```bash
-# Check keeper (CLI)
-rbee-keeper --build-info
-# Output: debug or release
-
-# Check queen (orchestrator)
-queen-rbee --build-info
-# Output: debug or release
-
-# Check hive (worker host)
-rbee-hive --build-info
-# Output: debug or release
-
-# Check worker binary
-llm-worker-rbee --build-info
-# Output: debug or release
+rbee --version         # rbee 0.1.0
+queen-rbee --version   # queen-rbee 0.1.0
+rbee-hive --version    # rbee-hive 0.1.0
 ```
 
 **Note:** Use `--build-info` instead of `--version`. The version is always `0.0.0` (early development).

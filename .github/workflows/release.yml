@@ -1,0 +1,119 @@
+name: Release
+
+# Push a tag like v0.1.0 to publish a GitHub release with prebuilt binaries.
+# install.sh (served at https://rbee.stream/install) downloads them from the latest release.
+#
+# Each tarball holds rbee (the CLI, without the desktop app), queen-rbee and rbee-hive.
+# Workers are not included: rbee-hive installs them on the GPU machine for its GPU backend.
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+  # The daemons' web UIs are not part of the release yet; they serve no UI without them.
+  RBEE_SKIP_UI_BUILD: '1'
+
+jobs:
+  check-version:
+    name: Tag matches crate version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compare
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          for crate in bin/00_rbee_keeper bin/10_queen_rbee bin/20_rbee_hive; do
+            version="$(sed -n 's/^version = "\(.*\)"/\1/p' "$crate/Cargo.toml" | head -1)"
+            if [ "$version" != "$tag" ]; then
+              echo "::error::$crate is version $version but the tag is $GITHUB_REF_NAME"
+              exit 1
+            fi
+          done
+
+  build:
+    name: Build ${{ matrix.platform }}-${{ matrix.arch }}
+    needs: check-version
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: linux, arch: x86_64, os: ubuntu-22.04 }
+          - { platform: linux, arch: aarch64, os: ubuntu-22.04-arm }
+          - { platform: macos, arch: aarch64, os: macos-14 }
+          - { platform: macos, arch: x86_64, os: macos-15-intel }
+    steps:
+      - uses: actions/checkout@v4
+
+      # Cargo.toml patches candle to deps/candle. The frontend submodules are private and not needed.
+      - name: Fetch Rust dependency submodules
+        run: |
+          git -c url."https://github.com/".insteadOf="git@github.com:" \
+            submodule update --init --depth 1 deps/candle deps/rocm-rs deps/ug
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release-${{ matrix.platform }}-${{ matrix.arch }}
+
+      - name: Build
+        run: |
+          cargo build --release --locked -p rbee-keeper --no-default-features
+          cargo build --release --locked -p queen-rbee -p rbee-hive
+
+      - name: Package
+        id: package
+        shell: bash
+        run: |
+          name="rbee-${{ matrix.platform }}-${{ matrix.arch }}"
+          mkdir -p "dist/$name"
+          cp target/release/rbee-keeper "dist/$name/rbee"
+          cp target/release/queen-rbee target/release/rbee-hive "dist/$name/"
+          cp LICENSE README.md "dist/$name/"
+          "dist/$name/rbee" --version
+          tar -czf "dist/$name.tar.gz" -C "dist/$name" .
+          echo "file=dist/$name.tar.gz" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rbee-${{ matrix.platform }}-${{ matrix.arch }}
+          path: ${{ steps.package.outputs.file }}
+          if-no-files-found: error
+
+  # Publishes whatever built: if one platform fails, the others still ship and
+  # install.sh reports that platform's tarball as missing.
+  publish:
+    name: Publish release
+    needs: build
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Checksums
+        run: |
+          ls dist/*.tar.gz >/dev/null 2>&1 || { echo "::error::no platform built"; exit 1; }
+          cp install.sh dist/
+          cd dist && sha256sum *.tar.gz install.sh > SHA256SUMS && cat SHA256SUMS
+
+      # Versions with a hyphen (v0.2.0-rc.1) are pre-releases, which "latest" skips.
+      - uses: softprops/action-gh-release@v2
+        with:
+          name: rbee stream ${{ github.ref_name }}
+          generate_release_notes: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          files: |
+            dist/*.tar.gz
+            dist/install.sh
+            dist/SHA256SUMS

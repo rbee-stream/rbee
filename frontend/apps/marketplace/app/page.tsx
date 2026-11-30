@@ -103,9 +103,9 @@ const COMPARE = [
 
 const STEPS = [
   {
-    title: 'Build rbee stream',
-    body: 'Prebuilt releases are coming. For now, build it from source on each machine.',
-    code: 'git clone https://github.com/rbee-stream/rbee && cd rbee\ngit submodule update --init deps/candle deps/rocm-rs deps/ug\ncargo build --release',
+    title: 'Install rbee stream on each machine',
+    body: 'Installs rbee, queen-rbee and rbee-hive into ~/.local/bin. Linux and macOS, Intel/AMD and ARM.',
+    code: 'curl -fsSL https://rbee.stream/install | sh',
   },
   {
     title: 'Start a hive on each GPU machine, and the queen',

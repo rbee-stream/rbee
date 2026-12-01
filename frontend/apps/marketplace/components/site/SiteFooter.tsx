@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { ShippibilityBadge } from '@/components/site/ShippibilityBadge'
 import { urls } from '@/lib/env'
 
 const COLUMNS = [
@@ -38,6 +39,7 @@ export function SiteFooter() {
           <span className="text-sm leading-relaxed text-muted-foreground">
             One AI cloud from every GPU you own. Free and open source, GPL-3.0.
           </span>
+          <ShippibilityBadge />
         </div>
         <div className="flex flex-wrap gap-16 text-sm">
           {COLUMNS.map((col) => (

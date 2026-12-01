@@ -2,10 +2,10 @@
 // Fetches raw CivitAI API data to show versions, all images, files, stats
 // Uses CivitAIModelDetail template (3-column design with version selector)
 
-import type { CivitAIModel } from '@rbee/marketplace-core'
 import { CivitAIModelDetail } from '@rbee/ui/marketplace'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
+import { fetchCivitAIModelRaw } from '@/lib/civitai'
 import { pageMetadata, snippet } from '@/lib/seo'
 
 // Cache for 1 hour
@@ -152,18 +152,6 @@ export default async function CivitAIModelDetailPage({ params }: Props) {
     console.error('[CivitAI Detail] Error:', error)
     notFound()
   }
-}
-
-// TEAM-478: Fetch raw CivitAI API data (not normalized)
-async function fetchCivitAIModelRaw(modelId: number): Promise<CivitAIModel> {
-  const url = `https://civitai.com/api/v1/models/${modelId}`
-  const response = await fetch(url, { next: { revalidate: 3600 } })
-
-  if (!response.ok) {
-    throw new Error(`CivitAI API error: ${response.status}`)
-  }
-
-  return response.json() as Promise<CivitAIModel>
 }
 
 // Helper function

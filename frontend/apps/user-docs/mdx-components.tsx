@@ -38,6 +38,7 @@ import { APIParameterTable } from './app/_components/APIParameterTable'
 import { Callout } from './app/_components/Callout'
 import { CardGrid } from './app/_components/CardGrid'
 import { CodeTabs } from './app/_components/CodeTabs'
+import { ForAgents, ForHumans } from './app/_components/ForAgents'
 import { LinkCard } from './app/_components/LinkCard'
 
 export function useMDXComponents(components: any): any {
@@ -101,6 +102,10 @@ export function useMDXComponents(components: any): any {
     CardGrid,
     CodeTabs,
     APIParameterTable,
+
+    // Markdown for agents (scripts/build-markdown.mjs)
+    ForAgents,
+    ForHumans,
 
     ...components,
   }

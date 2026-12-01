@@ -115,7 +115,7 @@ const STEPS = [
   {
     title: 'Download a model and start a worker',
     body: 'From the command line, or with one click from the model catalog on this site.',
-    code: 'rbee model --hive gpu download --model Qwen/Qwen2.5-7B-Instruct-GGUF\nrbee hive-jobs --hive gpu worker-spawn --model Qwen/Qwen2.5-7B-Instruct-GGUF --worker cuda',
+    code: 'rbee model --hive gpu download Qwen/Qwen2.5-7B-Instruct-GGUF\nrbee hive-jobs --hive gpu worker-spawn --model Qwen/Qwen2.5-7B-Instruct-GGUF --worker cuda',
   },
   {
     title: 'Point your tools at the queen',
@@ -194,7 +194,7 @@ export default function HomePage() {
         </div>
 
         <div className="flex min-w-0 flex-[1_1_440px] flex-col overflow-hidden rounded-md border border-border bg-card">
-          <div className="flex items-center justify-between border-b border-border px-4 py-2.5 text-sm">
+          <div data-md="skip" className="flex items-center justify-between border-b border-border px-4 py-2.5 text-sm">
             <span className="font-medium">Any OpenAI client works</span>
             <span className="font-mono text-xs text-[#8794a8]">python</span>
           </div>
@@ -240,7 +240,9 @@ export default function HomePage() {
           <ol className="grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-5">
             {PARTS.map((part, i) => (
               <li key={part.name} className="flex flex-col gap-3 rounded-md border border-border bg-card p-6">
-                <span className="font-mono text-sm text-amber-400">{String(i + 1).padStart(2, '0')}</span>
+                <span data-md="skip" className="font-mono text-sm text-amber-400">
+                  {String(i + 1).padStart(2, '0')}
+                </span>
                 <div className="flex flex-col gap-1">
                   <h3 className="font-mono text-lg font-semibold">{part.name}</h3>
                   <span className="text-sm text-[#8794a8]">{part.role}</span>
@@ -304,7 +306,9 @@ export default function HomePage() {
                 className="flex flex-wrap items-start gap-x-10 gap-y-4 rounded-md border border-border bg-card p-7"
               >
                 <div className="flex min-w-0 flex-[1_1_300px] flex-col gap-3">
-                  <span className="font-mono text-sm text-amber-400">{String(i + 1).padStart(2, '0')}</span>
+                  <span data-md="skip" className="font-mono text-sm text-amber-400">
+                    {String(i + 1).padStart(2, '0')}
+                  </span>
                   <h3 className="text-xl font-semibold">{step.title}</h3>
                   <p className="leading-relaxed text-muted-foreground">{step.body}</p>
                 </div>
@@ -335,7 +339,9 @@ export default function HomePage() {
               >
                 <h3 className="text-lg font-semibold">{x.title}</h3>
                 <p className="flex-1 leading-relaxed text-muted-foreground">{x.body}</p>
-                <span className="text-amber-400">{x.cta} →</span>
+                <span data-md="skip" className="text-amber-400">
+                  {x.cta} →
+                </span>
               </Link>
             ))}
           </div>

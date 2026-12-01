@@ -1,5 +1,5 @@
 // One catalog entry shape for every source, plus the memory estimates behind the fit check.
-import type { MarketplaceModel } from '@rbee/marketplace-core'
+import { fetchCivitAIModels, fetchHuggingFaceModels, type MarketplaceModel } from '@rbee/marketplace-core'
 
 export type ModelKind = 'chat' | 'code' | 'image'
 
@@ -128,3 +128,34 @@ export const FEATURED_MODELS: CatalogModel[] = [
   href: `/models/huggingface/${encodeURIComponent(m.id)}`,
   installable: true,
 }))
+
+/** The /models catalog: hand-picked models, then the most downloaded GGUF and image models. */
+export async function loadCatalog(): Promise<{ models: CatalogModel[]; failed: string[] }> {
+  const failed: string[] = []
+  const [hf, civitai] = await Promise.all([
+    fetchHuggingFaceModels({
+      filter: 'gguf',
+      pipeline_tag: 'text-generation',
+      sort: 'downloads',
+      direction: -1,
+      limit: 40,
+    }).catch((error: unknown) => {
+      console.error('[models] HuggingFace fetch failed:', error)
+      failed.push('HuggingFace')
+      return null
+    }),
+    fetchCivitAIModels({ types: ['Checkpoint'], sort: 'Most Downloaded', limit: 24 }).catch((error: unknown) => {
+      console.error('[models] CivitAI fetch failed:', error)
+      failed.push('CivitAI')
+      return null
+    }),
+  ])
+  // Hand-picked models first, then the most downloaded, without repeats.
+  const featuredIds = new Set(FEATURED_MODELS.map((m) => m.id))
+  const models = [
+    ...FEATURED_MODELS,
+    ...(hf?.items ?? []).filter((m) => !m.nsfw && !featuredIds.has(m.id)).map(fromHuggingFace),
+    ...(civitai?.items ?? []).filter((m) => !m.nsfw).map(fromCivitAI),
+  ]
+  return { models, failed }
+}

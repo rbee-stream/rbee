@@ -46,6 +46,7 @@ function StepCard({
     >
       <div className="flex items-center gap-3.5">
         <span
+          data-md="skip"
           className={`flex size-[30px] shrink-0 items-center justify-center rounded-full font-mono text-sm ${
             state === 'done'
               ? 'bg-emerald-500 text-[#0b1220]'
@@ -56,7 +57,12 @@ function StepCard({
         >
           {n}
         </span>
-        <h2 className="text-[19px] font-semibold">{title}</h2>
+        <h2 className="text-[19px] font-semibold">
+          <span hidden data-md="only">
+            {n}.{' '}
+          </span>
+          {title}
+        </h2>
       </div>
       {children}
     </section>

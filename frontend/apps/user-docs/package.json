@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev -p 7824 --webpack",
-    "build": "NEXT_PUBLIC_SITE_URL=https://docs.rbee.stream next build --webpack",
+    "build": "NEXT_PUBLIC_SITE_URL=https://docs.rbee.stream next build --webpack && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/build-markdown.mjs",
     "comment": "TEAM-450: --webpack flag needed for both dev and build due to Nextra v4 + Next.js 16 Turbopack incompatibility",
     "start": "next start",
     "lint": "biome check .",
@@ -32,9 +32,15 @@
     "@types/node": "^24.10.1",
     "@types/react": "^19.2.3",
     "@types/react-dom": "^19.2.3",
+    "remark-gfm": "4.0.1",
+    "remark-mdx": "3.1.1",
+    "remark-parse": "11.0.0",
+    "remark-stringify": "11.0.0",
     "tailwindcss": "^4.1.17",
     "tw-animate-css": "^1.4.0",
     "typescript": "^5.9.3",
+    "unified": "11.0.5",
+    "unist-util-visit": "5.0.0",
     "wrangler": "^4.47.0"
   }
 }

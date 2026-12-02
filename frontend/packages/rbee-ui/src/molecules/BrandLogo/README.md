@@ -90,7 +90,7 @@ import { BrandMark, BrandWordmark } from '@/components/atoms'
 - **Color**: Foreground (`text-foreground`)
 
 ### Icon
-- **Source**: `/public/brand/bee-mark.svg`
+- **Source**: `BeeMark` in `src/icons/BeeMark.tsx` (master SVGs in `packages/rbee-ui/brand/`)
 - **Alt text**: "rbee orchestration platform - distributed AI infrastructure"
 - **Border radius**: Small (`rounded-sm`)
 

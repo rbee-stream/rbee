@@ -20,31 +20,43 @@ const fonts = [
 
 const C = { bg: '#0b1220', card: '#141c2a', border: '#22304a', fg: '#f1f5f9', muted: '#a9b4c5', amber: '#f59e0b' }
 
-// Same drawing as BeeMark in @rbee/ui/icons.
-const BEE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
-<ellipse cx="12" cy="13" rx="5" ry="6" fill="#f59e0b"/>
-<rect x="7" y="10" width="10" height="1.5" rx="0.75" fill="#18181b"/>
-<rect x="7" y="13" width="10" height="1.5" rx="0.75" fill="#18181b"/>
-<rect x="7" y="16" width="10" height="1.5" rx="0.75" fill="#18181b"/>
-<rect x="9" y="4.5" width="6" height="5" rx="1.5" fill="#18181b"/>
-<ellipse cx="8" cy="11" rx="3" ry="4" fill="#f59e0b" opacity="0.7" transform="rotate(-25 8 11)"/>
-<ellipse cx="16" cy="11" rx="3" ry="4" fill="#f59e0b" opacity="0.7" transform="rotate(25 16 11)"/>
-<line x1="10.5" y1="5.5" x2="9" y2="3" stroke="#18181b" stroke-width="1" stroke-linecap="round"/>
-<line x1="13.5" y1="5.5" x2="15" y2="3" stroke="#18181b" stroke-width="1" stroke-linecap="round"/>
-<polygon points="9,2.2 8.5,3.5 9.5,3.5" fill="#18181b"/>
-<polygon points="15,2.2 14.5,3.5 15.5,3.5" fill="#18181b"/>
+// Same drawing as BeeMark in @rbee/ui/icons: a hive cell with a bee's wings, striped by two streams.
+// `small` is the heavier cut for sizes under 25px.
+const HEX = 'M44.8 25Q50 22 55.2 25L77.71 38Q82.91 41 82.91 47L82.91 73Q82.91 79 77.71 82L55.2 95Q50 98 44.8 95L22.29 82Q17.09 79 17.09 73L17.09 47Q17.09 41 22.29 38Z'
+const MARK = {
+  full: {
+    wings: 'M50 38.5C38.87 44.12 26.56 43.36 16.99 40.43C6.95 37.36 0.34 29.93 2.18 23.88C4.03 17.83 13.68 15.37 23.72 18.44C33.28 21.36 43.91 27.62 50 38.5ZM50 38.5C56.09 27.62 66.72 21.36 76.28 18.44C86.32 15.37 95.97 17.83 97.82 23.88C99.66 29.93 93.05 37.36 83.01 40.43C73.44 43.36 61.13 44.12 50 38.5Z',
+    streams: 'M17.09 48.5C19.83 49.65 22.58 50.8 25.32 51.61C28.06 52.43 30.8 52.9 33.55 52.9C36.29 52.9 39.03 52.43 41.77 51.61C44.52 50.8 47.26 49.65 50 48.5C52.74 47.35 55.48 46.2 58.23 45.39C60.97 44.57 63.71 44.1 66.45 44.1C69.2 44.1 71.94 44.57 74.68 45.39C77.42 46.2 80.17 47.35 82.91 48.5M17.09 71.5C19.83 72.65 22.58 73.8 25.32 74.61C28.06 75.43 30.8 75.9 33.55 75.9C36.29 75.9 39.03 75.43 41.77 74.61C44.52 73.8 47.26 72.65 50 71.5C52.74 70.35 55.48 69.2 58.23 68.39C60.97 67.57 63.71 67.1 66.45 67.1C69.2 67.1 71.94 67.57 74.68 68.39C77.42 69.2 80.17 70.35 82.91 71.5',
+    streamWidth: 7,
+    gap: 3,
+  },
+  small: {
+    wings: 'M50 38.5C38.65 44.83 26.26 44.31 16.7 41.39C6.66 38.32 0.17 30.46 2.18 23.88C4.19 17.31 13.97 14.41 24.01 17.48C33.57 20.41 44.13 26.9 50 38.5ZM50 38.5C55.87 26.9 66.43 20.41 75.99 17.48C86.03 14.41 95.81 17.31 97.82 23.88C99.83 30.46 93.34 38.32 83.3 41.39C73.74 44.31 61.35 44.83 50 38.5Z',
+    streams: 'M17.09 48.5C19.83 49.44 22.58 50.38 25.32 51.05C28.06 51.71 30.8 52.1 33.55 52.1C36.29 52.1 39.03 51.71 41.77 51.05C44.52 50.38 47.26 49.44 50 48.5C52.74 47.56 55.48 46.62 58.23 45.95C60.97 45.29 63.71 44.9 66.45 44.9C69.2 44.9 71.94 45.29 74.68 45.95C77.42 46.62 80.17 47.56 82.91 48.5M17.09 71.5C19.83 72.44 22.58 73.38 25.32 74.05C28.06 74.71 30.8 75.1 33.55 75.1C36.29 75.1 39.03 74.71 41.77 74.05C44.52 73.38 47.26 72.44 50 71.5C52.74 70.56 55.48 69.62 58.23 68.95C60.97 68.29 63.71 67.9 66.45 67.9C69.2 67.9 71.94 68.29 74.68 68.95C77.42 69.62 80.17 70.56 82.91 71.5',
+    streamWidth: 9.5,
+    gap: 4,
+  },
+}
+/** The mark for a dark surface: cream wings, amber cell. */
+function markSvg(kind = 'full', wing = '#fff4dc') {
+  const d = MARK[kind]
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 6.5 100 100">
+<defs>
+<mask id="c"><path d="${HEX}" fill="#fff"/><path d="${d.streams}" stroke="#000" stroke-width="${d.streamWidth}" stroke-linecap="square" fill="none"/></mask>
+<mask id="w"><rect y="0" width="100" height="110" fill="#fff"/><path d="${HEX}" fill="#000" stroke="#000" stroke-width="${d.gap * 2}" stroke-linejoin="round"/></mask>
+<linearGradient id="a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbbf24"/><stop offset="1" stop-color="#d97706"/></linearGradient>
+</defs>
+<path d="${d.wings}" fill="${wing}" mask="url(#w)"/>
+<path d="${HEX}" fill="url(#a)" mask="url(#c)"/>
 </svg>`
-// On the dark brand background the charcoal head and antennae vanish, so draw them light there.
-const BEE_ON_DARK = BEE.replace(
-  /(<rect x="9"[^>]*fill=")#18181b|(<line[^>]*stroke=")#18181b|(<polygon[^>]*fill=")#18181b/g,
-  (_m, a, b, c) => `${a ?? b ?? c}#e2e8f0`,
-).replace(/#18181b/g, '#0b1220')
-const beeSrc = `data:image/svg+xml;base64,${Buffer.from(BEE_ON_DARK).toString('base64')}`
+}
+const dataUri = (svg) => `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`
+const beeSrc = dataUri(markSvg('full'))
 
-/** Favicon: the bee on a dark rounded square, so it shows on light and dark tab bars. */
+/** Favicon: the mark on a dark rounded square, so it shows on light and dark tab bars. */
 const FAVICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
 <rect width="32" height="32" rx="7" fill="${C.bg}"/>
-<g transform="translate(3 3) scale(1.0833)">${BEE_ON_DARK.replace(/^<svg[^>]*>|<\/svg>$/g, '')}</g>
+<svg x="3.5" y="3.5" width="25" height="25" viewBox="0 6.5 100 100">${markSvg('small').replace(/^<svg[^>]*>|<\/svg>$/g, '')}</svg>
 </svg>
 `
 

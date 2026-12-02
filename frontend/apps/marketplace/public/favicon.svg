@@ -1,16 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
 <rect width="32" height="32" rx="7" fill="#0b1220"/>
-<g transform="translate(3 3) scale(1.0833)">
-<ellipse cx="12" cy="13" rx="5" ry="6" fill="#f59e0b"/>
-<rect x="7" y="10" width="10" height="1.5" rx="0.75" fill="#0b1220"/>
-<rect x="7" y="13" width="10" height="1.5" rx="0.75" fill="#0b1220"/>
-<rect x="7" y="16" width="10" height="1.5" rx="0.75" fill="#0b1220"/>
-<rect x="9" y="4.5" width="6" height="5" rx="1.5" fill="#e2e8f0"/>
-<ellipse cx="8" cy="11" rx="3" ry="4" fill="#f59e0b" opacity="0.7" transform="rotate(-25 8 11)"/>
-<ellipse cx="16" cy="11" rx="3" ry="4" fill="#f59e0b" opacity="0.7" transform="rotate(25 16 11)"/>
-<line x1="10.5" y1="5.5" x2="9" y2="3" stroke="#e2e8f0" stroke-width="1" stroke-linecap="round"/>
-<line x1="13.5" y1="5.5" x2="15" y2="3" stroke="#e2e8f0" stroke-width="1" stroke-linecap="round"/>
-<polygon points="9,2.2 8.5,3.5 9.5,3.5" fill="#e2e8f0"/>
-<polygon points="15,2.2 14.5,3.5 15.5,3.5" fill="#e2e8f0"/>
-</g>
+<svg x="3.5" y="3.5" width="25" height="25" viewBox="0 6.5 100 100">
+<defs>
+<mask id="c"><path d="M44.8 25Q50 22 55.2 25L77.71 38Q82.91 41 82.91 47L82.91 73Q82.91 79 77.71 82L55.2 95Q50 98 44.8 95L22.29 82Q17.09 79 17.09 73L17.09 47Q17.09 41 22.29 38Z" fill="#fff"/><path d="M17.09 48.5C19.83 49.44 22.58 50.38 25.32 51.05C28.06 51.71 30.8 52.1 33.55 52.1C36.29 52.1 39.03 51.71 41.77 51.05C44.52 50.38 47.26 49.44 50 48.5C52.74 47.56 55.48 46.62 58.23 45.95C60.97 45.29 63.71 44.9 66.45 44.9C69.2 44.9 71.94 45.29 74.68 45.95C77.42 46.62 80.17 47.56 82.91 48.5M17.09 71.5C19.83 72.44 22.58 73.38 25.32 74.05C28.06 74.71 30.8 75.1 33.55 75.1C36.29 75.1 39.03 74.71 41.77 74.05C44.52 73.38 47.26 72.44 50 71.5C52.74 70.56 55.48 69.62 58.23 68.95C60.97 68.29 63.71 67.9 66.45 67.9C69.2 67.9 71.94 68.29 74.68 68.95C77.42 69.62 80.17 70.56 82.91 71.5" stroke="#000" stroke-width="9.5" stroke-linecap="square" fill="none"/></mask>
+<mask id="w"><rect y="0" width="100" height="110" fill="#fff"/><path d="M44.8 25Q50 22 55.2 25L77.71 38Q82.91 41 82.91 47L82.91 73Q82.91 79 77.71 82L55.2 95Q50 98 44.8 95L22.29 82Q17.09 79 17.09 73L17.09 47Q17.09 41 22.29 38Z" fill="#000" stroke="#000" stroke-width="8" stroke-linejoin="round"/></mask>
+<linearGradient id="a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbbf24"/><stop offset="1" stop-color="#d97706"/></linearGradient>
+</defs>
+<path d="M50 38.5C38.65 44.83 26.26 44.31 16.7 41.39C6.66 38.32 0.17 30.46 2.18 23.88C4.19 17.31 13.97 14.41 24.01 17.48C33.57 20.41 44.13 26.9 50 38.5ZM50 38.5C55.87 26.9 66.43 20.41 75.99 17.48C86.03 14.41 95.81 17.31 97.82 23.88C99.83 30.46 93.34 38.32 83.3 41.39C73.74 44.31 61.35 44.83 50 38.5Z" fill="#fff4dc" mask="url(#w)"/>
+<path d="M44.8 25Q50 22 55.2 25L77.71 38Q82.91 41 82.91 47L82.91 73Q82.91 79 77.71 82L55.2 95Q50 98 44.8 95L22.29 82Q17.09 79 17.09 73L17.09 47Q17.09 41 22.29 38Z" fill="url(#a)" mask="url(#c)"/>
+</svg>
 </svg>

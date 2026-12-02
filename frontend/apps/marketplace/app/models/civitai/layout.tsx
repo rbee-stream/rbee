@@ -4,7 +4,8 @@ import { pageMetadata } from '@/lib/seo'
 
 export const metadata: Metadata = pageMetadata({
   title: 'CivitAI models',
-  description: 'Browse Stable Diffusion checkpoints from CivitAI that you can run on your own GPUs.',
+  description:
+    'Browse the most downloaded Stable Diffusion checkpoints from CivitAI, with their versions, files and sample images, and run them on your own GPUs.',
   path: '/models/civitai',
   keepTemplate: true,
   image: 'model-image',

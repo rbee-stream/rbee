@@ -5,7 +5,8 @@ import { fetchGWCWorker, fetchGWCWorkerReadme } from '@rbee/marketplace-core'
 import { WorkerDetail } from '@rbee/ui/marketplace'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
-import { pageMetadata, snippet } from '@/lib/seo'
+import { notFoundMetadata, pageMetadata, snippet } from '@/lib/seo'
+import { isMissing } from '@/lib/upstream'
 
 // Cache for 1 hour
 export const revalidate = 3600
@@ -23,13 +24,16 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     return pageMetadata({
       title: model.name,
       description: snippet(
-        model.description || `${model.name}, a worker that runs models on your own GPUs with rbee stream.`,
+        model.description && model.description.length >= 110
+          ? model.description
+          : `${model.description ? `${model.description.replace(/[.\s]+$/, '')}. ` : ''}${model.name} is a worker: the program that runs models on the GPUs in your own machines with rbee stream.`,
       ),
       path: `/workers/${encodeURIComponent(slug)}`,
       image: 'workers',
     })
-  } catch {
-    return { title: 'Worker not found', robots: { index: false } }
+  } catch (error) {
+    if (isMissing(error)) return notFoundMetadata('Worker not found')
+    throw error
   }
 }
 
@@ -91,6 +95,7 @@ export default async function WorkerDetailPage({ params }: Props) {
     )
   } catch (error) {
     console.error('[Worker Detail] Error:', error)
-    notFound()
+    if (isMissing(error)) notFound()
+    throw error
   }
 }

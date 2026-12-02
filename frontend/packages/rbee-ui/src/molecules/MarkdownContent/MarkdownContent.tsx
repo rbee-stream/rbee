@@ -6,8 +6,8 @@
 
 import { Card, CardContent, CardHeader, CardTitle } from '@rbee/ui/atoms'
 import { cn } from '@rbee/ui/utils'
-import ReactMarkdown from 'react-markdown'
-import type { Components } from 'react-markdown'
+import type { Components, UrlTransform } from 'react-markdown'
+import ReactMarkdown, { defaultUrlTransform } from 'react-markdown'
 import rehypeRaw from 'rehype-raw'
 import remarkGfm from 'remark-gfm'
 import { BlogHeading } from '../BlogHeading'
@@ -24,6 +24,39 @@ export interface MarkdownContentProps {
   className?: string
   /** Show as card (default: true) */
   asCard?: boolean
+  /**
+   * Where the content came from, e.g. `https://huggingface.co/<id>/blob/main/`. Relative links
+   * resolve against it; without it they would resolve against our own page and 404.
+   */
+  linkBase?: string
+  /** Base for relative image sources (e.g. HuggingFace's `/resolve/main/`). Defaults to linkBase. */
+  imageBase?: string
+}
+
+/** Resolves a link from someone else's README or description against the place it came from. */
+export function resolveContentUrl(url: string, base: string | undefined): string {
+  const value = url.trim()
+  if (!value || value.startsWith('#')) return value
+  // "www.example.com" written without a scheme is meant as an outside link, not a relative path.
+  if (/^www\.[^/\s]+\.[a-z]{2,}/i.test(value)) return `https://${value}`
+  if (/^[a-z][a-z0-9+.-]*:/i.test(value) || value.startsWith('//')) return value
+  if (!base) return value
+  try {
+    return new URL(value, base).href
+  } catch {
+    return value
+  }
+}
+
+/** Alt text for an image the author gave none: its file name, as words. */
+function altFromSrc(src: unknown): string {
+  if (typeof src !== 'string') return 'Image'
+  const name = decodeURIComponent(src.split(/[?#]/)[0]?.split('/').pop() ?? '')
+  const words = name
+    .replace(/\.[a-z0-9]+$/i, '')
+    .replace(/[-_.]+/g, ' ')
+    .trim()
+  return words || 'Image'
 }
 
 /**
@@ -58,8 +91,14 @@ export function MarkdownContent({
   html,
   title, 
   className,
-  asCard = true 
+  asCard = true,
+  linkBase,
+  imageBase = linkBase,
 }: MarkdownContentProps) {
+  // Runs on every URL attribute, including those in raw HTML from rehype-raw.
+  const urlTransform: UrlTransform = (url, key) =>
+    defaultUrlTransform(resolveContentUrl(url, key === 'src' || key === 'srcSet' ? imageBase : linkBase))
+
   // Use markdown if provided, otherwise use HTML
   let content = markdown || html
   
@@ -132,6 +171,12 @@ export function MarkdownContent({
       </a>
     ),
     
+    // Images: READMEs often leave out alt text (badges, logos, raw <img> tags).
+    img: ({ node: _node, alt, src, ...rest }) => (
+      // biome-ignore lint/performance/noImgElement: outside images of unknown size
+      <img src={src} alt={alt?.trim() || altFromSrc(src)} loading="lazy" {...rest} />
+    ),
+
     // Lists
     ul: ({ children }) => (
       <ul className="my-5 space-y-2 list-disc pl-7">{children}</ul>
@@ -214,6 +259,7 @@ export function MarkdownContent({
         remarkPlugins={[remarkGfm]}
         rehypePlugins={[rehypeRaw]}
         components={components}
+        urlTransform={urlTransform}
       >
         {content}
       </ReactMarkdown>

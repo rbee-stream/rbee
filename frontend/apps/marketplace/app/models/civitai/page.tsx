@@ -5,6 +5,7 @@
 import type { CivitAIListModelsParams } from '@rbee/marketplace-core'
 import { ModelCardVertical } from '@rbee/ui/marketplace'
 import { DevelopmentBanner } from '@rbee/ui/molecules'
+import { civitaiImage } from '@/lib/civitai-image'
 import { CivitAIFilterBar } from '../../../components/CivitAIFilterBar'
 import { ModelPageContainer } from '../../../components/ModelPageContainer'
 
@@ -61,7 +62,7 @@ export default async function CivitAIModelsPage({
                     name: model.name,
                     description: model.description || '',
                     ...(model.author ? { author: model.author } : {}),
-                    ...(model.imageUrl ? { imageUrl: model.imageUrl } : {}),
+                    ...(model.imageUrl ? { imageUrl: civitaiImage(model.imageUrl, 450) } : {}),
                     tags: model.tags.slice(0, 3), // Show top 3 tags
                     downloads: model.downloads,
                     likes: model.likes,

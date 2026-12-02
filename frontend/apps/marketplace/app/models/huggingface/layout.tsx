@@ -5,7 +5,7 @@ import { pageMetadata } from '@/lib/seo'
 export const metadata: Metadata = pageMetadata({
   title: 'HuggingFace models',
   description:
-    'Search HuggingFace text-generation models and filter them by what rbee stream workers can run on your GPUs.',
+    'Search HuggingFace text-generation models and filter them by what rbee stream workers can run, then install one on the GPUs in your own machines.',
   path: '/models/huggingface',
   keepTemplate: true,
   image: 'models',

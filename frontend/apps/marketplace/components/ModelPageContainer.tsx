@@ -1,6 +1,5 @@
 // TEAM-476: Model page container - DATA + CONTROL layer (filters, sorting, fetching)
 import type { MarketplaceModel, VendorName } from '@rbee/marketplace-core'
-import { FeatureHeader } from '@rbee/ui/molecules/FeatureHeader'
 import type { ReactNode } from 'react'
 import { fetchModels } from '@/lib/fetchModels'
 
@@ -56,7 +55,11 @@ export async function ModelPageContainer<TFilters = unknown>({
   return (
     <div className="container mx-auto py-8">
       <div className="space-y-4 mb-8">
-        <FeatureHeader title={title} subtitle={subtitle || ''} />
+        {/* The page's one h1 (FeatureHeader is an h3, for sections). */}
+        <div className="space-y-2">
+          <h1 className="text-2xl font-semibold tracking-tight text-card-foreground md:text-3xl">{title}</h1>
+          {subtitle && <p className="text-xs text-muted-foreground">{subtitle}</p>}
+        </div>
         {filterBar}
       </div>
 

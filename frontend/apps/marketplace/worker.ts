@@ -21,6 +21,29 @@ const app = openNext as { fetch: Fetch }
 /** Paths that are files or redirects rather than pages. */
 const NOT_PAGES = /^\/(_next|agent-md|og|install(\.sh)?$|llms\.txt$|sitemap\.xml$|robots\.txt$|manifest\.webmanifest$)/
 
+/**
+ * Rendered pages are kept at the edge for this long. Model, worker and listing pages fetch from
+ * HuggingFace, CivitAI and the worker catalog on every render (often several seconds), and Next
+ * can't cache them here: OpenNext has no incremental cache configured, so `revalidate` does nothing.
+ */
+const PAGE_TTL_SECONDS = 3600
+
+/** Headers of Next's client-side navigation requests, which get RSC payloads rather than HTML. */
+const ROUTER_HEADERS = ['rsc', 'next-router-prefetch', 'next-router-state-tree', 'next-router-segment-prefetch']
+
+type Ctx = { waitUntil(promise: Promise<unknown>): void }
+
+/** Cloudflare's per-datacenter cache (the DOM typings in this project don't know `caches.default`). */
+const edgeCache = () => (caches as unknown as { default: Cache }).default
+
+/** Cache key for a page; includes the deployed version so a deploy never serves the old HTML. */
+function pageCacheKey(url: URL, env: unknown): Request {
+  const version = (env as { CF_VERSION_METADATA?: { id?: string } }).CF_VERSION_METADATA?.id ?? 'dev'
+  const key = new URL(url)
+  key.searchParams.set('__v', version)
+  return new Request(key.href, { method: 'GET' })
+}
+
 /** The q-value the Accept header gives `type` (0 when it isn't listed). */
 function quality(accept: string, type: string): number {
   for (const part of accept.split(',')) {
@@ -82,6 +105,15 @@ async function serveMarkdown(
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown): Promise<Response> {
     const url = new URL(request.url)
+    // Plain HTTP would otherwise serve every page twice, with Link headers pointing at http://.
+    // The scheme headers come from Cloudflare's edge; `wrangler dev` presents requests as
+    // http://rbee.stream too but doesn't send them, so local development isn't redirected.
+    const visitorScheme =
+      request.headers.get('x-forwarded-proto') ?? request.headers.get('cf-visitor')?.match(/"scheme":"(\w+)"/)?.[1]
+    if (url.protocol === 'http:' && visitorScheme === 'http') {
+      url.protocol = 'https:'
+      return Response.redirect(url.href, 301)
+    }
     const isGet = request.method === 'GET' || request.method === 'HEAD'
     const suffix = url.pathname.match(/\.(md|txt)$/)?.[1]
 
@@ -97,6 +129,22 @@ export default {
       if (suffix) return new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain' } })
     }
 
+    const cacheable = request.method === 'GET' && !ROUTER_HEADERS.some((h) => request.headers.has(h))
+    const key = cacheable ? pageCacheKey(url, env) : null
+    if (key) {
+      const hit = await edgeCache().match(key)
+      if (hit) {
+        const out = new Response(hit.body, hit)
+        out.headers.set('cache-control', hit.headers.get('x-origin-cache-control') ?? 'no-cache')
+        out.headers.delete('x-origin-cache-control')
+        const vary = hit.headers.get('x-origin-vary')
+        if (vary) out.headers.set('vary', vary)
+        out.headers.delete('x-origin-vary')
+        out.headers.set('x-page-cache', 'HIT')
+        return out
+      }
+    }
+
     const res = await app.fetch(request, env, ctx)
     if (!res.ok || !(res.headers.get('content-type') ?? '').includes('text/html')) return res
     // Tell caches the answer depends on Accept, and agents where the Markdown is.
@@ -104,6 +152,20 @@ export default {
     out.headers.append('vary', 'Accept')
     const md = `${url.origin}${url.pathname === '/' ? '/index' : url.pathname.replace(/\/$/, '')}.md`
     out.headers.append('link', `<${md}>; rel="alternate"; type="text/markdown"`)
+
+    if (key && res.status === 200 && !res.headers.has('set-cookie')) {
+      // The stored copy gets the edge TTL; the browser still gets Next's own cache-control on a hit.
+      const stored = out.clone()
+      const headers = new Headers(stored.headers)
+      headers.set('x-origin-cache-control', res.headers.get('cache-control') ?? 'no-cache')
+      headers.set('cache-control', `public, max-age=${PAGE_TTL_SECONDS}`)
+      // Vary on Next's router headers would keep the edge cache from storing it; those requests
+      // never reach here (see ROUTER_HEADERS), so it is set back on a hit.
+      const vary = headers.get('vary')
+      if (vary) headers.set('x-origin-vary', vary)
+      headers.delete('vary')
+      ;(ctx as Ctx).waitUntil(edgeCache().put(key, new Response(stored.body, { status: 200, headers })))
+    }
     return out
   },
 }

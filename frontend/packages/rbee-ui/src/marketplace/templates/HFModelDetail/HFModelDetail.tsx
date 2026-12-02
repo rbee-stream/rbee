@@ -229,7 +229,14 @@ export function HFModelDetail({
         {/* Left Columns (span 2) - README & Main Content */}
         <div className="lg:col-span-2 space-y-6">
           {/* TEAM-464: README Documentation */}
-          {model.readmeMarkdown && <MarkdownContent markdown={model.readmeMarkdown} asCard={false} />}
+          {model.readmeMarkdown && (
+            <MarkdownContent
+              markdown={model.readmeMarkdown}
+              asCard={false}
+              linkBase={`https://huggingface.co/${model.id}/blob/main/`}
+              imageBase={`https://huggingface.co/${model.id}/resolve/main/`}
+            />
+          )}
 
           {/* TEAM-427: Image Gallery for CivitAI models */}
           {model.images && model.images.length > 0 && (

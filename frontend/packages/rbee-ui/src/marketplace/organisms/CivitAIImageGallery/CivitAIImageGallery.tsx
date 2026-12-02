@@ -22,6 +22,27 @@ export interface CivitAIImageGalleryProps {
   modelName: string
 }
 
+/** CivitAI "images" can be videos; next/image rejects those with a 400. */
+const isVideo = (url: string) => /\.(mp4|webm|mov)(?:$|[?#])/i.test(url)
+
+function Preview({ url, alt, className, sizes, priority }: { url: string; alt: string; className: string; sizes: string; priority?: boolean }) {
+  if (isVideo(url)) {
+    return (
+      <video
+        src={url}
+        aria-label={alt}
+        className={cn('absolute inset-0 size-full', className)}
+        muted
+        loop
+        playsInline
+        autoPlay
+        preload="metadata"
+      />
+    )
+  }
+  return <Image src={url} alt={alt} fill className={className} sizes={sizes} priority={priority ?? false} />
+}
+
 export function CivitAIImageGallery({ images, modelName }: CivitAIImageGalleryProps) {
   const [selectedIndex, setSelectedIndex] = useState(0)
 
@@ -56,10 +77,9 @@ export function CivitAIImageGallery({ images, modelName }: CivitAIImageGalleryPr
     <div className="space-y-4">
       {/* Main Image */}
       <div className="group relative aspect-square overflow-hidden bg-muted shadow-lg">
-        <Image
-          src={selectedImage.url}
+        <Preview
+          url={selectedImage.url}
           alt={`${modelName} preview ${selectedIndex + 1}`}
-          fill
           className="object-cover transition-transform duration-300 group-hover:scale-105"
           sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 800px"
           priority={selectedIndex === 0}
@@ -128,10 +148,9 @@ export function CivitAIImageGallery({ images, modelName }: CivitAIImageGalleryPr
                       : 'border-transparent hover:border-primary/50 hover:scale-105',
                   )}
                 >
-                  <Image
-                    src={image.url}
-                    alt={`Thumbnail ${idx + 1}`}
-                    fill
+                  <Preview
+                    url={image.url}
+                    alt={`${modelName} preview ${idx + 1}`}
                     className="object-cover transition-transform duration-200 group-hover:scale-110"
                     sizes="(max-width: 768px) 20vw, 150px"
                   />

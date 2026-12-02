@@ -6,7 +6,8 @@ import { CivitAIModelDetail } from '@rbee/ui/marketplace'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { fetchCivitAIModelRaw } from '@/lib/civitai'
-import { pageMetadata, snippet } from '@/lib/seo'
+import { notFoundMetadata, pageMetadata, snippet } from '@/lib/seo'
+import { isMissing } from '@/lib/upstream'
 
 // Cache for 1 hour
 export const revalidate = 3600
@@ -47,7 +48,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     const base = rawModel.modelVersions?.[0]?.baseModel
     const description = snippet(
       `${rawModel.name}, ${base ? `a ${base} image model` : 'an image model'} with ` +
-        `${rawModel.stats.downloadCount.toLocaleString('en-US')} downloads on CivitAI. See its versions, files and sample images.`,
+        `${rawModel.stats.downloadCount.toLocaleString('en-US')} downloads on CivitAI. See its versions, files and sample images, and run it on your own GPU.`,
     )
 
     // The share card is ours, not the model's first preview image, which may be NSFW.
@@ -57,8 +58,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       path: `/models/civitai/${modelId}`,
       image: 'model-image',
     })
-  } catch {
-    return { title: 'Model not found', robots: { index: false } }
+  } catch (error) {
+    if (isMissing(error)) return notFoundMetadata('Model not found')
+    throw error
   }
 }
 
@@ -150,7 +152,8 @@ export default async function CivitAIModelDetailPage({ params }: Props) {
     )
   } catch (error) {
     console.error('[CivitAI Detail] Error:', error)
-    notFound()
+    if (isMissing(error)) notFound()
+    throw error
   }
 }
 

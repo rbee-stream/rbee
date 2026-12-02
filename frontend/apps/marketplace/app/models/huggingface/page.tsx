@@ -188,8 +188,9 @@ export default function HuggingFaceModelsPage() {
           />
         </aside>
 
-        <main className="flex-1 min-w-0">
+        <section className="flex-1 min-w-0">
           <div className="space-y-6">
+            <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">HuggingFace models</h1>
             <div className="flex items-center justify-between">
               <p className="text-sm text-muted-foreground">{loading ? 'Loading models…' : `${models.length} models`}</p>
             </div>
@@ -217,7 +218,7 @@ export default function HuggingFaceModelsPage() {
               </div>
             )}
           </div>
-        </main>
+        </section>
       </div>
     </>
   )

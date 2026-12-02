@@ -9,7 +9,7 @@ export const SITE = {
   /** Home page title, also the fallback for pages without one. */
   homeTitle: 'rbee stream: one AI cloud from every GPU you own',
   description:
-    'Open-source software that joins the GPUs in all your machines into one system with an OpenAI-compatible API. Mix NVIDIA, AMD, Apple Silicon and CPU. No Kubernetes.',
+    'Open-source software that joins the GPUs in all your machines into one OpenAI-compatible API. Mix NVIDIA, AMD, Apple Silicon and CPU. No Kubernetes.',
 } as const
 
 export type OgImage = 'default' | 'models' | 'model-text' | 'model-image' | 'workers' | 'connect'
@@ -24,10 +24,28 @@ const OG_ALT: Record<OgImage, string> = {
 }
 
 /** Cut text to a search-snippet length at a word boundary. */
-export function snippet(text: string, max = 160): string {
+export function snippet(text: string, max = 150): string {
   const clean = text.replace(/\s+/g, ' ').trim()
   if (clean.length <= max) return clean
   return `${clean.slice(0, clean.lastIndexOf(' ', max - 1)).replace(/[,;:.\s]+$/, '')}…`
+}
+
+/** Longest title search results show in full. */
+const TITLE_MAX = 60
+const TITLE_SUFFIX = ` · ${SITE.name}`
+
+/** The page's full title: with " · rbee stream" when it fits, else without, cut to fit if needed. */
+export function fitTitle(title: string | { absolute: string }): string {
+  if (typeof title !== 'string') return title.absolute
+  if (title.length + TITLE_SUFFIX.length <= TITLE_MAX) return `${title}${TITLE_SUFFIX}`
+  if (title.length <= TITLE_MAX) return title
+  return `${title.slice(0, TITLE_MAX - 1).trimEnd()}…`
+}
+
+/** Metadata for a detail page whose model or worker doesn't exist (it renders a 404). */
+export function notFoundMetadata(title: string): Metadata {
+  // canonical: null so the 404 doesn't inherit its section layout's canonical URL.
+  return { title, robots: { index: false }, alternates: { canonical: null } }
 }
 
 export function pageMetadata({
@@ -51,10 +69,14 @@ export function pageMetadata({
    */
   keepTemplate?: boolean
 }): Metadata {
-  const fullTitle = typeof title === 'string' ? `${title} · ${SITE.name}` : title.absolute
+  const fullTitle = fitTitle(title)
   const images = [{ url: `/og/${image}.png`, width: 1200, height: 630, alt: OG_ALT[image] }]
   return {
-    title: keepTemplate ? { absolute: fullTitle, template: `%s · ${SITE.name}` } : title,
+    title: keepTemplate
+      ? { absolute: fullTitle, template: `%s · ${SITE.name}` }
+      : typeof title === 'string' && fullTitle === `${title}${TITLE_SUFFIX}`
+        ? title
+        : { absolute: fullTitle },
     description,
     alternates: { canonical: path },
     openGraph: {

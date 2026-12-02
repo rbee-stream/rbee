@@ -10,6 +10,9 @@ const nextConfig: NextConfig = {
 		];
 	},
 	images: {
+		// Resizes CivitAI images through their CDN; see lib/image-loader.ts.
+		loader: 'custom',
+		loaderFile: './lib/image-loader.ts',
 		remotePatterns: [
 			{
 				protocol: 'https',

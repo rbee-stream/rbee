@@ -10,7 +10,8 @@ import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { InstallPanel } from '@/components/site/InstallPanel'
 import { fetchGgufFiles } from '@/lib/gguf'
-import { pageMetadata, snippet } from '@/lib/seo'
+import { notFoundMetadata, pageMetadata, snippet } from '@/lib/seo'
+import { isMissing } from '@/lib/upstream'
 
 // Cache for 1 hour
 export const revalidate = 3600
@@ -42,6 +43,12 @@ function slugToModelId(slug: string): string {
   return decoded
 }
 
+function runTitle(repo: string): string {
+  const name = repo.replace(/[-_]GGUF$/i, '')
+  const full = `Run ${name} locally`
+  return full.length <= 60 ? full : `Run ${name}`
+}
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params
   const modelId = slugToModelId(slug)
@@ -52,8 +59,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     const gguf = /gguf/i.test(model.id) || model.tags.includes('gguf')
 
     return pageMetadata({
-      // "Run X locally" is how people search for this.
-      title: `Run ${repo} locally`,
+      // "Run X locally" is how people search for this; long repo names lose "-GGUF", then "locally".
+      title: runTitle(repo),
       description: snippet(
         `${repo} by ${model.author}, ${model.downloads.toLocaleString('en-US')} downloads on HuggingFace. ` +
           (gguf
@@ -63,8 +70,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       path: `/models/huggingface/${encodeURIComponent(model.id)}`,
       image: 'model-text',
     })
-  } catch {
-    return { title: 'Model not found', robots: { index: false } }
+  } catch (error) {
+    if (isMissing(error)) return notFoundMetadata('Model not found')
+    throw error
   }
 }
 
@@ -118,7 +126,8 @@ export default async function HuggingFaceModelDetailPage({ params }: Props) {
     )
   } catch (error) {
     console.error('[HuggingFace Detail] Error:', error)
-    notFound()
+    if (isMissing(error)) notFound()
+    throw error
   }
 }
 

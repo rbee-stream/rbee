@@ -74,6 +74,8 @@ export interface CivitAIModelDetailProps {
 }
 
 export function CivitAIModelDetail({ model }: CivitAIModelDetailProps) {
+  // Relative links in the creator's description are relative to the model's CivitAI page.
+  const civitaiBase = `https://civitai.com/models/${model.id}/`
   // TEAM-478: Version selector state
   const [selectedVersionIndex, setSelectedVersionIndex] = useState(0)
 
@@ -110,7 +112,7 @@ export function CivitAIModelDetail({ model }: CivitAIModelDetailProps) {
           <CivitAIImageGallery images={currentVersion.images} modelName={model.name} />
 
           {/* Description - TEAM-478: Show main model description only */}
-          {model.description && <MarkdownContent html={model.description} asCard={false} className="prose-sm" />}
+          {model.description && <MarkdownContent html={model.description} asCard={false} className="prose-sm" linkBase={civitaiBase} />}
         </div>
 
         {/* Right Column (span 1) - Details Sidebar */}
@@ -155,7 +157,7 @@ export function CivitAIModelDetail({ model }: CivitAIModelDetailProps) {
           {currentVersion?.description && (
             <Card className="p-6 space-y-4 shadow-lg">
               <h3 className="font-semibold text-lg">Version Notes</h3>
-              <MarkdownContent html={currentVersion.description} asCard={false} className="prose-sm" />
+              <MarkdownContent html={currentVersion.description} asCard={false} className="prose-sm" linkBase={civitaiBase} />
             </Card>
           )}
 

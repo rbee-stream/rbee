@@ -1,9 +1,9 @@
-// The pages worth finding from search: the fixed pages, the featured and most-downloaded GGUF
-// models, and every worker. Model detail pages exist for any HuggingFace or CivitAI id; listing
-// the popular ones is enough for search engines to find the rest through links.
-import { fetchGWCWorkers, fetchHuggingFaceModels } from '@rbee/marketplace-core'
+// The pages worth finding from search: the fixed pages, every model the /models catalog shows, and
+// every worker. Model detail pages exist for any HuggingFace or CivitAI id, but the sitemap lists
+// only pages the site itself links to, so none of them is an orphan.
+import { fetchGWCWorkers } from '@rbee/marketplace-core'
 import type { MetadataRoute } from 'next'
-import { FEATURED_MODELS } from '@/lib/catalog'
+import { loadCatalog } from '@/lib/catalog'
 import { SITE } from '@/lib/seo'
 
 export const revalidate = 86400
@@ -17,20 +17,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority,
   })
 
-  const [hf, workers] = await Promise.all([
-    fetchHuggingFaceModels({
-      filter: 'gguf',
-      pipeline_tag: 'text-generation',
-      sort: 'downloads',
-      direction: -1,
-      limit: 100,
-    })
-      .then((r) => r.items.filter((m) => !m.nsfw))
-      .catch(() => []),
-    fetchGWCWorkers({ limit: 50 }).catch(() => []),
-  ])
-
-  const modelIds = [...new Set([...FEATURED_MODELS.map((m) => m.id), ...hf.map((m) => m.id)])]
+  const [{ models }, workers] = await Promise.all([loadCatalog(), fetchGWCWorkers({ limit: 50 }).catch(() => [])])
 
   return [
     page('/', 1, 'weekly'),
@@ -39,7 +26,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     page('/workers', 0.7, 'weekly'),
     page('/models/huggingface', 0.6, 'daily'),
     page('/models/civitai', 0.5, 'daily'),
-    ...modelIds.map((id) => page(`/models/huggingface/${encodeURIComponent(id)}`, 0.6, 'weekly')),
+    ...[...new Set(models.map((m) => m.href))].map((href) =>
+      page(href, href.startsWith('/models/huggingface/') ? 0.6 : 0.5, 'weekly'),
+    ),
     ...workers.map((w) => page(`/workers/${encodeURIComponent(w.id)}`, 0.5, 'weekly')),
   ]
 }

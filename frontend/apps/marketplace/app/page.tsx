@@ -24,15 +24,16 @@ const JSON_LD = [
   },
   {
     '@context': 'https://schema.org',
-    '@type': 'SoftwareApplication',
+    // SoftwareSourceCode, not SoftwareApplication: Google's SoftwareApplication rich result
+    // requires ratings or reviews, and fails validation without them.
+    '@type': 'SoftwareSourceCode',
     name: SITE.name,
     url: SITE.url,
     description: SITE.description,
-    applicationCategory: 'DeveloperApplication',
-    operatingSystem: 'Linux, macOS',
+    codeRepository: urls.github.repo,
+    programmingLanguage: 'Rust',
+    runtimePlatform: 'Linux, macOS',
     license: 'https://www.gnu.org/licenses/gpl-3.0.html',
-    offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
-    sameAs: [urls.github.repo],
   },
 ]
 

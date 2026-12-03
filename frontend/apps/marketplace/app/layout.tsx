@@ -44,6 +44,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning>
+      <head>
+        {/* statsfor.app: cookieless visit counts, served by this domain. */}
+        <script defer src="/_a/t.js" />
+      </head>
       {/* font-sans: the shared Tailwind config defaults body text to IBM Plex Serif. */}
       <body className="flex min-h-screen flex-col bg-background font-sans text-foreground antialiased">
         <ThemeProvider attribute="class" forcedTheme="dark" disableTransitionOnChange>

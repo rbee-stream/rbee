@@ -135,6 +135,9 @@ export class HivePairingError extends Error {
   }
 }
 
+/** The hive refused the pairing code: mistyped, or already used. */
+export class HiveBadCodeError extends Error {}
+
 /** True for errors that pairing (again) fixes. */
 export function needsPairing(error: unknown): error is HivePairingError {
   return error instanceof HivePairingError && error.reason !== 'origin_not_allowed'
@@ -188,7 +191,7 @@ export async function pairHive(hiveUrl: string, code: string): Promise<{ hiveId:
     8000,
   )
   if (res.status === 401) {
-    throw new Error('That pairing code is wrong or was already used. Check the code the machine printed.')
+    throw new HiveBadCodeError('That pairing code is wrong or was already used. Check the code the machine printed.')
   }
   await throwIfPairingProblem(hiveUrl, res)
   if (!res.ok) throw new Error(`Pairing failed (${res.status}): ${await res.text()}`)

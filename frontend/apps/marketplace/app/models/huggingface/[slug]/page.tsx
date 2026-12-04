@@ -86,7 +86,7 @@ export default async function HuggingFaceModelDetailPage({ params }: Props) {
     const [model, readme, ggufFiles] = await Promise.all([
       fetchHuggingFaceModel(modelId),
       fetchHuggingFaceModelReadme(modelId),
-      fetchGgufFiles(modelId).catch(() => []),
+      fetchGgufFiles(modelId).catch(() => null),
     ])
 
     // TEAM-477: Convert MarketplaceModel to HFModelDetailData for template
@@ -120,7 +120,12 @@ export default async function HuggingFaceModelDetailPage({ params }: Props) {
 
     return (
       <div className="mx-auto flex max-w-7xl flex-col gap-8 px-4 py-8 sm:px-8">
-        <InstallPanel modelId={model.id} modelName={model.name} files={ggufFiles} />
+        <InstallPanel
+          modelId={model.id}
+          modelName={model.name}
+          files={ggufFiles ?? []}
+          filesUnknown={ggufFiles === null}
+        />
         <HFModelDetail model={hfModelData} />
       </div>
     )

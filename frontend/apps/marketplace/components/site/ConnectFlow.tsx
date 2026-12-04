@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { useState } from 'react'
+import { pairFailReason, track, trackInstallSelectionCopy, unreachableReason } from '@/lib/analytics'
 import { urls } from '@/lib/env'
 import {
   checkHealth,
@@ -93,6 +94,8 @@ export function ConnectFlow() {
     setBlocked(false)
     setSaveError(null)
     const target = normalizeHiveUrl(candidate)
+    // One attempt ends in at most one of machine_paired and machine_pair_fail.
+    track('machine_pair_attempt')
     const ok = await checkHealth(target)
     if (ok) {
       setUrl(target)
@@ -103,6 +106,7 @@ export function ConnectFlow() {
         setDevices([])
         if (needsPairing(error)) setNeedsCode(true)
         else if (error instanceof HivePairingError) {
+          track('machine_pair_fail', 'error')
           setBlocked(true)
           setChecking(false)
           return
@@ -112,12 +116,15 @@ export function ConnectFlow() {
       setName(host === 'localhost' || host === '127.0.0.1' ? 'this-computer' : host)
       setStep('found')
     } else {
+      track('machine_pair_fail', unreachableReason(target))
       setNotFound(true)
     }
     setChecking(false)
   }
 
   const save = async () => {
+    // Finding the machine counted the first attempt; a retry after a failure is another one.
+    if (saveError) track('machine_pair_attempt')
     setSaving(true)
     setSaveError(null)
     try {
@@ -130,8 +137,10 @@ export function ConnectFlow() {
         }
       }
       addMachine(name.trim() || 'my-machine', url)
+      track('machine_paired')
       setStep('done')
     } catch (error) {
+      track('machine_pair_fail', pairFailReason(error, url))
       setSaveError(error instanceof Error ? error.message : 'Pairing failed.')
     }
     setSaving(false)
@@ -140,6 +149,7 @@ export function ConnectFlow() {
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(INSTALL_COMMAND)
+      track('install_cmd_copy')
       setCopied(true)
       setTimeout(() => setCopied(false), 1500)
     } catch {
@@ -183,7 +193,10 @@ export function ConnectFlow() {
           <div className="flex flex-col gap-2.5">
             <p className="text-muted-foreground">Paste this into a terminal on that machine:</p>
             <div className="flex items-stretch overflow-hidden rounded border border-border bg-[#0a111e]">
-              <code className="flex-1 overflow-x-auto whitespace-nowrap px-4 py-3.5 font-mono text-sm">
+              <code
+                onCopy={trackInstallSelectionCopy}
+                className="flex-1 overflow-x-auto whitespace-nowrap px-4 py-3.5 font-mono text-sm"
+              >
                 {INSTALL_COMMAND}
               </code>
               <button

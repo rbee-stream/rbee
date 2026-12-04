@@ -14,6 +14,8 @@
   },
   "routes": [{ "pattern": "rbee.stream", "custom_domain": true }],
   "observability": { "enabled": true },
+  // Secret (not a var): STATSFOR_WRITE_KEY, the statsfor.app write key for rbee.stream. worker.ts
+  // uses it to count installer downloads and sends nothing while it is unset.
   // worker.ts keys its page cache on the deployed version, so a deploy never serves old HTML.
   "version_metadata": { "binding": "CF_VERSION_METADATA" },
   // Off so esbuild doesn't wrap functions in __name(): next-themes inlines a function's source

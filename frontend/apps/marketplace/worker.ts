@@ -33,6 +33,41 @@ const ROUTER_HEADERS = ['rsc', 'next-router-prefetch', 'next-router-state-tree',
 
 type Ctx = { waitUntil(promise: Promise<unknown>): void }
 
+/** The installer's paths; next.config.ts redirects them to the latest release's install.sh. */
+const INSTALL_PATHS = /^\/install(\.sh)?$/
+
+/** Which kind of client asked for the installer. Only this word leaves the Worker, never the User-Agent. */
+function installClient(userAgent: string): 'curl' | 'wget' | 'browser' | 'other' {
+  if (/^curl\//i.test(userAgent)) return 'curl'
+  if (/^wget2?\//i.test(userAgent)) return 'wget'
+  if (/^mozilla\//i.test(userAgent)) return 'browser'
+  return 'other'
+}
+
+/**
+ * Count an installer download in statsfor.app without delaying the redirect. Does nothing unless the
+ * STATSFOR_WRITE_KEY secret is set (`wrangler secret put STATSFOR_WRITE_KEY`).
+ */
+function countInstallFetch(request: Request, env: unknown, ctx: unknown) {
+  const key = (env as { STATSFOR_WRITE_KEY?: string }).STATSFOR_WRITE_KEY
+  if (!key) return
+  const sent = fetch('https://rbee.stream/_a/mcp', {
+    method: 'POST',
+    headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
+    body: JSON.stringify({
+      type: 'event',
+      name: 'install_script_fetch',
+      group: installClient(request.headers.get('user-agent') ?? ''),
+    }),
+  }).then(
+    (res) => {
+      if (!res.ok) console.warn(`statsfor rejected install_script_fetch: ${res.status}`)
+    },
+    () => console.warn('statsfor unreachable: install_script_fetch not counted'),
+  )
+  ;(ctx as Ctx).waitUntil(sent)
+}
+
 /** Cloudflare's per-datacenter cache (the DOM typings in this project don't know `caches.default`). */
 const edgeCache = () => (caches as unknown as { default: Cache }).default
 
@@ -114,6 +149,8 @@ export default {
       url.protocol = 'https:'
       return Response.redirect(url.href, 301)
     }
+    // Falls through to the app, which answers with the redirect.
+    if (request.method === 'GET' && INSTALL_PATHS.test(url.pathname)) countInstallFetch(request, env, ctx)
     const isGet = request.method === 'GET' || request.method === 'HEAD'
     const suffix = url.pathname.match(/\.(md|txt)$/)?.[1]
 

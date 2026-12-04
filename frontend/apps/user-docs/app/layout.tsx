@@ -75,6 +75,10 @@ export default async function RootLayout({
 
   return (
     <html lang="en" suppressHydrationWarning>
+      <head>
+        {/* statsfor.app: cookieless visit counts. */}
+        <script defer src="https://statsfor.app/t.js" data-site="st_dd6576d4148706c86e64" />
+      </head>
       <body className="bg-background text-foreground">
         <Navigation />
         <main id="main">

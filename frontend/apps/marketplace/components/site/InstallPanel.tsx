@@ -5,6 +5,7 @@
 // to the machine's rbee-hive, and streams its progress here.
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
+import { modelFamily, track } from '@/lib/analytics'
 import { type GgufFile, memoryForGb, pickGgufFile } from '@/lib/gguf'
 import { downloadModel, spawnWorker, usableMemoryGb, workerBackendFor } from '@/lib/hive'
 import { useMachines } from '@/lib/useMachines'
@@ -25,11 +26,14 @@ export function InstallPanel({
   modelId,
   modelName,
   files,
+  filesUnknown = false,
 }: {
   modelId: string
   modelName: string
   /** GGUF files in the repo, smallest first. Empty when the repo has none. */
   files: GgufFile[]
+  /** True when the file list couldn't be fetched, so an empty `files` says nothing about the repo. */
+  filesUnknown?: boolean
 }) {
   const { machines, status } = useMachines()
   // Machines that are up and accept orders from this browser.
@@ -47,6 +51,12 @@ export function InstallPanel({
   const smallest = files[0]
 
   useEffect(() => () => abortRef.current?.abort(), [])
+
+  const deadEnd = files.length === 0 && !filesUnknown
+  // biome-ignore lint/correctness/useExhaustiveDependencies: count again when the page shows another model
+  useEffect(() => {
+    if (deadEnd) track('model_no_gguf_deadend')
+  }, [deadEnd, modelId])
 
   if (files.length === 0) {
     return (
@@ -75,6 +85,7 @@ export function InstallPanel({
         </p>
         <Link
           href="/connect"
+          data-event="model_no_machine_cta"
           className="self-start rounded bg-primary px-4 py-2.5 font-semibold text-primary-foreground hover:bg-amber-400"
         >
           Connect a machine
@@ -91,6 +102,8 @@ export function InstallPanel({
     abortRef.current = controller
     setLog([])
     setPhase({ kind: 'downloading' })
+    const family = modelFamily(modelId)
+    track('model_download_start', family)
     try {
       const outcome = await downloadModel(
         chosen.url,
@@ -98,10 +111,13 @@ export function InstallPanel({
         { onLine: pushLog },
         controller.signal,
       )
+      if (outcome.status === 'done') track('model_download_done', family)
+      else track('model_download_fail', outcome.status)
       if (outcome.status === 'done') setPhase({ kind: 'downloaded' })
       else if (outcome.status === 'cancelled') setPhase({ kind: 'idle' })
       else setPhase({ kind: 'failed', message: outcome.message })
     } catch (error) {
+      track('model_download_fail', 'error')
       setPhase({ kind: 'failed', message: error instanceof Error ? error.message : 'Download failed.' })
     }
   }
@@ -110,14 +126,18 @@ export function InstallPanel({
     if (!chosen) return
     const { worker, device } = workerBackendFor(status[chosen.id]?.devices ?? [])
     setPhase({ kind: 'starting' })
+    track('worker_spawn_start', worker)
     try {
       const outcome = await spawnWorker(chosen.url, `${modelId}:${file?.path}`, worker, device, { onLine: pushLog })
+      if (outcome.status === 'done') track('worker_spawn_done', worker)
+      else track('worker_spawn_fail', 'error')
       setPhase(
         outcome.status === 'done'
           ? { kind: 'started' }
           : { kind: 'failed', message: outcome.status === 'error' ? outcome.message : 'Cancelled.' },
       )
     } catch (error) {
+      track('worker_spawn_fail', 'error')
       setPhase({ kind: 'failed', message: error instanceof Error ? error.message : 'Could not start the model.' })
     }
   }

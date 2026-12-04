@@ -2,6 +2,7 @@
 
 // Enter the one-time code a machine's rbee-hive printed, so this browser may control it.
 import { useState } from 'react'
+import { pairFailReason, track } from '@/lib/analytics'
 import { pairHive } from '@/lib/hive'
 
 export function PairForm({
@@ -26,11 +27,14 @@ export function PairForm({
         e.preventDefault()
         setBusy(true)
         setError(null)
+        track('machine_pair_attempt')
         try {
           await pairHive(hiveUrl, code)
+          track('machine_paired')
           setCode('')
           onPaired()
         } catch (err) {
+          track('machine_pair_fail', pairFailReason(err, hiveUrl))
           setError(err instanceof Error ? err.message : 'Pairing failed.')
         }
         setBusy(false)

@@ -2,6 +2,7 @@
 // The model catalog and machine dashboard are extras this website offers on top.
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { TrackInstallCopy } from '@/components/site/TrackInstallCopy'
 import { urls } from '@/lib/env'
 import { pageMetadata, SITE } from '@/lib/seo'
 
@@ -314,7 +315,9 @@ export default function HomePage() {
                   <p className="leading-relaxed text-muted-foreground">{step.body}</p>
                 </div>
                 <div className="min-w-0 flex-[2_1_480px]">
-                  <Code>{step.code}</Code>
+                  <TrackInstallCopy>
+                    <Code>{step.code}</Code>
+                  </TrackInstallCopy>
                 </div>
               </li>
             ))}

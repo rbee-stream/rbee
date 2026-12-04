@@ -6,6 +6,7 @@ import './globals.css'
 import '@rbee/ui/styles.css'
 import 'nextra-theme-docs/style.css'
 import { urls } from '@rbee/env-config'
+import { InstallCopyCounter } from '@/components/InstallCopyCounter'
 import { Navigation } from '@/components/Navigation'
 
 // TEAM-427: Always set metadataBase to production URL to avoid warnings
@@ -80,6 +81,7 @@ export default async function RootLayout({
         <script defer src="https://statsfor.app/t.js" data-site="st_dd6576d4148706c86e64" />
       </head>
       <body className="bg-background text-foreground">
+        <InstallCopyCounter />
         <Navigation />
         <main id="main">
           <Layout

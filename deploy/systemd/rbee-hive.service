@@ -1,14 +1,18 @@
 # rbee hive: manages models and workers on this machine (port 7835)
 #
-# Install as a user service (starts at boot when lingering is enabled):
+# Install as a user service and start it when you need it:
 #   install -m 755 target/release/rbee-hive target/release/llm-worker-rbee-cuda ~/.local/bin/
 #   cp deploy/systemd/rbee-hive.service ~/.config/systemd/user/
 #   cp deploy/systemd/hive.env.example ~/.config/rbee/hive.env   # then edit, chmod 600
-#   loginctl enable-linger "$USER"
-#   systemctl --user enable --now rbee-hive
+#   systemctl --user start rbee-hive     # stop it again with: systemctl --user stop rbee-hive
+#
+# Do not enable it at boot on a GPU machine you also use for other work: the hive
+# and the workers it keeps alive then hold the machine (and VRAM) all the time.
+# Only if the machine is dedicated to rbee:
+#   loginctl enable-linger "$USER" && systemctl --user enable --now rbee-hive
 #
 # A user service cannot wait for tailscaled (a system service). If the bind address
-# is not up yet at boot, the hive exits and systemd retries until it is.
+# is not up yet, the hive exits and systemd retries until it is.
 
 [Unit]
 Description=rbee hive (models and workers on this machine)

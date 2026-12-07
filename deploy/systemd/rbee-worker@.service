@@ -1,11 +1,14 @@
-# rbee LLM worker that runs permanently, one instance per model.
+# rbee LLM worker kept loaded under systemd, one instance per model.
 #
 # The hive finds running workers by their command line, so a worker started here
 # shows up in `rbee status` and receives requests like one spawned through the hive.
 #
 #   cp deploy/systemd/rbee-worker@.service ~/.config/systemd/user/
 #   cp deploy/systemd/worker.env.example ~/.config/rbee/worker-qwen.env   # edit, chmod 600
-#   systemctl --user enable --now rbee-worker@qwen
+#   systemctl --user start rbee-worker@qwen     # stop: systemctl --user stop rbee-worker@qwen
+#
+# A running worker holds its model in VRAM even when idle. Start it when you need it
+# rather than enabling it at boot; usually spawning workers through the hive is enough.
 #
 # Use ports 8090-8099 here: the hive hands out 8080 upwards to workers it spawns.
 

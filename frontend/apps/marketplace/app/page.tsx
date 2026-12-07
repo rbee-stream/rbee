@@ -383,33 +383,33 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* How it works: the colony picture beside the four parts. */}
-      <section id="how-it-works" className="scroll-mt-4 border-t border-border bg-muted">
-        <div className="mx-auto grid max-w-7xl grid-cols-1 gap-12 px-4 py-24 sm:px-8 lg:grid-cols-[0.8fr_1.2fr]">
-          <div className="relative overflow-hidden rounded-lg border border-border max-lg:aspect-[16/10]">
-            <Photo
-              name="colony"
-              widths={[800]}
-              width={800}
-              height={1000}
-              sizes="(min-width: 1024px) 40vw, 100vw"
-              className="h-full w-full object-cover"
-            />
-            <p
-              data-md="skip"
-              className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-background via-background/80 px-6 pt-16 pb-6 text-lg font-medium leading-snug"
-            >
-              One queen decides. A hive on each machine manages. Workers do the work.
-            </p>
-          </div>
-          <div className="flex flex-col gap-10">
-            <SectionHead eyebrow="How it works" title="Organized like a bee colony">
-              You don’t have to think about which machine runs what. The queen can share a machine with a hive, or run
-              on a small always-on box while the GPUs sit elsewhere.
+      {/* How it works: full-screen honeycomb, with the explanation laid over its dark left side. */}
+      <section id="how-it-works" className="relative isolate scroll-mt-4 overflow-hidden border-t border-border">
+        <Photo
+          name="comb"
+          widths={[960, 1792]}
+          width={1792}
+          height={1024}
+          sizes="100vw"
+          className="absolute inset-0 -z-20 h-full w-full object-cover object-right"
+        />
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 -z-10 bg-gradient-to-r from-background via-background/80 to-background/10 max-lg:via-background/90 max-lg:to-background/70"
+        />
+        <div className="mx-auto flex min-h-screen max-w-7xl flex-col justify-center px-4 py-24 sm:px-8">
+          <div className="flex max-w-3xl flex-col gap-10">
+            <SectionHead eyebrow="How it works" title="One queen decides. Every machine does its part.">
+              You don’t have to think about which machine runs what. Like a bee colony: a queen sends out the work, a
+              hive on each machine manages it, and workers do it. The queen can share a machine with a hive, or run on a
+              small always-on box while the GPUs sit elsewhere.
             </SectionHead>
             <ol className="grid gap-4 sm:grid-cols-2">
               {PARTS.map((part, i) => (
-                <li key={part.name} className="flex flex-col gap-2 rounded-md border border-border bg-card p-5">
+                <li
+                  key={part.name}
+                  className="flex flex-col gap-2 rounded-md border border-border bg-background/70 p-5 backdrop-blur-md"
+                >
                   <div className="flex items-baseline justify-between gap-3">
                     <h3 className="font-mono text-lg font-semibold">{part.name}</h3>
                     <span data-md="skip" className="font-mono text-sm text-amber-400">
@@ -421,12 +421,14 @@ export default function HomePage() {
                 </li>
               ))}
             </ol>
-            <Code>{`your editor / script / agent
+            <div className="backdrop-blur-md">
+              <Code>{`your editor / script / agent
         │  OpenAI API
         ▼
    queen-rbee :7833 ──┬── rbee-hive (gaming-pc, RTX 4090) ── workers
                       ├── rbee-hive (mac-studio, M2 Ultra) ── workers
                       └── rbee-hive (old-server, 2× RTX 3090) ── workers`}</Code>
+            </div>
           </div>
         </div>
       </section>

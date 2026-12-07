@@ -37,3 +37,6 @@ next-env.d.ts
 
 # OpenNext
 /.open-next
+
+# wrangler files (local cache holds rendered HTML that Tailwind would scan)
+.wrangler

@@ -9,7 +9,7 @@ export const SITE = {
   /** Home page title, also the fallback for pages without one. */
   homeTitle: 'rbee stream: one AI cloud from every GPU you own',
   description:
-    'Open-source software that joins the GPUs in all your machines into one OpenAI-compatible API. Mix NVIDIA, AMD, Apple Silicon and CPU. No Kubernetes.',
+    'Turn the GPUs in your PCs, Macs and servers into one private AI for any OpenAI-compatible tool. Free and open source. No per-token bills.',
 } as const
 
 export type OgImage = 'default' | 'models' | 'model-text' | 'model-image' | 'workers' | 'connect'

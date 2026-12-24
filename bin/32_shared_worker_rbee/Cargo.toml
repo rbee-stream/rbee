@@ -37,7 +37,6 @@ tokio = { version = "1.48", features = ["time"] }
 # ERROR HANDLING
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 anyhow = "1.0"
-thiserror = "2.0"
 
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 # FEATURES — Backend selection (mutually exclusive at build time)

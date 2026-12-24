@@ -32,6 +32,3 @@ env-config = { path = "../../99_shared_crates/env-config" }
 
 # TODO M2: Add Rhai for programmable scheduler
 # rhai = "1.16"
-
-[dev-dependencies]
-tempfile = "3.8"

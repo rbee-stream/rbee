@@ -24,7 +24,6 @@ observability-narration-core = { path = "../../99_shared_crates/narration-core" 
 stdext = "0.3"  # Required for n!() macro (function_name!())
 
 # Utilities
-chrono = "0.4"
 dirs = "5.0"
 
 [dev-dependencies]

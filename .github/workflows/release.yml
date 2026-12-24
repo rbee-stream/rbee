@@ -64,11 +64,11 @@ jobs:
         with:
           ref: ${{ env.TAG }}
 
-      # Cargo.toml patches candle to deps/candle. The frontend submodules are private and not needed.
+      # The worker crates name candle by path. The frontend submodules are private and not needed.
       - name: Fetch Rust dependency submodules
         run: |
           git -c url."https://github.com/".insteadOf="git@github.com:" \
-            submodule update --init --depth 1 deps/candle deps/rocm-rs deps/ug
+            submodule update --init --depth 1 deps/candle deps/rocm-rs
 
       - uses: dtolnay/rust-toolchain@stable
 
@@ -124,7 +124,7 @@ jobs:
       - name: Fetch Rust dependency submodules
         run: |
           git -c url."https://github.com/".insteadOf="git@github.com:" \
-            submodule update --init --depth 1 deps/candle deps/rocm-rs deps/ug
+            submodule update --init --depth 1 deps/candle deps/rocm-rs
 
       - name: Install the CUDA 13.0 toolkit
         run: |

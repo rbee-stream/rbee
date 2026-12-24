@@ -210,8 +210,6 @@ LLORCH_TEST_MODEL_PATH=/path/to/model cargo test test_device_residency_enforceme
 
 ## Checkpoints
 
-All checkpoints are documented in `.specs/checkpoints/`:
-
 | Checkpoint | Component | Status |
 |------------|-----------|--------|
 | 0 | Foundation Setup | ⬜ Not Started |
@@ -322,8 +320,6 @@ cargo bench --features benchmark
 ## References
 
 ### Documentation
-- `.specs/CANDLE_INTEGRATION_HANDOFF.md`: Integration strategy
-- `.specs/checkpoints/`: All checkpoint specifications
 - `reference/candle/`: Candle source code
 - `reference/mistral.rs/`: Reference implementation
 

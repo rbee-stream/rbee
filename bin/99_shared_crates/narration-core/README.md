@@ -328,7 +328,6 @@ with_narration_context(ctx, async {
 
 - **Changelog**: [CHANGELOG.md](CHANGELOG.md)
 - **Team History**: [TEAM_RESPONSIBILITIES.md](TEAM_RESPONSIBILITIES.md)
-- **Specification**: [`.specs/00_narration-core.md`](.specs/00_narration-core.md)
 
 ---
 

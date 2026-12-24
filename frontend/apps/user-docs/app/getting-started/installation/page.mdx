@@ -96,11 +96,11 @@ ROCm (AMD) workers aren't in the release yet; build them from source.
 **Steps:**
 
 ```bash
-# 1. Clone the repository and the Rust dependencies it patches in
+# 1. Clone the repository and the Rust dependency forks
 git clone https://github.com/rbee-stream/rbee.git
 cd rbee
 git -c url."https://github.com/".insteadOf="git@github.com:" \
-  submodule update --init deps/candle deps/rocm-rs deps/ug
+  submodule update --init deps/candle deps/rocm-rs
 
 # 2. Build the binaries (the web UIs need pnpm; skip them with RBEE_SKIP_UI_BUILD=1)
 RBEE_SKIP_UI_BUILD=1 cargo build --release -p rbee-keeper --no-default-features

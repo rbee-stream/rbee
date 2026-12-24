@@ -3,7 +3,6 @@ name: Contracts WASM Compatibility
 on:
   push:
     branches:
-      - main
       - development
     paths:
       - 'bin/97_contracts/**'
@@ -19,11 +18,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # Cargo.toml patches candle to deps/candle, so cargo needs the fork to resolve.
+      # The worker crates name candle by path, so cargo needs the forks to resolve.
       - name: Fetch Rust dependency submodules
         run: |
           git -c url."https://github.com/".insteadOf="git@github.com:" \
-            submodule update --init --depth 1 deps/candle deps/rocm-rs deps/ug
+            submodule update --init --depth 1 deps/candle deps/rocm-rs
       
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable

@@ -21,5 +21,9 @@ specta = { version = "=2.0.0-rc.22", features = ["derive"], optional = true }
 # TEAM-412: Enable specta Type derivation for Tauri
 specta = ["dep:specta"]
 
+# tsify's derive writes code that names wasm_bindgen.
+[package.metadata.cargo-machete]
+ignored = ["wasm-bindgen"]
+
 [lints]
 workspace = true

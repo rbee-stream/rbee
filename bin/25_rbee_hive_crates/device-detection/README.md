@@ -436,17 +436,6 @@ device.hasUnifiedMemory
 
 ---
 
-## Specification References
-
-- **SYS-6.2.1**: Pool Manager Execution (device queries)
-- **SYS-6.2.2**: State Reporting (device state in heartbeats)
-- **SYS-6.2.3**: Preflight Validation (device capability checks)
-- **SYS-6.2.4**: Heartbeat Protocol (device state aggregation)
-
-See: `/home/vince/Projects/llama-orch/bin/.specs/00_llama-orch.md`
-
----
-
 ## Team History
 
 - **TEAM-115**: Original `gpu-info` implementation

@@ -48,8 +48,6 @@ The hive job server (`POST /v1/jobs` + SSE streaming) is consumed by **three dis
 2. **👑 The Queen** (`queen-rbee`) - Automated scheduling and multi-hive orchestration  
 3. **🐝 The Keeper** (`rbee-keeper`) - CLI for manual operations and system management
 
-**See:** [HIVE_JOB_SERVER_CLIENTS.md](./HIVE_JOB_SERVER_CLIENTS.md) for complete architecture documentation
-
 ## Dependencies
 
 - rbee-hive-crates/worker-lifecycle

@@ -4,8 +4,6 @@ Thank you for your interest in contributing!
 
 ## ⚠️ CRITICAL: NO SHELL SCRIPTS FOR PRODUCT FEATURES
 
-**READ THIS FIRST:** [NO_SHELL_SCRIPTS.md](./NO_SHELL_SCRIPTS.md)
-
 **This is a Rust project.** Product features MUST be implemented in Rust, not shell scripts. If you're tempted to write a shell script for a product feature, STOP and write Rust code instead. Shell scripts for product features = technical debt = post-mortem.
 
 ## Workflow
@@ -33,10 +31,6 @@ export RBEE_CONFIG_DIR=/tmp/rbee-test-config
 ```
 
 (Note: This requires implementing `RBEE_CONFIG_DIR` env var support)
-
-## Xtask
-
-Use `cargo xtask` subcommands to regenerate contracts and run CI helpers.
 
 ## AI
 

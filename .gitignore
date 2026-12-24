@@ -61,9 +61,6 @@ __pycache__
 *.safetensors
 !**/.gitkeep
 
-# Local build configuration (per-machine settings)
-.llorch.toml
-
 # Reference directory - exclude build artifacts but keep source
 /reference/
 

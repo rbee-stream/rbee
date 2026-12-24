@@ -133,9 +133,7 @@ shadow-rs = { version = "0.35", default-features = false }
 
 axum = "0.8"
 tower = "0.5"
-tower-http = { version = "0.6", features = ["trace", "cors"] }
 futures = "0.3"
-reqwest = { version = "0.12", features = ["json"] }
 async-stream = "0.3"  # TEAM-035: SSE streaming support
 
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -161,9 +159,6 @@ cudarc = { version = "0.11", optional = true, features = ["cuda-12050"] }
 # HuggingFace tokenizers (used by Candle examples)
 tokenizers = { version = "0.20", default-features = false, features = ["onig"] }
 
-# CPU tensor operations (keep for conversion helpers and legacy code)
-ndarray = "0.15"
-
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 # ASYNC RUNTIME
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -171,7 +166,6 @@ ndarray = "0.15"
 # TEAM-015: Added signal feature for graceful shutdown
 
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "sync", "time", "signal"] }
-tokio-stream = "0.1"  # TEAM-039: SSE narration channel streaming
 async-trait = "0.1"
 
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -179,7 +173,7 @@ async-trait = "0.1"
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 # Narration Core Team: Triple-narration observability (human, cute, story)
 
-observability-narration-core = { path = "../99_shared_crates/narration-core", features = ["axum"] }
+observability-narration-core = { path = "../99_shared_crates/narration-core" }
 stdext = "0.3"  # Required for n!() macro (function_name!())
 
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -194,7 +188,6 @@ clap = { version = "4", features = ["derive"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 chrono = "0.4"  # TEAM-115: For heartbeat timestamps
-uuid = { version = "1.0", features = ["v4"] }  # TEAM-154: For job_id generation
 # TEAM-014: Removed rand = "0.8" (no longer needed, using Candle's LogitsProcessor)
 
 # TEAM-102: Security shared crates
@@ -215,11 +208,12 @@ minijinja-contrib = { version = "2", features = ["pycompat"] }
 
 [dev-dependencies]
 # Testing utilities
-approx = "0.5"
 chrono = "0.4"
-criterion = "0.5"
-wiremock = "0.6"
 tempfile = "3.0"
+
+# Named only by the GPU features below, never in the code.
+[package.metadata.cargo-machete]
+ignored = ["candle-kernels", "candle-flash-attn", "cudarc"]
 
 [features]
 # Default to CPU for development (most compatible)

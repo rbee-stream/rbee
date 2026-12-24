@@ -92,7 +92,7 @@ async fn send_ready_callback_to_queen(
 
 /// Start heartbeat task with discovery phase
 ///
-/// Implements exponential backoff discovery per HEARTBEAT_ARCHITECTURE.md
+/// Implements exponential backoff discovery
 /// Sends worker telemetry to Queen every 1s after discovery
 /// Made queen_url optional - hive can run standalone
 pub fn start_heartbeat_task(
@@ -148,7 +148,6 @@ impl Drop for HeartbeatGuard {
 
 /// Discovery phase with exponential backoff
 ///
-/// Implements Scenario 2 from HEARTBEAT_ARCHITECTURE.md:
 /// - 5 attempts with exponential backoff: 0s, 2s, 4s, 8s, 16s
 /// - On first 200 OK: transition to normal telemetry
 /// - After 5 failures: stop and wait for Queen discovery via /capabilities

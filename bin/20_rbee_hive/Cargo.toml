@@ -87,9 +87,6 @@ port-assigner = { path = "../25_rbee_hive_crates/port-assigner" }
 # TEAM-366: URL validation for heartbeat edge cases
 url = "2.5"
 
-# TEAM-378: Worker installation dependencies
-tempfile = "3.8"  # Temporary directories for PKGBUILD build process
-
 # TEAM-XXX: Environment variable configuration
 env-config = { path = "../99_shared_crates/env-config" }
 
@@ -101,6 +98,7 @@ nix = { version = "0.27", features = ["signal"] }
 shadow-rs = "0.35"
 
 [dev-dependencies]
+tempfile = "3.8"
 # TEAM-364: Telemetry testing infrastructure
 tokio = { workspace = true, features = ["full", "test-util"] }
 hive-contract = { path = "../97_contracts/hive-contract" }

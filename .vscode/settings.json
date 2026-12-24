@@ -67,7 +67,6 @@
     "editor.tabSize": 4,
     "editor.formatOnSave": true
   },
-  "cmake.sourceDirectory": "/home/vince/Projects/llama-orch/reference/llama.cpp",
 
   // ========================================
   // CRITICAL: Exclude massive build artifacts from indexing

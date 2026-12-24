@@ -2,7 +2,7 @@ name: Rust CI
 
 on:
   push:
-    branches: [development, main]
+    branches: [development]
   pull_request:
 
 env:
@@ -17,12 +17,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # Cargo.toml patches candle to deps/candle, so cargo needs the forks even for
-      # crates that don't use them. The frontend submodules are private and not needed.
+      # The worker crates name candle by path, so cargo needs the forks even for crates
+      # that don't use them. The frontend submodules are private and not needed.
       - name: Fetch Rust dependency submodules
         run: |
           git -c url."https://github.com/".insteadOf="git@github.com:" \
-            submodule update --init --depth 1 deps/candle deps/rocm-rs deps/ug
+            submodule update --init --depth 1 deps/candle deps/rocm-rs
 
       # rbee-keeper's desktop app (Tauri, the default "gui" feature) links GTK and WebKit.
       - name: Install desktop app libraries
@@ -34,6 +34,12 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
 
       - uses: Swatinem/rust-cache@v2
+
+      # All members except the parked image worker. The WASM SDKs under ui/packages are not members.
+      - name: Find unused dependencies
+        run: |
+          cargo install cargo-machete@0.10.1 --locked
+          cargo machete --with-metadata --skip deps --skip bin/31_sd_worker_rbee --skip-patterns packages
 
       - name: Check every target
         run: cargo check --workspace --all-targets --features llm-worker-rbee/cpu,sd-worker-rbee/cpu

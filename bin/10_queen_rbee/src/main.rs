@@ -68,10 +68,6 @@ async fn main() -> Result<()> {
     // Initialize telemetry registry (RAM) for runtime state
     let telemetry = Arc::new(queen_rbee_telemetry_registry::TelemetryRegistry::new());
 
-    // TODO: Initialize other registries when migrated
-    // - beehive_registry (SQLite catalog + RAM registry)
-    // - model_registry (SQLite catalog + RAM registry)
-
     // Heartbeat events for the web UI; hive subscriptions publish into it
     let (event_tx, _) = tokio::sync::broadcast::channel(100);
 
@@ -96,7 +92,6 @@ async fn main() -> Result<()> {
 /// Create HTTP router
 ///
 /// Currently health, shutdown, job, and heartbeat endpoints are active.
-/// TODO: Uncomment http::routes::create_router() when registries are migrated
 fn create_router(
     job_server: Arc<JobRegistry<String>>,
     telemetry: Arc<queen_rbee_telemetry_registry::TelemetryRegistry>,

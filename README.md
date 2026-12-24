@@ -150,7 +150,7 @@ rbee stream is an OpenAI-compatible GPU orchestration platform with three core b
 **Port:** N/A (thin HTTP client)  
 **You interact with this**
 
-- Manages queen lifecycle (auto-start, auto-update)
+- Manages queen lifecycle (start, stop, rebuild)
 - SSH-based hive installation (like Ansible)
 - Worker/model/inference commands
 - Command: `rbee`
@@ -288,7 +288,7 @@ rbee CLI → Queen → Hive (gaming-pc) → Workers
 
 ### What's Working Now (M0 - Complete)
 - ✅ Multi-machine orchestration (SSH-based)
-- ✅ Auto-start queen with auto-update
+- ✅ Queen lifecycle commands (start, stop, rebuild)
 - ✅ Worker lifecycle management
 - ✅ Model downloading (HuggingFace)
 - ✅ OpenAI-compatible API
@@ -397,7 +397,7 @@ cargo install rbee-keeper
 ```bash
 # Clone repository
 git clone https://github.com/rbee-stream/rbee.git
-cd llama-orch
+cd rbee
 
 # Build all binaries
 cargo build --release
@@ -521,12 +521,10 @@ export OPENAI_API_KEY=your-rbee-token
 **Get Help:**
 - [GitHub Discussions](https://github.com/rbee-stream/rbee/discussions) - Ask questions
 - [GitHub Issues](https://github.com/rbee-stream/rbee/issues) - Report bugs
-- [Documentation](./docs) - Detailed guides
-- [Architecture Docs](./.arch) - Technical deep dives
+- [Documentation](https://docs.rbee.stream) - Detailed guides
 
 **Contribute:**
 - Read [CONTRIBUTING.md](./CONTRIBUTING.md)
-- Check [Engineering Rules](./.windsurf/rules/engineering-rules.md)
 - See [Good First Issues](https://github.com/rbee-stream/rbee/labels/good-first-issue)
 
 ---

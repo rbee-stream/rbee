@@ -58,7 +58,7 @@ Choose the config that matches your project type:
 }
 ```
 
-**Examples:** `@rbee/rbee-ui`, `@rbee/react-hooks`, `@rbee/iframe-bridge`
+**Examples:** `@rbee/ui`, `@rbee/client`
 
 ### `nextjs.json` - Next.js Applications
 

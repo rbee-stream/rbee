@@ -10,7 +10,4 @@ publish = false
 [dependencies]
 serde_json = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
-
-# TEAM-385: tokio only for native (not WASM-compatible)
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 tokio = { workspace = true, features = ["sync"] }

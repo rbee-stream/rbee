@@ -3,11 +3,11 @@
 // "Install on a machine" panel for a HuggingFace model page.
 // Picks the GGUF file that suits the chosen machine, sends model_download for exactly that file
 // to the machine's rbee-hive, and streams its progress here.
+import { downloadModel, spawnWorker, usableMemoryGb, workerBackendFor } from '@rbee/client'
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import { modelFamily, track } from '@/lib/analytics'
 import { type GgufFile, memoryForGb, pickGgufFile } from '@/lib/gguf'
-import { downloadModel, spawnWorker, usableMemoryGb, workerBackendFor } from '@/lib/hive'
 import { useMachines } from '@/lib/useMachines'
 
 type Phase =
@@ -94,7 +94,10 @@ export function InstallPanel({
     )
   }
 
-  const pushLog = (line: string) => setLog((prev) => [...prev, line].slice(-MAX_LOG_LINES))
+  const pushLog = (message: string, percent?: number) => {
+    const line = percent === undefined ? message : `${message} (${Math.round(percent)}%)`
+    setLog((prev) => [...prev, line].slice(-MAX_LOG_LINES))
+  }
 
   const install = async () => {
     if (!chosen) return
@@ -105,16 +108,11 @@ export function InstallPanel({
     const family = modelFamily(modelId)
     track('model_download_start', family)
     try {
-      const outcome = await downloadModel(
-        chosen.url,
-        `${modelId}:${file?.path}`,
-        { onLine: pushLog },
-        controller.signal,
-      )
-      if (outcome.status === 'done') track('model_download_done', family)
-      else track('model_download_fail', outcome.status)
-      if (outcome.status === 'done') setPhase({ kind: 'downloaded' })
-      else if (outcome.status === 'cancelled') setPhase({ kind: 'idle' })
+      const outcome = await downloadModel(chosen.url, `${modelId}:${file?.path}`, pushLog, controller.signal)
+      if (outcome.end === 'done') track('model_download_done', family)
+      else track('model_download_fail', outcome.end === 'cancelled' ? 'cancelled' : 'error')
+      if (outcome.end === 'done') setPhase({ kind: 'downloaded' })
+      else if (outcome.end === 'cancelled') setPhase({ kind: 'idle' })
       else setPhase({ kind: 'failed', message: outcome.message })
     } catch (error) {
       track('model_download_fail', 'error')
@@ -124,17 +122,18 @@ export function InstallPanel({
 
   const start = async () => {
     if (!chosen) return
-    const { worker, device } = workerBackendFor(status[chosen.id]?.devices ?? [])
+    const devices = status[chosen.id]?.devices ?? []
+    const worker = workerBackendFor(devices)?.worker ?? 'auto'
     setPhase({ kind: 'starting' })
     track('worker_spawn_start', worker)
     try {
-      const outcome = await spawnWorker(chosen.url, `${modelId}:${file?.path}`, worker, device, { onLine: pushLog })
-      if (outcome.status === 'done') track('worker_spawn_done', worker)
+      const outcome = await spawnWorker(chosen.url, `${modelId}:${file?.path}`, devices, pushLog)
+      if (outcome.end === 'done') track('worker_spawn_done', worker)
       else track('worker_spawn_fail', 'error')
       setPhase(
-        outcome.status === 'done'
+        outcome.end === 'done'
           ? { kind: 'started' }
-          : { kind: 'failed', message: outcome.status === 'error' ? outcome.message : 'Cancelled.' },
+          : { kind: 'failed', message: outcome.end === 'failed' ? outcome.message : 'Cancelled.' },
       )
     } catch (error) {
       track('worker_spawn_fail', 'error')

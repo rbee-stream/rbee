@@ -9,7 +9,7 @@
 //! DO NOT nest under /ui. DO NOT add prefixes.
 //! 
 //! Always serves embedded static files from ui/app/dist/ at ROOT (/)
-//! No dev proxy - UI changes require hive rebuild (cargo build -p rbee-hive)
+//! No dev proxy - UI changes require hive rebuild (pnpm build in ui/app, then cargo build -p rbee-hive)
 //!
 //! API routes (/health, /v1/*, /capabilities) take priority via router merge order.
 //! Everything else falls through to UI (SPA routing).
@@ -29,7 +29,7 @@ use rust_embed::RustEmbed;
 ///
 /// Files are embedded at compile time from ui/app/dist/
 /// This allows the binary to be distributed as a single executable
-/// The build.rs script ensures UI is built before Rust compilation
+/// Empty when the page was not built first (`pnpm build` in ui/app)
 #[derive(RustEmbed)]
 #[folder = "ui/app/dist/"]
 struct Assets;

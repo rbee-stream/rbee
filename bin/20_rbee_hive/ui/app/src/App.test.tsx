@@ -1,0 +1,145 @@
+import capabilities from '@rbee/client/fixtures/v0.1.1/capabilities.json'
+import heartbeats from '@rbee/client/fixtures/v0.1.1/heartbeats.json'
+import modelList from '@rbee/client/fixtures/v0.1.1/model_list.json'
+import installed from '@rbee/client/fixtures/v0.1.1/worker_list_installed.json'
+import processes from '@rbee/client/fixtures/v0.1.1/worker_process_list.json'
+import spawnFailed from '@rbee/client/fixtures/v0.1.1/worker_spawn_failed.json'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import App from './App'
+
+const MODEL = 'Qwen/Qwen2.5-0.5B-Instruct-GGUF'
+const DONE = 'data: [DONE]\n\n'
+
+/** The hive behind the page: what each operation streams, and the operations it got. */
+let answers: Record<string, string | Promise<string>>
+let operations: Record<string, unknown>[]
+let dropHeartbeats: () => void
+let reachable: boolean
+
+const text = ({ stream }: { stream: string[] }) => stream.join('\n')
+const sent = (name: string) => operations.filter((o) => o.operation === name)
+const region = (name: string) => within(screen.getByRole('region', { name }))
+const button = (name: RegExp) => screen.getByRole<HTMLButtonElement>('button', { name })
+
+beforeEach(() => {
+  operations = []
+  reachable = true
+  answers = {
+    model_list: text(modelList),
+    worker_process_list: text(processes),
+    worker_list_installed: text(installed),
+  }
+  vi.stubGlobal('fetch', async (url: string, init: RequestInit = {}) => {
+    if (!reachable) throw new TypeError('Failed to fetch')
+    const { pathname, origin } = new URL(url)
+    expect(origin).toBe(window.location.origin)
+    if (pathname === '/v1/capabilities') return Response.json(capabilities)
+    if (pathname === '/v1/heartbeats/stream') {
+      return new Response(
+        new ReadableStream({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode(text(heartbeats)))
+            dropHeartbeats = () => controller.close()
+          },
+        }),
+      )
+    }
+    if (pathname === '/v1/jobs') {
+      operations.push(JSON.parse(String(init.body)))
+      return Response.json({ job_id: String(operations.length - 1) })
+    }
+    const job = operations[Number(pathname.split('/')[3])]
+    return new Response((await answers[String(job?.operation)]) ?? DONE)
+  })
+})
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+it('shows the devices, models, workers and installed workers of a 0.1.1 hive', async () => {
+  render(<App />)
+  expect(await screen.findByText('Hive: workstation')).toBeTruthy()
+  expect(await region('Devices').findByText('GPU-0 · 24 GB GPU memory')).toBeTruthy()
+  expect(await region('Models').findByText('0.40 GB')).toBeTruthy()
+  expect(await region('Workers').findByText('worker-cpu-8080 · process 76')).toBeTruthy()
+  expect(await region('Installed workers').findByText('llm-worker-rbee-cpu-local-linux')).toBeTruthy()
+})
+
+it('shows why a worker did not start, after one request', async () => {
+  let fail = () => {}
+  answers.worker_spawn = new Promise((resolve) => {
+    fail = () => resolve(text(spawnFailed))
+  })
+  render(<App />)
+  await vi.waitFor(() => expect(button(/^Start a worker/).disabled).toBe(false))
+  fireEvent.click(button(/^Start a worker/))
+  await vi.waitFor(() => expect(button(/^Start a worker/).disabled).toBe(true))
+  fail()
+  expect((await region('Models').findByRole('alert')).textContent).toContain('is not downloaded on this machine')
+  await vi.waitFor(() => expect(button(/^Start a worker/).disabled).toBe(false))
+  expect(sent('worker_spawn')).toEqual([
+    { operation: 'worker_spawn', hive_id: 'localhost', model: MODEL, worker: 'cuda', device: 0 },
+  ])
+})
+
+it('shows the error of the last change of a model only', async () => {
+  answers.worker_spawn = text(spawnFailed)
+  let fail = () => {}
+  answers.model_delete = new Promise((resolve) => {
+    fail = () => resolve('data: [ERROR] The file is in use\n\n')
+  })
+  render(<App />)
+  await vi.waitFor(() => expect(button(/^Start a worker/).disabled).toBe(false))
+  fireEvent.click(button(/^Start a worker/))
+  expect((await region('Models').findByRole('alert')).textContent).toContain('is not downloaded on this machine')
+  await vi.waitFor(() => expect(button(/^Delete/).disabled).toBe(false))
+  fireEvent.click(button(/^Delete/))
+  await vi.waitFor(() => expect(region('Models').queryByRole('alert')).toBeNull())
+  fail()
+  expect((await region('Models').findByRole('alert')).textContent).toContain('The file is in use')
+
+  fireEvent.click(button(/^Start a worker/))
+  await vi.waitFor(() =>
+    expect(region('Models').getByRole('alert').textContent).toContain('is not downloaded on this machine'),
+  )
+})
+
+it('reads the models again after one is deleted', async () => {
+  render(<App />)
+  fireEvent.click(await screen.findByRole('button', { name: `Delete ${MODEL}` }))
+  answers.model_list = `event: data\ndata: {"action":"model_list","payload":{"models":[]}}\n\n${DONE}`
+  expect(await screen.findByText(/^No models yet/)).toBeTruthy()
+  expect(sent('model_delete')).toEqual([{ operation: 'model_delete', hive_id: 'localhost', id: MODEL }])
+})
+
+it('stops a worker', async () => {
+  render(<App />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Stop worker-cpu-8080' }))
+  answers.worker_process_list = DONE
+  expect(await screen.findByText(/^No worker is running/)).toBeTruthy()
+  expect(sent('worker_process_delete')).toMatchObject([{ pid: 76 }])
+})
+
+it('downloads the model that is typed in', async () => {
+  render(<App />)
+  fireEvent.change(screen.getByLabelText('Download from Hugging Face'), { target: { value: ' org/repo:a.gguf ' } })
+  await region('Models').findByText(MODEL)
+  expect(sent('model_list')).toHaveLength(1)
+  fireEvent.click(button(/^Download$/))
+  await vi.waitFor(() => expect(sent('model_list')).toHaveLength(2))
+  expect(sent('model_download')).toEqual([
+    { operation: 'model_download', hive_id: 'localhost', model: 'org/repo:a.gguf' },
+  ])
+})
+
+it('says that the connection is lost and keeps the lists', async () => {
+  render(<App />)
+  expect(await screen.findByText('Connected')).toBeTruthy()
+  await region('Models').findByText(MODEL)
+  reachable = false
+  dropHeartbeats()
+  expect((await screen.findByRole('alert')).textContent).toContain('Lost the connection to this hive')
+  expect(region('Models').getByText(MODEL)).toBeTruthy()
+})

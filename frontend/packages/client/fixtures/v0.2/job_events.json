@@ -1,0 +1,9 @@
+{
+  "progress": { "type": "progress", "message": "Checking the model" },
+  "progress_percent": { "type": "progress", "message": "Downloading", "percent": 42.5 },
+  "token": { "type": "token", "text": "Hello" },
+  "result": { "type": "result", "value": { "worker_id": "cuda0-7f3a" } },
+  "done": { "type": "done" },
+  "failed": { "type": "failed", "code": "not_found", "message": "Model 'nobody/missing' is not on this machine." },
+  "cancelled": { "type": "cancelled" }
+}

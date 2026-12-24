@@ -117,46 +117,6 @@ export type ServiceName = 'queen' | 'hive' | 'keeper'
 // Worker service names for nested worker structure
 export type WorkerServiceName = 'llm' | 'sd' | 'comfy' | 'vllm'
 
-/**
- * Generate allowed origins for postMessage listener
- *
- * @param includeHttps - Include HTTPS variants for production (default: false)
- * @returns Array of unique allowed origins
- */
-export function getAllowedOrigins(includeHttps = false): string[] {
-  const origins = new Set<string>()
-
-  // Queen and Hive
-  const simpleServices = [PORTS.queen, PORTS.hive]
-  for (const ports of simpleServices) {
-    if (ports.dev !== null) {
-      origins.add(`http://localhost:${ports.dev}`)
-    }
-    if (ports.prod !== null) {
-      origins.add(`http://localhost:${ports.prod}`)
-      if (includeHttps) {
-        origins.add(`https://localhost:${ports.prod}`)
-      }
-    }
-  }
-
-  // Workers (nested structure)
-  const workerTypes = [PORTS.worker.llm, PORTS.worker.sd, PORTS.worker.comfy, PORTS.worker.vllm]
-  for (const ports of workerTypes) {
-    if (ports.dev !== null) {
-      origins.add(`http://localhost:${ports.dev}`)
-    }
-    if (ports.prod !== null) {
-      origins.add(`http://localhost:${ports.prod}`)
-      if (includeHttps) {
-        origins.add(`https://localhost:${ports.prod}`)
-      }
-    }
-  }
-
-  return Array.from(origins).sort()
-}
-
 // ============================================================
 // BUG FIX: TEAM-374 | Iframe not loading - reverted /dev proxy
 // ============================================================
@@ -216,25 +176,6 @@ export function getIframeUrl(service: ServiceName, isDev: boolean, useHttps = fa
   // TEAM-374: In dev mode, load directly from Vite dev server
   // Do NOT use /dev proxy - breaks Vite's module resolution
   return `${protocol}://localhost:${port}`
-}
-
-/**
- * Get parent origin for postMessage
- *
- * @param currentPort - Current window port
- * @returns Origin string or '*' for wildcard (Tauri app)
- */
-export function getParentOrigin(currentPort: number): string {
-  const isDevPort =
-    currentPort === PORTS.queen.dev ||
-    currentPort === PORTS.hive.dev ||
-    currentPort === PORTS.worker.llm.dev ||
-    currentPort === PORTS.worker.sd.dev ||
-    currentPort === PORTS.worker.comfy.dev ||
-    currentPort === PORTS.worker.vllm.dev ||
-    currentPort === PORTS.keeper.dev
-
-  return isDevPort ? `http://localhost:${PORTS.keeper.dev}` : '*'
 }
 
 /**

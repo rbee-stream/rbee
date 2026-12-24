@@ -25,21 +25,12 @@
 
 use serde::{Deserialize, Serialize};
 
-// Optional WASM support for TypeScript type generation
-#[cfg(feature = "wasm")]
-use tsify::Tsify;
-
 // ============================================================================
 // Worker Operation Responses
 // ============================================================================
 
 /// Response from spawning a worker
-/// 
-/// This type is auto-generated for TypeScript via tsify.
-/// DO NOT manually define this type in TypeScript - it will be generated automatically.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-#[cfg_attr(feature = "wasm", derive(Tsify))]
-#[cfg_attr(feature = "wasm", tsify(into_wasm_abi, from_wasm_abi))]
 pub struct WorkerSpawnResponse {
     /// Assigned worker ID
     pub worker_id: String,
@@ -52,12 +43,7 @@ pub struct WorkerSpawnResponse {
 }
 
 /// Worker process information
-/// 
-/// This type is auto-generated for TypeScript via tsify.
-/// DO NOT manually define this type in TypeScript - it will be generated automatically.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-#[cfg_attr(feature = "wasm", derive(Tsify))]
-#[cfg_attr(feature = "wasm", tsify(into_wasm_abi, from_wasm_abi))]
 pub struct WorkerProcessInfo {
     /// Process ID
     pub pid: u32,
@@ -72,12 +58,7 @@ pub struct WorkerProcessInfo {
 }
 
 /// Response from listing worker processes
-/// 
-/// This type is auto-generated for TypeScript via tsify.
-/// DO NOT manually define this type in TypeScript - it will be generated automatically.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-#[cfg_attr(feature = "wasm", derive(Tsify))]
-#[cfg_attr(feature = "wasm", tsify(into_wasm_abi, from_wasm_abi))]
 pub struct WorkerProcessListResponse {
     /// List of worker processes
     pub workers: Vec<WorkerProcessInfo>,
@@ -105,8 +86,6 @@ pub struct WorkerProcessDeleteResponse {
 
 /// Model information
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-#[cfg_attr(feature = "wasm", derive(Tsify))]
-#[cfg_attr(feature = "wasm", tsify(into_wasm_abi, from_wasm_abi))]
 pub struct ModelInfo {
     /// Model ID
     pub id: String,

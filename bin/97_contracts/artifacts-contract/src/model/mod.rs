@@ -22,7 +22,6 @@ pub use civitai::{
 
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
-use tsify::Tsify;
 
 use crate::status::ArtifactStatus;
 
@@ -33,8 +32,7 @@ use crate::status::ArtifactStatus;
 /// 
 /// This represents a single file in a model repository (e.g., HuggingFace).
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(target_arch = "wasm32", derive(Tsify))]
-#[cfg_attr(all(not(target_arch = "wasm32"), feature = "specta"), derive(specta::Type))]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct ModelFile {
     /// File name (relative path in repo)
@@ -45,8 +43,7 @@ pub struct ModelFile {
 }
 
 /// Model type enum
-#[derive(Debug, Clone, Serialize, Deserialize, Tsify, PartialEq, Eq)]
-#[tsify(into_wasm_abi, from_wasm_abi)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub enum ModelType {
     /// Large Language Model (text generation)
     Llm,
@@ -59,8 +56,7 @@ pub enum ModelType {
 }
 
 /// Model source/vendor
-#[derive(Debug, Clone, Serialize, Deserialize, Tsify, PartialEq, Eq)]
-#[tsify(into_wasm_abi, from_wasm_abi)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub enum ModelSource {
     /// HuggingFace model hub
     HuggingFace,
@@ -76,8 +72,7 @@ pub enum ModelSource {
 ///
 /// This is the base structure for all models, regardless of type.
 /// Type-specific configuration is stored in the `config` field.
-#[derive(Debug, Clone, Serialize, Deserialize, Tsify)]
-#[tsify(into_wasm_abi, from_wasm_abi)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ModelEntry {
     // ========== Core Identity ==========
@@ -96,7 +91,6 @@ pub struct ModelEntry {
 
     // ========== Local Storage ==========
     /// Filesystem path to model files
-    #[tsify(type = "string")]
     pub path: PathBuf,
 
     /// Size in bytes

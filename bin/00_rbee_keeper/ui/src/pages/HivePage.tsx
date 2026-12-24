@@ -7,6 +7,7 @@ import { getIframeUrl } from '@rbee/shared-config'
 import { Alert, AlertDescription, AlertTitle, Button } from '@rbee/ui/atoms'
 import { AlertCircle, Loader2, PlayCircle } from 'lucide-react'
 import { useParams } from 'react-router-dom'
+import { ServiceFrame } from '../components/ServiceFrame'
 import { useHive, useHiveActions } from '../store/hiveQueries'
 
 // TEAM-367: Rewritten to use React Query
@@ -105,14 +106,7 @@ function HiveIframeContent({ hiveId }: { hiveId: string }) {
     ? getIframeUrl('hive', isDev) // localhost: use dev (7836) or prod (7835)
     : `http://${hive.hostname}:7835` // remote: always use prod port 7835
 
-  return (
-    <iframe
-      src={hiveUrl}
-      className="w-full h-full border-0"
-      title={`${hive.host} Web Interface`}
-      sandbox="allow-same-origin allow-scripts allow-forms allow-popups"
-    />
-  )
+  return <ServiceFrame src={hiveUrl} title={`${hive.host} Web Interface`} />
 }
 
 export default function HivePage() {

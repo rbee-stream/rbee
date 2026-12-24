@@ -6,13 +6,11 @@
 
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
-use tsify::Tsify;
 
 use crate::status::ArtifactStatus;
 
 /// Worker type (canonical source of truth)
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Tsify)]
-#[tsify(into_wasm_abi, from_wasm_abi)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "lowercase")]
 pub enum WorkerType {
@@ -55,8 +53,7 @@ impl WorkerType {
 
 /// Platform (canonical source of truth)
 /// Matches Hono catalog types
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Tsify)]
-#[tsify(into_wasm_abi, from_wasm_abi)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "lowercase")]
 pub enum Platform {
@@ -107,8 +104,7 @@ impl Platform {
 /// Represents a worker binary artifact with metadata.
 /// Used by worker-catalog, worker-provisioner, marketplace-sdk, and UI.
 ///
-#[derive(Debug, Clone, Serialize, Deserialize, Tsify)]
-#[tsify(into_wasm_abi, from_wasm_abi)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WorkerBinary {
     /// Unique worker ID (e.g., "cpu-llm-worker-rbee-v0.1.0-linux")
@@ -121,7 +117,6 @@ pub struct WorkerBinary {
     pub platform: Platform,
 
     /// Filesystem path to worker binary
-    #[tsify(type = "string")]
     pub path: PathBuf,
 
     /// Size in bytes

@@ -1,0 +1,28 @@
+{
+  "recorded": "worker_process_list",
+  "stream": [
+    "data: \u001b[1mjob_server::execution::execute_and_stream\u001b[0m \u001b[2mexecute             \u001b[0m",
+    "data: Executing job job-1c0a4c5e-5d0f-4a43-9f0e-6a3b8f0f3c11",
+    "data: ",
+    "",
+    "data: \u001b[1mrbee_hive::job_router::route_operation  \u001b[0m \u001b[2mroute_job           \u001b[0m",
+    "data: Executing operation: worker_process_list",
+    "data: ",
+    "",
+    "data: \u001b[1mrbee_hive::operations::worker::handle_worker_process_list\u001b[0m \u001b[2mworker_proc_list_start\u001b[0m",
+    "data: 📋 Listing worker processes on hive 'localhost'",
+    "data: ",
+    "",
+    "data: \u001b[1mrbee_hive::operations::worker::handle_worker_process_list\u001b[0m \u001b[2mworker_proc_list_result\u001b[0m",
+    "data: Found 1 worker process(es)",
+    "data: ",
+    "",
+    "data: \u001b[1mrbee_hive::operations::worker::handle_worker_process_list\u001b[0m \u001b[2mworker_proc_list_entry\u001b[0m",
+    "data:   root          76 51.8  0.0 335824 24552 ?        S    21:16   0:00 /usr/bin/python3 /home/user/.local/bin/llm-worker-rbee-cpu --worker-id worker-cpu-8080 --model /home/user/.cache/rbee/models/Qwen-Qwen2.5-0.5B-Instruct-GGUF/model.gguf --port 8080 --hive-url http://localhost:7835 --model-ref hf:Qwen/Qwen2.5-0.5B-Instruct-GGUF",
+    "data: ",
+    "",
+    "data: [DONE]",
+    "",
+    ""
+  ]
+}

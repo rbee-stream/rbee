@@ -4,20 +4,15 @@
 //! These types represent CivitAI models in our system.
 //! They are used across:
 //! - marketplace-sdk (Rust backend)
-//! - marketplace-node (Node.js/WASM)
-//! - UI components (TypeScript via tsify)
 
 use serde::{Deserialize, Serialize};
-#[cfg(target_arch = "wasm32")]
-use tsify::Tsify;
 
 /// CivitAI model
 ///
 /// Canonical type for CivitAI models in marketplace.
 /// Source of truth for all CivitAI model representations.
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(target_arch = "wasm32", derive(Tsify))]
-#[cfg_attr(all(not(target_arch = "wasm32"), feature = "specta"), derive(specta::Type))]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct CivitaiModel {
     /// Model ID
@@ -45,8 +40,7 @@ pub struct CivitaiModel {
 
 /// CivitAI model statistics
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(target_arch = "wasm32", derive(Tsify))]
-#[cfg_attr(all(not(target_arch = "wasm32"), feature = "specta"), derive(specta::Type))]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct CivitaiStats {
     /// Download count
@@ -63,8 +57,7 @@ pub struct CivitaiStats {
 
 /// CivitAI creator information
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(target_arch = "wasm32", derive(Tsify))]
-#[cfg_attr(all(not(target_arch = "wasm32"), feature = "specta"), derive(specta::Type))]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct CivitaiCreator {
     /// Creator username
@@ -76,8 +69,7 @@ pub struct CivitaiCreator {
 
 /// CivitAI model version
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(target_arch = "wasm32", derive(Tsify))]
-#[cfg_attr(all(not(target_arch = "wasm32"), feature = "specta"), derive(specta::Type))]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct CivitaiModelVersion {
     /// Version ID
@@ -104,8 +96,7 @@ pub struct CivitaiModelVersion {
 
 /// CivitAI file information
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(target_arch = "wasm32", derive(Tsify))]
-#[cfg_attr(all(not(target_arch = "wasm32"), feature = "specta"), derive(specta::Type))]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct CivitaiFile {
     /// File name
@@ -122,8 +113,7 @@ pub struct CivitaiFile {
 
 /// CivitAI image information
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(target_arch = "wasm32", derive(Tsify))]
-#[cfg_attr(all(not(target_arch = "wasm32"), feature = "specta"), derive(specta::Type))]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct CivitaiImage {
     /// Image URL

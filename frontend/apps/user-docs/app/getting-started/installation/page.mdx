@@ -102,9 +102,10 @@ cd rbee
 git -c url."https://github.com/".insteadOf="git@github.com:" \
   submodule update --init deps/candle deps/rocm-rs
 
-# 2. Build the binaries (the web UIs need pnpm; skip them with RBEE_SKIP_UI_BUILD=1)
-RBEE_SKIP_UI_BUILD=1 cargo build --release -p rbee-keeper --no-default-features
-RBEE_SKIP_UI_BUILD=1 cargo build --release -p queen-rbee -p rbee-hive
+# 2. Build the binaries. For the web pages of queen-rbee and rbee-hive, first run (needs pnpm):
+#    pnpm install && pnpm --filter @rbee/queen-rbee-ui --filter @rbee/rbee-hive-ui build
+cargo build --release -p rbee-keeper --no-default-features
+cargo build --release -p queen-rbee -p rbee-hive
 
 # 3. Install them (rbee-keeper is the `rbee` command)
 install -m 755 target/release/rbee-keeper ~/.local/bin/rbee

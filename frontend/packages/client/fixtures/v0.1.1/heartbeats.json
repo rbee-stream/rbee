@@ -1,0 +1,12 @@
+{
+  "recorded": "/v1/heartbeats/stream",
+  "stream": [
+    "event: heartbeat",
+    "data: {\"type\":\"telemetry\",\"hive_id\":\"workstation\",\"hive_info\":{\"id\":\"workstation\",\"hostname\":\"127.0.0.1\",\"port\":7899,\"operational_status\":\"ready\",\"health_status\":{\"status\":\"healthy\"},\"version\":\"0.1.1\"},\"timestamp\":\"2026-12-24T20:16:49.987855913+00:00\",\"workers\":[]}",
+    "",
+    "event: heartbeat",
+    "data: {\"type\":\"telemetry\",\"hive_id\":\"workstation\",\"hive_info\":{\"id\":\"workstation\",\"hostname\":\"127.0.0.1\",\"port\":7899,\"operational_status\":\"ready\",\"health_status\":{\"status\":\"healthy\"},\"version\":\"0.1.1\"},\"timestamp\":\"2026-12-24T20:16:50.987699376+00:00\",\"workers\":[]}",
+    "",
+    ""
+  ]
+}

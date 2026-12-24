@@ -1,9 +1,23 @@
 'use client'
 
 // Enter the one-time code a machine's rbee-hive printed, so this browser may control it.
+import { pairHive } from '@rbee/client'
 import { useState } from 'react'
 import { pairFailReason, track } from '@/lib/analytics'
-import { pairHive } from '@/lib/hive'
+
+/** How to see the code again on the machine itself. */
+export function PairCodeCommand() {
+  return (
+    <>
+      run <code className="font-mono text-foreground">curl -s localhost:7835/v1/pair/code</code>. If rbee-hive has an{' '}
+      <code className="font-mono text-foreground">RBEE_TOKEN</code> there, run{' '}
+      <code className="font-mono text-foreground">
+        curl -s -H "Authorization: Bearer $RBEE_TOKEN" localhost:7835/v1/pair/code
+      </code>
+      .
+    </>
+  )
+}
 
 export function PairForm({
   hiveUrl,
@@ -45,8 +59,7 @@ export function PairForm({
         {reason === 'invalid_token'
           ? 'This machine no longer recognises this browser. Enter its pairing code to reconnect.'
           : 'Enter the pairing code this machine printed to let this browser control it.'}{' '}
-        Lost it? On {local ? 'this computer' : 'that machine'}, run{' '}
-        <code className="font-mono text-foreground">curl -s localhost:7835/v1/pair/code</code>.
+        Lost it? On {local ? 'this computer' : 'that machine'}, <PairCodeCommand />
       </p>
       <div className="flex flex-wrap items-end gap-2.5">
         <label className="flex flex-col gap-1.5 text-sm">

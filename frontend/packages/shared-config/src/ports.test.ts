@@ -4,9 +4,7 @@
  *
  * Tests cover:
  * - Port configuration structure
- * - getAllowedOrigins() function
  * - getIframeUrl() function
- * - getParentOrigin() function
  * - getServiceUrl() function
  * - getWorkerUrl() function
  * - Edge cases (null ports, HTTPS, invalid inputs)
@@ -17,9 +15,7 @@
 
 import { describe, expect, it } from 'vitest'
 import {
-  getAllowedOrigins,
   getIframeUrl,
-  getParentOrigin,
   getServiceUrl,
   getWorkerUrl,
   PORTS,
@@ -101,74 +97,6 @@ describe('@rbee/shared-config', () => {
     })
   })
 
-  describe('getAllowedOrigins()', () => {
-    it('should return HTTP origins by default', () => {
-      const origins = getAllowedOrigins()
-
-      expect(origins).toContain('http://localhost:7844') // queen dev
-      expect(origins).toContain('http://localhost:7833') // queen prod
-      expect(origins).toContain('http://localhost:7845') // hive dev
-      expect(origins).toContain('http://localhost:7835') // hive prod
-      expect(origins).toContain('http://localhost:7837') // llm worker dev
-      expect(origins).toContain('http://localhost:8080') // llm worker prod
-      expect(origins).toContain('http://localhost:5174') // sd worker dev
-      expect(origins).toContain('http://localhost:8081') // sd worker prod
-      expect(origins).toContain('http://localhost:7838') // comfy worker dev
-      expect(origins).toContain('http://localhost:8188') // comfy worker prod
-      expect(origins).toContain('http://localhost:7839') // vllm worker dev
-      expect(origins).toContain('http://localhost:8000') // vllm worker prod
-    })
-
-    it('should not include keeper', () => {
-      const origins = getAllowedOrigins()
-
-      expect(origins).not.toContain('http://localhost:7843')
-    })
-
-    it('should include HTTPS when requested', () => {
-      const origins = getAllowedOrigins(true)
-
-      expect(origins).toContain('https://localhost:7833') // queen prod
-      expect(origins).toContain('https://localhost:7835') // hive prod
-      expect(origins).toContain('https://localhost:8080') // llm worker prod
-      expect(origins).toContain('https://localhost:8081') // sd worker prod
-      expect(origins).toContain('https://localhost:8188') // comfy worker prod
-      expect(origins).toContain('https://localhost:8000') // vllm worker prod
-    })
-
-    it('should not include HTTPS for dev ports', () => {
-      const origins = getAllowedOrigins(true)
-
-      expect(origins).not.toContain('https://localhost:7844') // queen dev
-      expect(origins).not.toContain('https://localhost:7845') // hive dev
-      expect(origins).not.toContain('https://localhost:7837') // llm worker dev
-      expect(origins).not.toContain('https://localhost:5174') // sd worker dev
-      expect(origins).not.toContain('https://localhost:7838') // comfy worker dev
-      expect(origins).not.toContain('https://localhost:7839') // vllm worker dev
-    })
-
-    it('should return sorted array', () => {
-      const origins = getAllowedOrigins()
-      const sorted = [...origins].sort()
-
-      expect(origins).toEqual(sorted)
-    })
-
-    it('should not have duplicates', () => {
-      const origins = getAllowedOrigins()
-      const unique = [...new Set(origins)]
-
-      expect(origins.length).toBe(unique.length)
-    })
-
-    it('should return consistent results', () => {
-      const origins1 = getAllowedOrigins()
-      const origins2 = getAllowedOrigins()
-
-      expect(origins1).toEqual(origins2)
-    })
-  })
-
   describe('getIframeUrl()', () => {
     it('should return dev URL for queen', () => {
       const url = getIframeUrl('queen', true)
@@ -210,78 +138,6 @@ describe('@rbee/shared-config', () => {
     it('should support HTTPS for dev', () => {
       const url = getIframeUrl('queen', true, true)
       expect(url).toBe('https://localhost:7844')
-    })
-  })
-
-  describe('getParentOrigin()', () => {
-    it('should return keeper dev for queen dev port', () => {
-      const origin = getParentOrigin(7844)
-      expect(origin).toBe('http://localhost:7843')
-    })
-
-    it('should return keeper dev for hive dev port', () => {
-      const origin = getParentOrigin(7845)
-      expect(origin).toBe('http://localhost:7843')
-    })
-
-    it('should return keeper dev for llm worker dev port', () => {
-      const origin = getParentOrigin(7837)
-      expect(origin).toBe('http://localhost:7843')
-    })
-
-    it('should return keeper dev for sd worker dev port', () => {
-      const origin = getParentOrigin(5174)
-      expect(origin).toBe('http://localhost:7843')
-    })
-
-    it('should return keeper dev for comfy worker dev port', () => {
-      const origin = getParentOrigin(7838)
-      expect(origin).toBe('http://localhost:7843')
-    })
-
-    it('should return keeper dev for vllm worker dev port', () => {
-      const origin = getParentOrigin(7839)
-      expect(origin).toBe('http://localhost:7843')
-    })
-
-    it('should return keeper dev for keeper dev port', () => {
-      const origin = getParentOrigin(7843)
-      expect(origin).toBe('http://localhost:7843')
-    })
-
-    it('should return wildcard for queen prod port', () => {
-      const origin = getParentOrigin(7833)
-      expect(origin).toBe('*')
-    })
-
-    it('should return wildcard for hive prod port', () => {
-      const origin = getParentOrigin(7835)
-      expect(origin).toBe('*')
-    })
-
-    it('should return wildcard for llm worker prod port', () => {
-      const origin = getParentOrigin(8080)
-      expect(origin).toBe('*')
-    })
-
-    it('should return wildcard for sd worker prod port', () => {
-      const origin = getParentOrigin(8081)
-      expect(origin).toBe('*')
-    })
-
-    it('should return wildcard for comfy worker prod port', () => {
-      const origin = getParentOrigin(8188)
-      expect(origin).toBe('*')
-    })
-
-    it('should return wildcard for vllm worker prod port', () => {
-      const origin = getParentOrigin(8000)
-      expect(origin).toBe('*')
-    })
-
-    it('should return wildcard for unknown port', () => {
-      const origin = getParentOrigin(9999)
-      expect(origin).toBe('*')
     })
   })
 
@@ -631,121 +487,7 @@ describe('@rbee/shared-config', () => {
     })
   })
 
-  describe('getAllowedOrigins() - Extended Coverage', () => {
-    it('should include all worker types in origins', () => {
-      const origins = getAllowedOrigins()
-
-      // LLM worker
-      expect(origins).toContain('http://localhost:7837')
-      expect(origins).toContain('http://localhost:8080')
-
-      // SD worker
-      expect(origins).toContain('http://localhost:5174')
-      expect(origins).toContain('http://localhost:8081')
-
-      // Comfy worker
-      expect(origins).toContain('http://localhost:7838')
-      expect(origins).toContain('http://localhost:8188')
-
-      // vLLM worker
-      expect(origins).toContain('http://localhost:7839')
-      expect(origins).toContain('http://localhost:8000')
-    })
-
-    it('should not include services without backend (commercial, marketplace, etc)', () => {
-      const origins = getAllowedOrigins()
-
-      expect(origins).not.toContain('http://localhost:7822') // commercial
-      expect(origins).not.toContain('http://localhost:7823') // marketplace
-      expect(origins).not.toContain('http://localhost:7824') // userDocs
-      expect(origins).not.toContain('http://localhost:6006') // storybook
-      expect(origins).not.toContain('http://localhost:7811') // honoCatalog
-    })
-
-    it('should return exact count of expected origins', () => {
-      const origins = getAllowedOrigins()
-      // Queen (2) + Hive (2) + LLM (2) + SD (2) + Comfy (2) + vLLM (2) = 12
-      expect(origins.length).toBe(12)
-    })
-
-    it('should return exact count with HTTPS enabled', () => {
-      const origins = getAllowedOrigins(true)
-      // HTTP (12) + HTTPS for prod only (6) = 18
-      expect(origins.length).toBe(18)
-    })
-  })
-
-  describe('getParentOrigin() - Extended Coverage', () => {
-    it('should handle all dev ports correctly', () => {
-      const devPorts = [
-        PORTS.queen.dev,
-        PORTS.hive.dev,
-        PORTS.worker.llm.dev,
-        PORTS.worker.sd.dev,
-        PORTS.worker.comfy.dev,
-        PORTS.worker.vllm.dev,
-        PORTS.keeper.dev,
-      ]
-
-      devPorts.forEach((port) => {
-        const origin = getParentOrigin(port)
-        expect(origin).toBe(`http://localhost:${PORTS.keeper.dev}`)
-      })
-    })
-
-    it('should handle all prod ports correctly', () => {
-      const prodPorts = [
-        PORTS.queen.prod,
-        PORTS.hive.prod,
-        PORTS.worker.llm.prod,
-        PORTS.worker.sd.prod,
-        PORTS.worker.comfy.prod,
-        PORTS.worker.vllm.prod,
-      ]
-
-      prodPorts.forEach((port) => {
-        if (port !== null) {
-          const origin = getParentOrigin(port)
-          expect(origin).toBe('*')
-        }
-      })
-    })
-
-    it('should handle random high ports as wildcard', () => {
-      const randomPorts = [10000, 20000, 30000, 50000, 65535]
-
-      randomPorts.forEach((port) => {
-        const origin = getParentOrigin(port)
-        expect(origin).toBe('*')
-      })
-    })
-  })
-
   describe('Integration Tests', () => {
-    it('should work together: getServiceUrl + getAllowedOrigins', () => {
-      const queenUrl = getServiceUrl('queen', 'prod')
-      const allowedOrigins = getAllowedOrigins()
-
-      expect(allowedOrigins).toContain(queenUrl)
-    })
-
-    it('should work together: getWorkerUrl + getAllowedOrigins', () => {
-      const llmUrl = getWorkerUrl('llm', 'prod')
-      const allowedOrigins = getAllowedOrigins()
-
-      expect(allowedOrigins).toContain(llmUrl)
-    })
-
-    it('should work together: getIframeUrl + getParentOrigin', () => {
-      const queenIframeUrl = getIframeUrl('queen', true)
-      const portStr = queenIframeUrl.split(':')[2]
-      if (!portStr) throw new Error('Port not found in URL')
-      const port = parseInt(portStr)
-      const parentOrigin = getParentOrigin(port)
-
-      expect(parentOrigin).toBe(`http://localhost:${PORTS.keeper.dev}`)
-    })
-
     it('should maintain consistency between dev and prod URLs', () => {
       const services: ServiceName[] = ['queen', 'hive']
 
@@ -796,17 +538,6 @@ describe('@rbee/shared-config', () => {
       expect(PORTS.marketplace.prod).toBeNull()
       expect(PORTS.userDocs.prod).toBeNull()
       expect(PORTS.honoCatalog.prod).toBeNull()
-    })
-
-    it('should not include null ports in allowed origins', () => {
-      const origins = getAllowedOrigins()
-
-      // Should not have any 'null' or 'undefined' in URLs
-      origins.forEach((origin) => {
-        expect(origin).not.toContain('null')
-        expect(origin).not.toContain('undefined')
-        expect(origin).toMatch(/^https?:\/\/localhost:\d+$/)
-      })
     })
   })
 

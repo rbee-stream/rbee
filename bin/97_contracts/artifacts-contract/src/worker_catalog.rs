@@ -5,13 +5,11 @@
 //! This is DIFFERENT from WorkerBinary which represents installed workers.
 
 use serde::{Deserialize, Serialize};
-use tsify::Tsify;
 
 use crate::{Platform, WorkerType};
 
 /// CPU Architecture
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Tsify)]
-#[tsify(into_wasm_abi, from_wasm_abi)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "lowercase")]
 pub enum Architecture {
@@ -38,8 +36,7 @@ impl std::fmt::Display for Architecture {
 }
 
 /// Worker implementation type
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Tsify)]
-#[tsify(into_wasm_abi, from_wasm_abi)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "lowercase")]
 pub enum WorkerImplementation {
@@ -52,8 +49,7 @@ pub enum WorkerImplementation {
 }
 
 /// Build system
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Tsify)]
-#[tsify(into_wasm_abi, from_wasm_abi)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "lowercase")]
 pub enum BuildSystem {
@@ -66,8 +62,7 @@ pub enum BuildSystem {
 }
 
 /// Source repository information
-#[derive(Debug, Clone, Serialize, Deserialize, Tsify)]
-#[tsify(into_wasm_abi, from_wasm_abi)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct SourceInfo {
@@ -88,8 +83,7 @@ pub struct SourceInfo {
 }
 
 /// Build configuration
-#[derive(Debug, Clone, Serialize, Deserialize, Tsify)]
-#[tsify(into_wasm_abi, from_wasm_abi)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct BuildConfig {
@@ -112,8 +106,7 @@ pub struct BuildConfig {
 /// **This is DIFFERENT from WorkerBinary:**
 /// - WorkerCatalogEntry = Available worker (catalog/provisioner)
 /// - WorkerBinary = Installed worker (local filesystem)
-#[derive(Debug, Clone, Serialize, Deserialize, Tsify)]
-#[tsify(into_wasm_abi, from_wasm_abi)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct WorkerCatalogEntry {

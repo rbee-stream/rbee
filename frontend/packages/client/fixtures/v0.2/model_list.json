@@ -1,0 +1,18 @@
+{
+  "models": [
+    {
+      "id": "Qwen/Qwen2.5-0.5B-Instruct-GGUF:qwen2.5-0.5b-instruct-q4_k_m.gguf",
+      "name": "Qwen2.5-0.5B-Instruct-GGUF",
+      "size": 397808192,
+      "state": "ready"
+    },
+    {
+      "id": "bartowski/Llama-3.2-3B-Instruct-GGUF:Llama-3.2-3B-Instruct-Q4_K_M.gguf",
+      "name": "Llama-3.2-3B-Instruct-GGUF",
+      "size": 2019377696,
+      "state": "downloading",
+      "percent": 42.5,
+      "job_id": "job-8a1d3b4e-2f50-4c0b-8b57-0d6f5b2f9a10"
+    }
+  ]
+}

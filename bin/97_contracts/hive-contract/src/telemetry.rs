@@ -5,20 +5,10 @@
 
 use serde::{Deserialize, Serialize};
 
-// Optional WASM support for TypeScript type generation
-#[cfg(feature = "wasm")]
-use tsify::Tsify;
-
 /// Process statistics
-/// 
-/// This type is auto-generated for TypeScript via tsify.
-/// DO NOT manually define this type in TypeScript - it will be generated automatically.
-/// Import from SDK: `import type { ProcessStats } from '@rbee/queen-rbee-sdk'`
 /// 
 /// Collected from cgroup + GPU monitoring + /proc/pid/cmdline
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "wasm", derive(Tsify))]
-#[cfg_attr(feature = "wasm", tsify(into_wasm_abi, from_wasm_abi))]
 pub struct ProcessStats {
     /// Process ID
     pub pid: u32,
@@ -51,12 +41,8 @@ pub struct ProcessStats {
 }
 
 /// Hive telemetry event with worker details
-/// 
-/// This type is auto-generated for TypeScript via tsify.
 /// Source: bin/10_queen_rbee/src/http/heartbeat.rs
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "wasm", derive(Tsify))]
-#[cfg_attr(feature = "wasm", tsify(into_wasm_abi, from_wasm_abi))]
 pub struct HiveTelemetry {
     /// Hive identifier
     pub hive_id: String,
@@ -67,12 +53,8 @@ pub struct HiveTelemetry {
 }
 
 /// Queen's own heartbeat
-/// 
-/// This type is auto-generated for TypeScript via tsify.
 /// Source: bin/10_queen_rbee/src/http/heartbeat.rs
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "wasm", derive(Tsify))]
-#[cfg_attr(feature = "wasm", tsify(into_wasm_abi, from_wasm_abi))]
 pub struct QueenHeartbeat {
     /// Number of workers online
     pub workers_online: usize,
@@ -91,12 +73,8 @@ pub struct QueenHeartbeat {
 }
 
 /// Heartbeat snapshot for SSE stream
-/// 
-/// This type is auto-generated for TypeScript via tsify.
 /// Aggregated view of all workers across all hives
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "wasm", derive(Tsify))]
-#[cfg_attr(feature = "wasm", tsify(into_wasm_abi, from_wasm_abi))]
 pub struct HeartbeatSnapshot {
     /// Number of workers online
     pub workers_online: usize,
@@ -109,13 +87,9 @@ pub struct HeartbeatSnapshot {
 }
 
 /// Hive heartbeat event for SSE stream
-/// 
-/// This type is auto-generated for TypeScript via tsify.
 /// Sent from rbee-hive to UI every 1 second via SSE
 /// Source: bin/20_rbee_hive/src/http/heartbeat.rs
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "wasm", derive(Tsify))]
-#[cfg_attr(feature = "wasm", tsify(into_wasm_abi, from_wasm_abi))]
 pub struct HiveHeartbeatEvent {
     /// Event type discriminator
     #[serde(rename = "type")]

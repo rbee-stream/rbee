@@ -5,6 +5,7 @@
 import { getIframeUrl } from '@rbee/shared-config'
 import { Alert, AlertDescription, AlertTitle, Button } from '@rbee/ui/atoms'
 import { AlertCircle, Loader2, PlayCircle } from 'lucide-react'
+import { ServiceFrame } from '../components/ServiceFrame'
 import { useQueen, useQueenActions } from '../store/queenQueries'
 
 // TEAM-353: Rewritten to use query hooks
@@ -63,15 +64,7 @@ function QueenIframe() {
   const isDev = import.meta.env.DEV
   const queenUrl = getIframeUrl('queen', isDev)
 
-  return (
-    <iframe
-      src={queenUrl}
-      className="w-full h-full border-0"
-      title="Queen Web Interface"
-      sandbox="allow-same-origin allow-scripts allow-forms allow-popups"
-      allow="cross-origin-isolated"
-    />
-  )
+  return <ServiceFrame src={queenUrl} title="Queen Web Interface" />
 }
 
 export default function QueenPage() {

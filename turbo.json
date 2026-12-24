@@ -1,6 +1,6 @@
 {
   "$schema": "https://turbo.build/schema.json",
-  "globalPassThroughEnv": ["PLAYWRIGHT_*", "RBEE_SKIP_WASM"],
+  "globalPassThroughEnv": ["PLAYWRIGHT_*"],
   "tasks": {
     "build": {
       "dependsOn": ["^build"],

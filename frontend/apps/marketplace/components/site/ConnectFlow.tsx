@@ -1,9 +1,5 @@
 'use client'
 
-import Link from 'next/link'
-import { useState } from 'react'
-import { pairFailReason, track, trackInstallSelectionCopy, unreachableReason } from '@/lib/analytics'
-import { urls } from '@/lib/env'
 import {
   checkHealth,
   DEFAULT_HIVE_URL,
@@ -13,8 +9,13 @@ import {
   needsPairing,
   normalizeHiveUrl,
   pairHive,
-} from '@/lib/hive'
+} from '@rbee/client'
+import Link from 'next/link'
+import { useState } from 'react'
+import { pairFailReason, track, trackInstallSelectionCopy, unreachableReason } from '@/lib/analytics'
+import { urls } from '@/lib/env'
 import { addMachine } from '@/lib/useMachines'
+import { PairCodeCommand } from './PairForm'
 
 type Os = 'linux' | 'mac' | 'windows'
 type Step = 'install' | 'found' | 'done'
@@ -75,6 +76,7 @@ export function ConnectFlow() {
   const [step, setStep] = useState<Step>('install')
   const [checking, setChecking] = useState(false)
   const [notFound, setNotFound] = useState(false)
+  const [badAddress, setBadAddress] = useState(false)
   const [remoteOpen, setRemoteOpen] = useState(false)
   const [address, setAddress] = useState('')
   const [url, setUrl] = useState(DEFAULT_HIVE_URL)
@@ -89,11 +91,13 @@ export function ConnectFlow() {
   const [blocked, setBlocked] = useState(false)
 
   const lookFor = async (candidate: string) => {
-    setChecking(true)
     setNotFound(false)
     setBlocked(false)
     setSaveError(null)
     const target = normalizeHiveUrl(candidate)
+    setBadAddress(target === null)
+    if (target === null) return
+    setChecking(true)
     // One attempt ends in at most one of machine_paired and machine_pair_fail.
     track('machine_pair_attempt')
     const ok = await checkHealth(target)
@@ -263,6 +267,14 @@ export function ConnectFlow() {
                 </button>
               </form>
             )}
+            {badAddress && (
+              <p
+                role="alert"
+                className="rounded border border-[#5c2a2a] bg-[#2a1414] p-4 text-sm leading-relaxed text-red-200"
+              >
+                That isn’t an address. Enter a name or number like <code className="font-mono">192.168.1.40</code>.
+              </p>
+            )}
             {notFound && (
               <div
                 role="alert"
@@ -320,7 +332,7 @@ export function ConnectFlow() {
                 Pairing code
                 <span className="text-sm text-muted-foreground">
                   rbee-hive printed it when it started, like <code className="font-mono">JX6H-3KY4</code>. Lost it? On
-                  that machine, run <code className="font-mono">curl -s localhost:7835/v1/pair/code</code>.
+                  that machine, <PairCodeCommand />
                 </span>
                 <input
                   value={code}

@@ -7,8 +7,6 @@ on:
 
 env:
   CARGO_TERM_COLOR: always
-  # The web UIs are built separately; the daemons embed an empty UI folder without them.
-  RBEE_SKIP_UI_BUILD: "1"
 
 jobs:
   test:
@@ -35,11 +33,11 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
 
-      # All members except the parked image worker. The WASM SDKs under ui/packages are not members.
+      # All members except the parked image worker.
       - name: Find unused dependencies
         run: |
           cargo install cargo-machete@0.10.1 --locked
-          cargo machete --with-metadata --skip deps --skip bin/31_sd_worker_rbee --skip-patterns packages
+          cargo machete --with-metadata --skip deps --skip bin/31_sd_worker_rbee
 
       - name: Check every target
         run: cargo check --workspace --all-targets --features llm-worker-rbee/cpu,sd-worker-rbee/cpu

@@ -1,0 +1,10 @@
+{
+  "recorded": "GET /v1/jobs/{id}/stream of a job the hive does not know",
+  "stream": [
+    "data: ERROR: Job channel not found. This may indicate a race condition or job creation failure.",
+    "",
+    "data: [DONE]",
+    "",
+    ""
+  ]
+}

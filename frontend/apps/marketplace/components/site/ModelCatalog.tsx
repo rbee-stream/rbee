@@ -1,10 +1,10 @@
 'use client'
 
+import { usableMemoryGb } from '@rbee/client'
 import { Search } from 'lucide-react'
 import Link from 'next/link'
 import { useMemo, useState } from 'react'
 import type { CatalogModel, ModelKind } from '@/lib/catalog'
-import { usableMemoryGb } from '@/lib/hive'
 import { useMachines } from '@/lib/useMachines'
 
 type Tab = 'all' | ModelKind

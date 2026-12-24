@@ -1,30 +1,65 @@
-// TEAM-352: Migrated to use @rbee/dev-utils for startup logging
-// Old implementation: ~13 LOC of manual environment logging
-// New implementation: 1 LOC using shared utility
-// Reduction: 12 LOC
+import { type MachineState, type Snapshot, subscribe } from '@rbee/client'
+import { Badge, Card, CardContent, CardDescription, CardHeader, CardTitle } from '@rbee/ui/atoms'
+import { useEffect, useState } from 'react'
 
-// Queen UI - Minimal interface for heartbeat monitoring
+/** The last state the queen sent (null before the first), and whether it answers (null until that is known). */
+function useQueenState() {
+  const [snapshot, setSnapshot] = useState<Snapshot | null>(null)
+  const [connected, setConnected] = useState<boolean | null>(null)
+  // The queen serves this page.
+  useEffect(() => subscribe(window.location.origin, setSnapshot, setConnected), [])
+  return { snapshot, connected }
+}
 
-import { logStartupMode } from '@rbee/dev-utils'
-import { receiveThemeChanges } from '@rbee/narration-bridge'
-import { useEffect } from 'react'
-import DashboardPage from './pages/DashboardPage'
-
-// TEAM-352: Use shared startup logging
-logStartupMode('QUEEN UI', import.meta.env.DEV, 7834)
-
-function App() {
-  // TEAM-375: Listen for theme changes from parent (Keeper)
-  useEffect(() => {
-    const cleanup = receiveThemeChanges()
-    return cleanup
-  }, [])
-
+export default function App() {
+  const { snapshot, connected } = useQueenState()
+  const machines = snapshot?.machines
   return (
-    <div className="min-h-screen bg-background text-foreground font-sans">
-      <DashboardPage />
+    <div className="min-h-screen bg-background text-foreground font-sans p-6 space-y-6">
+      <div className="flex items-center gap-4">
+        <h1 className="text-3xl font-bold">Queen</h1>
+        <Badge variant={connected === false ? 'destructive' : connected ? 'default' : 'secondary'}>
+          {connected === false ? 'Disconnected' : connected ? 'Connected' : 'Connecting…'}
+        </Badge>
+      </div>
+      {connected === false && (
+        <p role="alert" className="text-sm text-destructive">
+          {machines
+            ? 'Lost the connection to the queen. This is what it sent last. Trying again…'
+            : 'The queen does not answer. Trying again…'}
+        </p>
+      )}
+      {machines?.length === 0 && <p className="text-muted-foreground">No machine is connected to this queen.</p>}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+        {machines?.map((machine) => (
+          <Machine key={machine.id} machine={machine} />
+        ))}
+      </div>
     </div>
   )
 }
 
-export default App
+function Machine({ machine: { id, workers } }: { machine: MachineState }) {
+  return (
+    <Card role="region" aria-label={id}>
+      <CardHeader>
+        <CardTitle>{id}</CardTitle>
+        <CardDescription>{workers.length === 1 ? '1 worker' : `${workers.length} workers`}</CardDescription>
+      </CardHeader>
+      {workers.length > 0 && (
+        <CardContent>
+          <ul className="divide-y divide-border rounded-md border border-border">
+            {workers.map((worker) => (
+              <li key={worker.pid} className="p-3">
+                <div className="truncate text-sm font-medium">{worker.model ?? 'Unknown model'}</div>
+                <div className="text-xs text-muted-foreground">
+                  port {worker.instance} · process {worker.pid}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </CardContent>
+      )}
+    </Card>
+  )
+}

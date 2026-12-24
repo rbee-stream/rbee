@@ -1,6 +1,6 @@
 // Funnel events for statsfor.app (the beacon is loaded in app/layout.tsx). An event is a name and
 // at most one word from a fixed list: never a machine name, address, code, token or error message.
-import { HiveBadCodeError } from './hive'
+import { HiveBadCodeError } from '@rbee/client'
 
 type EventName =
   | 'install_cmd_copy'

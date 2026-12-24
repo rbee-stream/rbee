@@ -1,6 +1,6 @@
 # rbee-hive browser API: pairing and tokens
 
-What a website (rbee.stream, `frontend/apps/marketplace/lib/hive.ts`) must send to talk to
+What a website (rbee.stream, `frontend/packages/client/src/hive.ts`) must send to talk to
 rbee-hive (`http://<machine>:7835`) from the browser. Implementation: `src/http/auth.rs`.
 
 ## Rules
@@ -62,12 +62,9 @@ Header on every protected request:
 Authorization: Bearer rbee_<64 hex chars>
 ```
 
-`EventSource` cannot set headers, so the job stream also takes the token as a query
-parameter:
-
-```js
-new EventSource(`${hiveUrl}${sse_url}?token=${encodeURIComponent(token)}`)
-```
+`frontend/packages/client` reads the job stream with `fetch` and sends the header there too. For
+clients that use `EventSource`, which cannot set headers, the job stream also takes the token as a
+query parameter (`?token=`).
 
 Cancelling (`DELETE /v1/jobs/{id}`) and `GET /v1/capabilities` need the header too.
 
@@ -87,14 +84,6 @@ Authorization: Bearer rbee_...
 ```
 
 `204` on success, `401` if the token was not known.
-
-## Changes needed in `lib/hive.ts`
-
-- `getDevices`, `runJob` (POST and the cancel `DELETE`): add `Authorization: Bearer <token>`.
-- `runJob`'s `EventSource`: append `?token=<token>` to `sse_url`.
-- Add `pairHive(hiveUrl, code)` → `POST /v1/pair`, then store the token for `hiveUrl`.
-- On `401`, clear the stored token and ask for the pairing code again.
-- `checkHealth` stays as it is (`/health` is open).
 
 ## Browser notes
 

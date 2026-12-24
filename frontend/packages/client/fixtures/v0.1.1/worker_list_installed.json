@@ -1,0 +1,32 @@
+{
+  "recorded": "worker_list_installed",
+  "stream": [
+    "data: \u001b[1mjob_server::execution::execute_and_stream\u001b[0m \u001b[2mexecute             \u001b[0m",
+    "data: Executing job job-1c0a4c5e-5d0f-4a43-9f0e-6a3b8f0f3c11",
+    "data: ",
+    "",
+    "data: \u001b[1mrbee_hive::job_router::route_operation  \u001b[0m \u001b[2mroute_job           \u001b[0m",
+    "data: Executing operation: worker_list_installed",
+    "data: ",
+    "",
+    "data: \u001b[1mrbee_hive::operations::worker::handle_worker_list_installed\u001b[0m \u001b[2mworker_list_installed_start\u001b[0m",
+    "data: 📋 Listing installed workers on hive 'localhost'",
+    "data: ",
+    "",
+    "data: \u001b[1mrbee_hive::operations::worker::handle_worker_list_installed\u001b[0m \u001b[2mworker_list_installed_count\u001b[0m",
+    "data: Found 1 installed workers",
+    "data: ",
+    "",
+    "data: \u001b[1mrbee_hive::operations::worker::handle_worker_list_installed\u001b[0m \u001b[2mworker_list_installed_ok\u001b[0m",
+    "data: ✅ Listed 1 installed workers",
+    "data: ",
+    "",
+    "data: \u001b[1mrbee_hive::operations::worker::handle_worker_list_installed\u001b[0m \u001b[2mworker_list_installed_json\u001b[0m",
+    "data: {\"workers\":[{\"added_at\":\"2026-12-24T20:16:49.227592296+00:00\",\"id\":\"llm-worker-rbee-cpu-local-linux\",\"name\":\"llm-worker-rbee-cpu-local-linux\",\"path\":\"/home/user/.local/bin/llm-worker-rbee-cpu\",\"platform\":\"Linux\",\"size\":360,\"version\":\"local\",\"worker_type\":\"Cpu\"}]}",
+    "data: ",
+    "",
+    "data: [DONE]",
+    "",
+    ""
+  ]
+}

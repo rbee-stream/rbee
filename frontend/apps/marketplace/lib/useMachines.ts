@@ -4,8 +4,15 @@
 // rbee.stream has no accounts: the list of machines lives in localStorage, and live
 // status comes straight from each machine's rbee-hive.
 
+import {
+  checkHealth,
+  getDevices,
+  type HiveDevice,
+  HivePairingError,
+  type HivePairingReason,
+  unpairHive,
+} from '@rbee/client'
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
-import { checkHealth, getDevices, type HiveDevice, HivePairingError, type HivePairingReason, unpairHive } from './hive'
 
 export interface Machine {
   id: string

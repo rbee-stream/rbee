@@ -1,0 +1,24 @@
+{
+  "recorded": "worker_spawn of a model that is not on the machine",
+  "stream": [
+    "data: \u001b[1mjob_server::execution::execute_and_stream\u001b[0m \u001b[2mexecute             \u001b[0m",
+    "data: Executing job job-1c0a4c5e-5d0f-4a43-9f0e-6a3b8f0f3c11",
+    "data: ",
+    "",
+    "data: \u001b[1mrbee_hive::job_router::route_operation  \u001b[0m \u001b[2mroute_job           \u001b[0m",
+    "data: Executing operation: worker_spawn",
+    "data: ",
+    "",
+    "data: \u001b[1mrbee_hive::operations::worker::handle_worker_spawn\u001b[0m \u001b[2mworker_spawn_start  \u001b[0m",
+    "data: 🚀 Spawning worker 'cpu' with model 'nobody/missing' on device 0",
+    "data: ",
+    "",
+    "data: \u001b[1mjob_server::execution::execute_and_stream\u001b[0m \u001b[2mfailed              \u001b[0m",
+    "data: Job job-1c0a4c5e-5d0f-4a43-9f0e-6a3b8f0f3c11 failed: Model 'nobody/missing' is not downloaded on this machine. Download it first (model_download).",
+    "data: ",
+    "",
+    "data: [ERROR] Model 'nobody/missing' is not downloaded on this machine. Download it first (model_download).",
+    "",
+    ""
+  ]
+}

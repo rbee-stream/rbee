@@ -5,14 +5,12 @@
 //! These types enable the "If we don't support it, it doesn't exist" philosophy.
 
 use serde::{Deserialize, Serialize};
-use tsify::Tsify;
 
 /// Model architecture type
 ///
 /// Represents the neural network architecture of the model.
 /// Used for worker compatibility filtering.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Tsify)]
-#[tsify(into_wasm_abi, from_wasm_abi)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ModelArchitecture {
     /// Llama architecture (Meta)
@@ -59,8 +57,7 @@ impl ModelArchitecture {
 ///
 /// Represents the storage format of model weights.
 /// Different workers support different formats.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Tsify)]
-#[tsify(into_wasm_abi, from_wasm_abi)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ModelFormat {
     /// SafeTensors format (recommended)
@@ -105,8 +102,7 @@ impl ModelFormat {
 ///
 /// Represents the precision/quantization of model weights.
 /// Lower precision = smaller size, faster inference, slightly lower quality.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Tsify)]
-#[tsify(into_wasm_abi, from_wasm_abi)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum Quantization {
     /// 16-bit floating point (high quality)
@@ -169,8 +165,7 @@ impl Quantization {
 ///
 /// Contains all information needed to determine if a model is compatible
 /// with available workers and should be shown in the marketplace.
-#[derive(Debug, Clone, Serialize, Deserialize, Tsify)]
-#[tsify(into_wasm_abi, from_wasm_abi)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ModelMetadata {
     /// Model architecture (Llama, Mistral, etc.)

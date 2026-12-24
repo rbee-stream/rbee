@@ -1,0 +1,25 @@
+{
+  "invalid_request": {
+    "status": 400,
+    "body": { "error": "invalid_request", "message": "Unknown operation 'model_dowload'." }
+  },
+  "pairing_required": {
+    "status": 401,
+    "body": { "error": "pairing_required", "message": "Pair this browser with the hive first (POST /v1/pair)." }
+  },
+  "invalid_token": {
+    "status": 401,
+    "body": { "error": "invalid_token", "message": "This browser's pairing token is not valid. Pair again." }
+  },
+  "token_required": {
+    "status": 401,
+    "body": { "error": "token_required", "message": "This hive requires RBEE_TOKEN as a bearer token." }
+  },
+  "origin_not_allowed": {
+    "status": 403,
+    "body": {
+      "error": "origin_not_allowed",
+      "message": "Origin https://evil.example may not use this hive. Add it to RBEE_HIVE_ALLOWED_ORIGINS to allow it."
+    }
+  }
+}

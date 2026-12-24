@@ -1,0 +1,106 @@
+// Requests to a hive, and the tokens that let this browser make them.
+//
+// A hive obeys a website only after pairing: the hive prints a one-time code, the user types it on
+// the site, and POST /v1/pair returns a bearer token, kept per machine URL in localStorage.
+// Protocol: bin/20_rbee_hive/BROWSER_PAIRING.md.
+
+const TOKENS_KEY = 'rbee.hiveTokens.v1'
+
+function readTokens(): Record<string, string> {
+  try {
+    const parsed = JSON.parse(window.localStorage.getItem(TOKENS_KEY) ?? '{}') as unknown
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, string>) : {}
+  } catch {
+    return {}
+  }
+}
+
+function writeTokens(tokens: Record<string, string>) {
+  try {
+    window.localStorage.setItem(TOKENS_KEY, JSON.stringify(tokens))
+  } catch {
+    // Storage blocked (private mode): the user pairs again next visit.
+  }
+}
+
+export function setHiveToken(hiveUrl: string, token: string) {
+  writeTokens({ ...readTokens(), [hiveUrl]: token })
+}
+
+export function forgetHiveToken(hiveUrl: string) {
+  const tokens = readTokens()
+  delete tokens[hiveUrl]
+  writeTokens(tokens)
+}
+
+export function authHeaders(hiveUrl: string): Record<string, string> {
+  const token = readTokens()[hiveUrl]
+  return token ? { Authorization: `Bearer ${token}` } : {}
+}
+
+/** Why the hive refused a request from this browser. */
+export type HivePairingReason = 'pairing_required' | 'invalid_token' | 'origin_not_allowed'
+
+/**
+ * The hive needs this browser to pair first (`pairing_required`, `invalid_token`), or refuses
+ * this website altogether (`origin_not_allowed`). Show the pairing-code prompt for the first two.
+ */
+export class HivePairingError extends Error {
+  readonly reason: HivePairingReason
+
+  constructor(reason: HivePairingReason, message: string) {
+    super(message)
+    this.name = 'HivePairingError'
+    this.reason = reason
+  }
+}
+
+/** True for errors that pairing (again) fixes. */
+export function needsPairing(error: unknown): error is HivePairingError {
+  return error instanceof HivePairingError && error.reason !== 'origin_not_allowed'
+}
+
+/** Throws what a refused request means; `what` starts the message when the hive gave no known reason. */
+export async function throwIfRefused(hiveUrl: string, res: Response, what: string): Promise<void> {
+  if (res.ok) return
+  const text = await res.text()
+  let body: { error?: string; message?: string } = {}
+  try {
+    body = JSON.parse(text) as typeof body
+  } catch {
+    // Plain text: a 0.1.x hive, or a proxy.
+  }
+  if (res.status === 403 && body.error === 'origin_not_allowed') {
+    throw new HivePairingError('origin_not_allowed', 'This machine does not accept requests from this website.')
+  }
+  if (res.status === 401 && body.error === 'invalid_token') {
+    forgetHiveToken(hiveUrl)
+    throw new HivePairingError(
+      'invalid_token',
+      'This machine no longer recognises this browser. Enter its pairing code again.',
+    )
+  }
+  // token_required is for callers that cannot pair: it asks for the hive's own RBEE_TOKEN.
+  if (res.status === 401 && body.error !== 'token_required') {
+    throw new HivePairingError(
+      'pairing_required',
+      'Pair this browser with the machine first: enter the pairing code it printed.',
+    )
+  }
+  throw new Error(`${what} (${res.status}): ${body.message ?? text}`)
+}
+
+/** A fetch that gives up when the answer does not start within `timeoutMs`. */
+export async function fetchWithTimeout(
+  url: string,
+  init: RequestInit,
+  timeoutMs: number,
+  controller = new AbortController(),
+): Promise<Response> {
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  try {
+    return await fetch(url, { ...init, signal: controller.signal })
+  } finally {
+    clearTimeout(timer)
+  }
+}

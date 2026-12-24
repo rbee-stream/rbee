@@ -5,7 +5,7 @@
 //! Shared across catalogs, provisioners, marketplace, and UI.
 //!
 //! This crate contains ONLY pure data types with no business logic.
-//! It depends ONLY on serde, chrono, tsify, and wasm-bindgen.
+//! It depends ONLY on serde and chrono.
 
 #![warn(missing_docs)]
 

@@ -74,12 +74,11 @@ import { Button } from '@rbee/ui/atoms';
 import { Card } from '@rbee/ui/molecules';
 ```
 
-## SDK Packages
+## Client Package
 
-Each binary has its own specialized SDK packages:
+### @rbee/client
 
-- **@rbee/queen-rbee-sdk** + **@rbee/queen-rbee-react** - Queen (scheduler) SDK
-- **@rbee/rbee-hive-sdk** + **@rbee/rbee-hive-react** - Hive (model/worker manager) SDK
+The TypeScript client for rbee-hive and queen-rbee, used by the marketplace site and by the hive and queen pages.
 
 ## Benefits
 

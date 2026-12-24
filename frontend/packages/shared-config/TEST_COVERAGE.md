@@ -19,37 +19,10 @@
 - ✅ Hono catalog ports
 - ✅ Immutability verification
 
-### 2. getAllowedOrigins() (11 tests)
-**Original (7 tests):**
-- HTTP origins by default
-- Keeper exclusion
-- HTTPS support
-- Dev port exclusion from HTTPS
-- Sorted array
-- No duplicates
-- Consistency
-
-**New (4 tests):**
-- ✅ All worker types included (llm, sd, comfy, vllm)
-- ✅ Services without backend excluded (commercial, marketplace, userDocs, storybook, honoCatalog)
-- ✅ Exact count validation (12 origins)
-- ✅ Exact count with HTTPS (18 origins)
-
 ### 3. getIframeUrl() (8 tests)
 - ✅ Dev/prod URLs for queen, hive, keeper
 - ✅ Error handling for keeper prod
 - ✅ HTTPS support
-
-### 4. getParentOrigin() (17 tests)
-**Original (14 tests):**
-- Dev ports return keeper origin
-- Prod ports return wildcard
-- Unknown ports return wildcard
-
-**New (3 tests):**
-- ✅ All dev ports handled correctly (batch test)
-- ✅ All prod ports handled correctly (batch test)
-- ✅ Random high ports return wildcard
 
 ### 5. getServiceUrl() (14 tests)
 - ✅ Dev/prod/backend modes
@@ -81,16 +54,12 @@
 - ✅ **Localhost as hostname** for all URLs
 
 ### 9. Integration Tests (5 tests) - NEW ⭐
-- ✅ **getServiceUrl + getAllowedOrigins** work together
-- ✅ **getWorkerUrl + getAllowedOrigins** work together
-- ✅ **getIframeUrl + getParentOrigin** work together
 - ✅ **Dev/prod/backend consistency** for all services
 - ✅ **Worker type consistency** for all 4 worker types
 
 ### 10. Null Port Handling (3 tests) - NEW ⭐
 - ✅ **Empty string for keeper prod**
 - ✅ **All null prod ports verified** (5 services)
-- ✅ **No null/undefined in allowed origins**
 
 ### 11. HTTPS Consistency (3 tests) - NEW ⭐
 - ✅ **HTTPS support for all services**
@@ -146,9 +115,7 @@ Duration    382ms
 - ✅ honoCatalog.dev (8787)
 
 ### Functions (6 functions)
-- ✅ `getAllowedOrigins(includeHttps?)`
 - ✅ `getIframeUrl(service, isDev, useHttps?)`
-- ✅ `getParentOrigin(currentPort)`
 - ✅ `getServiceUrl(service, mode?, useHttps?)`
 - ✅ `getWorkerUrl(worker, mode?, useHttps?)`
 - ✅ `PORTS` constant

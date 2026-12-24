@@ -1,13 +1,67 @@
 'use client'
 
+import { cancelJob, type HiveModel, listModels, needsPairing, spawnWorker } from '@rbee/client'
 import Link from 'next/link'
 import { useCallback, useEffect, useState } from 'react'
 import { quantOf } from '@/lib/gguf'
-import { type HiveModel, listModels, needsPairing, spawnWorker, workerBackendFor } from '@/lib/hive'
 import { type Machine, type MachineStatus, removeMachine, useMachines } from '@/lib/useMachines'
 import { PairForm } from './PairForm'
 
+/** How often a list with a running download is read again. */
+const DOWNLOAD_POLL_MS = 3000
+
 const formatGb = (bytes: number) => `${(bytes / 1024 ** 3).toFixed(1)} GB`
+
+function Download({
+  machineUrl,
+  model,
+  onCancelled,
+}: {
+  machineUrl: string
+  model: HiveModel
+  onCancelled: () => void
+}) {
+  const [cancelling, setCancelling] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const { job_id } = model
+
+  const cancel = async (jobId: string) => {
+    setCancelling(true)
+    setError(null)
+    try {
+      await cancelJob(machineUrl, jobId)
+      onCancelled()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not cancel.')
+      setCancelling(false)
+    }
+  }
+
+  return (
+    <div className="flex shrink-0 items-center gap-3">
+      {error ? (
+        <span role="alert" className="max-w-40 truncate text-xs text-red-300" title={error}>
+          {error}
+        </span>
+      ) : (
+        <span className="text-xs text-amber-300">
+          {model.percent === undefined ? 'Downloading…' : `Downloading ${Math.round(model.percent)}%`}
+        </span>
+      )}
+      {job_id && (
+        <button
+          type="button"
+          onClick={() => cancel(job_id)}
+          disabled={cancelling}
+          aria-label={`Cancel the download of ${model.name || model.id}`}
+          className="h-9 min-w-16 rounded border border-[#33425c] px-3 text-[13px] text-red-300 hover:border-red-300 disabled:opacity-60"
+        >
+          {cancelling ? 'Cancelling…' : 'Cancel'}
+        </button>
+      )}
+    </div>
+  )
+}
 
 function MachineCard({
   machine,
@@ -39,14 +93,20 @@ function MachineCard({
     if (online) void loadModels()
   }, [online, loadModels])
 
+  const downloading = models?.some((m) => m.state === 'downloading')
+  useEffect(() => {
+    if (!online || !downloading) return
+    const timer = setInterval(() => void loadModels(), DOWNLOAD_POLL_MS)
+    return () => clearInterval(timer)
+  }, [online, downloading, loadModels])
+
   const start = async (model: HiveModel) => {
-    const { worker, device } = workerBackendFor(status?.devices ?? [])
     setStarting((s) => ({ ...s, [model.id]: 'starting' }))
     try {
-      const outcome = await spawnWorker(machine.url, model.id, worker, device, {})
+      const outcome = await spawnWorker(machine.url, model.id, status?.devices ?? [])
       setStarting((s) => ({
         ...s,
-        [model.id]: outcome.status === 'done' ? 'started' : outcome.status === 'error' ? outcome.message : 'Cancelled',
+        [model.id]: outcome.end === 'done' ? 'started' : outcome.end === 'failed' ? outcome.message : 'Cancelled',
       }))
     } catch (error) {
       setStarting((s) => ({ ...s, [model.id]: error instanceof Error ? error.message : 'Failed to start' }))
@@ -115,7 +175,9 @@ function MachineCard({
                       {formatGb(m.size)}
                     </span>
                   </div>
-                  {s === 'started' ? (
+                  {m.state === 'downloading' ? (
+                    <Download machineUrl={machine.url} model={m} onCancelled={loadModels} />
+                  ) : s === 'started' ? (
                     <span className="shrink-0 rounded-sm bg-[#0c2a22] px-2 py-0.5 text-xs text-emerald-300">
                       Started
                     </span>

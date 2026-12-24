@@ -7,33 +7,30 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "vitest run"
   },
   "dependencies": {
-    "@rbee/dev-utils": "workspace:*",
-    "@rbee/narration-bridge": "workspace:*",
-    "@rbee/rbee-hive-react": "workspace:*",
-    "@rbee/rbee-hive-sdk": "workspace:*",
-    "@rbee/shared-config": "workspace:*",
+    "@rbee/client": "workspace:*",
     "@rbee/ui": "workspace:*",
     "@tanstack/react-query": "^5.90.7",
-    "lucide-react": "^0.553.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"
   },
   "devDependencies": {
     "@repo/tailwind-config": "workspace:*",
     "@tailwindcss/vite": "^4.1.17",
+    "@testing-library/react": "^16.3.0",
     "@types/node": "^24.10.1",
     "@types/react": "^19.2.3",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^5.1.1",
     "babel-plugin-react-compiler": "19.1.0-rc.3",
+    "jsdom": "^27.2.0",
     "oxlint": "^1.28.0",
     "tailwindcss": "^4.1.17",
     "typescript": "~5.9.3",
     "vite": "npm:rolldown-vite@7.2.4",
-    "vite-plugin-top-level-await": "^1.6.0",
-    "vite-plugin-wasm": "^3.5.0"
+    "vitest": "^4.0.8"
   }
 }

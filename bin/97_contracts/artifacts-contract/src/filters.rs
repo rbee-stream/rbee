@@ -6,9 +6,6 @@ use serde::{Deserialize, Serialize};
 #[cfg(feature = "specta")]
 use specta::Type;
 
-#[cfg(target_arch = "wasm32")]
-use tsify::Tsify;
-
 use crate::nsfw::NsfwFilter;
 
 // ============================================================================
@@ -18,8 +15,6 @@ use crate::nsfw::NsfwFilter;
 /// Time period for filtering models
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(Type))]
-#[cfg_attr(target_arch = "wasm32", derive(Tsify))]
-#[cfg_attr(target_arch = "wasm32", tsify(into_wasm_abi, from_wasm_abi))]
 pub enum TimePeriod {
     /// All time
     AllTime,
@@ -59,8 +54,6 @@ impl TimePeriod {
 /// Model type for Civitai
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(Type))]
-#[cfg_attr(target_arch = "wasm32", derive(Tsify))]
-#[cfg_attr(target_arch = "wasm32", tsify(into_wasm_abi, from_wasm_abi))]
 pub enum CivitaiModelType {
     /// All model types
     All,
@@ -149,8 +142,6 @@ impl CivitaiModelType {
 /// Base model for compatibility filtering
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(Type))]
-#[cfg_attr(target_arch = "wasm32", derive(Tsify))]
-#[cfg_attr(target_arch = "wasm32", tsify(into_wasm_abi, from_wasm_abi))]
 pub enum BaseModel {
     /// All base models
     All,
@@ -192,8 +183,6 @@ impl BaseModel {
 /// Sort options for Civitai
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(Type))]
-#[cfg_attr(target_arch = "wasm32", derive(Tsify))]
-#[cfg_attr(target_arch = "wasm32", tsify(into_wasm_abi, from_wasm_abi))]
 pub enum CivitaiSort {
     /// Most downloaded models
     #[serde(rename = "Most Downloaded")]
@@ -226,8 +215,6 @@ impl CivitaiSort {
 /// Complete Civitai filter configuration
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(Type))]
-#[cfg_attr(target_arch = "wasm32", derive(Tsify))]
-#[cfg_attr(target_arch = "wasm32", tsify(into_wasm_abi, from_wasm_abi))]
 pub struct CivitaiFilters {
     /// Time period filter
     pub time_period: TimePeriod,
@@ -266,8 +253,6 @@ impl Default for CivitaiFilters {
 /// Sort options for HuggingFace
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(Type))]
-#[cfg_attr(target_arch = "wasm32", derive(Tsify))]
-#[cfg_attr(target_arch = "wasm32", tsify(into_wasm_abi, from_wasm_abi))]
 pub enum HuggingFaceSort {
     /// Sort by number of downloads
     Downloads,
@@ -300,8 +285,6 @@ impl HuggingFaceSort {
 /// Complete HuggingFace filter configuration
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(Type))]
-#[cfg_attr(target_arch = "wasm32", derive(Tsify))]
-#[cfg_attr(target_arch = "wasm32", tsify(into_wasm_abi, from_wasm_abi))]
 pub struct HuggingFaceFilters {
     /// Search query
     pub query: Option<String>,

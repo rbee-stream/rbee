@@ -1,14 +1,12 @@
 //! Shared HTTP client for job submission and SSE streaming
 //!
 //! Consolidate job submission patterns
-//! Allow private_bounds - MaybeSend is intentionally private for WASM compatibility
 //!
 //! This crate provides a reusable pattern for:
 //! - Submitting operations to /v1/jobs endpoints
 //! - Streaming SSE responses from /v1/jobs/{job_id}/stream
 //! - Processing narration events
 //!
-#![allow(private_bounds)]
 //! # Usage
 //!
 //! ```rust,no_run
@@ -30,19 +28,9 @@
 //! ```
 
 use anyhow::Result;
+use futures::stream::StreamExt;
 use jobs_contract::{JobResponse, completion_markers}; // Use shared contract
 use operations_contract::Operation;
-
-// Conditional Send bound - WASM types aren't Send
-#[cfg(not(target_arch = "wasm32"))]
-pub(crate) trait MaybeSend: Send {}
-#[cfg(not(target_arch = "wasm32"))]
-impl<T: Send> MaybeSend for T {}
-
-#[cfg(target_arch = "wasm32")]
-trait MaybeSend {}
-#[cfg(target_arch = "wasm32")]
-impl<T> MaybeSend for T {}
 
 // Helper for user-friendly error messages
 fn make_connection_error(base_url: &str, operation_name: &str, err: reqwest::Error) -> anyhow::Error {
@@ -96,13 +84,6 @@ fn make_connection_error(base_url: &str, operation_name: &str, err: reqwest::Err
         err
     )
 }
-
-// StreamExt needed for both native and WASM
-#[cfg(not(target_arch = "wasm32"))]
-use futures::stream::StreamExt;
-
-#[cfg(target_arch = "wasm32")]
-use futures_util::stream::StreamExt;
 
 /// HTTP client for job submission and SSE streaming
 ///
@@ -198,8 +179,7 @@ impl JobClient {
         line_handler: F,
     ) -> Result<(String, impl std::future::Future<Output = Result<()>> + use<'_, F>)>
     where
-        // Send bound only for native (WASM types like js_sys::Function aren't Send)
-        F: FnMut(&str) -> Result<()> + 'static + MaybeSend,
+        F: FnMut(&str) -> Result<()> + 'static + Send,
     {
         // 1. Serialize operation to JSON
         let payload = serde_json::to_value(&operation)

@@ -14,7 +14,6 @@ pnpm add @rbee/shared-config
 
 ✅ **Port validation** - All ports validated at module load (1-65535)  
 ✅ **Type safety** - Full TypeScript type inference  
-✅ **Deduplication** - No duplicate origins in getAllowedOrigins()  
 ✅ **HTTPS support** - Optional HTTPS for production  
 ✅ **Error handling** - Clear error messages for invalid usage  
 ✅ **Rust codegen** - Auto-generates constants from TypeScript source  
@@ -42,37 +41,6 @@ const queenUrlHttps = getIframeUrl('queen', false, true)
 try {
   getIframeUrl('keeper', false)  // Throws: Keeper has no prod HTTP port
 } catch (error) {
-  console.error(error.message)
-}
-```
-
-### Get allowed origins
-
-```typescript
-import { getAllowedOrigins } from '@rbee/shared-config'
-
-// HTTP only (default)
-const origins = getAllowedOrigins()
-// ["http://localhost:7833", "http://localhost:7834", "http://localhost:7835", ...]
-
-// Include HTTPS for production
-const originsWithHttps = getAllowedOrigins(true)
-// ["http://localhost:7833", "https://localhost:7833", ...]
-```
-
-### Get parent origin
-
-```typescript
-import { getParentOrigin } from '@rbee/shared-config'
-
-const currentPort = parseInt(window.location.port)
-
-try {
-  const parentOrigin = getParentOrigin(currentPort)
-  // Dev ports (7834, 7836, 7837, 5173): http://localhost:5173
-  // Prod ports: '*' (Tauri app)
-} catch (error) {
-  // Invalid port (< 1 or > 65535)
   console.error(error.message)
 }
 ```
@@ -150,9 +118,6 @@ export const PORTS = {
 All functions include proper error handling:
 
 ```typescript
-// Invalid port throws error
-getParentOrigin(99999)  // ❌ Error: Invalid port
-
 // Keeper prod throws error (no HTTP port)
 getIframeUrl('keeper', false)  // ❌ Error: Keeper has no production HTTP port
 

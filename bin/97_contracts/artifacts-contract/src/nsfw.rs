@@ -6,9 +6,6 @@ use serde::{Deserialize, Serialize};
 #[cfg(feature = "specta")]
 use specta::Type;
 
-#[cfg(target_arch = "wasm32")]
-use tsify::Tsify;
-
 /// NSFW content level (Civitai's 5-level system)
 /// 
 /// Levels:
@@ -19,8 +16,6 @@ use tsify::Tsify;
 /// - XXX: Pornographic content
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(Type))]
-#[cfg_attr(target_arch = "wasm32", derive(Tsify))]
-#[cfg_attr(target_arch = "wasm32", tsify(into_wasm_abi, from_wasm_abi))]
 #[serde(rename_all = "PascalCase")]
 pub enum NsfwLevel {
     /// Safe for work - no mature content
@@ -76,8 +71,6 @@ impl Default for NsfwLevel {
 /// NSFW filter configuration
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(Type))]
-#[cfg_attr(target_arch = "wasm32", derive(Tsify))]
-#[cfg_attr(target_arch = "wasm32", tsify(into_wasm_abi, from_wasm_abi))]
 pub struct NsfwFilter {
     /// Maximum NSFW level to show
     pub max_level: NsfwLevel,

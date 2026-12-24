@@ -1,12 +1,12 @@
 // Image generation job handler (text-to-image)
 
 use anyhow::{anyhow, Result};
-use operations_contract::ImageGenerationRequest;
 
 use crate::backend::request_queue::GenerationRequest;
 use crate::backend::sampling::SamplingConfig;
 use crate::job_router::JobState;
 use crate::jobs::JobResponse;
+use crate::parked::requests::ImageGenerationRequest;
 
 /// Execute image generation operation (text-to-image)
 ///
@@ -16,7 +16,6 @@ use crate::jobs::JobResponse;
 pub fn execute(state: &JobState, req: ImageGenerationRequest) -> Result<JobResponse> {
     let job_id = state.registry.create_job();
     tracing::Span::current().record("job_id", &job_id);
-    observability_narration_core::sse_sink::create_job_channel(job_id.clone(), 1000);
 
     let (response_tx, response_rx) = tokio::sync::mpsc::unbounded_channel();
     state.registry.set_token_receiver(&job_id, response_rx);

@@ -1,10 +1,8 @@
 // HTTP server for SD worker (placeholder)
-//
-// Provides HTTP infrastructure with operations-contract integration.
 
 pub mod backend;
 pub mod health;
-pub mod jobs; // Job submission (operations-contract)
+pub mod jobs; // Job submission
 pub mod ready;
 pub mod routes;
 pub mod server;

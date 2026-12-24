@@ -70,13 +70,6 @@ candle-transformers = { path = "../../deps/candle/candle-transformers", default-
 candle-flash-attn = { path = "../../deps/candle/candle-flash-attn", optional = true }
 
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-# WORKER INFRASTRUCTURE — Shared with llm-worker-rbee
-# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-shared-worker-rbee = { path = "../32_shared_worker_rbee" }
-observability-narration-core = { path = "../99_shared_crates/narration-core" }
-stdext = "0.3"  # Required by n!() macro
-
-# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 # IMAGE PROCESSING
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
@@ -108,11 +101,6 @@ async-stream = "0.3"  # TEAM-396: For SSE streaming
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
-
-# TEAM-396: Operations contract integration
-operations-contract = { path = "../97_contracts/operations-contract" }
-job-server = { path = "../99_shared_crates/job-server" }
-env-config = { path = "../99_shared_crates/env-config" }
 
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 # CLI & LOGGING
@@ -152,16 +140,13 @@ tempfile = "3.14"
 default = []
 
 # CPU backend (pure Rust, no GPU) - CPU is default for candle
-cpu = [
-    "shared-worker-rbee/cpu",
-]
+cpu = []
 
 # CUDA backend (NVIDIA GPU)
 cuda = [
     "candle-core/cuda",
     "candle-nn/cuda",
     "candle-transformers/cuda",
-    "shared-worker-rbee/cuda",
 ]
 
 # cuDNN acceleration (NVIDIA GPU, requires CUDA)
@@ -170,7 +155,6 @@ cudnn = [
     "candle-core/cudnn",
     "candle-nn/cudnn",
     "candle-transformers/cudnn",
-    "shared-worker-rbee/cudnn",
 ]
 
 # Flash attention (CUDA only, Ampere/Ada/Hopper GPUs)
@@ -185,7 +169,6 @@ metal = [
     "candle-core/metal",
     "candle-nn/metal",
     "candle-transformers/metal",
-    "shared-worker-rbee/metal",
 ]
 
 # TEAM-507: ROCm backend (AMD GPU)
@@ -193,7 +176,6 @@ rocm = [
     "candle-core/rocm",
     "candle-nn/rocm",
     "candle-transformers/rocm",
-    "shared-worker-rbee/rocm",
 ]
 
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━

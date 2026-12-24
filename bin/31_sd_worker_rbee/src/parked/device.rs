@@ -1,15 +1,9 @@
-// Original: Audited 2025-10-18 - ✅ CLEAN - Multi-backend device initialization
-//
 //! Device initialization and management
 //!
 //! Provides backend-specific device initialization with strict residency.
 //! Each backend (CPU, CUDA, Metal) has its own initialization path.
-//!
-//! Shared between all worker types (LLM, SD, etc.)
 
 use candle_core::{Device, Result as CandleResult};
-
-// use observability_narration_core::n;
 
 /// Initialize CPU device
 #[cfg(feature = "cpu")]

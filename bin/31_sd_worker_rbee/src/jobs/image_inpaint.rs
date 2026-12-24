@@ -2,12 +2,12 @@
 
 use anyhow::{anyhow, Context, Result};
 use image::GenericImageView;
-use operations_contract::ImageInpaintRequest;
 
 use crate::backend::request_queue::GenerationRequest;
 use crate::backend::sampling::SamplingConfig;
 use crate::job_router::JobState;
 use crate::jobs::JobResponse;
+use crate::parked::requests::ImageInpaintRequest;
 
 /// Execute inpaint operation
 ///

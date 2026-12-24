@@ -4,12 +4,12 @@ use anyhow::{anyhow, Context, Result};
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
 use image::GenericImageView;
-use operations_contract::ImageTransformRequest;
 
 use crate::backend::request_queue::GenerationRequest;
 use crate::backend::sampling::SamplingConfig;
 use crate::job_router::JobState;
 use crate::jobs::JobResponse;
+use crate::parked::requests::ImageTransformRequest;
 
 /// Execute image transform operation (img2img)
 ///

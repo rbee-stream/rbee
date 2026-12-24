@@ -5575,20 +5575,14 @@ dependencies = [
  "candle-transformers",
  "chrono",
  "clap",
- "env-config",
  "futures",
  "hf-hub 0.3.2",
  "image",
- "job-server",
- "observability-narration-core",
- "operations-contract",
  "rand 0.8.8",
  "safetensors",
  "serde",
  "serde_json",
  "shadow-rs",
- "shared-worker-rbee",
- "stdext",
  "tempfile",
  "thiserror 2.0.21",
  "tokenizers",
@@ -5935,14 +5929,6 @@ version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
-]
-
-[[package]]
-name = "shared-worker-rbee"
-version = "0.1.0"
-dependencies = [
- "candle-core",
- "tracing",
 ]
 
 [[package]]

@@ -10,7 +10,6 @@ members = [
     "bin/20_rbee_hive",           # Per-machine worker manager (port 7835)
     "bin/30_llm_worker_rbee",     # LLM inference worker
     "bin/31_sd_worker_rbee",      # Stable Diffusion worker
-    "bin/32_shared_worker_rbee",  # Code shared by the workers
 
     # Queen crates
     "bin/15_queen_rbee_crates/scheduler",

@@ -50,9 +50,9 @@
 //! - [`http`] - HTTP server and API endpoints
 //! - [`jobs`] - Job handlers for different generation types
 //! - [`job_router`] - Routes incoming jobs to appropriate handlers
-//! - [`device`] - Device management (CPU/CUDA/Metal)
 //! - [`error`] - Error types and result aliases
 //! - [`narration`] - Structured logging for observability
+//! - [`parked`] - Own copies of what the shared rbee crates offered
 //!
 //! ## Example Usage
 //!
@@ -107,11 +107,6 @@
 /// - Image utilities
 pub mod backend;
 
-/// Device management (CPU/CUDA/Metal)
-///
-/// Re-exports device initialization from `shared-worker-rbee`.
-pub mod device;
-
 /// Error types and result aliases
 ///
 /// Provides [`Error`] enum and [`Result<T>`] type alias.
@@ -137,8 +132,8 @@ pub mod job_router;
 pub mod jobs;
 
 /// Structured logging for observability
-///
-/// Uses `narration-core` for structured event logging.
 pub mod narration;
+
+pub mod parked;
 
 pub use error::{Error, Result};

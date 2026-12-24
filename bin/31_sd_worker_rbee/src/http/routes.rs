@@ -4,11 +4,11 @@
 use crate::http::backend::AppState;
 use crate::http::{health, jobs, ready, stream};
 use crate::job_router::JobState;
+use crate::parked::job_registry::JobRegistry;
 use axum::{
     routing::{get, post},
     Router,
 };
-use job_server::JobRegistry;
 use std::sync::Arc;
 use std::time::Duration;
 use tower_http::{
@@ -60,7 +60,7 @@ pub fn create_router(state: AppState) -> Router {
         .route("/health", get(health::health_check))
         .route("/ready", get(ready::readiness_check))
         .with_state(state)
-        // Job endpoints (operations-contract integration)
+        // Job endpoints
         // Same endpoints as LLM worker!
         .route("/v1/jobs", post(jobs::handle_create_job))
         .route("/v1/jobs/:job_id/stream", get(stream::handle_stream_job))

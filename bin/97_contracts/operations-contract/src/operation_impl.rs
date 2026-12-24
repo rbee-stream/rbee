@@ -22,11 +22,6 @@ impl Operation {
             Operation::Status => "status",
             Operation::Infer { .. } => "infer",
             
-            // Image generation operations
-            Operation::ImageGeneration { .. } => "image_generation",
-            Operation::ImageTransform { .. } => "image_transform",
-            Operation::ImageInpaint { .. } => "image_inpaint",
-            
             // Hive operations - Worker lifecycle
             Operation::WorkerCatalogList { .. } => "worker_catalog_list", // List available workers from catalog
             Operation::WorkerCatalogGet { .. } => "worker_catalog_get", // Get worker from catalog
@@ -66,14 +61,7 @@ impl Operation {
             Operation::ModelGet(req) => Some(&req.hive_id),
             Operation::ModelDelete(req) => Some(&req.hive_id),
             Operation::Infer(req) => Some(&req.hive_id),
-            
-            // Image generation operations
-            Operation::ImageGeneration(req) => Some(&req.hive_id),
-            Operation::ImageTransform(req) => Some(&req.hive_id),
-            Operation::ImageInpaint(req) => Some(&req.hive_id),
-            
-            // Operations without hive_id
-            _ => None,
+            Operation::Status => None,
         }
     }
 
@@ -97,11 +85,7 @@ impl Operation {
     pub fn target_server(&self) -> TargetServer {
         match self {
             // Queen operations (orchestration)
-            Operation::Status 
-                | Operation::Infer(_)
-                | Operation::ImageGeneration(_) // Image operations route through Queen
-                | Operation::ImageTransform(_)
-                | Operation::ImageInpaint(_) => TargetServer::Queen,
+            Operation::Status | Operation::Infer(_) => TargetServer::Queen,
             
             // Hive operations (worker/model lifecycle)
             Operation::WorkerCatalogList(_) // List available workers from catalog

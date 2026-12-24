@@ -69,7 +69,7 @@ fn test_inpainting_models_load() {
         println!("📦 Testing inpainting model: {:?}", version);
         println!("   Path: {}", model_path.display());
 
-        let device = shared_worker_rbee::device::init_cpu_device().unwrap();
+        let device = sd_worker_rbee::parked::device::init_cpu_device().unwrap();
         let model = sd_worker_rbee::backend::model_loader::load_model(
             version,
             &device,

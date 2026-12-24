@@ -6,7 +6,7 @@ use sd_worker_rbee::backend::model_loader::load_model;
 use sd_worker_rbee::backend::models::SDVersion;
 use sd_worker_rbee::backend::traits::ImageModel;
 #[cfg(feature = "cpu")]
-use shared_worker_rbee::device::init_cpu_device;
+use sd_worker_rbee::parked::device::init_cpu_device;
 
 mod fixtures;
 use fixtures::models::{get_model_path, TEST_MODELS};
@@ -97,7 +97,7 @@ fn test_all_models_load() {
 #[test]
 #[cfg(feature = "cuda")]
 fn test_models_load_f16() {
-    use shared_worker_rbee::device::init_cuda_device;
+    use sd_worker_rbee::parked::device::init_cuda_device;
 
     println!("\n🧪 Testing F16 Model Loading (CUDA)");
     println!("====================================\n");

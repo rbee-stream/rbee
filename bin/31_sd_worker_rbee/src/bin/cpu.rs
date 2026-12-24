@@ -10,8 +10,8 @@ use sd_worker_rbee::{
     },
     http::{backend::AppState, routes::create_router},
     narration::log_device_init,
+    parked::{addr::worker_bind_addr, device},
 };
-use shared_worker_rbee::device;
 use std::sync::Arc;
 use tokio::sync::Mutex; // For wrapping trait object
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
@@ -96,7 +96,7 @@ async fn main() -> anyhow::Result<()> {
 
     // 6. Start HTTP server
     let router = create_router(app_state);
-    let addr = env_config::worker_bind_addr(args.port);
+    let addr = worker_bind_addr(args.port);
     let listener = tokio::net::TcpListener::bind(addr).await?;
 
     tracing::info!("✅ SD Worker (CPU) ready on port {}", args.port);

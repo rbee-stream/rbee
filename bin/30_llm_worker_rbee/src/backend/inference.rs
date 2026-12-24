@@ -1,16 +1,16 @@
 //! Main inference backend implementation
 
-use super::generate::{self, Finish};
 use super::models::{self, Model};
-use super::tokenizer_loader;
-use crate::common::{InferenceResult, SamplingConfig, StopReason};
-use crate::http::InferenceBackend;
+use super::{chat_template, generate, tokenizer_loader};
+use crate::common::SamplingConfig;
+use crate::device;
+use crate::engine::{Engine, Progress};
 use anyhow::{Context, Result};
-use async_trait::async_trait;
 use candle_core::{DType, Device, Tensor};
+use rbee_contract::{Backend, InferReport, Input};
+use rbee_jobs::JobCtx;
 use std::path::Path;
 use tokenizers::Tokenizer;
-use tokio_util::sync::CancellationToken;
 
 /// End-of-turn tokens used by common chat models. Any of these that exist in the
 /// tokenizer's vocabulary end generation, in addition to the model's configured EOS.
@@ -33,44 +33,26 @@ pub struct CandleInferenceBackend {
     /// Token ids that end generation
     pub(crate) eos_tokens: Vec<u32>,
     /// Chat template from the model files, if any (Jinja, as in tokenizer_config.json)
-    pub(crate) chat_template: Option<super::chat_template::ChatTemplate>,
-    model_size_bytes: u64,
+    pub(crate) chat_template: Option<chat_template::ChatTemplate>,
 }
 
 impl CandleInferenceBackend {
-    /// Load a model on the CPU
-    #[cfg(feature = "cpu")]
-    pub fn load(model_path: &str) -> Result<Self> {
-        Self::load_on_device(model_path, Device::Cpu)
-    }
-
-    /// Load a model on a CUDA GPU
-    #[cfg(feature = "cuda")]
-    pub fn load(model_path: &str, gpu_id: usize) -> Result<Self> {
-        Self::load_on_device(model_path, Device::new_cuda(gpu_id)?)
-    }
-
-    /// Load a model on a Metal GPU
-    #[cfg(feature = "metal")]
-    pub fn load(model_path: &str, gpu_id: usize) -> Result<Self> {
-        Self::load_on_device(model_path, Device::new_metal(gpu_id)?)
-    }
-
-    /// Load a model on a ROCm GPU
-    #[cfg(feature = "rocm")]
-    pub fn load(model_path: &str, gpu_id: usize) -> Result<Self> {
-        Self::load_on_device(model_path, Device::new_rocm(gpu_id)?)
+    /// Load a model on device `index` of `backend` and warm it up
+    pub fn load(model_path: &str, backend: Backend, index: usize, progress: &Progress) -> Result<Self> {
+        let mut loaded = Self::load_on_device(model_path, device::open(backend, index)?, progress)?;
+        loaded.warmup(progress)?;
+        Ok(loaded)
     }
 
     /// Load a model (safetensors directory or .gguf file) and its tokenizer on `device`
-    pub fn load_on_device(model_path: &str, device: Device) -> Result<Self> {
+    pub fn load_on_device(model_path: &str, device: Device, progress: &Progress) -> Result<Self> {
         let path = Path::new(model_path);
         // GGUF files carry their own (quantized) weight format
         let dtype = if model_path.ends_with(".gguf") { None } else { Some(weight_dtype(&device)?) };
-        let model = models::load_model(model_path, &device, dtype)?;
+        let model = models::load_model(model_path, &device, dtype, progress)?;
         let model_size_bytes = models::calculate_model_size(model_path)?;
         let tokenizer = tokenizer_loader::load_tokenizer(path)?;
-        let chat_template = super::chat_template::ChatTemplate::find(path, &tokenizer);
+        let chat_template = chat_template::ChatTemplate::find(path, &tokenizer);
 
         let mut eos_tokens = model.eos_tokens().ids();
         for name in EOS_TOKEN_NAMES {
@@ -92,17 +74,11 @@ impl CandleInferenceBackend {
             "Model and tokenizer loaded"
         );
 
-        Ok(Self { model, tokenizer, device, eos_tokens, chat_template, model_size_bytes })
-    }
-
-    /// Approximate memory used by the weights
-    pub fn memory_bytes(&self) -> u64 {
-        self.model_size_bytes
+        Ok(Self { model, tokenizer, device, eos_tokens, chat_template })
     }
 
     /// Run one forward pass so the first real request doesn't pay for kernel setup
-    pub fn warmup(&mut self) -> Result<()> {
-        tracing::info!("Starting GPU warmup");
+    fn warmup(&mut self, progress: &Progress) -> Result<()> {
         let start = std::time::Instant::now();
         let encoding = self
             .tokenizer
@@ -110,7 +86,8 @@ impl CandleInferenceBackend {
             .map_err(|e| anyhow::anyhow!("Warmup tokenization failed: {e}"))?;
         let input_ids = Tensor::new(encoding.get_ids(), &self.device)?.unsqueeze(0)?;
         self.model.forward(&input_ids, 0).context("Warmup forward pass failed")?;
-        tracing::info!("GPU warmup complete ({} ms)", start.elapsed().as_millis());
+        progress.mark();
+        tracing::info!("Warm-up complete ({} ms)", start.elapsed().as_millis());
         Ok(())
     }
 }
@@ -131,42 +108,21 @@ fn weight_dtype(device: &Device) -> Result<DType> {
     Ok(if device.is_cuda() { DType::BF16 } else { DType::F32 })
 }
 
-#[async_trait]
-impl InferenceBackend for CandleInferenceBackend {
-    async fn execute(
+impl Engine for CandleInferenceBackend {
+    fn answer(
         &mut self,
-        prompt: &str,
+        input: Input,
         config: &SamplingConfig,
-    ) -> Result<InferenceResult, Box<dyn std::error::Error + Send + Sync>> {
-        let start = std::time::Instant::now();
-        let mut pieces = Vec::new();
-        let finish = generate::generate(self, prompt, true, config, &CancellationToken::new(), |text| pieces.push(text))?;
-        let decode_time_ms = start.elapsed().as_millis() as u64;
-
-        let stop_reason = match finish {
-            Finish::Eos => StopReason::Eos,
-            Finish::Stop => StopReason::StopSequence,
-            Finish::Length => StopReason::MaxTokens,
-            Finish::Cancelled => StopReason::Cancelled,
+        ctx: &JobCtx,
+        progress: &Progress,
+    ) -> Result<InferReport> {
+        // A rendered chat template already contains the BOS token
+        let (prompt, add_special_tokens) = match (input, &self.chat_template) {
+            (Input::Messages { messages }, Some(template)) => (template.render(&messages)?, false),
+            (Input::Messages { messages }, None) => (chat_template::plain_transcript(&messages), true),
+            (Input::Prompt { prompt }, _) => (prompt, true),
         };
-        let mut result = InferenceResult::max_tokens(pieces, Vec::new(), config.seed, decode_time_ms);
-        result.stop_reason = stop_reason;
-        Ok(result)
-    }
-
-    async fn cancel(&self, _job_id: &str) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-        Ok(())
-    }
-
-    fn vram_usage(&self) -> u64 {
-        if self.device.is_cpu() {
-            0
-        } else {
-            self.model_size_bytes
-        }
-    }
-
-    fn is_healthy(&self) -> bool {
-        true
+        tracing::info!(prompt_chars = prompt.len(), max_tokens = config.max_tokens, "Processing generation request");
+        generate::generate(self, &prompt, add_special_tokens, config, &ctx.cancel, progress, |text| ctx.token(text))
     }
 }

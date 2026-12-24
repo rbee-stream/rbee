@@ -40,6 +40,29 @@ async fn it_does_not_start_with_a_wrong_or_unsafe_setting() {
 }
 
 #[tokio::test]
+async fn it_runs_and_stops_when_its_log_can_not_be_written() {
+    let home = tempfile::tempdir().unwrap();
+    let state_dir = home.path().join(".local/state/rbee");
+    let unread = |command: &mut Command| {
+        let (reader, writer) = std::io::pipe().unwrap();
+        drop(reader);
+        command.stderr(writer).spawn().unwrap()
+    };
+    let mut process = unread(&mut hive(home.path(), &[]));
+    while local(&state_dir, &HIVE).is_err() {
+        assert_eq!(process.try_wait().unwrap(), None);
+        sleep(Duration::from_millis(20)).await;
+    }
+    let second = unread(&mut hive(home.path(), &[])).wait().await.unwrap();
+    assert_eq!(second.code(), Some(1));
+
+    // SAFETY: a signal to a process that this test started and has not waited for.
+    unsafe { libc::kill(process.id().unwrap() as i32, libc::SIGTERM) };
+    let status = timeout(Duration::from_secs(10), process.wait()).await.expect("it still runs").unwrap();
+    assert_eq!(status.code(), Some(0));
+}
+
+#[tokio::test]
 async fn a_stop_ends_its_jobs_and_its_record() {
     let home = tempfile::tempdir().unwrap();
     let config = home.path().join(".config/rbee");

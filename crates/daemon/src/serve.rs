@@ -15,7 +15,7 @@ use rbee_jobs::{protocol_layer, refusal, Jobs};
 use rust_embed::RustEmbed;
 use socket2::{SockRef, TcpKeepalive};
 use std::future::IntoFuture;
-use std::io::IsTerminal;
+use std::io::{IsTerminal, Write};
 use std::net::SocketAddr;
 use std::process::exit as exit_process;
 use std::time::Duration;
@@ -40,6 +40,8 @@ pub fn log_to_stderr(source: &Source) -> Result<()> {
         .with_writer(std::io::stderr)
         .with_ansi(std::io::stderr().is_terminal())
         .with_env_filter(filter.unwrap_or_else(|| EnvFilter::new("info")))
+        // It reports a failed write with eprintln!, which panics when stderr is a file on a full disk.
+        .log_internal_errors(false)
         .init();
     Ok(())
 }
@@ -177,7 +179,7 @@ fn notice_lost_callers(connection: &TcpStream) -> std::io::Result<()> {
 /// Ends the process with the code for `result`. A blocking task that still runs can not hold it up.
 pub fn exit(result: Result<()>) -> ! {
     if let Err(error) = result {
-        eprintln!("Error: {error:#}");
+        let _ = writeln!(std::io::stderr(), "Error: {error:#}");
         exit_process(1)
     }
     exit_process(0)

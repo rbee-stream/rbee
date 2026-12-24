@@ -23,5 +23,5 @@ pub use state::{
     QueenEvent,
 };
 pub use worker::{
-    Backend, Build, UnknownBackend, WorkerKind, WorkerRequest, RELEASED_BUILDS, SUPPORTED_ARCHITECTURES,
+    Backend, Build, UnknownBackend, WorkerHealth, WorkerKind, WorkerRequest, RELEASED_BUILDS, SUPPORTED_ARCHITECTURES,
 };

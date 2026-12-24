@@ -26,7 +26,7 @@ ExecStart=%h/.local/bin/llm-worker-rbee-cuda \
     --model ${MODEL_PATH} \
     --model-ref hf:${MODEL_ID} \
     --port ${PORT} \
-    --cuda-device ${CUDA_DEVICE}
+    --device ${CUDA_DEVICE}
 Restart=always
 RestartSec=5
 

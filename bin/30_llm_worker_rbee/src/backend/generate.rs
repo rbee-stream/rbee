@@ -1,38 +1,29 @@
-//! The token generation loop, shared by the streaming engine and `InferenceBackend::execute`
+//! The token generation loop
 
 use super::inference::CandleInferenceBackend;
 use super::sampling;
 use crate::common::SamplingConfig;
+use crate::engine::Progress;
 use crate::token_output_stream::TokenOutputStream;
 use anyhow::{bail, Context, Result};
 use candle_core::{DType, Device, Tensor};
+use rbee_contract::{Finish, InferReport};
 use tokio_util::sync::CancellationToken;
-
-/// Why generation stopped
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Finish {
-    /// The model produced an end-of-sequence token
-    Eos,
-    /// The output reached one of the request's stop strings
-    Stop,
-    /// `max_tokens` or the model's context length was reached
-    Length,
-    /// The caller cancelled it
-    Cancelled,
-}
 
 /// Generate a completion for `prompt`, passing text to `emit` as it is produced.
 ///
-/// `cancel` is looked at before the prompt and before each token. `add_special_tokens` should be `false` when
-/// the prompt was produced by a chat template, which already contains the BOS token.
+/// `cancel` is looked at before the prompt and before each token, and makes this an error. `progress` is marked after
+/// each. `add_special_tokens` should be `false` when the prompt was produced by a chat template, which already contains
+/// the BOS token.
 pub fn generate(
     backend: &mut CandleInferenceBackend,
     prompt: &str,
     add_special_tokens: bool,
     config: &SamplingConfig,
     cancel: &CancellationToken,
+    progress: &Progress,
     mut emit: impl FnMut(String),
-) -> Result<Finish> {
+) -> Result<InferReport> {
     let encoding = backend
         .tokenizer
         .encode(prompt, add_special_tokens)
@@ -54,10 +45,15 @@ pub fn generate(
     let mut logits_processor = sampling::create_logits_processor(config);
     let mut decoder = TokenOutputStream::new(&backend.tokenizer);
     let mut stops = StopFilter::new(&config.stop_strings);
+    let report = |finish, tokens: &[u32]| InferReport {
+        finish,
+        prompt_tokens: prompt_len as u32,
+        completion_tokens: (tokens.len() - prompt_len) as u32,
+    };
 
     for step in 0..max_new {
         if cancel.is_cancelled() {
-            return Ok(Finish::Cancelled);
+            bail!("Cancelled");
         }
         // The first step feeds the whole prompt; later steps feed only the newest token,
         // at its absolute position so the KV cache and rotary embeddings line up.
@@ -77,9 +73,12 @@ pub fn generate(
             apply_repeat_penalty(&logits, config.repetition_penalty, &tokens[start..])?
         };
 
+        // Waits for a GPU to finish the forward pass
         let next = logits_processor.sample(&logits)?;
+        progress.mark();
         if backend.eos_tokens.contains(&next) {
-            return flush(&decoder, &mut stops, &mut emit, Finish::Eos);
+            let finish = flush(&decoder, &mut stops, &mut emit, Finish::Stop)?;
+            return Ok(report(finish, &tokens));
         }
         tokens.push(next);
 
@@ -89,12 +88,13 @@ pub fn generate(
                 emit(out);
             }
             if hit_stop {
-                return Ok(Finish::Stop);
+                return Ok(report(Finish::Stop, &tokens));
             }
         }
     }
 
-    flush(&decoder, &mut stops, &mut emit, Finish::Length)
+    let finish = flush(&decoder, &mut stops, &mut emit, Finish::Length)?;
+    Ok(report(finish, &tokens))
 }
 
 /// Emit text still buffered in the decoder and the stop filter

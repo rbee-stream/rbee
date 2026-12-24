@@ -11,6 +11,7 @@ use std::path::Path;
 
 use super::QuantizedDeepSeekModel;
 use crate::backend::models::helpers::{extract_eos_token_id, extract_vocab_size, load_gguf_content};
+use crate::engine::Progress;
 
 impl QuantizedDeepSeekModel {
     /// Load quantized DeepSeek model from GGUF file
@@ -20,7 +21,12 @@ impl QuantizedDeepSeekModel {
     ///
     /// # Arguments
     /// * `dtype` - Ignored for GGUF files (quantization format is in file metadata)
-    pub fn load(path: &Path, device: &Device, dtype: Option<candle_core::DType>) -> Result<Self> {
+    pub fn load(
+        path: &Path,
+        device: &Device,
+        dtype: Option<candle_core::DType>,
+        progress: &Progress,
+    ) -> Result<Self> {
         // Validate dtype parameter - warn if user tries to override GGUF format
         if let Some(requested_dtype) = dtype {
             tracing::warn!(
@@ -33,7 +39,7 @@ impl QuantizedDeepSeekModel {
         tracing::info!("Loading GGUF DeepSeek model from {}", path.display());
 
         // Use helper functions (DRY!)
-        let (mut file, content) = load_gguf_content(path)?;
+        let (mut file, content) = load_gguf_content(path, progress)?;
         let vocab_size = extract_vocab_size(&content, "deepseek")?;
         let eos_token_id = extract_eos_token_id(&content, 2); // Default EOS token
 

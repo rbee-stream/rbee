@@ -9,6 +9,25 @@ pub enum WorkerRequest {
     Infer(InferRequest),
 }
 
+/// Answer to a worker's `GET /health`: with status 503 while it loads its model, and 200 after.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "state", rename_all = "snake_case")]
+pub enum WorkerHealth {
+    Loading {
+        /// Time since the work last got a step further
+        idle_ms: u64,
+    },
+    Ready {
+        /// It generates an answer
+        busy: bool,
+        /// Time since the work last got a step further
+        idle_ms: u64,
+        /// Id of the model it serves
+        model: String,
+        version: String,
+    },
+}
+
 /// What a worker does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(specta::Type))]

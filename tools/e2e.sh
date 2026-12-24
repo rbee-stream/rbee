@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Runs the real queen and hive with a worker that has a fake engine: spawn it, ask it something through the
 # queen's OpenAI API, stop it, and stop the daemons with the keeper. Once without secrets, once with only the token
-# file, and once with the hive's token in only its environment and a key for the queen. Needs no model, GPU or
-# internet, and leaves the user's own rbee alone.
+# file, once with the hive's token in only its environment and a key for the queen, and once with a hive as on another
+# machine: at a second loopback address, with its own HOME. Needs no model, GPU or internet, and leaves the user's own
+# rbee alone.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -11,10 +12,18 @@ cargo build --locked -p llm-worker-rbee --example fake_worker
 cargo build --locked -p rbee-keeper --no-default-features
 target="${CARGO_TARGET_DIR:-target}/debug"
 
-run() ( # none, file or env: where the secrets are
+run() ( # none, file or env: where the secrets are; or remote: as env, with the hive as on another machine
 # In its own HOME, so that catalogs, config and pairing data are its own too.
 home="$(mktemp -d)"
-worker="$home/.local/bin/llm-worker-rbee-cpu"
+hive_home="$home"
+hive_id=localhost
+hive_ip=127.0.0.1
+if [ "$1" = remote ]; then
+  hive_home="$home/remote"
+  hive_id=gpu
+  hive_ip=127.0.0.2
+fi
+worker="$hive_home/.local/bin/llm-worker-rbee-cpu"
 pids=()
 stop() {
   status=$?
@@ -34,7 +43,7 @@ stop() {
 trap stop EXIT
 
 model="e2e/fake-model:fake.gguf"
-folder="$home/.cache/rbee/models/e2e-fake-model-fake.gguf"
+folder="$hive_home/.cache/rbee/models/e2e-fake-model-fake.gguf"
 mkdir -p "$folder" "$(dirname "$worker")"
 cp "$target/examples/fake_worker" "$worker"
 echo "not a model" > "$folder/model.gguf"
@@ -47,10 +56,10 @@ JSON
 read -r queen_port hive_port < <(python3 -c '
 import socket
 sockets = [socket.socket() for _ in range(2)]
-for s in sockets: s.bind(("127.0.0.1", 0))
+for s in sockets: s.bind(("0.0.0.0", 0))
 print(*(s.getsockname()[1] for s in sockets))')
 queen="http://127.0.0.1:$queen_port"
-hive="http://127.0.0.1:$hive_port"
+hive="http://$hive_ip:$hive_port"
 
 hive_env=()
 queen_env=()
@@ -61,6 +70,10 @@ case "$1" in
     hive_env=(RBEE_TOKEN=made-up-token)
     queen_env=(RBEE_API_KEY=made-up-key)
     queen_key=(-H "Authorization: Bearer made-up-key")
+    ;;
+  remote)
+    hive_env=(HOME="$hive_home" RBEE_BIND_ADDR="$hive_ip" RBEE_TOKEN=made-up-token)
+    queen_env=(RBEE_HIVES="$hive_id=$hive" RBEE_TOKEN=made-up-token)
     ;;
 esac
 
@@ -105,7 +118,7 @@ wait_for "the hive" curl -fsS "$hive/health"
 expect "the hive without its token" "$([ "$1" = none ] && echo 200 || echo 401)" "$(status_of "$hive/v1/capabilities")"
 expect "the queen without its key" "$([ "$1" = env ] && echo 401 || echo 200)" "$(status_of "$queen/v1/models")"
 
-operation '{"operation": "worker_spawn", "hive_id": "localhost", "model": "hf:e2e/fake-model", "worker": "cpu"}'
+operation '{"operation": "worker_spawn", "hive_id": "'$hive_id'", "model": "hf:e2e/fake-model", "worker": "cpu"}'
 grep -q 'worker_id' "$home/job.log"
 wait_for "the worker in the queen's list" serves_model
 
@@ -113,25 +126,32 @@ answer="$(curl -fsS --max-time 30 "${queen_key[@]}" "$queen/v1/chat/completions"
   --json '{"model": "e2e/fake-model", "messages": [{"role": "user", "content": "Hello, rbee"}]}' |
   python3 -c 'import json, sys; print(json.load(sys.stdin)["choices"][0]["message"]["content"])')"
 expect "the answer" "You said: Hello, rbee" "$answer"
+expect "the answer of the command line" "You said: Hello" \
+  "$(keeper infer --model e2e/fake-model Hello 2> "$home/job.log")"
+grep -q completion_tokens "$home/job.log"
 
 pid="$(pgrep -f "$worker")"
 port="$(tr '\0' '\n' < "/proc/$pid/cmdline" | grep -A 1 -x -e --port | tail -n 1)"
 job='{"operation": "infer", "model": "e2e/fake-model", "prompt": "Hello"}'
 expect "the worker without its token" "$([ "$1" = none ] && echo 200 || echo 401)" \
-  "$(status_of "http://127.0.0.1:$port/v1/jobs" --json "$job")"
-operation "{\"operation\": \"worker_process_delete\", \"hive_id\": \"localhost\", \"pid\": $pid}"
+  "$(status_of "http://$hive_ip:$port/v1/jobs" --json "$job")"
+operation "{\"operation\": \"worker_process_delete\", \"hive_id\": \"$hive_id\", \"pid\": $pid}"
 if pgrep -f "$worker" > /dev/null; then
   echo "the worker still runs" >&2
   exit 1
 fi
-keeper model list | grep -qF "$model" # through the queen
+keeper model --hive "$hive_id" list | grep -qF "$model" # through the queen
 keeper queen stop
-keeper model list | grep -qF "$model" # from the hive itself
-keeper hive stop
+if [ "$1" = remote ]; then
+  kill "${pids[1]}" # the keeper would stop it over ssh
+else
+  keeper model list | grep -qF "$model" # from the hive itself
+  keeper hive stop
+fi
 wait "${pids[@]}"
 pids=()
 echo "e2e with secrets in $1: passed"
 )
 
-for secrets in none file env; do run "$secrets"; done
+for secrets in none file env remote; do run "$secrets"; done
 echo "e2e passed"

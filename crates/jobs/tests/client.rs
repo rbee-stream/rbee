@@ -276,7 +276,7 @@ async fn a_cancel_that_is_refused_or_cut_is_not_reported_as_cancelled() {
     assert!(error.message.contains("may still run there: Could not reach"), "{error:?}");
 
     let (there, _) = job_that_goes_on(|mut connection| async move {
-        let refusal = "HTTP/1.1 503 X\r\nx-rbee-protocol: 1\r\ncontent-length: 4\r\n\r\nbusy";
+        let refusal = "HTTP/1.1 503 X\r\nx-rbee-protocol: 2\r\ncontent-length: 4\r\n\r\nbusy";
         send(&mut connection, refusal).await;
     })
     .await;

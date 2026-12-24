@@ -1,32 +1,48 @@
-//! The CPU worker with an engine that needs no model: it repeats the last message. Used by tools/e2e.sh.
+//! A worker with an engine that needs no model: it repeats the last message. Used by tools/e2e.sh and
+//! tests/program.rs. The text of its model file says how the load goes, and some prompts how the answer does.
 
-use clap::Parser;
-use llm_worker_rbee::backend::request_queue::RequestQueue;
-use llm_worker_rbee::settings::Settings;
-use llm_worker_rbee::{args::CpuArgs, create_router, HttpServer};
-use rbee_contract::Input;
+use anyhow::{bail, Context, Result};
+use llm_worker_rbee::common::SamplingConfig;
+use llm_worker_rbee::engine::{Engine, Progress};
+use rbee_contract::{Backend, Finish, InferReport, Input};
+use rbee_jobs::JobCtx;
+use std::time::Duration;
 
-#[tokio::main]
-async fn main() -> anyhow::Result<()> {
-    let args = CpuArgs::parse();
-    let settings = Settings::from_env(args.port)?;
-    anyhow::ensure!(std::path::Path::new(&args.model).is_file(), "no model file at {}", args.model);
+struct Echo;
 
-    let (queue, mut requests) = RequestQueue::new();
-    tokio::spawn(async move {
-        while let Some(request) = requests.recv().await {
-            request.answer(|input, _, ctx| {
-                let text = match input {
-                    Input::Prompt { prompt } => prompt,
-                    Input::Messages { messages } => messages.last().map(|m| m.content.clone()).unwrap_or_default(),
-                };
-                ["You", " said: ", &text].into_iter().for_each(|token| ctx.token(token));
-                Ok(())
-            });
+impl Engine for Echo {
+    fn answer(&mut self, input: Input, _: &SamplingConfig, ctx: &JobCtx, progress: &Progress) -> Result<InferReport> {
+        let text = match input {
+            Input::Prompt { prompt } => prompt,
+            Input::Messages { messages } => messages.last().map(|m| m.content.clone()).unwrap_or_default(),
+        };
+        let (count, pause) = match text.as_str() {
+            "for a second" => (10, 100),
+            "for ever" => (u32::MAX, 100),
+            _ => (3, 0),
+        };
+        let words = ["You", " said: ", &text];
+        for index in 0..count {
+            if ctx.cancel.is_cancelled() {
+                bail!("Cancelled");
+            }
+            std::thread::sleep(Duration::from_millis(pause));
+            ctx.token(*words.get(index as usize).unwrap_or(&"."));
+            progress.mark();
         }
-    });
+        Ok(InferReport { finish: Finish::Stop, prompt_tokens: 1, completion_tokens: count })
+    }
+}
 
-    let router = create_router(queue, settings.token);
-    HttpServer::new(settings.addr, router).await?.run().await?;
-    Ok(())
+fn main() {
+    llm_worker_rbee::run_with(Backend::Cpu, |args, _| {
+        let model = std::fs::read_to_string(&args.model).with_context(|| format!("no model file at {}", args.model))?;
+        match model.trim() {
+            "broken" => bail!("The model is broken"),
+            "endless" => loop {
+                std::thread::park();
+            },
+            _ => Ok(Echo),
+        }
+    })
 }

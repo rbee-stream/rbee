@@ -583,7 +583,7 @@ dependencies = [
  "byteorder",
  "candle-kernels",
  "candle-metal-kernels",
- "cudarc 0.17.8",
+ "cudarc",
  "float8 0.4.2",
  "gemm",
  "half",
@@ -1106,15 +1106,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ea691ed9f36489d087419b8b2ba3ef27d89621380b4178c73e2445a379e4e0f4"
 dependencies = [
  "link-section",
-]
-
-[[package]]
-name = "cudarc"
-version = "0.11.9"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7a5bd4d1eee570c3b2ac64ed114125517dd1e541d88dd28fc259f1de4dba8d60"
-dependencies = [
- "libloading 0.8.9",
 ]
 
 [[package]]
@@ -1661,7 +1652,7 @@ version = "0.4.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4203231de188ebbdfb85c11f3c20ca2b063945710de04e7b59268731e728b462"
 dependencies = [
- "cudarc 0.17.8",
+ "cudarc",
  "half",
  "num-traits",
  "rand 0.9.5",
@@ -3283,7 +3274,6 @@ name = "llm-worker-rbee"
 version = "0.1.1"
 dependencies = [
  "anyhow",
- "async-trait",
  "axum 0.8.9",
  "candle-core",
  "candle-flash-attn",
@@ -3292,20 +3282,17 @@ dependencies = [
  "candle-transformers",
  "chrono",
  "clap",
- "cudarc 0.11.9",
+ "libc",
  "minijinja",
  "minijinja-contrib",
  "rbee-contract",
  "rbee-jobs",
  "serde",
  "serde_json",
- "shadow-rs",
  "tempfile",
- "thiserror 1.0.69",
  "tokenizers",
  "tokio",
  "tokio-util",
- "tower",
  "tracing",
  "tracing-subscriber",
 ]
@@ -6890,7 +6877,7 @@ version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9f0a1fa748f26166778c33b8498255ebb7c6bffb472bcc0a72839e07ebb1d9b5"
 dependencies = [
- "cudarc 0.17.8",
+ "cudarc",
  "half",
  "serde",
  "thiserror 1.0.69",

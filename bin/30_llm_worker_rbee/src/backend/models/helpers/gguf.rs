@@ -3,6 +3,7 @@
 // Extracted from models/mod.rs for better organization.
 // Contains utilities for working with GGUF (quantized) model files.
 
+use crate::engine::{Progress, ProgressReader};
 use anyhow::{Context, Result};
 use candle_core::quantized::gguf_file;
 use std::path::Path;
@@ -10,9 +11,13 @@ use std::path::Path;
 /// Load GGUF file and parse content
 ///
 /// Returns both the file handle (needed for weight loading) and parsed content
-pub fn load_gguf_content(path: &Path) -> Result<(std::fs::File, gguf_file::Content)> {
-    let mut file = std::fs::File::open(path)
+pub fn load_gguf_content(
+    path: &Path,
+    progress: &Progress,
+) -> Result<(ProgressReader<std::fs::File>, gguf_file::Content)> {
+    let file = std::fs::File::open(path)
         .with_context(|| format!("Failed to open GGUF file at {}", path.display()))?;
+    let mut file = ProgressReader::new(file, progress.clone());
 
     let content = gguf_file::Content::read(&mut file)
         .with_context(|| format!("Failed to read GGUF content from {}", path.display()))?;
@@ -76,11 +81,8 @@ pub fn extract_eos_token_id(content: &gguf_file::Content, default: u32) -> u32 {
 /// Detect architecture from GGUF metadata
 ///
 /// Read GGUF file and extract architecture from general.architecture field
-pub fn detect_architecture_from_gguf(gguf_path: &Path) -> Result<String> {
-    let mut file = std::fs::File::open(gguf_path)
-        .with_context(|| format!("Failed to open GGUF file: {}", gguf_path.display()))?;
-    let content = gguf_file::Content::read(&mut file)
-        .with_context(|| format!("Failed to read GGUF content from {}", gguf_path.display()))?;
+pub fn detect_architecture_from_gguf(gguf_path: &Path, progress: &Progress) -> Result<String> {
+    let (_, content) = load_gguf_content(gguf_path, progress)?;
 
     let arch = content
         .metadata

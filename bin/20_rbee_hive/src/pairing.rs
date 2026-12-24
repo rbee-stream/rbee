@@ -16,7 +16,7 @@ use rbee_jobs::{bearer, same_secret};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use sha2::{Digest, Sha256};
-use std::io::ErrorKind;
+use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, RwLock};
 
@@ -78,13 +78,14 @@ impl Pairing {
         format!("{}-{}", &code[..CODE_LEN / 2], &code[CODE_LEN / 2..])
     }
 
-    /// Print the code on stderr.
+    /// Print the code on stderr. A pairing does not fail when that can not be written.
     pub(crate) fn announce_code(&self) {
-        eprintln!();
-        eprintln!("🔑 [HIVE] Pairing code: {}", self.code());
-        eprintln!("   Enter it on https://rbee.stream to connect this machine.");
-        eprintln!("   (one-time; a new code is printed after each pairing)");
-        eprintln!();
+        let _ = writeln!(
+            std::io::stderr(),
+            "\n🔑 [HIVE] Pairing code: {}\n   Enter it on https://rbee.stream to connect this machine.\n   \
+             (one-time; a new code is printed after each pairing)\n",
+            self.code()
+        );
     }
 
     /// The token for a valid code. The code is replaced after that, and after too many wrong ones.

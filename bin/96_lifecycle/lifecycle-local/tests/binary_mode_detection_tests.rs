@@ -81,25 +81,3 @@ fn test_rbee_hive_release() {
         println!("⚠️  Skipping test: target/release/rbee-hive not found");
     }
 }
-
-#[test]
-fn test_llm_worker_debug() {
-    let path = PathBuf::from("target/debug/llm-worker-rbee");
-    if path.exists() {
-        let mode = get_binary_mode(&path).expect("Failed to get binary mode");
-        assert_eq!(mode, "debug", "Debug llm-worker-rbee should return 'debug' mode");
-    } else {
-        println!("⚠️  Skipping test: target/debug/llm-worker-rbee not found");
-    }
-}
-
-#[test]
-fn test_llm_worker_release() {
-    let path = PathBuf::from("target/release/llm-worker-rbee");
-    if path.exists() {
-        let mode = get_binary_mode(&path).expect("Failed to get binary mode");
-        assert_eq!(mode, "release", "Release llm-worker-rbee should return 'release' mode");
-    } else {
-        println!("⚠️  Skipping test: target/release/llm-worker-rbee not found");
-    }
-}

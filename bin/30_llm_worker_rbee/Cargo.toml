@@ -5,10 +5,9 @@ edition = "2021"
 authors = ["TEAM-000 Foundation"]
 description = "Candle-based LLM inference worker daemon with CUDA/Metal/CPU acceleration"
 license = "GPL-3.0-or-later"
-build = "build.rs"
 
 # LLM Worker daemon (HTTP server)
-# Binary name: `llm-worker-rbee` (and backend-specific variants)
+# Binary names: `llm-worker-rbee-<backend>`
 # Purpose: Loads ONE model, executes inference, streams tokens via SSE
 # Protocol: HTTP (listens on assigned port)
 # Spawned by: `rbee-hive` (pool manager)
@@ -122,16 +121,12 @@ wildcard_imports = "allow"
 enum_glob_use = "allow"
 
 [dependencies]
-# Build metadata
-shadow-rs = { version = "0.35", default-features = false }
-
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 # HTTP SERVER DEPENDENCIES (integrated from worker-http)
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 # TEAM-015: Integrated worker-common and worker-http directly into binary
 
 axum = "0.8"
-tower = "0.5"
 
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 # CANDLE INTEGRATION — Hybrid Approach (Math Functions + Kernels)
@@ -140,7 +135,6 @@ tower = "0.5"
 # - candle-core: Tensor operations, Device abstraction
 # - candle-nn: Neural network functions (rms_norm, silu, softmax, etc.)
 # - candle-kernels: Optimized CUDA kernels (automatic when CUDA enabled)
-# - cudarc: CUDA runtime for kernel invocation
 # Modified by: TEAM-001
 # TEAM-488: Use local Candle fork for ROCm support
 # Note: Path dependencies required to access rocm feature
@@ -151,8 +145,6 @@ candle-transformers = { path = "../../deps/candle/candle-transformers" }
 candle-kernels = { path = "../../deps/candle/candle-kernels", optional = true }
 candle-flash-attn = { path = "../../deps/candle/candle-flash-attn", optional = true }
 
-cudarc = { version = "0.11", optional = true, features = ["cuda-12050"] }
-
 # HuggingFace tokenizers (used by Candle examples)
 tokenizers = { version = "0.20", default-features = false, features = ["onig"] }
 
@@ -162,26 +154,25 @@ tokenizers = { version = "0.20", default-features = false, features = ["onig"] }
 # CRITICAL: Single-threaded runtime for optimal CPU performance
 # TEAM-015: Added signal feature for graceful shutdown
 
-tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "sync", "time", "signal"] }
+tokio = { version = "1", features = ["rt", "macros", "net", "sync", "time", "signal"] }
 tokio-util = "0.7"
-async-trait = "0.1"
 
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 # OBSERVABILITY
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 tracing = "0.1"
-tracing-subscriber = { version = "0.3", features = ["json", "env-filter"] }
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 # UTILITIES
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 anyhow = "1.0"
-thiserror = "1.0"
 clap = { version = "4", features = ["derive"] }
-serde = { version = "1.0", features = ["derive"] }
+serde = "1.0"
 serde_json = "1.0"
 chrono = "0.4"
+libc = "0.2"
 # TEAM-014: Removed rand = "0.8" (no longer needed, using Candle's LogitsProcessor)
 
 rbee-contract = { path = "../../crates/contract" }
@@ -191,24 +182,24 @@ minijinja-contrib = { version = "2", features = ["pycompat"] }
 
 [dev-dependencies]
 # Testing utilities
-chrono = "0.4"
 tempfile = "3.0"
+tokio = { version = "1", features = ["process", "test-util"] }
 
 # Named only by the GPU features below, never in the code.
 [package.metadata.cargo-machete]
-ignored = ["candle-kernels", "candle-flash-attn", "cudarc"]
+ignored = ["candle-kernels", "candle-flash-attn"]
 
 [features]
 # Default to CPU for development (most compatible)
 # TEAM-017: Removed cuda from default to allow CPU-only builds
 default = ["cpu"]
 
-# Backend features (mutually exclusive at build time)
+# Backend features. src/device.rs refuses more than one of them.
 # Modified by: TEAM-007, TEAM-018, TEAM-487, TEAM-488
 cpu = []
 # Build with `--no-default-features --features cuda`. With CUDA newer than 13.0, set
 # CUDARC_CUDA_VERSION=13000 (cudarc 0.17 only recognises toolkits up to 13.0).
-cuda = ["candle-kernels", "cudarc", "candle-core/cuda", "candle-nn/cuda"]
+cuda = ["candle-kernels", "candle-core/cuda", "candle-nn/cuda"]
 metal = ["candle-core/metal", "candle-nn/metal"]
 rocm = ["candle-kernels", "candle-core/rocm", "candle-nn/rocm"]
 
@@ -217,9 +208,6 @@ rocm = ["candle-kernels", "candle-core/rocm", "candle-nn/rocm"]
 # Opt-in: needs the CUTLASS submodule (deps/candle/candle-flash-attn/cutlass) and a long
 # kernel compile. Use together with "cuda".
 flash-attn = ["candle-flash-attn", "candle-transformers/flash-attn"]
-
-# Performance benchmarking
-benchmark = []
 
 # Multi-backend binaries
 # Each binary is feature-gated to a specific backend
@@ -243,12 +231,6 @@ name = "llm-worker-rbee-rocm"
 path = "src/bin/rocm.rs"
 required-features = ["rocm"]
 
-# Main binary (CPU by default)
-[[bin]]
-name = "llm-worker-rbee"
-path = "src/main.rs"
-required-features = ["cpu"]
-
 [lib]
 name = "llm_worker_rbee"
 path = "src/lib.rs"
@@ -262,9 +244,6 @@ strip = true
 [profile.dev]
 opt-level = 0
 debug = true
-
-[build-dependencies]
-shadow-rs = "0.35"
 
 # TEAM-488: Candle patches moved to workspace root Cargo.toml
 # See /home/vince/Projects/rbee/Cargo.toml [patch.crates-io] section

@@ -8,6 +8,7 @@
 //! Modified by: (added quantized versions for all architectures)
 //! Refactored by: (trait-based abstraction to make adding models trivial)
 
+use crate::engine::Progress;
 use anyhow::{bail, Result};
 use candle_core::{Device, Tensor};
 use std::path::Path;
@@ -150,13 +151,19 @@ impl Model {
 /// * `model_path` - Path to model files
 /// * `device` - Device to load model on
 /// * `dtype` - Optional dtype override (None = use default for model type)
-pub fn load_model(model_path: &str, device: &Device, dtype: Option<candle_core::DType>) -> Result<Model> {
+/// * `progress` - Marked at each read of a GGUF file. Safetensors are mapped into memory, so their reads are not seen.
+pub fn load_model(
+    model_path: &str,
+    device: &Device,
+    dtype: Option<candle_core::DType>,
+    progress: &Progress,
+) -> Result<Model> {
     let path = Path::new(model_path);
 
     // Check if this is a GGUF file (quantized model)
     if model_path.ends_with(".gguf") {
         // Detect architecture from GGUF metadata
-        let architecture = detect_architecture_from_gguf(path)?;
+        let architecture = detect_architecture_from_gguf(path, progress)?;
 
         tracing::info!(
             path = %model_path,
@@ -168,29 +175,29 @@ pub fn load_model(model_path: &str, device: &Device, dtype: Option<candle_core::
         match architecture.as_str() {
             "deepseek" => {
                 // DeepSeek GGUF
-                let model = deepseek_quantized::QuantizedDeepSeekModel::load(path, device, dtype)?;
+                let model = deepseek_quantized::QuantizedDeepSeekModel::load(path, device, dtype, progress)?;
                 Ok(Model::QuantizedDeepSeek(model))
             }
             "llama" => {
-                let model = llama_quantized::QuantizedLlamaModel::load(path, device, dtype)?;
+                let model = llama_quantized::QuantizedLlamaModel::load(path, device, dtype, progress)?;
                 Ok(Model::QuantizedLlama(model))
             }
             "mistral" => {
                 // Mistral GGUF files use the same format as Llama
                 // Candle's quantized_llama loader handles both
-                let model = llama_quantized::QuantizedLlamaModel::load(path, device, dtype)?;
+                let model = llama_quantized::QuantizedLlamaModel::load(path, device, dtype, progress)?;
                 Ok(Model::QuantizedLlama(model))
             }
             "phi" | "phi3" => {
-                let model = phi_quantized::QuantizedPhiModel::load(path, device, dtype)?;
+                let model = phi_quantized::QuantizedPhiModel::load(path, device, dtype, progress)?;
                 return Ok(Model::QuantizedPhi(model));
             }
             "qwen" | "qwen2" => {
-                let model = qwen_quantized::QuantizedQwenModel::load(path, device, dtype)?;
+                let model = qwen_quantized::QuantizedQwenModel::load(path, device, dtype, progress)?;
                 Ok(Model::QuantizedQwen(model))
             }
             "gemma" | "gemma2" | "gemma3" => {
-                let model = gemma_quantized::QuantizedGemmaModel::load(path, device, dtype)?;
+                let model = gemma_quantized::QuantizedGemmaModel::load(path, device, dtype, progress)?;
                 Ok(Model::QuantizedGemma(model))
             }
             _ => bail!(
@@ -243,43 +250,5 @@ pub fn load_model(model_path: &str, device: &Device, dtype: Option<candle_core::
             }
             _ => bail!("Unsupported model architecture: {}", architecture),
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// Test that ModelTrait is object-safe
-    ///
-    /// This test verifies that ModelTrait can be used with dynamic dispatch,
-    /// enabling plugin architectures and runtime polymorphism.
-    #[test]
-    fn test_model_trait_is_object_safe() {
-        // This compiles only if ModelTrait is object-safe
-        // We can't actually create instances without loading models,
-        // but the type system will verify object safety at compile time
-
-        fn _takes_trait_object(_model: &dyn ModelTrait) {
-            // This function signature proves ModelTrait is object-safe
-        }
-
-        fn _returns_boxed_trait() -> Box<dyn ModelTrait> {
-            // This return type proves we can use Box<dyn ModelTrait>
-            unimplemented!("This is a compile-time test only")
-        }
-
-        fn _uses_vec_of_traits(_models: Vec<Box<dyn ModelTrait>>) {
-            // This proves we can store trait objects in collections
-        }
-
-        // If this test compiles, ModelTrait is object-safe ✅
-    }
-
-    #[test]
-    fn test_model_capabilities_clone() {
-        // Verify ModelCapabilities is Clone (needed for flexibility)
-        let caps = ModelCapabilities::standard(arch::LLAMA, 4096, candle_core::DType::F32);
-        let _cloned = caps.clone();
     }
 }

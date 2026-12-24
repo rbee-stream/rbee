@@ -1,6 +1,7 @@
 //! Runs operations on queen-rbee, or on a hive when no queen is running
 //!
-//! Results and generated text go to stdout, everything meant for people to stderr.
+//! Results and generated text go to stdout, everything meant for people to stderr. The result of an inference only
+//! tells how its text ended, so it goes to stderr too.
 
 use anyhow::Result;
 use rbee_contract::{JobEvent, QueenRequest};
@@ -36,15 +37,17 @@ pub fn hive_operation_client(hive_id: &str) -> Result<JobClient> {
 
 /// Run an operation to its end and print what comes back. Ctrl+C cancels it.
 pub async fn run_job(client: &JobClient, request: QueenRequest) -> Result<()> {
+    let gives_text = matches!(request, QueenRequest::Infer { .. });
     let job = client.start(&request).await?;
     let interrupt = async {
         let _ = tokio::signal::ctrl_c().await;
     };
-    follow(job, interrupt, &mut std::io::stdout(), &mut std::io::stderr()).await
+    follow(job, gives_text, interrupt, &mut std::io::stdout(), &mut std::io::stderr()).await
 }
 
 async fn follow(
     mut job: RemoteJob,
+    gives_text: bool,
     interrupt: impl Future<Output = ()>,
     out: &mut impl Write,
     err: &mut impl Write,
@@ -70,7 +73,8 @@ async fn follow(
                 if std::mem::take(&mut mid_line) {
                     writeln!(out)?;
                 }
-                writeln!(out, "{}", serde_json::to_string_pretty(&value)?)?;
+                let result: &mut dyn Write = if gives_text { &mut *err } else { &mut *out };
+                writeln!(result, "{}", serde_json::to_string_pretty(&value)?)?;
             }
             Ok(Some(_)) => {}
             Ok(None) => break Ok(()),
@@ -106,6 +110,7 @@ mod tests {
 
     /// What the keeper prints on stdout and stderr, and its outcome, for a job with this `work`
     async fn printed<F>(
+        request: QueenRequest,
         work: fn(JobCtx) -> F,
         interrupt: impl Future<Output = ()>,
     ) -> (String, String, Result<()>)
@@ -121,8 +126,9 @@ mod tests {
         tokio::spawn(async move { axum::serve(listener, routes.layer(protocol_layer("test"))).await.unwrap() });
 
         let (mut out, mut err) = (Vec::new(), Vec::new());
-        let job = client.start(&QueenRequest::Status).await.unwrap();
-        let outcome = follow(job, interrupt, &mut out, &mut err).await;
+        let gives_text = matches!(request, QueenRequest::Infer { .. });
+        let job = client.start(&request).await.unwrap();
+        let outcome = follow(job, gives_text, interrupt, &mut out, &mut err).await;
         (String::from_utf8(out).unwrap(), String::from_utf8(err).unwrap(), outcome)
     }
 
@@ -134,10 +140,22 @@ mod tests {
             ctx.token(" world");
             Ok(json!({"id": 1}))
         };
-        let (out, err, outcome) = printed(work, std::future::pending()).await;
+        let (out, err, outcome) = printed(QueenRequest::Status, work, std::future::pending()).await;
         assert_eq!(out, "Hello, world\n{\n  \"id\": 1\n}\n");
         assert_eq!(err, "Downloading (50%)\n");
         outcome.unwrap();
+    }
+
+    #[tokio::test]
+    async fn an_answer_is_only_its_text_on_stdout() {
+        let request = json!({"operation": "infer", "model": "m", "prompt": "p"});
+        let work = |ctx: JobCtx| async move {
+            ctx.token("Hello");
+            Ok(json!({"finish": "length"}))
+        };
+        let (out, err, _) = printed(serde_json::from_value(request).unwrap(), work, std::future::pending()).await;
+        assert_eq!(out, "Hello\n");
+        assert!(err.contains("length"), "{err}");
     }
 
     #[tokio::test]
@@ -146,7 +164,7 @@ mod tests {
             ctx.token("partial");
             Err(JobError::new(ErrorCode::NotFound, "no such model").into())
         };
-        let (out, _, outcome) = printed(work, std::future::pending()).await;
+        let (out, _, outcome) = printed(QueenRequest::Status, work, std::future::pending()).await;
         assert_eq!(out, "partial\n");
         assert_eq!(outcome.unwrap_err().to_string(), "no such model");
     }
@@ -157,7 +175,7 @@ mod tests {
             ctx.cancel.cancelled().await;
             anyhow::bail!("stopped")
         };
-        let (_, err, outcome) = printed(work, std::future::ready(())).await;
+        let (_, err, outcome) = printed(QueenRequest::Status, work, std::future::ready(())).await;
         assert!(err.contains("Cancelling"), "{err}");
         assert_eq!(outcome.unwrap_err().to_string(), "Cancelled");
     }
@@ -169,7 +187,7 @@ mod tests {
             ctx.cancel.cancelled().await;
             Ok(json!(null))
         };
-        let (_, err, outcome) = printed(work, std::future::ready(())).await;
+        let (_, err, outcome) = printed(QueenRequest::Status, work, std::future::ready(())).await;
         assert!(err.contains("already done"), "{err}");
         outcome.unwrap();
     }

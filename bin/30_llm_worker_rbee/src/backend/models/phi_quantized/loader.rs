@@ -10,6 +10,7 @@ use std::path::Path;
 
 use super::QuantizedPhiModel;
 use crate::backend::models::helpers::{extract_eos_token_id, extract_vocab_size, load_gguf_content};
+use crate::engine::Progress;
 
 impl QuantizedPhiModel {
     /// Load quantized Phi model from GGUF file
@@ -19,7 +20,12 @@ impl QuantizedPhiModel {
     ///
     /// # Arguments
     /// * `dtype` - Ignored for GGUF files (quantization format is in file metadata)
-    pub fn load(path: &Path, device: &Device, dtype: Option<candle_core::DType>) -> Result<Self> {
+    pub fn load(
+        path: &Path,
+        device: &Device,
+        dtype: Option<candle_core::DType>,
+        progress: &Progress,
+    ) -> Result<Self> {
         // Validate dtype parameter - warn if user tries to override GGUF format
         if let Some(requested_dtype) = dtype {
             tracing::warn!(
@@ -32,7 +38,7 @@ impl QuantizedPhiModel {
         tracing::info!("Loading GGUF Phi model from {}", path.display());
 
         // Use helper functions
-        let (mut file, content) = load_gguf_content(path)?;
+        let (mut file, content) = load_gguf_content(path, progress)?;
         let vocab_size = extract_vocab_size(&content, "phi")?;
         let eos_token_id = extract_eos_token_id(&content, 32000);
 

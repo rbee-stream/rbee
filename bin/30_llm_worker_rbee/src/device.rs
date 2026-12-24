@@ -1,111 +1,57 @@
-// Audited 2025-10-18 - ✅ CLEAN - Multi-backend device initialization
+//! The device a worker computes on
 
-//! Device initialization and management
-//!
-//! Provides backend-specific device initialization with strict residency.
-//! Each backend (CPU, CUDA, Metal) has its own initialization path.
-//!
-//! Created by:
-//! Modified by: (Removed Accelerate, added Metal)
+use anyhow::{ensure, Result};
+use candle_core::Device;
+use rbee_contract::Backend;
 
-use candle_core::{Device, Result as CandleResult};
+#[cfg(any(
+    all(feature = "cpu", any(feature = "cuda", feature = "metal", feature = "rocm")),
+    all(feature = "cuda", any(feature = "metal", feature = "rocm")),
+    all(feature = "metal", feature = "rocm"),
+))]
+compile_error!("A worker is built for one backend: use --no-default-features --features <cpu|cuda|metal|rocm>");
 
-/// Initialize CPU device
-#[cfg(feature = "cpu")]
-pub fn init_cpu_device() -> CandleResult<Device> {
-    tracing::info!("Initializing CPU device");
-
-    tracing::info!("Initialized CPU device");
-
-    Ok(Device::Cpu)
+/// Open device number `index` of `backend`. Fails when this program was not built for that backend.
+pub fn open(backend: Backend, index: usize) -> Result<Device> {
+    match backend {
+        Backend::Cpu => {
+            ensure!(index == 0, "The CPU is device 0; there is no CPU device {index}");
+            Ok(Device::Cpu)
+        }
+        Backend::Cuda => {
+            #[cfg(feature = "cuda")]
+            avoid_wrong_kernels();
+            Ok(Device::new_cuda(index)?)
+        }
+        Backend::Metal => Ok(Device::new_metal(index)?),
+        #[cfg(feature = "rocm")]
+        Backend::Rocm => Ok(Device::new_rocm(index)?),
+        #[cfg(not(feature = "rocm"))]
+        Backend::Rocm => anyhow::bail!("This worker was not built for ROCm"),
+    }
 }
 
-/// Initialize CUDA device
+/// Candle's q8_1 CUDA matmul kernels (used for prompts longer than 8 tokens) give wrong results for some GGUF
+/// quantizations: with Qwen2.5 Q4_K_M (Q5_0/Q4_K/Q6_K tensors) the first token is right and every later one is
+/// garbage, in upstream Candle 0.9.2 too. Dequantize + regular matmul is correct, so it is the default;
+/// `RBEE_CUDA_FORCE_DMMV=0` opts back in to the faster kernels.
 #[cfg(feature = "cuda")]
-pub fn init_cuda_device(gpu_id: usize) -> CandleResult<Device> {
-    tracing::info!("Initializing CUDA device {}", gpu_id);
-
-    let device = Device::new_cuda(gpu_id)?;
-
-    tracing::info!("Initialized CUDA device {}", gpu_id);
-
-    Ok(device)
+fn avoid_wrong_kernels() {
+    let force_dmmv = std::env::var("RBEE_CUDA_FORCE_DMMV").map_or(true, |v| v != "0");
+    candle_core::quantized::cuda::set_force_dmmv(force_dmmv);
+    tracing::info!(force_dmmv, "Quantized matmul path selected");
 }
 
-/// Initialize Apple Metal device (GPU)
-/// Note: Metal is Apple's GPU API, equivalent to CUDA for NVIDIA
-#[cfg(feature = "metal")]
-pub fn init_metal_device(gpu_id: usize) -> CandleResult<Device> {
-    tracing::info!("Initializing Apple Metal device (GPU) {}", gpu_id);
-
-    let device = Device::new_metal(gpu_id)?;
-
-    tracing::info!("Initialized Apple Metal device {}", gpu_id);
-
-    Ok(device)
-}
-
-/// Initialize AMD ROCm device (GPU)
-/// Note: ROCm is AMD's GPU API, equivalent to CUDA for NVIDIA
-#[cfg(feature = "rocm")]
-pub fn init_rocm_device(gpu_id: usize) -> CandleResult<Device> {
-    tracing::info!("Initializing AMD ROCm device (GPU) {}", gpu_id);
-
-    let device = Device::new_rocm(gpu_id)?;
-
-    tracing::info!("Initialized AMD ROCm device {}", gpu_id);
-
-    Ok(device)
-}
-
-/// Verify device is available and working
-/// Performs a simple smoke test: create tensor and verify operations
-pub fn verify_device(device: &Device) -> CandleResult<()> {
-    use candle_core::Tensor;
-
-    // Simple smoke test: create tensor and verify
-    let test = Tensor::zeros((2, 2), candle_core::DType::F32, device)?;
-    let _sum = test.sum_all()?; // Verify tensor operations work
-
-    tracing::info!("Device verification passed: {:?}", device);
-    Ok(())
-}
-
-#[cfg(test)]
+#[cfg(all(test, feature = "cpu"))]
 mod tests {
     use super::*;
 
     #[test]
-    #[cfg(feature = "cpu")]
-    fn test_cpu_device_init() {
-        let device = init_cpu_device().unwrap();
-        verify_device(&device).unwrap();
-    }
-
-    #[test]
-    #[cfg(feature = "cuda")]
-    fn test_cuda_device_init() {
-        // Only run if CUDA is available
-        if let Ok(device) = init_cuda_device(0) {
-            verify_device(&device).unwrap();
-        }
-    }
-
-    #[test]
-    #[cfg(feature = "metal")]
-    fn test_metal_device_init() {
-        // Only run if Metal is available
-        if let Ok(device) = init_metal_device(0) {
-            verify_device(&device).unwrap();
-        }
-    }
-
-    #[test]
-    #[cfg(feature = "rocm")]
-    fn test_rocm_device_init() {
-        // Only run if ROCm is available
-        if let Ok(device) = init_rocm_device(0) {
-            verify_device(&device).unwrap();
-        }
+    fn only_a_device_that_is_there_opens() {
+        assert!(open(Backend::Cpu, 0).unwrap().is_cpu());
+        assert!(open(Backend::Cpu, 1).is_err());
+        assert!(open(Backend::Cuda, 0).is_err());
+        assert!(open(Backend::Metal, 0).is_err());
+        assert!(open(Backend::Rocm, 0).is_err());
     }
 }

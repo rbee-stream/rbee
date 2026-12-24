@@ -12,6 +12,7 @@ use super::QuantizedGemmaModel;
 use crate::backend::models::helpers::{
     extract_eos_token_id, extract_vocab_size, load_gguf_content,
 };
+use crate::engine::Progress;
 
 impl QuantizedGemmaModel {
     /// Load quantized Gemma model from GGUF file
@@ -21,7 +22,12 @@ impl QuantizedGemmaModel {
     ///
     /// # Arguments
     /// * `dtype` - Ignored for GGUF files (quantization format is in file metadata)
-    pub fn load(path: &Path, device: &Device, dtype: Option<candle_core::DType>) -> Result<Self> {
+    pub fn load(
+        path: &Path,
+        device: &Device,
+        dtype: Option<candle_core::DType>,
+        progress: &Progress,
+    ) -> Result<Self> {
         // Validate dtype parameter - warn if user tries to override GGUF format
         if let Some(requested_dtype) = dtype {
             tracing::warn!(
@@ -34,7 +40,7 @@ impl QuantizedGemmaModel {
         tracing::info!("Loading GGUF Gemma model from {}", path.display());
 
         // Use helper functions
-        let (mut file, content) = load_gguf_content(path)?;
+        let (mut file, content) = load_gguf_content(path, progress)?;
 
         // Narrate metadata inspection
         tracing::info!(

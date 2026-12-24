@@ -15,9 +15,6 @@ mod inference;
 pub mod models;
 mod sampling;
 mod tokenizer_loader;
-// Real-time streaming modules
-pub mod generation_engine;
-pub mod request_queue;
 // Traits module - interface definitions
 pub mod traits;
 

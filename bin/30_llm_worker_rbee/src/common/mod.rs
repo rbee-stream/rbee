@@ -6,8 +6,6 @@
 //!
 //! Integrated by: (from worker-common crate)
 
-pub mod inference_result;
 pub mod sampling_config;
 
-pub use inference_result::{InferenceResult, StopReason};
 pub use sampling_config::SamplingConfig;

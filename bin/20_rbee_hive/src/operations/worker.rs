@@ -174,7 +174,7 @@ pub(crate) async fn spawn(
         .ok_or_else(|| anyhow::anyhow!("No ports available (all 8080-9999 in use)"))?;
 
     let worker_id = format!("worker-{}-{}", backend, port);
-    let args = worker_args(&binary_path, &worker_id, &model.path, &model.id, backend, device, port);
+    let args = worker_args(&worker_id, &model.path, &model.id, device, port);
 
     let health_url = format!("{}/health", local_url(settings.bind, port));
 
@@ -186,14 +186,15 @@ pub(crate) async fn spawn(
     Ok(WorkerSpawned { worker_id })
 }
 
-/// Reading a large model from a slow disk takes minutes; a worker opens its port only after that
+/// Reading a large model from a slow disk takes minutes; a worker answers 503 until that is done
 const LOAD_LIMIT: Duration = Duration::from_secs(30 * 60);
 
-/// Wait until the started worker answers. One that does not, or whose start is cancelled, has ended when this returns.
+/// Wait until the started worker is ready. One that does not get there, or whose start is cancelled, has ended when
+/// this returns.
 async fn wait_until_ready(mut worker: Child, health_url: &str, job: &JobCtx) -> Result<()> {
     let ready = tokio::select! {
         ready = timeout(LOAD_LIMIT, health_poll::poll_health(health_url, usize::MAX, 500, 1.0)) => {
-            ready.unwrap_or_else(|_| Err(anyhow::anyhow!("It did not answer within {} minutes", LOAD_LIMIT.as_secs() / 60)))
+            ready.unwrap_or_else(|_| Err(anyhow::anyhow!("It was not ready within {} minutes", LOAD_LIMIT.as_secs() / 60)))
         }
         ended = worker.wait() => Err(anyhow::anyhow!("It stopped while it loaded the model ({})", ended?)),
         _ = job.cancel.cancelled() => Err(anyhow::anyhow!("Cancelled")),
@@ -245,13 +246,9 @@ async fn ensure_worker_binary(
 }
 
 /// Look for an already-built LLM worker binary for `backend`: `llm-worker-rbee-<backend>`
-/// (or `llm-worker-rbee` for cpu) in ~/.local/bin, /usr/local/bin, PATH, and the cargo
-/// target directory next to this hive binary.
+/// in ~/.local/bin, /usr/local/bin, PATH, and the cargo target directory next to this hive binary.
 fn find_local_worker_binary(backend: Backend, path: &str) -> Option<PathBuf> {
-    let mut names = vec![format!("{}-{}", LLM_WORKER_CATALOG_ID, backend)];
-    if backend == Backend::Cpu {
-        names.push(LLM_WORKER_CATALOG_ID.to_string());
-    }
+    let name = format!("{}-{}", LLM_WORKER_CATALOG_ID, backend);
 
     let mut dirs: Vec<PathBuf> = Vec::new();
     if let Some(home) = std::env::home_dir() {
@@ -268,48 +265,20 @@ fn find_local_worker_binary(backend: Backend, path: &str) -> Option<PathBuf> {
         }
     }
 
-    names
-        .iter()
-        .flat_map(|name| dirs.iter().map(move |dir| dir.join(name)))
-        .find(|p| p.is_file())
+    dirs.into_iter().map(|dir| dir.join(&name)).find(|path| path.is_file())
 }
 
-/// Command-line arguments for the worker binary (see bin/30_llm_worker_rbee/src/bin/*.rs
-/// and src/main.rs; each binary takes a slightly different set).
-fn worker_args(
-    binary_path: &std::path::Path,
-    worker_id: &str,
-    model_path: &std::path::Path,
-    model_ref: &str,
-    backend: Backend,
-    device: u32,
-    port: u16,
-) -> Vec<String> {
-    let binary_name = binary_path.file_name().and_then(|n| n.to_str()).unwrap_or_default();
-    let mut args = vec![
-        "--worker-id".to_string(),
-        worker_id.to_string(),
-        "--model".to_string(),
-        model_path.display().to_string(),
-        "--port".to_string(),
-        port.to_string(),
+/// Command line of a worker (`Args` in bin/30_llm_worker_rbee/src/run.rs)
+fn worker_args(worker_id: &str, model_path: &std::path::Path, model_ref: &str, device: u32, port: u16) -> Vec<String> {
+    let args = [
+        ("--worker-id", worker_id.to_string()),
+        ("--model", model_path.display().to_string()),
+        ("--port", port.to_string()),
+        // The hive reports this id to the queen, which matches inference requests against it
+        ("--model-ref", format!("hf:{model_ref}")),
+        ("--device", device.to_string()),
     ];
-    // The hive reports this id to the queen, which matches inference requests against it
-    args.extend(["--model-ref".to_string(), format!("hf:{}", model_ref)]);
-    match binary_name {
-        n if n.ends_with("-cuda") => args.extend(["--cuda-device".to_string(), device.to_string()]),
-        n if n.ends_with("-metal") => args.extend(["--metal-device".to_string(), device.to_string()]),
-        n if n.ends_with("-rocm") => args.extend(["--rocm-device".to_string(), device.to_string()]),
-        n if n.ends_with("-cpu") => {}
-        // Multi-backend llm-worker-rbee
-        _ => args.extend([
-            "--backend".to_string(),
-            backend.to_string(),
-            "--device".to_string(),
-            device.to_string(),
-        ]),
-    }
-    args
+    args.into_iter().flat_map(|(flag, value)| [flag.to_string(), value]).collect()
 }
 
 // ============================================================================
@@ -348,6 +317,10 @@ pub(crate) async fn process_get(pid: u32) -> Result<WorkerProcess> {
     running.ok_or_else(|| not_found(format!("No worker process has PID {pid}")))
 }
 
+/// A worker lets its running answer go on for 10 s
+#[cfg(unix)]
+const STOP_LIMIT: Duration = Duration::from_secs(15);
+
 /// True if `pid` is a running rbee worker (its executable name contains "worker-rbee").
 #[cfg(unix)]
 async fn is_worker_process(pid: i32) -> bool {
@@ -378,8 +351,14 @@ pub(crate) async fn process_delete(pid: u32) -> Result<()> {
     let pid = Pid::from_raw(raw);
     // It may have ended by itself since the check
     if kill(pid, Signal::SIGTERM).is_ok() {
-        tokio::time::sleep(tokio::time::Duration::from_secs(2)).await;
-        let _ = kill(pid, Signal::SIGKILL);
+        let ended = async {
+            while kill(pid, None).is_ok() {
+                tokio::time::sleep(Duration::from_millis(100)).await;
+            }
+        };
+        if timeout(STOP_LIMIT, ended).await.is_err() {
+            let _ = kill(pid, Signal::SIGKILL);
+        }
     }
     Ok(())
 }
@@ -398,23 +377,9 @@ mod tests {
     use std::path::Path;
 
     #[test]
-    fn worker_args_match_each_binary() {
-        let model = Path::new("/models/q.gguf");
-        let cpu = worker_args(Path::new("/bin/llm-worker-rbee-cpu"), "w", model, "Qwen/X", Backend::Cpu, 0, 8080);
-        assert!(cpu.windows(2).any(|w| w == ["--model-ref", "hf:Qwen/X"]));
-        assert!(cpu.windows(2).any(|w| w == ["--model", "/models/q.gguf"]));
-
-        let cuda = worker_args(Path::new("/bin/llm-worker-rbee-cuda"), "w", model, "Qwen/X", Backend::Cuda, 1, 8080);
-        assert!(cuda.windows(2).any(|w| w == ["--cuda-device", "1"]));
-        assert!(cuda.windows(2).any(|w| w == ["--model-ref", "hf:Qwen/X"]));
-
-        let rocm = worker_args(Path::new("/bin/llm-worker-rbee-rocm"), "w", model, "Qwen/X", Backend::Rocm, 2, 8080);
-        assert!(rocm.windows(2).any(|w| w == ["--rocm-device", "2"]));
-        assert!(!rocm.contains(&"--backend".to_string()));
-
-        let generic = worker_args(Path::new("/bin/llm-worker-rbee"), "w", model, "Qwen/X", Backend::Cpu, 0, 8080);
-        assert!(generic.windows(2).any(|w| w == ["--backend", "cpu"]));
-        assert!(generic.windows(2).any(|w| w == ["--device", "0"]));
+    fn a_worker_is_told_its_model_and_device() {
+        let args = worker_args("w", Path::new("/models/q.gguf"), "Qwen/X", 1, 8080);
+        assert_eq!(args.join(" "), "--worker-id w --model /models/q.gguf --port 8080 --model-ref hf:Qwen/X --device 1");
     }
 
     #[test]
@@ -468,10 +433,10 @@ mod tests {
     }
 
     #[tokio::test(start_paused = true)]
-    async fn a_worker_that_never_answers_is_stopped() {
+    async fn a_worker_that_never_gets_ready_is_stopped() {
         let (end, pid) = start_of(&["sleep", "1000"], SILENT.into(), false).await;
         let JobEvent::Failed(error) = end else { panic!("{end:?}") };
-        assert_eq!(error.message, "It did not answer within 30 minutes");
+        assert_eq!(error.message, "It was not ready within 30 minutes");
         assert!(!runs(pid));
     }
 
@@ -492,14 +457,31 @@ mod tests {
         nix::sys::signal::kill(nix::unistd::Pid::from_raw(pid as i32), nix::sys::signal::SIGKILL).unwrap();
     }
 
+    #[tokio::test]
+    async fn a_stopped_worker_may_end_its_answer() {
+        let folder = tempfile::tempdir().unwrap();
+        let (program, ready, done) =
+            (folder.path().join("a-worker-rbee"), folder.path().join("ready"), folder.path().join("done"));
+        std::os::unix::fs::symlink("/bin/sh", &program).unwrap();
+        let script = "trap 'sleep 2.5; touch \"$2\"; exit' TERM; touch \"$1\"; while :; do sleep 0.1; done";
+        let mut worker = tokio::process::Command::new(&program);
+        let worker = worker.args(["-c", script, "sh"]).args([&ready, &done]).spawn().unwrap();
+        while !ready.exists() {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        let pid = worker.id().unwrap();
+        // As after its start: nobody holds it any more
+        drop(worker);
+        process_delete(pid).await.unwrap();
+        assert!(done.exists() && !runs(pid));
+    }
+
     #[test]
     fn only_workers_of_a_hive_are_worker_processes() {
         let args = worker_args(
-            Path::new("/home/a b/bin/llm-worker-rbee-cuda"),
             "worker-cuda-8080",
             Path::new("/models/q.gguf"),
             "Qwen/X:q.gguf",
-            Backend::Cuda,
             0,
             8080,
         );

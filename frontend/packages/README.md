@@ -80,7 +80,6 @@ Each binary has its own specialized SDK packages:
 
 - **@rbee/queen-rbee-sdk** + **@rbee/queen-rbee-react** - Queen (scheduler) SDK
 - **@rbee/rbee-hive-sdk** + **@rbee/rbee-hive-react** - Hive (model/worker manager) SDK
-- **@rbee/llm-worker-sdk** + **@rbee/llm-worker-react** - LLM worker SDK
 
 ## Benefits
 

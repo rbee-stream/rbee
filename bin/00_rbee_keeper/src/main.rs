@@ -38,8 +38,7 @@ use clap::Parser;
 
 use cli::{Cli, Commands};
 use handlers::{
-    handle_hive_jobs, handle_hive_lifecycle, handle_infer, handle_model, handle_queen,
-    handle_self_check, handle_status, handle_worker,
+    handle_hive_lifecycle, handle_infer, handle_model, handle_queen, handle_status, handle_worker,
 };
 
 #[tokio::main]
@@ -75,9 +74,6 @@ async fn main() -> Result<()> {
 #[cfg(feature = "gui")]
 fn launch_gui() {
     use rbee_keeper::tauri_commands::*;
-    // Mac compat - Temporarily disabled deep-link plugin
-    // use rbee_keeper::protocol::handle_protocol_url;
-    // use tauri_plugin_deep_link::DeepLinkExt;
 
     // Mac compat - Log what we're trying to load
     #[cfg(debug_assertions)]
@@ -88,20 +84,15 @@ fn launch_gui() {
     eprintln!("🚀 Launching Tauri GUI in RELEASE mode");
 
     tauri::Builder::default()
-        // Register deep link plugin for rbee:// protocol
-        // Mac compat - Temporarily disabled
-        // .plugin(tauri_plugin_deep_link::init())
-        // Register HTTP plugin for TLS support in fetch/XHR requests
-        .plugin(tauri_plugin_http::init())
         .invoke_handler(tauri::generate_handler![
-            // Test command for narration
-            test_narration,
             // SSH list command
             ssh_list,
             // Get installed hives
             get_installed_hives,
             // SSH config editor
             ssh_open_config,
+            // Web page in the system browser
+            open_url,
             // Queen lifecycle commands (thin wrappers)
             queen_start,
             queen_stop,
@@ -116,10 +107,6 @@ fn launch_gui() {
             hive_install,
             hive_uninstall,
             hive_rebuild,
-            // Download commands
-            model_download,
-            worker_download,
-            // Compatibility commands removed (incomplete stubs)
         ])
         .setup(|app| {
             // Initialize tracing with Tauri event streaming
@@ -169,17 +156,8 @@ async fn handle_command(cli: Cli) -> Result<()> {
 
     match command {
         Commands::Status => handle_status(&queen_url).await,
-        Commands::SelfCheck => handle_self_check().await,
-        Commands::QueenCheck => {
-            // Deep narration test through queen job server
-            use operations_contract::Operation;
-            use rbee_keeper::job_client::submit_and_stream_job;
-
-            submit_and_stream_job(&queen_url, Operation::QueenCheck).await
-        }
         Commands::Queen { action } => handle_queen(action, &queen_url).await,
         Commands::Hive { action } => handle_hive_lifecycle(action, &queen_url).await,
-        Commands::HiveJobs { hive_id, action } => handle_hive_jobs(hive_id, action).await,
         Commands::Worker { hive_id, action } => handle_worker(hive_id, action).await,
         Commands::Model { hive_id, action } => handle_model(hive_id, action).await,
         Commands::Infer {

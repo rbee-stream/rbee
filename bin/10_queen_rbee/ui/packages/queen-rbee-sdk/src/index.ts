@@ -3,7 +3,6 @@
 //
 // Queen UI Purpose:
 // 1. Heartbeat Monitor - Real-time worker/hive status
-// 2. RHAI IDE - Scheduling script editor (future)
 //
 // Note: Worker/Model/Infer operations belong to Hive UI
 
@@ -43,7 +42,6 @@
 import type {
   HeartbeatMonitor,
   HeartbeatSnapshot,
-  HiveDevice,
   HiveInfo,
   HiveTelemetry,
   OperationBuilder,
@@ -53,24 +51,17 @@ import type {
   ProcessStats,
   QueenClient,
   QueenHeartbeat,
-  RhaiClient,
-  RhaiScript,
-  TestResult,
 } from '../pkg/bundler/queen_rbee_sdk'
 
 export type {
   QueenClient,
   HeartbeatMonitor,
   OperationBuilder,
-  RhaiClient,
-  RhaiScript,
-  TestResult,
   // TEAM-381: ✅ ALL AUTO-GENERATED FROM RUST!
   // These types are defined in hive-contract/telemetry.rs with Tsify annotations
   // Source: bin/97_contracts/hive-contract/src/telemetry.rs
   ProcessStats,
   HiveInfo,
-  HiveDevice,
   HiveTelemetry,
   QueenHeartbeat,
   HeartbeatSnapshot,

@@ -53,7 +53,7 @@ queen-rbee-telemetry-registry = { path = "../15_queen_rbee_crates/telemetry-regi
 # TEAM-290: DELETED hive-lifecycle dependency (queen no longer manages hives, rbee-keeper does via SSH)
 hive-contract = { path = "../97_contracts/hive-contract" }  # TEAM-284: Hive contract types
 rbee-hive-monitor = { path = "../25_rbee_hive_crates/monitor" }  # TEAM-364: Worker telemetry types
-queen-rbee-scheduler = { path = "../15_queen_rbee_crates/scheduler" }  # TEAM-275: Job scheduler (stub for M2 Rhai)
+queen-rbee-scheduler = { path = "../15_queen_rbee_crates/scheduler" }  # TEAM-275: Job scheduler
 # TEAM-284: DELETED daemon-sync, ssh-client, and rbee-heartbeat (replaced by contracts)
 operations-contract = { path = "../97_contracts/operations-contract" }  # TEAM-186/284: Operations contract
 jobs-contract = { path = "../97_contracts/jobs-contract" }  # TEAM-384: Jobs HTTP API contract

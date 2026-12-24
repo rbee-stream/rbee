@@ -33,9 +33,10 @@ struct Args {
     #[arg(long)]
     port: u16,
 
-    /// Hive URL - where to send heartbeats
-    #[arg(long)]
-    hive_url: String,
+    /// Accepted but not used: a hive of 0.1.x passes it
+    #[arg(long, hide = true)]
+    #[allow(dead_code)]
+    hive_url: Option<String>,
 }
 
 #[tokio::main(flavor = "current_thread")]
@@ -48,6 +49,7 @@ async fn main() -> Result<()> {
     tracing::info!(
         worker_id = %args.worker_id,
         model = %args.model,
+        model_ref = %args.model_ref,
         port = args.port,
         backend = "cpu",
         "Starting llorch-cpu-candled"
@@ -63,26 +65,7 @@ async fn main() -> Result<()> {
     tracing::info!("Model loaded successfully");
 
     // ============================================================
-    // STEP 3: Start heartbeat task
-    // ============================================================
-    tracing::info!("Starting heartbeat task");
-
-    let worker_info = worker_contract::WorkerInfo {
-        id: args.worker_id.clone(),
-        model_id: args.model_ref.clone(),
-        device: "cpu:0".to_string(),
-        port: args.port,
-        status: worker_contract::WorkerStatus::Ready,
-        implementation: "llm-worker-rbee-cpu".to_string(),
-        version: env!("CARGO_PKG_VERSION").to_string(),
-    };
-
-    let _heartbeat_handle =
-        llm_worker_rbee::heartbeat::start_heartbeat_task(worker_info, args.hive_url.clone());
-    tracing::info!("Heartbeat task started (30s interval)");
-
-    // ============================================================
-    // STEP 4: Start HTTP server (runs forever)
+    // STEP 3: Start HTTP server (runs forever)
     // ============================================================
     tracing::info!("Worker ready, starting HTTP server");
 

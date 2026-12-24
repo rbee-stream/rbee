@@ -1,18 +1,16 @@
 // TEAM-381: Model Details Panel - Shows selected model details and actions
 
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle } from '@rbee/ui/atoms'
-import { Play, Trash2 } from 'lucide-react'
+import { Trash2 } from 'lucide-react'
 import type { ModelInfo } from './types'
 
 interface ModelDetailsPanelProps {
   model: ModelInfo | null
-  onLoad: (modelId: string) => void
-  onUnload: (modelId: string) => void
   onDelete: (modelId: string) => void
   isPending: boolean
 }
 
-export function ModelDetailsPanel({ model, onLoad, onUnload, onDelete, isPending }: ModelDetailsPanelProps) {
+export function ModelDetailsPanel({ model, onDelete, isPending }: ModelDetailsPanelProps) {
   if (!model) return null
 
   return (
@@ -42,26 +40,10 @@ export function ModelDetailsPanel({ model, onLoad, onUnload, onDelete, isPending
           </div>
         </div>
 
-        <div className="space-y-2">
-          {!model.loaded && (
-            <Button className="w-full" onClick={() => onLoad(model.id)} disabled={isPending}>
-              <Play className="h-4 w-4 mr-2" />
-              Load to RAM
-            </Button>
-          )}
-
-          {model.loaded && (
-            <Button className="w-full" variant="outline" onClick={() => onUnload(model.id)} disabled={isPending}>
-              <Trash2 className="h-4 w-4 mr-2" />
-              Unload from RAM
-            </Button>
-          )}
-
-          <Button className="w-full" variant="destructive" onClick={() => onDelete(model.id)} disabled={isPending}>
-            <Trash2 className="h-4 w-4 mr-2" />
-            Delete Model
-          </Button>
-        </div>
+        <Button className="w-full" variant="destructive" onClick={() => onDelete(model.id)} disabled={isPending}>
+          <Trash2 className="h-4 w-4 mr-2" />
+          Delete Model
+        </Button>
       </CardContent>
     </Card>
   )

@@ -32,14 +32,10 @@
     "react": "^18.0.0 || ^19.0.0"
   },
   "dependencies": {
-    "@rbee/narration-client": "workspace:*",
     "@rbee/queen-rbee-sdk": "workspace:*",
-    "@rbee/react-hooks": "workspace:*",
-    "@rbee/sdk-loader": "workspace:*",
-    "@tanstack/react-query": "^5.90.7"
+    "@rbee/react-hooks": "workspace:*"
   },
   "devDependencies": {
-    "@tanstack/react-query-devtools": "^5.90.2",
     "@types/react": "^19.2.3",
     "typescript": "^5.9.3"
   }

@@ -5,7 +5,7 @@
 
 ## 🎯 Architectural Decision (Oct 23, 2025)
 
-**Decision:** Keep as HTTP daemon, remove hive heartbeat
+**Decision:** Keep as HTTP daemon
 
 **Why Daemon?**
 - ✅ **Performance:** 1-5ms response time (vs 80-350ms for CLI)
@@ -14,7 +14,7 @@
 - ✅ **Consistency:** Matches queen/worker patterns
 
 **Simplification:**
-- ❌ **No hive heartbeat** - Workers send heartbeats directly to queen
+- ✅ **Queen reads worker state from the hive** - `GET /v1/heartbeats/stream`; workers do not contact the queen
 - ✅ **Queen is single source of truth** for worker state
 - ✅ **Simpler architecture** - No state aggregation
 

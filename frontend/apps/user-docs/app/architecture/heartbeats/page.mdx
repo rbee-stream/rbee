@@ -670,9 +670,6 @@ setInterval(() => {
       # Check Queen is running
       curl http://localhost:7833/health
       
-      # Check workers/hives are registered
-      curl http://localhost:7833/v1/info
-      
       # Verify heartbeat endpoint
       curl -N http://localhost:7833/v1/heartbeats/stream
       ```
@@ -720,7 +717,7 @@ setInterval(() => {
       # (Queen does this automatically after 90s)
       
       # Check current status
-      curl http://localhost:7833/v1/info
+      rbee status
       ```
       
       **Prevention:**

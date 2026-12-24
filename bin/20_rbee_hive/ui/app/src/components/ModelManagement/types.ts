@@ -4,6 +4,3 @@
 
 // Re-export types from SDK
 export type { ModelInfo } from '@rbee/rbee-hive-react'
-
-// UI-specific types
-export type ViewMode = 'downloaded' | 'loaded'

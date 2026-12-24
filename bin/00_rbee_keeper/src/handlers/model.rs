@@ -13,12 +13,10 @@ const DEFAULT_TEST_MODEL: &str = "TheBloke/TinyLlama-1.1B-Chat-v1.0-GGUF:tinylla
 use anyhow::Result;
 use clap::Subcommand;
 use operations_contract::{
-    ModelDeleteRequest, ModelDownloadRequest, ModelGetRequest, ModelListRequest,
-    ModelLoadRequest, ModelUnloadRequest, Operation,
+    ModelDeleteRequest, ModelDownloadRequest, ModelGetRequest, ModelListRequest, Operation,
 };
 
-use crate::job_client::submit_and_stream_job_to_hive;
-use crate::handlers::hive_jobs::hive_job_url;
+use crate::job_client::{hive_job_url, submit_and_stream_job};
 
 #[derive(Subcommand)]
 pub enum ModelAction {
@@ -58,22 +56,6 @@ pub enum ModelAction {
         /// Model ID to remove (optional, uses default test model if not specified)
         id: Option<String>,
     },
-    
-    /// Preload a model into RAM (for faster VRAM loading)
-    /// 
-    /// This caches the model in system RAM so that when a worker spawns,
-    /// loading from RAM → VRAM is much faster than disk → VRAM.
-    /// No worker is spawned by this command.
-    Preload {
-        /// Model ID to preload
-        id: String,
-    },
-    
-    /// Unload a model from RAM cache
-    Unpreload {
-        /// Model ID to unload from RAM
-        id: String,
-    },
 }
 
 pub async fn handle_model(hive_id: String, action: ModelAction) -> Result<()> {
@@ -106,22 +88,9 @@ pub async fn handle_model(hive_id: String, action: ModelAction) -> Result<()> {
                 id: model_id.to_string() 
             })
         }
-        ModelAction::Preload { id } => {
-            Operation::ModelLoad(ModelLoadRequest {
-                hive_id: hive_id.clone(),
-                id: id.clone(),
-                device: "ram".to_string(), // RAM preload, not VRAM
-            })
-        }
-        ModelAction::Unpreload { id } => {
-            Operation::ModelUnload(ModelUnloadRequest {
-                hive_id: hive_id.clone(),
-                id: id.clone(),
-            })
-        }
     };
     
     // Through the queen when it runs (it knows remote hives), else straight to the hive
     let hive_url = hive_job_url(&hive_id).await;
-    submit_and_stream_job_to_hive(&hive_url, operation).await
+    submit_and_stream_job(&hive_url, operation).await
 }

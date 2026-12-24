@@ -3,78 +3,23 @@
 Learn how to connect remote machines to your rbee stream colony.
 
 <Callout variant="warning" title="Critical Configuration">
-Remote hives MUST use Queen's public IP address, not `localhost`. 
-This is the **#1 cause** of "worker not found" errors.
+The queen connects to the hive, not the other way around. List every remote hive in the queen's `RBEE_HIVES`, 
+and let the hive listen on an address the queen can reach.
 </Callout>
 
 ---
 
-## The Problem
+## How It Works
 
-When you spawn a remote hive, workers need to know WHERE to send heartbeats.
+The queen subscribes to each hive's telemetry stream and learns about workers from it. Workers do not contact the queen.
 
-### ❌ What Goes Wrong
+By default a hive listens on `127.0.0.1` only, so a queen on another machine cannot reach it. `--queen-url` does not solve this: 
+the hive announces itself with its local address, which only works when queen and hive run on the same machine.
 
-<CodeBlock code={`# Remote hive spawned with localhost queen URL
-ssh remote-machine "rbee-hive --queen-url http://localhost:7833"`} language="bash" />
-
-**Result:**
-- ❌ Worker sends heartbeat to `localhost` (its own machine!)
-- ❌ Queen never receives heartbeat
-- ❌ Queen thinks worker is offline
-- ❌ Inference requests fail with "no worker available"
-
-### ✅ The Solution
-
-<CodeBlock code={`# Remote hive spawned with Queen's public IP
-ssh remote-machine "rbee-hive --queen-url http://192.168.1.100:7833"`} language="bash" />
-
-**Result:**
-- ✅ Worker sends heartbeat to Queen's IP
-- ✅ Queen receives heartbeat
-- ✅ Worker appears in registry
-- ✅ Inference works
-
-<Separator />
-
-## Queen Configuration
-
-### Step 1: Find Your Queen's IP Address
-
-<CodeBlock code={`# On the machine running Queen
-ip addr show | grep "inet " | grep -v "127.0.0.1"`} language="bash" />
-
-<TerminalWindow title="Output">
-inet 192.168.1.100/24 brd 192.168.1.255 scope global eth0
-</TerminalWindow>
-
-Your Queen's IP is `192.168.1.100`.
-
-### Step 2: Configure Queen's Public Address
-
-**File:** `~/.config/rbee/config.toml`
-
-<CodeBlock 
-  code={`[queen]
-port = 7833
-public_address = "192.168.1.100"  # ← Your Queen's IP
-
-# OR use hostname
-# public_hostname = "queen.local"`}
-  language="toml"
-  title="~/.config/rbee/config.toml"
-/>
-
-<Callout variant="info">
-For local-only setups (single machine), you can omit `public_address`. 
-It defaults to `localhost`.
-</Callout>
-
-### Step 3: Restart Queen
-
-<CodeBlock code={`# Restart Queen to apply config
-rbee queen stop
-rbee queen start`} language="bash" />
+A remote hive needs three things:
+- `RBEE_BIND_ADDR` on the hive: the address it and its workers listen on
+- `RBEE_HIVES` on the queen: the name and URL of each hive
+- `RBEE_TOKEN` on every machine: one shared secret
 
 <Separator />
 
@@ -82,101 +27,76 @@ rbee queen start`} language="bash" />
 
 ### Prerequisites
 
-- SSH access to remote machine
-- Queen's public IP configured
-- Firewall allows port 7833
+- rbee installed on both machines
+- A private network between them (LAN or Tailscale)
+- The hive machine's firewall allows TCP 7835 (hive) and 8080-8099 (workers) from the queen
 
-### Step 1: Install rbee stream on Remote Machine
+### Step 1: Create a Shared Token
 
-<CodeBlock code={`# SSH into remote machine
-ssh user@192.168.1.101
+<CodeBlock code={`# Once; copy the same file to every machine
+head -c 32 /dev/urandom | base64 > ~/.config/rbee/token`} language="bash" />
 
-# Install rbee
-curl -sSL https://install.rbee.dev | sh`} language="bash" />
+### Step 2: Start the Hive
 
-### Step 2: Start Hive with Queen URL
+<CodeBlock code={`# On the remote machine (here 192.168.1.101)
+RBEE_BIND_ADDR=192.168.1.101 RBEE_TOKEN=$(cat ~/.config/rbee/token) rbee-hive`} language="bash" />
 
-<CodeBlock code={`# On remote machine
-rbee-hive --queen-url http://192.168.1.100:7833`} language="bash" />
+### Step 3: Start the Queen with the Hive Listed
 
-<Callout variant="success">
-The hive will automatically register with Queen and start sending heartbeats.
-</Callout>
+<CodeBlock code={`# On the queen machine; "gpu" is the name you give this hive
+RBEE_HIVES=gpu=http://192.168.1.101:7835 RBEE_TOKEN=$(cat ~/.config/rbee/token) queen-rbee`} language="bash" />
 
-### Step 3: Verify Registration
+### Step 4: Spawn a Worker and Check It
 
-<CodeBlock code={`# On Queen machine, check registered hives
-curl http://localhost:7833/v1/jobs \\
-  -H "Content-Type: application/json" \\
-  -d '{"operation": "status"}'`} language="bash" />
+<CodeBlock code={`# On the queen machine
+export RBEE_TOKEN=$(cat ~/.config/rbee/token)
+rbee model --hive gpu download Qwen/Qwen2.5-0.5B-Instruct-GGUF
+rbee worker --hive gpu spawn --model Qwen/Qwen2.5-0.5B-Instruct-GGUF --worker cuda
+rbee status`} language="bash" />
 
-You should see your remote hive in the output.
+`rbee status` should list the new worker.
 
 <Separator />
 
 ## Troubleshooting
 
 <Accordion type="single" collapsible>
-  <AccordionItem value="heartbeat">
-    <AccordionTrigger>Worker Heartbeat Not Received</AccordionTrigger>
+  <AccordionItem value="worker-missing">
+    <AccordionTrigger>Worker Does Not Appear in rbee status</AccordionTrigger>
     <AccordionContent>
       <Callout variant="error" title="Symptoms">
         - Worker spawns successfully
-        - Worker doesn't appear in Queen's registry
-        - Inference fails with "no worker available"
+        - `rbee status` doesn't list it
+        - Inference fails because no worker is available
       </Callout>
 
       **Diagnosis:**
 
-      <CodeBlock code={`# On remote machine, check worker logs
-journalctl -u rbee-worker -f
+      <CodeBlock code={`# On the queen machine: can it reach the hive?
+curl http://192.168.1.101:7835/health
 
-# Look for heartbeat attempts
-# Should see: "Sending heartbeat to http://192.168.1.100:7833"`} language="bash" />
+# Does the queen receive its telemetry? "hive_telemetry" events with
+# "hive_id":"gpu" should arrive every few seconds
+curl -N http://localhost:7833/v1/heartbeats/stream`} language="bash" />
 
       **Common Causes:**
 
-      1. **Wrong queen_url** - Worker using `localhost` instead of Queen's IP
-      2. **Firewall blocking port 7833** - Queen not reachable from remote machine
-      3. **Queen not running** - Check Queen status on main machine
-
-      **Fix:**
-
-      <CodeBlock code={`# 1. Verify Queen is reachable from remote machine
-curl http://192.168.1.100:7833/health
-
-# 2. Check firewall
-sudo ufw status
-sudo ufw allow 7833/tcp
-
-# 3. Restart hive with correct queen_url
-rbee-hive stop
-rbee-hive --queen-url http://192.168.1.100:7833`} language="bash" />
+      1. **Hive missing from `RBEE_HIVES`** - The queen only connects to remote hives listed there
+      2. **Hive listens on `127.0.0.1`** - Start it with `RBEE_BIND_ADDR`
+      3. **Firewall blocks port 7835 or 8080-8099** - Open them for the queen
+      4. **Different `RBEE_TOKEN`** - The hive refuses the queen's requests
     </AccordionContent>
   </AccordionItem>
 
   <AccordionItem value="firewall">
     <AccordionTrigger>Firewall Configuration</AccordionTrigger>
     <AccordionContent>
-      <CodeBlock code={`# On Queen machine, allow port 7833
-sudo ufw allow 7833/tcp
+      <CodeBlock code={`# On the hive machine, allow the queen (here 192.168.1.100)
+sudo ufw allow from 192.168.1.100 to any port 7835 proto tcp
+sudo ufw allow from 192.168.1.100 to any port 8080:8099 proto tcp
 
 # Verify
 sudo ufw status`} language="bash" />
-    </AccordionContent>
-  </AccordionItem>
-
-  <AccordionItem value="connectivity">
-    <AccordionTrigger>Network Connectivity Test</AccordionTrigger>
-    <AccordionContent>
-      <CodeBlock code={`# From remote machine, test Queen connectivity
-curl http://192.168.1.100:7833/health
-
-# Should return: {"status": "ok"}`} language="bash" />
-
-      <TerminalWindow title="Expected Output">
-{`{"status": "ok"}`}
-      </TerminalWindow>
     </AccordionContent>
   </AccordionItem>
 </Accordion>
@@ -193,7 +113,7 @@ curl http://192.168.1.100:7833/health
 │  - Queen (port 7833)                    │
 │  - rbee-keeper (GUI)                    │
 └─────────────────────────────────────────┘
-           ↓ Heartbeats
+           ↓ Reads telemetry
     ┌──────┴──────┬──────────────┐
     │             │              │
 ┌───▼────┐  ┌────▼─────┐  ┌────▼─────┐
@@ -207,22 +127,13 @@ curl http://192.168.1.100:7833/health
 ### Configuration
 
 **Queen (192.168.1.100):**
-<CodeBlock 
-  code={`[queen]
-port = 7833
-public_address = "192.168.1.100"`}
-  language="toml"
-  title="~/.config/rbee/config.toml"
-/>
+<CodeBlock code={`export RBEE_TOKEN=$(cat ~/.config/rbee/token)
+export RBEE_HIVES=gaming=http://192.168.1.101:7835,mac=http://192.168.1.102:7835,server=http://192.168.1.103:7835
+queen-rbee`} language="bash" />
 
-**Gaming PC (192.168.1.101):**
-<CodeBlock code={`rbee-hive --queen-url http://192.168.1.100:7833`} language="bash" />
-
-**Mac M3 (192.168.1.102):**
-<CodeBlock code={`rbee-hive --queen-url http://192.168.1.100:7833`} language="bash" />
-
-**Server (192.168.1.103):**
-<CodeBlock code={`rbee-hive --queen-url http://192.168.1.100:7833`} language="bash" />
+**Each hive, with its own address:**
+<CodeBlock code={`export RBEE_TOKEN=$(cat ~/.config/rbee/token)
+RBEE_BIND_ADDR=192.168.1.101 rbee-hive`} language="bash" />
 
 <Separator />
 

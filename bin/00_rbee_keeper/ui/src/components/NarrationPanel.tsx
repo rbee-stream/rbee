@@ -69,16 +69,6 @@ export function NarrationPanel({ onClose }: NarrationPanelProps) {
     }
   }
 
-  // TEAM-336: Test button to verify narration pipeline
-  const handleTest = async () => {
-    try {
-      const { invoke } = await import('@tauri-apps/api/core')
-      await invoke('test_narration')
-    } catch (error) {
-      console.error('[NarrationPanel] Test failed:', error)
-    }
-  }
-
   return (
     <div className="w-full h-full border-l border-border bg-background flex flex-col">
       {/* Header */}
@@ -150,22 +140,13 @@ export function NarrationPanel({ onClose }: NarrationPanelProps) {
       {/* Footer stats */}
       <div className="flex items-center justify-between px-4 py-2 border-t border-border text-xs text-muted-foreground">
         {entries.length} {entries.length === 1 ? 'entry' : 'entries'}
-        <div className="flex gap-2">
-          <button
-            onClick={handleTest}
-            className="text-xs text-blue-500 hover:text-blue-600 transition-colors"
-            title="Test narration events"
-          >
-            Test
-          </button>
-          <button
-            onClick={handleClear}
-            className="text-xs text-muted-foreground hover:text-foreground transition-colors"
-            title="Clear all entries"
-          >
-            Clear
-          </button>
-        </div>
+        <button
+          onClick={handleClear}
+          className="text-xs text-muted-foreground hover:text-foreground transition-colors"
+          title="Clear all entries"
+        >
+          Clear
+        </button>
       </div>
     </div>
   )

@@ -1,16 +1,14 @@
 //! HTTP route configuration
 //!
 //! Modified by: (updated to use Mutex-wrapped backend)
-//! Modified by: (added loading progress, renamed inference endpoint)
+//! Modified by: (renamed inference endpoint)
 //! Modified by: (real-time streaming with request queue)
 //! Modified by: (dual-call pattern with job registry)
 //!
 //! # Endpoints
 //! - `GET /health` - Health check endpoint
-//! - `GET /v1/ready` - Worker readiness check -
 //! - `POST /v1/inference` - Create inference job (JSON) -
 //! - `GET /v1/inference/{job_id}/stream` - Stream job results (SSE) -
-//! - `GET /v1/loading/progress` - Model loading progress (SSE) -
 //!
 //! # Middleware
 //! - Correlation ID middleware (extracts/generates X-Correlation-ID)
@@ -19,7 +17,6 @@
 //! - M0-W-1320: Health endpoint
 //! - M0-W-1330: Execute endpoint (now /v1/inference)
 //! - WORK-3040: Correlation ID middleware
-//! - `SSE_IMPLEMENTATION_PLAN.md` Phase 2: Loading progress
 //! - `SSE_IMPLEMENTATION_PLAN.md` Phase 3: Inference streaming
 //! - `STREAMING_REFACTOR_PLAN.md`: Real-time token streaming
 

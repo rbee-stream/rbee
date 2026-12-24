@@ -2,9 +2,7 @@
 //!
 //! Hive registry for queen-rbee
 //!
-//! Hives send telemetry (hive info + worker stats) to queen via:
-//! - POST /v1/hive-heartbeat (legacy)
-//! - SSE GET /v1/heartbeats/stream (new)
+//! Hives send telemetry (hive info + worker stats) to queen via SSE GET /v1/heartbeats/stream.
 //!
 //! This registry tracks both hive state and worker telemetry in RAM.
 

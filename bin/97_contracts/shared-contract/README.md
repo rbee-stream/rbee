@@ -21,22 +21,10 @@ shared-contract (common types)
 - `HealthStatus` - Health state (Healthy, Degraded, Unhealthy)
 - `OperationalStatus` - Operational state (Starting, Ready, Busy, Stopping, Stopped)
 
-### Heartbeat Protocol (`heartbeat.rs`)
-- `HeartbeatTimestamp` - Consistent timestamp handling
-- `HeartbeatPayload` - Trait for all heartbeat types
-
-### Constants (`constants.rs`)
-- `HEARTBEAT_INTERVAL_SECS` - 30 seconds
-- `HEARTBEAT_TIMEOUT_SECS` - 90 seconds
-- `CLEANUP_INTERVAL_SECS` - 60 seconds
-
-### Errors (`error.rs`)
-- `ContractError` - Common error types
-
 ## Usage
 
 ```rust
-use shared_contract::{HealthStatus, OperationalStatus, HeartbeatTimestamp};
+use shared_contract::{HealthStatus, OperationalStatus};
 
 // Health status
 let health = HealthStatus::Healthy;
@@ -45,10 +33,6 @@ assert!(health.is_operational());
 // Operational status
 let status = OperationalStatus::Ready;
 assert!(status.is_available());
-
-// Timestamps
-let ts = HeartbeatTimestamp::now();
-assert!(ts.is_recent(90));
 ```
 
 ## Design Principles
@@ -62,5 +46,3 @@ assert!(ts.is_recent(90));
 ## Dependencies
 
 - `serde` - Serialization
-- `chrono` - Timestamp handling
-- `thiserror` - Error definitions

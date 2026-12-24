@@ -6,8 +6,6 @@
 //! - ModelList: List downloaded models
 //! - ModelGet: Get model details
 //! - ModelDelete: Remove downloaded model
-//! - ModelLoad: Load model to RAM
-//! - ModelUnload: Unload model from RAM
 
 use anyhow::Result;
 use observability_narration_core::n;
@@ -39,12 +37,6 @@ pub async fn handle_model_operation(
         }
         Operation::ModelDelete(request) => {
             handle_model_delete(request, model_catalog).await
-        }
-        Operation::ModelLoad(request) => {
-            handle_model_load(request).await
-        }
-        Operation::ModelUnload(request) => {
-            handle_model_unload(request).await
         }
         _ => Err(anyhow::anyhow!("Not a model operation")),
     }
@@ -99,7 +91,7 @@ async fn handle_model_list(
             "name": m.name(),
             "size": m.size(),
             "path": m.path().display().to_string(),
-            "loaded": false, // UI expects this field
+            "loaded": false, // rbee.stream and 0.1.x clients read this field
         })
     }).collect();
 
@@ -171,32 +163,4 @@ async fn handle_model_delete(
             Err(e)
         }
     }
-}
-
-async fn handle_model_load(request: &operations_contract::ModelLoadRequest) -> Result<()> {
-    let _hive_id = &request.hive_id;
-    let id = &request.id;
-    let device = &request.device;
-    n!("model_load_start", "🚀 Loading model '{}' to RAM on device '{}'", id, device);
-
-    // TODO: Implement actual model loading to RAM
-    // This will spawn a worker with the model loaded
-    // For now, just narrate the intent
-    n!("model_load_progress", "📦 Allocating memory for model '{}'", id);
-    n!("model_load_progress", "🔄 Loading model weights into VRAM/RAM");
-    n!("model_load_complete", "✅ Model '{}' loaded to RAM on device '{}'", id, device);
-    Ok(())
-}
-
-async fn handle_model_unload(request: &operations_contract::ModelUnloadRequest) -> Result<()> {
-    let _hive_id = &request.hive_id;
-    let id = &request.id;
-    n!("model_unload_start", "🔽 Unloading model '{}' from RAM", id);
-
-    // TODO: Implement actual model unloading
-    // This will kill the worker process
-    // For now, just narrate the intent
-    n!("model_unload_progress", "🧹 Freeing memory for model '{}'", id);
-    n!("model_unload_complete", "✅ Model '{}' unloaded from RAM", id);
-    Ok(())
 }

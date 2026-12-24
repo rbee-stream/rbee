@@ -288,3 +288,24 @@ async fn openai_unknown_model_is_404() {
 
     assert_eq!(response.status(), 404);
 }
+
+#[tokio::test]
+async fn removed_operation_fails() {
+    let (queen_url, _worker) = setup(vec![]).await;
+    let client = reqwest::Client::new();
+
+    let job: serde_json::Value = client
+        .post(format!("{queen_url}/v1/jobs"))
+        .json(&serde_json::json!({"operation": "rhai_script_list"}))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    let stream_url = format!("{queen_url}{}", job["sse_url"].as_str().unwrap());
+    let body = client.get(stream_url).send().await.unwrap().text().await.unwrap();
+
+    assert!(body.contains("[ERROR] Failed to parse operation"), "unexpected stream: {body}");
+    assert!(!body.contains("[DONE]"), "unexpected stream: {body}");
+}

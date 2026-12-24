@@ -11,12 +11,6 @@
 //! **Worker Lifecycle:** WorkerSpawn, WorkerProcessList, WorkerProcessGet, WorkerProcessDelete  
 //! **Model Management:** ModelDownload, ModelList, ModelGet, ModelDelete
 //!
-//! ## Diagnostic (2)
-//! - `QueenCheck` - Test queen SSE streaming
-//! - `HiveCheck` - Test hive SSE streaming
-//!
-//! **Total:** 12 operations
-//!
 //! # Architecture
 //!
 //! ```text
@@ -102,29 +96,6 @@ pub enum Operation {
     /// Inpaint image with mask
     ImageInpaint(ImageInpaintRequest),
 
-    // RHAI Script Management
-    // ───────────────────────────────────────────────────────────────────────
-    /// Save a RHAI script
-    RhaiScriptSave {
-        name: String,
-        content: String,
-        id: Option<String>,
-    },
-    /// Test a RHAI script
-    RhaiScriptTest {
-        content: String,
-    },
-    /// Get a RHAI script by ID
-    RhaiScriptGet {
-        id: String,
-    },
-    /// List all RHAI scripts
-    RhaiScriptList,
-    /// Delete a RHAI script
-    RhaiScriptDelete {
-        id: String,
-    },
-
     // ═══════════════════════════════════════════════════════════════════════
     // HIVE OPERATIONS (http://localhost:7835/v1/jobs)
     // ═══════════════════════════════════════════════════════════════════════
@@ -161,24 +132,6 @@ pub enum Operation {
     ModelList(ModelListRequest),
     ModelGet(ModelGetRequest),
     ModelDelete(ModelDeleteRequest),
-    ModelLoad(ModelLoadRequest),
-    ModelUnload(ModelUnloadRequest),
-
-    // ═══════════════════════════════════════════════════════════════════════
-    // DIAGNOSTIC OPERATIONS
-    // ═══════════════════════════════════════════════════════════════════════
-    /// Deep narration test through queen job server
-    QueenCheck,
-
-    /// Deep narration test through hive job server
-    HiveCheck {
-        #[serde(default = "default_hive_id")]
-        alias: String,
-    },
-}
-
-fn default_hive_id() -> String {
-    "localhost".to_string()
 }
 
 // Re-export TargetServer from operation_impl for convenience
@@ -265,12 +218,11 @@ mod tests {
     #[test]
     fn test_operation_name() {
         assert_eq!(Operation::Status.name(), "status");
-        assert_eq!(Operation::QueenCheck.name(), "queen_check");
     }
 
     #[test]
     fn test_operation_hive_id() {
-        let op = Operation::HiveCheck { alias: "localhost".to_string() };
+        let op = Operation::ModelList(ModelListRequest { hive_id: "localhost".to_string() });
         assert_eq!(op.hive_id(), Some("localhost"));
 
         let op = Operation::Status;

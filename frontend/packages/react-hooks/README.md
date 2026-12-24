@@ -205,38 +205,6 @@ interface Monitor<T> {
 
 ## Examples
 
-### CRUD Operations
-
-```typescript
-import { useAsyncState } from '@rbee/react-hooks'
-
-function ScriptManager() {
-  const { data: scripts, loading, error, refetch } = useAsyncState(
-    async () => {
-      const client = new RhaiClient(baseUrl)
-      return client.listScripts()
-    },
-    [baseUrl]
-  )
-
-  const handleSave = async (script) => {
-    const client = new RhaiClient(baseUrl)
-    await client.saveScript(script)
-    refetch() // Reload list
-  }
-
-  return (
-    <div>
-      {loading && <div>Loading scripts...</div>}
-      {error && <div>Error: {error.message}</div>}
-      {scripts?.map(script => (
-        <div key={script.id}>{script.name}</div>
-      ))}
-    </div>
-  )
-}
-```
-
 ### Real-time Monitoring
 
 ```typescript

@@ -12,8 +12,6 @@ export {
 export { type InstalledWorker, useInstalledWorkers } from './useInstalledWorkers'
 export {
   type DeleteModelParams,
-  type LoadModelParams,
-  type UnloadModelParams,
   type UseModelOperationsResult,
   useModelOperations,
 } from './useModelOperations'

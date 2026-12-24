@@ -11,23 +11,19 @@
 //!
 //! ```text
 //! Queen spawns hive → Hive starts → Hive reports ready → Hive manages workers
-//!                                ↓
-//!                        Heartbeat every 30s to queen
 //! ```
 //!
 //! # Key Concepts
 //!
 //! - **HiveInfo**: Complete hive state (hostname, port, capabilities, etc.)
-//! - **HiveHeartbeat**: Periodic status update sent to queen
 //! - **HiveStatus**: Current hive state (uses shared OperationalStatus)
 //! - **Hive HTTP API**: Endpoints all hives must implement
 //!
 //! # Example
 //!
 //! ```no_run
-//! use hive_contract::{HiveInfo, HiveHeartbeat};
+//! use hive_contract::HiveInfo;
 //! use shared_contract::{OperationalStatus, HealthStatus};
-//! use chrono::Utc;
 //!
 //! // Hive creates its info
 //! let hive = HiveInfo {
@@ -39,11 +35,6 @@
 //!     version: "0.1.0".to_string(),
 //!     // TODO: Add system stats (CPU, RAM, VRAM, temperature)
 //! };
-//!
-//! // Hive sends heartbeat to queen
-//! let heartbeat = HiveHeartbeat::new(hive);
-//!
-//! // Send to queen: POST http://queen:8500/v1/hive-heartbeat
 //! ```
 
 #![warn(missing_docs)]
@@ -52,9 +43,6 @@
 /// Hive contract types
 pub mod types;
 
-/// Heartbeat protocol for hives
-pub mod heartbeat;
-
 /// Hive HTTP API specification
 pub mod api;
 
@@ -62,12 +50,8 @@ pub mod api;
 pub mod telemetry;
 
 // Re-export main types for convenience
-pub use heartbeat::{HiveDevice, HiveHeartbeat};
 pub use telemetry::{HeartbeatSnapshot, HiveHeartbeatEvent, HiveTelemetry, ProcessStats, QueenHeartbeat};
 pub use types::HiveInfo;
 
 // Re-export shared types
-pub use shared_contract::{
-    HealthStatus, HeartbeatTimestamp, OperationalStatus, HEARTBEAT_INTERVAL_SECS,
-    HEARTBEAT_TIMEOUT_SECS,
-};
+pub use shared_contract::{HealthStatus, OperationalStatus};

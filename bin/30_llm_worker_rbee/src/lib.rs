@@ -16,14 +16,11 @@
 //! Modified by: (Added `token_output_stream` module)
 //! Modified by: (Integrated worker-common and worker-http)
 //! Modified by: (added comprehensive error narration)
-//! Modified by: (added heartbeat mechanism)
 //! Modified by: (migrated `job_server` to shared crate)
 
 pub mod backend;
 pub mod common;
 pub mod device;
-pub mod error;
-pub mod heartbeat;
 pub mod http;
 pub mod job_router; // Job-based architecture
 pub mod narration;
@@ -31,8 +28,7 @@ pub mod token_output_stream;
 
 // Re-export commonly used types
 pub use backend::CandleInferenceBackend;
-pub use common::{InferenceResult, SamplingConfig, StopReason, WorkerError};
-pub use error::LlorchError;
+pub use common::{InferenceResult, SamplingConfig, StopReason};
 pub use http::{create_router, HttpServer, InferenceBackend};
 
 // Helper to setup worker with job-based architecture

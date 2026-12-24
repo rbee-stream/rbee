@@ -64,9 +64,10 @@ struct Args {
     #[arg(long)]
     port: u16,
 
-    /// Hive URL - where to send heartbeats
-    #[arg(long)]
-    hive_url: String,
+    /// Accepted but not used: a hive of 0.1.x passes it
+    #[arg(long, hide = true)]
+    #[allow(dead_code)]
+    hive_url: Option<String>,
 
     /// Local development mode (no auth, binds to 127.0.0.1 only)
     #[arg(long, default_value = "false")]
@@ -89,8 +90,7 @@ struct Args {
 /// 1. Parse args (from pool-managerd)
 /// 2. Load model to memory
 /// 3. Start HTTP server
-/// 4. Start heartbeat task
-/// 5. Run forever (until killed by pool-managerd)
+/// 4. Run forever (until killed by pool-managerd)
 #[tokio::main(flavor = "current_thread")] // CRITICAL: Single-threaded!
 async fn main() -> anyhow::Result<()> {
     // Check for --build-info BEFORE parsing (to avoid required args check)
@@ -125,6 +125,9 @@ async fn main() -> anyhow::Result<()> {
     tracing::info!(
         worker_id = %args.worker_id,
         model = %args.model,
+        model_ref = %args.model_ref,
+        backend = %args.backend,
+        device = args.device,
         port = args.port,
         "Candle worker starting"
     );
@@ -190,29 +193,7 @@ async fn main() -> anyhow::Result<()> {
     tracing::info!("Generation engine started");
 
     // ============================================================
-    // STEP 3: Start heartbeat task
-    // ============================================================
-    // Send periodic heartbeats to queen to indicate worker is alive
-    tracing::info!("Starting heartbeat task");
-
-    let worker_info = worker_contract::WorkerInfo {
-        id: args.worker_id.clone(),
-        model_id: args.model_ref.clone(),
-        device: format!("{}:{}", args.backend, args.device),
-        port: args.port,
-        status: worker_contract::WorkerStatus::Ready,
-        implementation: "llm-worker-rbee".to_string(),
-        version: env!("CARGO_PKG_VERSION").to_string(),
-    };
-
-    let _heartbeat_handle = llm_worker_rbee::heartbeat::start_heartbeat_task(
-        worker_info,
-        args.hive_url.clone(), // Actually queen URL
-    );
-    tracing::info!("Heartbeat task started (30s interval)");
-
-    // ============================================================
-    // STEP 4: Start HTTP server (runs forever)
+    // STEP 3: Start HTTP server (runs forever)
     // ============================================================
     tracing::info!("Worker ready, starting HTTP server");
 

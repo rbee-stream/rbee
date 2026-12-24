@@ -44,19 +44,6 @@ impl Operation {
             Operation::ModelList { .. } => "model_list",
             Operation::ModelGet { .. } => "model_get",
             Operation::ModelDelete { .. } => "model_delete",
-            Operation::ModelLoad { .. } => "model_load",
-            Operation::ModelUnload { .. } => "model_unload",
-            
-            // RHAI script operations
-            Operation::RhaiScriptSave { .. } => "rhai_script_save",
-            Operation::RhaiScriptTest { .. } => "rhai_script_test",
-            Operation::RhaiScriptGet { .. } => "rhai_script_get",
-            Operation::RhaiScriptList => "rhai_script_list",
-            Operation::RhaiScriptDelete { .. } => "rhai_script_delete",
-            
-            // Diagnostic operations
-            Operation::QueenCheck => "queen_check",
-            Operation::HiveCheck { .. } => "hive_check",
         }
     }
 
@@ -78,24 +65,12 @@ impl Operation {
             Operation::ModelList(req) => Some(&req.hive_id),
             Operation::ModelGet(req) => Some(&req.hive_id),
             Operation::ModelDelete(req) => Some(&req.hive_id),
-            Operation::ModelLoad(req) => Some(&req.hive_id),
-            Operation::ModelUnload(req) => Some(&req.hive_id),
             Operation::Infer(req) => Some(&req.hive_id),
             
             // Image generation operations
             Operation::ImageGeneration(req) => Some(&req.hive_id),
             Operation::ImageTransform(req) => Some(&req.hive_id),
             Operation::ImageInpaint(req) => Some(&req.hive_id),
-            
-            // Operations with alias field
-            Operation::HiveCheck { alias } => Some(alias),
-            
-            // RHAI operations don't target specific hives
-            Operation::RhaiScriptSave { .. }
-            | Operation::RhaiScriptTest { .. }
-            | Operation::RhaiScriptGet { .. }
-            | Operation::RhaiScriptList
-            | Operation::RhaiScriptDelete { .. } => None,
             
             // Operations without hive_id
             _ => None,
@@ -142,19 +117,7 @@ impl Operation {
                 | Operation::ModelDownload(_)
                 | Operation::ModelList(_)
                 | Operation::ModelGet(_)
-                | Operation::ModelDelete(_)
-                | Operation::ModelLoad(_)
-                | Operation::ModelUnload(_) => TargetServer::Hive,
-            
-            // RHAI operations go to queen (orchestration layer)
-            Operation::RhaiScriptSave { .. }
-                | Operation::RhaiScriptTest { .. }
-                | Operation::RhaiScriptGet { .. }
-                | Operation::RhaiScriptList
-                | Operation::RhaiScriptDelete { .. } => TargetServer::Queen,
-            
-            // Everything else goes to queen
-            _ => TargetServer::Queen,
+                | Operation::ModelDelete(_) => TargetServer::Hive,
         }
     }
 }

@@ -16,10 +16,7 @@ impl OperationBuilder {
     // ═══════════════════════════════════════════════════════════════════════
     // QUEEN OPERATIONS
     // ═══════════════════════════════════════════════════════════════════════
-    // Queen UI only needs:
-    // 1. Status - for heartbeat monitoring
-    // 2. QueenCheck - for diagnostics
-    //
+    // Queen UI only needs Status, for heartbeat monitoring.
     // All worker/model/infer operations belong to Hive UI
     // ═══════════════════════════════════════════════════════════════════════
 
@@ -35,19 +32,5 @@ impl OperationBuilder {
     #[wasm_bindgen]
     pub fn status() -> JsValue {
         serde_wasm_bindgen::to_value(&Operation::Status).unwrap()
-    }
-
-    /// Create a QueenCheck operation
-    ///
-    /// Deep narration test through queen job server.
-    /// Used for diagnostics.
-    ///
-    /// # JavaScript Example
-    /// ```javascript
-    /// const op = OperationBuilder.queenCheck();
-    /// ```
-    #[wasm_bindgen(js_name = queenCheck)]
-    pub fn queen_check() -> JsValue {
-        serde_wasm_bindgen::to_value(&Operation::QueenCheck).unwrap()
     }
 }

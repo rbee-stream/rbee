@@ -4,19 +4,19 @@
 
 ## Purpose
 
-Tracks hive state in RAM based on heartbeats. Mirrors `worker-registry` but for hives.
+Tracks hive state in RAM while its telemetry stream is connected. Mirrors `worker-registry` but for hives.
 
 ## Architecture
 
 ```text
-Hive → POST /v1/hive-heartbeat → Queen → HiveRegistry
+Queen → GET /v1/heartbeats/stream on the hive → HiveRegistry
 ```
 
 ## Usage
 
 ```rust
 use queen_rbee_hive_registry::HiveRegistry;
-use hive_contract::{HiveInfo, HiveHeartbeat};
+use hive_contract::HiveInfo;
 use shared_contract::{OperationalStatus, HealthStatus};
 
 let registry = HiveRegistry::new();
@@ -31,7 +31,7 @@ let hive = HiveInfo {
     version: "0.1.0".to_string(),
 };
 
-registry.update_hive(HiveHeartbeat::new(hive));
+registry.register_hive(hive);
 
 // Query hives
 let online = registry.list_online_hives();
@@ -73,8 +73,6 @@ Uses `RwLock` for concurrent access:
 |--------|----------------|---------------|
 | **Component** | Worker | Hive |
 | **Contract** | worker-contract | hive-contract |
-| **Heartbeat** | WorkerHeartbeat | HiveHeartbeat |
 | **Info Type** | WorkerInfo | HiveInfo |
-| **Endpoint** | `/v1/worker-heartbeat` | `/v1/hive-heartbeat` |
 
 Both use identical patterns and `shared-contract` types.

@@ -134,7 +134,7 @@ const STEPS = [
   {
     title: 'Download a model and start it',
     body: 'From the command line, or with one click from the model catalog on this site.',
-    code: 'rbee model --hive gpu download Qwen/Qwen2.5-7B-Instruct-GGUF\nrbee hive-jobs --hive gpu worker-spawn --model Qwen/Qwen2.5-7B-Instruct-GGUF --worker cuda',
+    code: 'rbee model --hive gpu download Qwen/Qwen2.5-7B-Instruct-GGUF\nrbee worker --hive gpu spawn --model Qwen/Qwen2.5-7B-Instruct-GGUF --worker cuda',
   },
   {
     title: 'Point your tools at the queen',

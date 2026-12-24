@@ -44,7 +44,7 @@ import { createSDKLoader } from '@rbee/sdk-loader'
 
 const queenLoader = createSDKLoader({
   packageName: '@rbee/queen-rbee-sdk',
-  requiredExports: ['QueenClient', 'HeartbeatMonitor', 'RhaiClient'],
+  requiredExports: ['QueenClient', 'HeartbeatMonitor'],
   timeout: 15000,
   maxAttempts: 3,
 })

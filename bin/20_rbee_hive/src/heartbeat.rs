@@ -1,48 +1,8 @@
-//! Hive telemetry handling
-//!
-//! Sends worker telemetry to Queen every 1s
+//! Tells the queen that this hive is ready
 
 use anyhow::Result;
-use hive_contract::heartbeat::HiveDevice; // Import from heartbeat module
 use hive_contract::HiveInfo;
 use observability_narration_core::n; // Narration for discovery
-use std::sync::atomic::{AtomicBool, Ordering}; // Circuit breaker
-use std::sync::Arc; // Shared state
-
-// Worker telemetry collection
-
-/// Detect hive capabilities (devices)
-/// 
-/// Returns Vec<HiveDevice> with all GPUs + CPU-0
-#[allow(dead_code)]
-fn detect_capabilities() -> Vec<HiveDevice> {
-    let mut devices = Vec::new();
-    
-    // Detect GPUs
-    let gpu_info = rbee_hive_device_detection::detect_gpus();
-    for gpu in &gpu_info.devices {
-        devices.push(HiveDevice {
-            id: format!("GPU-{}", gpu.index),
-            name: gpu.name.clone(),
-            device_type: "gpu".to_string(),
-            vram_gb: Some(gpu.vram_total_gb() as u32),
-            compute_capability: Some(format!("{}.{}", gpu.compute_capability.0, gpu.compute_capability.1)),
-        });
-    }
-    
-    // Add CPU device (always available)
-    let cpu_cores = rbee_hive_device_detection::get_cpu_cores();
-    let system_ram_gb = rbee_hive_device_detection::get_system_ram_gb();
-    devices.push(HiveDevice {
-        id: "CPU-0".to_string(),
-        name: format!("CPU ({} cores)", cpu_cores),
-        device_type: "cpu".to_string(),
-        vram_gb: Some(system_ram_gb),
-        compute_capability: None,
-    });
-    
-    devices
-}
 
 // Old POST-based continuous telemetry is deprecated.
 // Hive now broadcasts via SSE GET /v1/heartbeats/stream
@@ -93,64 +53,28 @@ async fn send_ready_callback_to_queen(
 /// Start heartbeat task with discovery phase
 ///
 /// Implements exponential backoff discovery
-/// Sends worker telemetry to Queen every 1s after discovery
-/// Made queen_url optional - hive can run standalone
+/// An empty queen_url means the hive runs standalone
 pub fn start_heartbeat_task(
     hive_info: HiveInfo,
-    queen_url: Option<String>,
-    running_flag: Arc<AtomicBool>,
+    queen_url: String,
 ) -> tokio::task::JoinHandle<()> {
-    let queen_url = match queen_url {
-        None => {
-            n!("heartbeat_disabled", "ℹ️  No queen_url configured, heartbeat disabled (standalone mode)");
-            return tokio::spawn(async {});
-        }
-        Some(url) if url.is_empty() => {
-            n!("heartbeat_disabled", "ℹ️  Empty queen_url, heartbeat disabled (standalone mode)");
-            return tokio::spawn(async {});
-        }
-        Some(url) => {
-            // Validate URL format
-            if let Err(e) = url::Url::parse(&url) {
-                n!("heartbeat_invalid_url", "❌ Invalid queen_url '{}': {}. Heartbeat disabled.", url, e);
-                return tokio::spawn(async {});
-            }
-            url
-        }
-    };
-    
-    tokio::spawn(async move {
-        // EDGE CASE #4 - Ensure flag is cleared if task crashes
-        let _guard = HeartbeatGuard::new(running_flag);
-        
-        // Start with discovery phase (exponential backoff)
-        start_discovery_with_backoff(hive_info, queen_url).await;
-    })
-}
-
-/// EDGE CASE #4 - Guard to clear heartbeat_running flag on task crash
-struct HeartbeatGuard {
-    flag: Arc<AtomicBool>,
-}
-
-impl HeartbeatGuard {
-    fn new(flag: Arc<AtomicBool>) -> Self {
-        Self { flag }
+    if queen_url.is_empty() {
+        n!("heartbeat_disabled", "ℹ️  Empty queen_url, heartbeat disabled (standalone mode)");
+        return tokio::spawn(async {});
     }
-}
-
-impl Drop for HeartbeatGuard {
-    fn drop(&mut self) {
-        self.flag.store(false, Ordering::SeqCst);
-        n!("heartbeat_stopped", "⏹️  Heartbeat task stopped (flag cleared)");
+    if let Err(e) = url::Url::parse(&queen_url) {
+        n!("heartbeat_invalid_url", "❌ Invalid queen_url '{}': {}. Heartbeat disabled.", queen_url, e);
+        return tokio::spawn(async {});
     }
+
+    tokio::spawn(start_discovery_with_backoff(hive_info, queen_url))
 }
 
 /// Discovery phase with exponential backoff
 ///
 /// - 5 attempts with exponential backoff: 0s, 2s, 4s, 8s, 16s
 /// - On first 200 OK: transition to normal telemetry
-/// - After 5 failures: stop and wait for Queen discovery via /capabilities
+/// - After 5 failures: stop; the queen can still connect to a hive listed in its RBEE_HIVES
 async fn start_discovery_with_backoff(hive_info: HiveInfo, queen_url: String) {
     let delays = [0, 2, 4, 8, 16]; // Exponential backoff in seconds
     
@@ -178,7 +102,7 @@ async fn start_discovery_with_backoff(hive_info: HiveInfo, queen_url: String) {
     }
     
     // All 5 attempts failed
-    n!("discovery_stopped", "⏸️  All discovery attempts failed. Waiting for Queen to discover us via /capabilities");
+    n!("discovery_stopped", "⏸️  All discovery attempts failed. Restart this hive once the queen runs, or list it in the queen's RBEE_HIVES");
 }
 
 // Old POST-based continuous telemetry (1s interval) is deprecated.

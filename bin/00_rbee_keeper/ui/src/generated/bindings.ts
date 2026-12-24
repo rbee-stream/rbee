@@ -5,18 +5,6 @@
 
 
 export const commands = {
-/**
- * Test narration event emission
- * Debug command to verify narration pipeline works
- */
-async testNarration() : Promise<Result<string, string>> {
-    try {
-    return { status: "ok", data: await TAURI_INVOKE("test_narration") };
-} catch (e) {
-    if(e instanceof Error) throw e;
-    else return { status: "error", error: e  as any };
-}
-},
 async sshList() : Promise<Result<SshTarget[], string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("ssh_list") };
@@ -44,6 +32,17 @@ async getInstalledHives() : Promise<Result<string[], string>> {
 async sshOpenConfig() : Promise<Result<string, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("ssh_open_config") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Open a web page in the system browser
+ */
+async openUrl(url: string) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("open_url", { url }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };

@@ -102,7 +102,7 @@ function App() {
 - Uptime tracking
 
 ### Simpler Operations
-- Only spawn operation (no load/unload/delete)
+- Only spawn operation (no delete)
 - Workers are ephemeral (terminate via card button)
 - No search functionality (workers are local)
 

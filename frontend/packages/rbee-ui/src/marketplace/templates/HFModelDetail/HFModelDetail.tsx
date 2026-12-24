@@ -1,6 +1,5 @@
 // TEAM-405: HuggingFace model detail template
 // TEAM-410: Added compatibility section
-// TEAM-421: Refactored to use ArtifactDetailPageTemplate for consistency
 // TEAM-463: Renamed from ModelDetailPageTemplate to HuggingFaceModelDetail (Rule Zero)
 // TEAM-464: Refactored to match CivitAI layout structure (files on right sidebar)
 //! Complete presentation layer for HuggingFace LLM model details
@@ -171,19 +170,6 @@ const formatDate = (dateString: string): string => {
  *
  * SEO-compatible with semantic HTML and proper heading hierarchy.
  * Works with any data source (Tauri, Next.js SSG/SSR, API).
- *
- * @example Tauri
- * ```tsx
- * const { data: model } = useQuery({
- *   queryFn: () => invoke('marketplace_get_model', { modelId })
- * })
- *
- * <ModelDetailPageTemplate
- *   model={model}
- *   onBack={() => navigate('/marketplace')}
- *   onDownload={() => handleDownload(model.id)}
- * />
- * ```
  *
  * @example Next.js SSG
  * ```tsx

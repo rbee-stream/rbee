@@ -121,7 +121,7 @@ export function RbeeArch({ size = '100%', className, ...props }: RbeeArchProps) 
       <rect width="920" height="560" fill="#0a0a0a" />
 
       {/* PHASE 2: CONTROL PLANE HEXAGONS */}
-      {/* Left Hexagon: Rhai Policy Engine */}
+      {/* Left Hexagon: Placement Policy Engine */}
       <g transform="translate(150, 100)" filter="url(#dropShadow)">
         <circle cx="0" cy="0" r="55" fill="url(#amberGlow)" />
         <path
@@ -139,7 +139,7 @@ export function RbeeArch({ size = '100%', className, ...props }: RbeeArchProps) 
           fontWeight="600"
           fontFamily="system-ui, -apple-system, sans-serif"
         >
-          Rhai Policy
+          Placement
         </text>
         <text
           x="0"

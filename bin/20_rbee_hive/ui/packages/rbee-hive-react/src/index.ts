@@ -201,12 +201,7 @@ export { useHiveOperations, WORKER_TYPE_OPTIONS, WORKER_TYPES } from './hooks/us
 export type { InstalledWorker } from './hooks/useInstalledWorkers'
 // TEAM-382: Installed workers listing
 export { useInstalledWorkers } from './hooks/useInstalledWorkers'
-export type {
-  DeleteModelParams,
-  LoadModelParams,
-  UnloadModelParams,
-  UseModelOperationsResult,
-} from './hooks/useModelOperations'
+export type { DeleteModelParams, UseModelOperationsResult } from './hooks/useModelOperations'
 export { useModelOperations } from './hooks/useModelOperations'
 export type { UseWorkerOperationsResult } from './hooks/useWorkerOperations'
 // TEAM-378: Worker operations (install + spawn)

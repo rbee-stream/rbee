@@ -121,7 +121,6 @@ fn create_router(
     #[cfg(debug_assertions)]
     {
         eprintln!("🔧 [QUEEN] Running in DEBUG mode");
-        eprintln!("   - /dev/{{*path}} → Proxy to Vite dev server (port 7834)");
         eprintln!("   - / → Embedded static files (may be stale, rebuild to update)");
     }
     
@@ -129,7 +128,6 @@ fn create_router(
     {
         eprintln!("🚀 [QUEEN] Running in RELEASE mode");
         eprintln!("   - / → Embedded static files (production)");
-        eprintln!("   - /dev/{{*path}} → Proxy to Vite (for development only)");
     }
 
     // Create API router first (takes priority over static files)
@@ -138,7 +136,6 @@ fn create_router(
         .route("/health", get(http::handle_health))
         // V1 API endpoints (matches API_REFERENCE.md)
         .route("/v1/shutdown", post(http::handle_shutdown)) // Graceful shutdown endpoint
-        .route("/v1/info", get(http::handle_info)) // /CLEANUP: Queen info (service discovery + build info)
         // Hive ready callback (discovery) - triggers SSE subscription
         .route("/v1/hive/ready", post(http::handle_hive_ready)) // One-time discovery callback
         .route("/v1/heartbeats/stream", get(http::handle_heartbeat_stream)) // Live heartbeat streaming for web UI
@@ -154,16 +151,6 @@ fn create_router(
         .with_state(job_state.clone())
         .route("/v1/chat/completions", post(http::handle_chat_completions))
         .with_state(job_state);
-
-    // Development proxy - forwards /dev/* to Vite dev server (port 7834)
-    // CRITICAL: Axum requires {*path} syntax for wildcard capture, NOT *path
-    // Using *path will panic: "Path segments must not start with `*`"
-    // CRITICAL: Must be added BEFORE static router merge, otherwise static fallback catches it!
-    // CRITICAL: Need both /dev and /dev/{*path} to handle root and subpaths
-    let api_router = api_router
-        .route("/dev", get(http::dev_proxy_handler))
-        .route("/dev/", get(http::dev_proxy_handler))
-        .route("/dev/{*path}", get(http::dev_proxy_handler));
 
     // Merge API routes with static file serving
     // API routes take priority - static files are fallback

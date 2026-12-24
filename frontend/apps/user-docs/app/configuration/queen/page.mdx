@@ -96,10 +96,9 @@ Queen binds to all interfaces (`0.0.0.0`) by default. This allows remote access 
 
 Queen exposes the following HTTP endpoints:
 
-### Health & Info
+### Health
 
 - `GET /health` - Health check (no auth required)
-- `GET /v1/info` - Service info (base URL, port, version)
 
 ### Job Management
 
@@ -115,7 +114,6 @@ Queen exposes the following HTTP endpoints:
 ### System
 
 - `POST /v1/shutdown` - Graceful shutdown
-- `GET /dev/*` - Development proxy (dev mode only)
 
 <Separator />
 
@@ -192,14 +190,9 @@ All registries are in-memory. Job and telemetry data is lost on restart. For pro
 ```bash
 # Start Queen in development
 queen-rbee --port 7833
-
-# UI proxied from Vite dev server (port 7834)
-curl http://localhost:7833/dev/
 ```
 
 **Features:**
-- `/dev/*` routes proxy to Vite dev server
-- Hot module replacement (HMR)
 - Debug logging enabled
 
 ### Production Mode

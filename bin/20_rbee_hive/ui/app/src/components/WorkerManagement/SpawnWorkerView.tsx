@@ -48,9 +48,6 @@ export function SpawnWorkerView({ models, onSpawn, isPending }: SpawnWorkerViewP
     }
   }
 
-  // Only show downloaded models
-  const availableModels = models.filter((m) => !m.loaded)
-
   return (
     <Card className="max-w-2xl mx-auto">
       <CardHeader>
@@ -74,12 +71,12 @@ export function SpawnWorkerView({ models, onSpawn, isPending }: SpawnWorkerViewP
                 <SelectValue placeholder="Select a model..." />
               </SelectTrigger>
               <SelectContent>
-                {availableModels.length === 0 ? (
+                {models.length === 0 ? (
                   <div className="px-2 py-6 text-center text-sm text-muted-foreground">
                     No downloaded models available
                   </div>
                 ) : (
-                  availableModels.map((model) => (
+                  models.map((model) => (
                     <SelectItem key={model.id} value={model.id}>
                       {model.name || model.id}
                     </SelectItem>

@@ -96,7 +96,7 @@ export const FeatureRoadmap: Story = {
       {
         milestone: 'Phase 3',
         title: 'Advanced Routing',
-        description: 'Rhai scripting, custom scheduling, A/B testing',
+        description: 'Custom scheduling, A/B testing',
         status: 'planned',
         emoji: '🎯',
       },
@@ -177,7 +177,7 @@ export const MixedStatuses: Story = {
       {
         milestone: 'v0.3',
         title: 'Advanced Routing',
-        description: 'Rhai scripting and custom scheduling logic',
+        description: 'Custom scheduling logic',
         status: 'in-progress',
         emoji: '🎯',
       },

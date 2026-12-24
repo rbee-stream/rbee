@@ -3,7 +3,7 @@
 
 use clap::{Parser, Subcommand};
 
-use super::{HiveJobsAction, HiveLifecycleAction, ModelAction, QueenAction, WorkerAction};
+use super::{HiveLifecycleAction, ModelAction, QueenAction, WorkerAction};
 
 #[derive(Parser)]
 #[command(name = "rbee")]
@@ -21,14 +21,6 @@ pub enum Commands {
     /// Queries hive-registry for runtime state (not catalog)
     Status,
 
-    /// Run self-check with narration test
-    /// Tests narration system with all 3 modes
-    SelfCheck,
-
-    /// Run queen-check (deep narration test through queen job server)
-    /// Tests narration through entire SSE streaming pipeline
-    QueenCheck,
-
     /// Manage queen-rbee daemon
     Queen {
         #[command(subcommand)]
@@ -39,15 +31,6 @@ pub enum Commands {
     Hive {
         #[command(subcommand)]
         action: HiveLifecycleAction,
-    },
-
-    /// Hive job operations (worker/model management)
-    HiveJobs {
-        /// Hive alias to operate on (defaults to localhost)
-        #[arg(long = "hive", default_value = "localhost")]
-        hive_id: String,
-        #[command(subcommand)]
-        action: HiveJobsAction,
     },
 
     /// Worker management
@@ -103,4 +86,35 @@ pub enum Commands {
     // ============================================================================
     // ============================================================================
     // Sync, PackageStatus, Validate, Migrate removed (SSH/remote operations)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn removed_commands_are_unknown() {
+        for args in [
+            &["rbee", "model", "preload", "x"][..],
+            &["rbee", "model", "unpreload", "x"],
+            &["rbee", "hive-jobs", "worker-list"],
+            &["rbee", "self-check"],
+            &["rbee", "queen-check"],
+        ] {
+            let error = Cli::try_parse_from(args).err().expect("command still exists");
+            assert_eq!(error.kind(), clap::error::ErrorKind::InvalidSubcommand, "{args:?}");
+        }
+    }
+
+    #[test]
+    fn worker_has_the_process_commands() {
+        for args in [
+            &["rbee", "worker", "--hive", "gpu", "spawn", "--model", "m", "--worker", "cuda", "--device", "1"][..],
+            &["rbee", "worker", "process", "list"],
+            &["rbee", "worker", "process", "get", "42"],
+            &["rbee", "worker", "process", "delete", "42"],
+        ] {
+            assert!(Cli::try_parse_from(args).is_ok(), "{args:?}");
+        }
+    }
 }

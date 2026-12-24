@@ -129,12 +129,11 @@ shadow-rs = { version = "0.35", default-features = false }
 # HTTP SERVER DEPENDENCIES (integrated from worker-http)
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 # TEAM-015: Integrated worker-common and worker-http directly into binary
-# TEAM-035: Added async-stream for SSE loading progress
 
 axum = "0.8"
 tower = "0.5"
 futures = "0.3"
-async-stream = "0.3"  # TEAM-035: SSE streaming support
+async-stream = "0.3"
 
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 # CANDLE INTEGRATION — Hybrid Approach (Math Functions + Kernels)
@@ -187,15 +186,12 @@ tracing-subscriber = { version = "0.3", features = ["json", "env-filter"] }
 clap = { version = "4", features = ["derive"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
-chrono = "0.4"  # TEAM-115: For heartbeat timestamps
+chrono = "0.4"
 # TEAM-014: Removed rand = "0.8" (no longer needed, using Candle's LogitsProcessor)
 
 # TEAM-102: Security shared crates
 # TEAM-270: Moved to 98_security_crates
 auth-min = { path = "../98_security_crates/auth-min" }
-
-# TEAM-284: Worker contract types (includes heartbeat)
-worker-contract = { path = "../97_contracts/worker-contract" }
 
 # TEAM-154: Job registry shared crate (dual-call pattern)
 job-server = { path = "../99_shared_crates/job-server" }

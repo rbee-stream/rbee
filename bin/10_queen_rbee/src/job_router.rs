@@ -25,15 +25,11 @@
 
 use anyhow::Result;
 use job_server::JobRegistry;
-use observability_narration_core::{n, with_narration_context, NarrationContext};
+use observability_narration_core::n;
 use operations_contract::Operation;
 use std::sync::Arc;
 
 use super::hive_forwarder;
-
-// Queen-check handler module
-#[path = "handlers/queen_check.rs"]
-mod queen_check;
 
 /// State required for job routing and execution
 #[derive(Clone)]
@@ -111,16 +107,16 @@ async fn route_operation(
         Operation::Status => {
             n!("status", "📊 Fetching live status from worker registry");
 
-            // Get all online workers (workers with recent heartbeats)
+            // Get all online workers (workers with recent telemetry from their hive)
             let online_workers = state.hive_registry.list_online_workers();
 
             if online_workers.is_empty() {
                 n!(
                     "status_empty",
                     "No online workers found.\n\n\
-                    Workers must send heartbeats to appear here.\n\n\
+                    Workers appear here once their hive is connected to the queen.\n\n\
                     To spawn a worker:\n\n  \
-                    ./rbee worker spawn --model <model> --device <device>"
+                    rbee worker spawn --model <model> --worker <cpu|cuda|metal>"
                 );
                 return Ok(());
             }
@@ -201,56 +197,6 @@ async fn route_operation(
                 .map_err(|e| anyhow::anyhow!("Job execution failed: {}", e))?;
 
             n!("infer_success", "✅ Inference complete");
-        }
-
-        // ═══════════════════════════════════════════════════════════════════════
-        // DIAGNOSTIC OPERATIONS
-        // ═══════════════════════════════════════════════════════════════════════
-        
-        Operation::QueenCheck => {
-            let ctx = NarrationContext::new().with_job_id(&job_id);
-            with_narration_context(ctx, queen_check::handle_queen_check()).await?;
-        }
-
-        // ═══════════════════════════════════════════════════════════════════════
-        // RHAI SCRIPT OPERATIONS
-        // ═══════════════════════════════════════════════════════════════════════
-        // RHAI operations now use config structs for #[with_job_id] macro
-        Operation::RhaiScriptSave { name, content, id } => {
-            let config = crate::rhai::RhaiSaveConfig {
-                job_id: Some(job_id.clone()),
-                name,
-                content,
-                id,
-            };
-            crate::rhai::execute_rhai_script_save(config).await?;
-        }
-        Operation::RhaiScriptTest { content } => {
-            let config = crate::rhai::RhaiTestConfig {
-                job_id: Some(job_id.clone()),
-                content,
-            };
-            crate::rhai::execute_rhai_script_test(config).await?;
-        }
-        Operation::RhaiScriptGet { id } => {
-            let config = crate::rhai::RhaiGetConfig {
-                job_id: Some(job_id.clone()),
-                id,
-            };
-            crate::rhai::execute_rhai_script_get(config).await?;
-        }
-        Operation::RhaiScriptList => {
-            let config = crate::rhai::RhaiListConfig {
-                job_id: Some(job_id.clone()),
-            };
-            crate::rhai::execute_rhai_script_list(config).await?;
-        }
-        Operation::RhaiScriptDelete { id } => {
-            let config = crate::rhai::RhaiDeleteConfig {
-                job_id: Some(job_id.clone()),
-                id,
-            };
-            crate::rhai::execute_rhai_script_delete(config).await?;
         }
 
         // ═══════════════════════════════════════════════════════════════════════

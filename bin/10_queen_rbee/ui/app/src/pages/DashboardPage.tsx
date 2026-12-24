@@ -1,10 +1,9 @@
-// Queen Dashboard - Heartbeat Monitor + RHAI IDE
+// Queen Dashboard - Heartbeat Monitor
 // Minimal UI for Queen operations
 
 import { useHeartbeat } from '@rbee/queen-rbee-react'
 import { ConnectionStatus } from '../components/ConnectionStatus'
 import { HeartbeatMonitor } from '../components/HeartbeatMonitor'
-import { RhaiIDE } from '../components/RhaiIDE'
 
 export default function DashboardPage() {
   // TEAM-352: Use default URL from hook (no hardcoded URL)
@@ -75,16 +74,12 @@ export default function DashboardPage() {
       <div className="flex items-start gap-4">
         <div>
           <h1 className="text-3xl font-bold">Queen Dashboard</h1>
-          <p className="text-muted-foreground">Heartbeat Monitor & RHAI Scheduler</p>
+          <p className="text-muted-foreground">Heartbeat Monitor</p>
         </div>
         <ConnectionStatus connected={connected} />
       </div>
 
-      {/* Components Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <HeartbeatMonitor workersOnline={workersOnline} hivesOnline={hivesOnline} hives={hives} />
-        <RhaiIDE />
-      </div>
+      <HeartbeatMonitor workersOnline={workersOnline} hivesOnline={hivesOnline} hives={hives} />
     </div>
   )
 }

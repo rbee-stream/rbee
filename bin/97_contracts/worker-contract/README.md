@@ -16,7 +16,7 @@ All workers communicate with `queen-rbee` using this contract.
 
 ### WorkerInfo
 
-Complete worker state, sent in heartbeats and returned by `/info` endpoint:
+Complete worker state, returned by `/info` endpoint:
 
 ```rust
 pub struct WorkerInfo {
@@ -42,24 +42,6 @@ pub enum WorkerStatus {
     Stopped,   // Gracefully stopped
 }
 ```
-
-### WorkerHeartbeat
-
-Periodic status update sent to queen:
-
-```rust
-pub struct WorkerHeartbeat {
-    pub worker: WorkerInfo,
-    pub timestamp: chrono::DateTime<chrono::Utc>,
-}
-```
-
-## Heartbeat Protocol
-
-- **Frequency:** Every 30 seconds
-- **Endpoint:** `POST /v1/worker-heartbeat` on queen
-- **Timeout:** 90 seconds (3 missed heartbeats)
-- **Action:** Queen marks worker as unavailable
 
 ## Worker HTTP API
 
@@ -123,8 +105,7 @@ See `contracts/openapi/worker-api.yaml` for complete API specification.
 ## Usage Example
 
 ```rust
-use worker_contract::{WorkerInfo, WorkerStatus, WorkerHeartbeat};
-use chrono::Utc;
+use worker_contract::{WorkerInfo, WorkerStatus};
 
 // Create worker info
 let worker = WorkerInfo {
@@ -136,10 +117,6 @@ let worker = WorkerInfo {
     implementation: "llm-worker-rbee".to_string(),
     version: "0.1.0".to_string(),
 };
-
-// Send heartbeat to queen
-let heartbeat = WorkerHeartbeat::new(worker);
-// POST to http://queen:7833/v1/worker-heartbeat
 ```
 
 ## Implementation Checklist
@@ -149,7 +126,6 @@ When implementing a new worker:
 - [ ] Implement `GET /health` endpoint
 - [ ] Implement `GET /info` endpoint
 - [ ] Implement `POST /v1/infer` endpoint
-- [ ] Send heartbeat to queen every 30 seconds
 - [ ] Handle graceful shutdown (set status to `Stopped`)
 - [ ] Report accurate status (`Starting` → `Ready` → `Busy` → `Ready`)
 
@@ -157,10 +133,6 @@ When implementing a new worker:
 
 ```
 Hive spawns worker → Worker loads model → Worker reports ready → Worker accepts requests
-                                   ↓
-                           Heartbeat every 30s to queen
-                                   ↓
-                           Queen tracks worker in registry
                                    ↓
                            Queen routes inference to worker
 ```
@@ -170,7 +142,6 @@ Hive spawns worker → Worker loads model → Worker reports ready → Worker ac
 Future enhancements:
 
 - **Multi-model workers**: Workers serving multiple models (vLLM, ComfyUI)
-- **Dynamic VRAM**: Report changing VRAM usage in heartbeat
 - **Workflow progress**: Report progress for long-running tasks (ComfyUI)
 - **Batch inference**: Support for batched requests (vLLM)
 

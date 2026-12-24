@@ -12,10 +12,17 @@ mod tests {
     use specta_typescript::Typescript;
     use tauri_specta::{collect_commands, Builder};
 
+    #[tokio::test]
+    async fn open_url_refuses_anything_but_https() {
+        for url in ["http://rbee.stream", "file:///etc/passwd", "/bin/sh", "-h", ""] {
+            assert!(open_url(url.to_string()).await.is_err(), "{url:?} was accepted");
+        }
+    }
+
     #[test]
     fn export_typescript_bindings() {
         // Test that exports TypeScript bindings
-        // Include NarrationEvent type for frontend + test command
+        // Include NarrationEvent type for frontend
         //
         // NOTE: NarrationEvent is NOT a tauri-specta Event - it's emitted from a
         // custom tracing layer using Tauri's Emitter trait. We export it as an
@@ -24,10 +31,10 @@ mod tests {
 
         let builder = Builder::<tauri::Wry>::new()
             .commands(collect_commands![
-                test_narration,
                 ssh_list,
                 get_installed_hives,
                 ssh_open_config,
+                open_url,
                 queen_status,
                 queen_start,
                 queen_stop,
@@ -196,25 +203,6 @@ pub async fn queen_uninstall() -> Result<String, String> {
         .await
         .map(|_| "Queen uninstalled successfully".to_string())
         .map_err(|e| format!("{}", e))
-}
-
-// ============================================================================
-// TEST COMMANDS
-// ============================================================================
-
-/// Test narration event emission
-/// Debug command to verify narration pipeline works
-#[tauri::command]
-#[specta::specta]
-pub async fn test_narration() -> Result<String, String> {
-    use observability_narration_core::n;
-
-    n!("test_narration", "🎯 Test narration event from Tauri command");
-    tracing::info!("This is a tracing::info! event");
-    tracing::warn!("This is a tracing::warn! event");
-    tracing::error!("This is a tracing::error! event");
-
-    Ok("Narration test events emitted - check the panel!".to_string())
 }
 
 // ============================================================================
@@ -406,6 +394,35 @@ pub async fn ssh_open_config() -> Result<String, String> {
     Ok(format!("Opened SSH config: {}", ssh_config_path.display()))
 }
 
+/// Open a web page in the system browser
+#[tauri::command]
+#[specta::specta]
+pub async fn open_url(url: String) -> Result<(), String> {
+    use tokio::process::Command;
+
+    // The system opener also starts files and programs, so only web pages pass
+    if !url.starts_with("https://") {
+        return Err(format!("Not an https:// address: {}", url));
+    }
+
+    #[cfg(target_os = "macos")]
+    let mut command = Command::new("open");
+
+    #[cfg(target_os = "windows")]
+    let mut command = {
+        let mut command = Command::new("rundll32.exe");
+        command.arg("url.dll,FileProtocolHandler");
+        command
+    };
+
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    let mut command = Command::new("xdg-open");
+
+    command.arg(&url).spawn().map_err(|e| format!("Failed to open the browser: {}", e))?;
+
+    Ok(())
+}
+
 #[tauri::command]
 #[specta::specta]
 pub async fn ssh_list() -> Result<Vec<SshTarget>, String> {
@@ -537,73 +554,3 @@ pub async fn get_installed_hives() -> Result<Vec<String>, String> {
     n!("get_installed_hives", "Found {} installed hives", installed.len());
     Ok(installed)
 }
-
-// ============================================================================
-// MARKETPLACE COMMANDS
-// ============================================================================
-/// Download a model from HuggingFace
-/// GUI model download with progress tracking via narration
-/// Returns job_id for tracking progress
-#[tauri::command]
-#[specta::specta]
-pub async fn model_download(hive_id: String, model_id: String) -> Result<String, String> {
-    use crate::cli::ModelAction;
-    use crate::handlers::model::handle_model;
-    use observability_narration_core::n;
-
-    n!("model_download", "📥 Starting download: {}", model_id);
-
-    // Submit job and stream progress (via narration)
-    // The handle_model function will emit narration events with progress
-    handle_model(hive_id, ModelAction::Download { model: Some(model_id.clone()) })
-        .await
-        .map(|_| {
-            n!("model_download", "✅ Download job submitted: {}", model_id);
-            // Return model_id as job identifier
-            // TODO: Return actual job_id from JobClient
-            model_id
-        })
-        .map_err(|e| {
-            n!("model_download", "❌ Download failed: {}", e);
-            format!("Failed to download model: {}", e)
-        })
-}
-
-/// Download a worker binary
-/// GUI worker download with progress tracking via narration
-/// Returns job_id for tracking progress
-#[tauri::command]
-#[specta::specta]
-pub async fn worker_download(hive_id: String, worker_id: String) -> Result<String, String> {
-    use crate::cli::WorkerAction;
-    use crate::handlers::worker::handle_worker;
-    use observability_narration_core::n;
-
-    n!("worker_download", "📥 Starting worker install: {}", worker_id);
-
-    // Submit job and stream progress (via narration)
-    handle_worker(hive_id, WorkerAction::Download { worker_id: worker_id.clone() })
-        .await
-        .map(|_| {
-            n!("worker_download", "✅ Worker install job submitted: {}", worker_id);
-            // Return worker_id as job identifier
-            // TODO: Return actual job_id from JobClient
-            worker_id
-        })
-        .map_err(|e| {
-            n!("worker_download", "❌ Worker install failed: {}", e);
-            format!("Failed to install worker: {}", e)
-        })
-}
-
-// ============================================================================
-// COMPATIBILITY COMMANDS - REMOVED
-// ============================================================================
-// list_compatible_workers, list_compatible_models) that referenced non-existent
-// functions. These need proper implementation using the actual compatibility API:
-// - is_model_compatible(metadata: &ModelMetadata) -> CompatibilityResult
-// - check_model_worker_compatibility(metadata, worker_archs, worker_formats, max_ctx)
-//
-// The challenge: HuggingFaceClient returns Model (marketplace type), but
-// compatibility functions expect ModelMetadata (artifacts-contract type).
-// Need a proper conversion layer before re-implementing these commands.

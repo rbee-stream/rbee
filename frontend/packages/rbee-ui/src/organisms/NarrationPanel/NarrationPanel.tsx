@@ -17,21 +17,14 @@ import { useNarrationStore } from './useNarrationStore'
  * - Function name grouping with timestamps
  * - Level badges (error/warn/info/debug)
  * - Persistence (last 100 entries)
- * - Clear and test buttons
+ * - Clear button
  *
  * @example
  * ```tsx
- * <NarrationPanel
- *   onClose={() => setShowPanel(false)}
- *   showTestButton={true}
- *   onTest={async () => {
- *     // Test narration pipeline
- *     await invoke('test_narration')
- *   }}
- * />
+ * <NarrationPanel onClose={() => setShowPanel(false)} />
  * ```
  */
-export function NarrationPanel({ onClose, title = 'Narration', onTest, showTestButton = false }: NarrationPanelProps) {
+export function NarrationPanel({ onClose, title = 'Narration' }: NarrationPanelProps) {
   // Get entries from Zustand store (persisted even when panel closed)
   const entries = useNarrationStore((state) => state.entries)
   const clearEntries = useNarrationStore((state) => state.clearEntries)
@@ -134,24 +127,13 @@ export function NarrationPanel({ onClose, title = 'Narration', onTest, showTestB
         <span>
           {entries.length} {entries.length === 1 ? 'entry' : 'entries'}
         </span>
-        <div className="flex gap-2">
-          {showTestButton && onTest && (
-            <button
-              onClick={onTest}
-              className="text-xs text-blue-500 hover:text-blue-600 transition-colors"
-              title="Test narration events"
-            >
-              Test
-            </button>
-          )}
-          <button
-            onClick={handleClear}
-            className="text-xs text-muted-foreground hover:text-foreground transition-colors"
-            title="Clear all entries"
-          >
-            Clear
-          </button>
-        </div>
+        <button
+          onClick={handleClear}
+          className="text-xs text-muted-foreground hover:text-foreground transition-colors"
+          title="Clear all entries"
+        >
+          Clear
+        </button>
       </div>
     </div>
   )

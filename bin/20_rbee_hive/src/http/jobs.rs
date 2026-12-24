@@ -175,3 +175,47 @@ pub async fn handle_stream_job(
 
     Sse::new(combined_stream)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::{
+        routing::{get, post},
+        Router,
+    };
+
+    #[tokio::test]
+    async fn removed_operation_fails() {
+        let dir = tempfile::tempdir().unwrap();
+        let state = HiveState {
+            registry: Arc::new(JobRegistry::new()),
+            model_catalog: Arc::new(ModelCatalog::with_dir(dir.path().join("models")).unwrap()),
+            model_provisioner: Arc::new(ModelProvisioner::with_cache_dir(dir.path().join("cache")).unwrap()),
+            worker_catalog: Arc::new(WorkerCatalog::with_dir(dir.path().join("workers")).unwrap()),
+            port_assigner: port_assigner::PortAssigner::new(),
+        };
+        let router = Router::new()
+            .route("/v1/jobs", post(handle_create_job))
+            .route("/v1/jobs/{job_id}/stream", get(handle_stream_job))
+            .with_state(state);
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let hive_url = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
+
+        let client = reqwest::Client::new();
+        let job: serde_json::Value = client
+            .post(format!("{hive_url}/v1/jobs"))
+            .json(&serde_json::json!({"operation": "rhai_script_list"}))
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        let stream_url = format!("{hive_url}{}", job["sse_url"].as_str().unwrap());
+        let body = client.get(stream_url).send().await.unwrap().text().await.unwrap();
+
+        assert!(body.contains("[ERROR] Failed to parse operation"), "unexpected stream: {body}");
+        assert!(!body.contains("[DONE]"), "unexpected stream: {body}");
+    }
+}

@@ -47,7 +47,7 @@ export const Scheduler: Story = {
     value: 'scheduler',
     icon: <Gauge className="size-6" />,
     label: 'Scheduler',
-    mobileLabel: 'Rhai',
+    mobileLabel: 'Routing',
   },
 }
 
@@ -80,7 +80,7 @@ export const AllTabs: Story = {
         <TabsList className="grid w-full grid-cols-2 lg:grid-cols-4 h-auto rounded-md border bg-card/60 p-1 gap-1">
           <FeatureTab value="api" icon={<Code className="size-6" />} label="OpenAI-Compatible" mobileLabel="OpenAI" />
           <FeatureTab value="gpu" icon={<Cpu className="size-6" />} label="Multi-GPU" mobileLabel="GPU" />
-          <FeatureTab value="scheduler" icon={<Gauge className="size-6" />} label="Scheduler" mobileLabel="Rhai" />
+          <FeatureTab value="scheduler" icon={<Gauge className="size-6" />} label="Scheduler" mobileLabel="Routing" />
           <FeatureTab value="sse" icon={<Zap className="size-6" />} label="Real‑time" mobileLabel="SSE" />
         </TabsList>
       </Tabs>

@@ -36,7 +36,7 @@ export const MultiGPU: Story = {
 
 export const Scheduler: Story = {
   args: {
-    title: 'Programmable Rhai Scheduler',
+    title: 'Scheduler',
     subtitle: 'Custom routing logic for your workloads',
   },
 }

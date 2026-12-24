@@ -26,11 +26,6 @@ const defaultTechnologies: TechItem[] = [
     ariaLabel: 'Tech: Candle ML',
   },
   {
-    name: 'Rhai Scripting',
-    description: 'Embedded, sandboxed policies.',
-    ariaLabel: 'Tech: Rhai Scripting',
-  },
-  {
     name: 'SQLite',
     description: 'Embedded, zero-ops DB.',
     ariaLabel: 'Tech: SQLite',

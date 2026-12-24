@@ -20,9 +20,3 @@ shared-contract = { path = "../../97_contracts/shared-contract" }
 
 # TEAM-362: Worker telemetry storage
 rbee-hive-monitor = { path = "../../25_rbee_hive_crates/monitor" }
-
-# Time handling
-chrono = "0.4"
-
-[dev-dependencies]
-chrono = "0.4"

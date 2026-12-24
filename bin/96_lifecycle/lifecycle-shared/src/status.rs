@@ -145,7 +145,6 @@ pub async fn check_health_http(health_url: &str) -> bool {
     // - Found daemon returns 404 Not Found during first ~8-10 attempts
     // - After ~15-20 seconds, daemon returns 200 OK
     // - Verified: curl http://localhost:7833/health → 200 OK (after waiting)
-    // - Verified: curl http://localhost:7833/v1/info → 200 OK (works immediately)
     // - Binary timestamps match: install copied correct binary
     //
     // ROOT CAUSE:

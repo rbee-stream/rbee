@@ -56,10 +56,4 @@ export interface NarrationPanelProps {
 
   /** Optional title override (default: "Narration") */
   title?: string
-
-  /** Optional test callback (for testing narration pipeline) */
-  onTest?: () => void
-
-  /** Show test button (default: false) */
-  showTestButton?: boolean
 }

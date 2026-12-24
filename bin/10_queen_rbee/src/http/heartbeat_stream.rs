@@ -82,7 +82,7 @@ fn create_queen_heartbeat(state: &HeartbeatState) -> HeartbeatEvent {
 mod tests {
     use super::*;
     use hive_contract::{HealthStatus, OperationalStatus};
-    use hive_contract::{HiveHeartbeat, HiveInfo};
+    use hive_contract::HiveInfo;
     use queen_rbee_telemetry_registry::HiveRegistry;
     use queen_rbee_telemetry_registry::WorkerRegistry;
     use rbee_hive_monitor::ProcessStats;

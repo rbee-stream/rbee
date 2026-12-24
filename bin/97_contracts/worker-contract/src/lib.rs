@@ -23,21 +23,18 @@
 //!
 //! ```text
 //! Hive spawns worker → Worker loads model → Worker reports ready → Worker accepts requests
-//!                                    ↓
-//!                            Heartbeat every 30s to queen
 //! ```
 //!
 //! # Key Concepts
 //!
 //! - **WorkerInfo**: Complete worker state (model, device, status, etc.)
-//! - **WorkerHeartbeat**: Periodic status update sent to queen
 //! - **WorkerStatus**: Current worker state (Starting, Ready, Busy, Stopped)
 //! - **Worker HTTP API**: Endpoints all workers must implement
 //!
 //! # Example
 //!
 //! ```no_run
-//! use worker_contract::{HeartbeatTimestamp, WorkerHeartbeat, WorkerInfo, WorkerStatus};
+//! use worker_contract::{WorkerInfo, WorkerStatus};
 //!
 //! // Worker creates its info
 //! let worker = WorkerInfo {
@@ -49,27 +46,16 @@
 //!     implementation: "llm-worker-rbee".to_string(),
 //!     version: "0.1.0".to_string(),
 //! };
-//!
-//! // Worker sends heartbeat to queen
-//! let heartbeat = WorkerHeartbeat {
-//!     worker: worker.clone(),
-//!     timestamp: HeartbeatTimestamp::now(),
-//! };
-//!
-//! // Send to queen: POST http://queen:8500/v1/worker-heartbeat
 //! ```
 
 /// Worker HTTP API specification
 pub mod api;
-/// Heartbeat protocol
-pub mod heartbeat;
 /// Worker contract types
 pub mod types;
 
 // Re-export main types for convenience
 pub use api::{InferRequest, InferResponse, WorkerApiSpec};
-pub use heartbeat::{WorkerHeartbeat, HEARTBEAT_INTERVAL_SECS, HEARTBEAT_TIMEOUT_SECS};
 pub use types::{WorkerInfo, WorkerStatus};
 
 // Re-export shared-contract types for convenience
-pub use shared_contract::{HealthStatus, HeartbeatTimestamp, OperationalStatus};
+pub use shared_contract::{HealthStatus, OperationalStatus};

@@ -27,11 +27,6 @@ Complete hive state:
 - `health_status` - Healthy/Degraded/Unhealthy
 - `version` - Hive version
 
-### HiveHeartbeat (`heartbeat.rs`)
-Periodic status update:
-- `hive` - Full HiveInfo
-- `timestamp` - When heartbeat was sent
-
 ### API Specification (`api.rs`)
 Required HTTP endpoints:
 - `GET /health` - Health check
@@ -42,7 +37,7 @@ Required HTTP endpoints:
 ## Usage
 
 ```rust
-use hive_contract::{HiveInfo, HiveHeartbeat};
+use hive_contract::HiveInfo;
 use shared_contract::{OperationalStatus, HealthStatus};
 
 // Create hive info
@@ -54,12 +49,6 @@ let hive = HiveInfo {
     health_status: HealthStatus::Healthy,
     version: "0.1.0".to_string(),
 };
-
-// Create heartbeat
-let heartbeat = HiveHeartbeat::new(hive);
-
-// Send to queen
-// POST http://queen:7833/v1/hive-heartbeat
 ```
 
 ## Relationship to worker-contract
@@ -68,8 +57,5 @@ let heartbeat = HiveHeartbeat::new(hive);
 |--------|----------------|---------------|
 | **Component** | Worker | Hive |
 | **Info Type** | WorkerInfo | HiveInfo |
-| **Heartbeat** | WorkerHeartbeat | HiveHeartbeat |
-| **Endpoint** | `/v1/worker-heartbeat` | `/v1/hive-heartbeat` |
-| **Registry** | WorkerRegistry | HiveRegistry |
 
 Both use `shared-contract` for common types.

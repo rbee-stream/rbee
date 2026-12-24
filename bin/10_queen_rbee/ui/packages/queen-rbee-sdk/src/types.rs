@@ -4,7 +4,7 @@
 //! By using the types in WASM functions, they get included in the TypeScript definitions
 
 use hive_contract::{
-    HeartbeatSnapshot, HiveDevice, HiveInfo, HiveTelemetry, ProcessStats, QueenHeartbeat,
+    HeartbeatSnapshot, HiveInfo, HiveTelemetry, ProcessStats, QueenHeartbeat,
 };
 use wasm_bindgen::prelude::*;
 
@@ -19,12 +19,6 @@ pub fn __export_process_stats_type(stats: ProcessStats) -> ProcessStats {
 #[wasm_bindgen]
 pub fn __export_hive_info_type(info: HiveInfo) -> HiveInfo {
     info
-}
-
-/// Dummy function to force HiveDevice into TypeScript definitions
-#[wasm_bindgen]
-pub fn __export_hive_device_type(device: HiveDevice) -> HiveDevice {
-    device
 }
 
 /// Dummy function to force HiveTelemetry into TypeScript definitions

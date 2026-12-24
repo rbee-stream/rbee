@@ -4,8 +4,8 @@
 // Prevents timeout hangs and silent failures in HTTP communication.
 
 use anyhow::Result;
-use operations_contract::Operation;
-use rbee_keeper::job_client::{submit_and_stream_job, submit_and_stream_job_to_hive};
+use operations_contract::{ModelListRequest, Operation};
+use rbee_keeper::job_client::submit_and_stream_job;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::time::timeout;
@@ -298,45 +298,6 @@ async fn test_fast_response_does_not_timeout() -> Result<()> {
 }
 
 // ============================================================================
-// HIVE ALIAS TESTS
-// ============================================================================
-
-#[tokio::test]
-async fn test_submit_to_hive_is_alias() -> Result<()> {
-    let mock_server = MockServer::start().await;
-
-    Mock::given(method("POST"))
-        .and(path("/v1/jobs"))
-        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
-            "job_id": "test-job-hive",
-            "sse_url": "/v1/jobs/test-job-hive/stream"
-        })))
-        .mount(&mock_server)
-        .await;
-
-    Mock::given(method("GET"))
-        .and(path("/v1/jobs/test-job-hive/stream"))
-        .respond_with(
-            ResponseTemplate::new(200)
-                .set_body_string("data: Hive response\n\ndata: [DONE]\n\n")
-                .insert_header("content-type", "text/event-stream"),
-        )
-        .mount(&mock_server)
-        .await;
-
-    let operation = Operation::Status;
-
-    // Both functions should work identically
-    let result1 = submit_and_stream_job(&mock_server.uri(), operation.clone()).await;
-    let result2 = submit_and_stream_job_to_hive(&mock_server.uri(), operation).await;
-
-    assert!(result1.is_ok(), "submit_and_stream_job should work");
-    assert!(result2.is_ok(), "submit_and_stream_job_to_hive should work");
-
-    Ok(())
-}
-
-// ============================================================================
 // ERROR HANDLING TESTS
 // ============================================================================
 
@@ -436,7 +397,10 @@ async fn test_different_operation_types() -> Result<()> {
     let mock_server = MockServer::start().await;
 
     // Test with different operation types
-    let operations = vec![Operation::Status, Operation::QueenCheck];
+    let operations = vec![
+        Operation::Status,
+        Operation::ModelList(ModelListRequest { hive_id: "localhost".to_string() }),
+    ];
 
     for (i, operation) in operations.into_iter().enumerate() {
         let job_id = format!("test-job-op-{}", i);

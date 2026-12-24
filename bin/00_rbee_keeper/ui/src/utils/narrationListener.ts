@@ -2,13 +2,11 @@
 // Uses @rbee/narration-bridge for proper message validation
 // Uses @rbee/narration-client types for type safety
 // Uses @rbee/shared-config for port configuration
-// TEAM-413: Added download progress tracking from narration events
 
 import { createMessageReceiver } from '@rbee/narration-bridge'
 import type { BackendNarrationEvent } from '@rbee/narration-client'
 import { getAllowedOrigins } from '@rbee/shared-config'
 import type { NarrationEvent } from '../generated/bindings'
-import { useDownloadStore } from '../store/downloadStore'
 import { useNarrationStore } from '../store/narrationStore'
 
 /**
@@ -56,23 +54,6 @@ export function setupNarrationListener(): () => void {
 
         // Add to narration store
         useNarrationStore.getState().addEntry(keeperEvent)
-
-        // TEAM-413: Update download progress if this is a download-related narration
-        if (narrationEvent.job_id) {
-          const message = narrationEvent.human
-          const isDownloadRelated =
-            message.includes('Download') ||
-            message.includes('download') ||
-            message.includes('Progress') ||
-            message.includes('📥') ||
-            message.includes('📊') ||
-            message.includes('model_download') ||
-            message.includes('worker_install')
-
-          if (isDownloadRelated) {
-            useDownloadStore.getState().updateFromNarration(narrationEvent.job_id, message)
-          }
-        }
       }
     },
     debug: true,

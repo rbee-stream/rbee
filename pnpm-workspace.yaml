@@ -23,9 +23,6 @@ packages:
   - bin/20_rbee_hive/ui/app
   - bin/20_rbee_hive/ui/packages/rbee-hive-sdk
   - bin/20_rbee_hive/ui/packages/rbee-hive-react
-  - bin/30_llm_worker_rbee/ui/app
-  - bin/30_llm_worker_rbee/ui/packages/llm-worker-sdk
-  - bin/30_llm_worker_rbee/ui/packages/llm-worker-react
   - bin/80-global-worker-catalog
 
 onlyBuiltDependencies:

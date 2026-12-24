@@ -114,11 +114,6 @@ pub fn hive_ui_dev_port() -> u16 {
     get_port_or_default("HIVE_UI_DEV_PORT", 7836)
 }
 
-/// Get LLM Worker UI dev port (default: 7837)
-pub fn llm_worker_ui_dev_port() -> u16 {
-    get_port_or_default("LLM_WORKER_UI_DEV_PORT", 7837)
-}
-
 // ============================================================
 // External Service Configuration
 // ============================================================

@@ -68,7 +68,7 @@ function QueenIframe() {
       src={queenUrl}
       className="w-full h-full border-0"
       title="Queen Web Interface"
-      sandbox="allow-same-origin allow-scripts allow-forms allow-popups allow-modals"
+      sandbox="allow-same-origin allow-scripts allow-forms allow-popups"
       allow="cross-origin-isolated"
     />
   )

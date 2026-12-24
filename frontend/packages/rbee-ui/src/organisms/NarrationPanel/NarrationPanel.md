@@ -14,7 +14,6 @@
 - ✅ **Persistence** - Keeps last 100 entries in localStorage
 - ✅ **Newest First** - Shell-like reading order (newest at top)
 - ✅ **Clear Button** - Reset all entries
-- ✅ **Test Button** - Optional test narration pipeline
 
 ## Usage
 
@@ -40,19 +39,6 @@ function MyComponent() {
 }
 ```
 
-### With Test Button
-
-```tsx
-<NarrationPanel
-  onClose={() => setShowPanel(false)}
-  showTestButton={true}
-  onTest={async () => {
-    // Test narration pipeline
-    await invoke('test_narration')
-  }}
-/>
-```
-
 ### Custom Title
 
 ```tsx
@@ -70,8 +56,6 @@ function MyComponent() {
 |------|------|---------|-------------|
 | `onClose` | `() => void` | - | Callback when panel is closed |
 | `title` | `string` | `"Narration"` | Panel title |
-| `showTestButton` | `boolean` | `false` | Show test button |
-| `onTest` | `() => void` | - | Test button callback |
 
 ### useNarrationStore
 

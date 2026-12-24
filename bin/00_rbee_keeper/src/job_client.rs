@@ -98,12 +98,59 @@ pub async fn submit_and_stream_job(target_url: &str, operation: Operation) -> Re
     }
 }
 
-/// Submit job directly to hive (no queen) and stream results
+/// Where to send a hive operation: the queen, which forwards it to the named hive
+/// (local or remote, with the shared token), or the local hive directly when no
+/// queen is running.
+pub async fn hive_job_url(hive_id: &str) -> String {
+    let queen_url = crate::config::Config::load()
+        .map(|c| c.queen_url())
+        .unwrap_or_else(|_| "http://localhost:7833".to_string());
+    let queen_up = reqwest::Client::new()
+        .get(format!("{queen_url}/health"))
+        .timeout(std::time::Duration::from_secs(2))
+        .send()
+        .await
+        .is_ok_and(|r| r.status().is_success());
+    if queen_up {
+        queen_url
+    } else {
+        get_hive_url(hive_id)
+    }
+}
+
+/// Helper to get hive URL from alias
 ///
-/// For operations that talk directly to hive (HiveCheck, HiveStatus)
-#[inline]
-pub async fn submit_and_stream_job_to_hive(hive_url: &str, operation: Operation) -> Result<()> {
-    submit_and_stream_job(hive_url, operation).await
+/// Resolves hive alias to HTTP URL
+///
+/// # Behavior
+/// - "localhost" → `http://localhost:7835`
+/// - Other aliases → Parse `~/.ssh/config` for host entry, use hostname
+///
+/// # Example
+/// ```rust,ignore
+/// // Localhost
+/// let url = get_hive_url("localhost");
+/// // → "http://localhost:7835"
+///
+/// // Remote (from ~/.ssh/config)
+/// let url = get_hive_url("workstation");
+/// // → "http://192.168.1.100:7835"
+/// ```
+fn get_hive_url(alias: &str) -> String {
+    use crate::ssh_resolver::resolve_ssh_config;
+    
+    if alias == "localhost" {
+        return "http://localhost:7835".to_string();
+    }
+    
+    // Resolve via SSH config
+    match resolve_ssh_config(alias) {
+        Ok(ssh) => format!("http://{}:7835", ssh.hostname),
+        Err(_) => {
+            // Fallback: assume alias is hostname
+            format!("http://{}:7835", alias)
+        }
+    }
 }
 
 /// Submit job and stream, sending job_id via channel

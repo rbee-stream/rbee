@@ -26,7 +26,7 @@ struct Args {
     #[arg(long)]
     model: String,
 
-    /// Model reference reported in heartbeats (defaults to the model path)
+    /// Model reference the hive reads from the command line
     #[arg(long)]
     model_ref: Option<String>,
 
@@ -34,9 +34,10 @@ struct Args {
     #[arg(long)]
     port: u16,
 
-    /// Hive URL - where to send heartbeats
-    #[arg(long)]
-    hive_url: String,
+    /// Accepted but not used: a hive of 0.1.x passes it
+    #[arg(long, hide = true)]
+    #[allow(dead_code)]
+    hive_url: Option<String>,
 
     /// CUDA device ID (default: 0)
     #[arg(long, default_value = "0")]
@@ -62,6 +63,7 @@ async fn main() -> Result<()> {
     tracing::info!(
         worker_id = %args.worker_id,
         model = %args.model,
+        model_ref = ?args.model_ref,
         port = args.port,
         cuda_device = args.cuda_device,
         backend = "cuda",
@@ -85,26 +87,7 @@ async fn main() -> Result<()> {
     tracing::info!("GPU warmup complete - ready for inference");
 
     // ============================================================
-    // STEP 3: Start heartbeat task
-    // ============================================================
-    tracing::info!("Starting heartbeat task");
-
-    let worker_info = worker_contract::WorkerInfo {
-        id: args.worker_id.clone(),
-        model_id: args.model_ref.clone().unwrap_or_else(|| args.model.clone()),
-        device: format!("cuda:{}", args.cuda_device),
-        port: args.port,
-        status: worker_contract::WorkerStatus::Ready,
-        implementation: "llm-worker-rbee-cuda".to_string(),
-        version: env!("CARGO_PKG_VERSION").to_string(),
-    };
-
-    let _heartbeat_handle =
-        llm_worker_rbee::heartbeat::start_heartbeat_task(worker_info, args.hive_url.clone());
-    tracing::info!("Heartbeat task started (30s interval)");
-
-    // ============================================================
-    // STEP 4: Start HTTP server (runs forever)
+    // STEP 3: Start HTTP server (runs forever)
     // ============================================================
     tracing::info!("Worker ready, starting HTTP server");
 

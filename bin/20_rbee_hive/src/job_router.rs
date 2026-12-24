@@ -130,16 +130,10 @@ async fn execute_operation(
     // ============================================================================
     //
     // Operations are now handled by focused modules:
-    // - operations::hive - Hive management operations
     // - operations::worker - Worker catalog and process operations
     // - operations::model - Model catalog and provisioning operations
     //
     match &operation {
-        // Hive operations
-        Operation::HiveCheck { .. } => {
-            rbee_hive::operations::handle_hive_operation(&operation).await?;
-        }
-
         // Worker catalog operations
         Operation::WorkerCatalogList(_)
         | Operation::WorkerCatalogGet(_)
@@ -166,9 +160,7 @@ async fn execute_operation(
         Operation::ModelDownload(_)
         | Operation::ModelList(_)
         | Operation::ModelGet(_)
-        | Operation::ModelDelete(_)
-        | Operation::ModelLoad(_)
-        | Operation::ModelUnload(_) => {
+        | Operation::ModelDelete(_) => {
             rbee_hive::operations::handle_model_operation(
                 &operation,
                 state.model_catalog.clone(),

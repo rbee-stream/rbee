@@ -31,7 +31,6 @@ mod client;
 mod conversions;
 mod heartbeat;
 mod operations;
-mod rhai;
 
 // Type exports for TypeScript generation
 mod types;
@@ -40,12 +39,11 @@ mod types;
 pub use client::QueenClient;
 pub use heartbeat::HeartbeatMonitor;
 pub use operations::OperationBuilder;
-pub use rhai::{RhaiClient, RhaiScript, TestResult};
 
 // Re-export Rust types for TypeScript generation
 // hive-contract is a pure contract crate (types only, WASM-compatible)
 pub use hive_contract::{
-    HeartbeatSnapshot, HiveDevice, HiveInfo, HiveTelemetry, ProcessStats, QueenHeartbeat,
+    HeartbeatSnapshot, HiveInfo, HiveTelemetry, ProcessStats, QueenHeartbeat,
 };
 
 /// Initialize the WASM module

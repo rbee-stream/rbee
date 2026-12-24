@@ -8,14 +8,14 @@
 
 use crate::http::routes::WorkerState;
 use crate::http::sse::InferenceEvent;
-use crate::narration::{self, ACTION_ERROR, ACTOR_HTTP_SERVER};
+use crate::narration::{ACTION_ERROR, ACTOR_HTTP_SERVER};
 use axum::{
     extract::{Path, State},
     response::{sse::Event, Sse},
 };
 use futures::stream::{self, Stream, StreamExt};
 use job_server::JobState;
-use observability_narration_core::NarrationFields;
+use observability_narration_core::{narrate, NarrationFields, NarrationLevel};
 use std::convert::Infallible;
 use tracing::{info, warn};
 
@@ -36,7 +36,7 @@ pub async fn handle_stream_job(
     if !state.registry.has_job(&job_id) {
         warn!(job_id = %job_id, "Job not found");
 
-        narration::narrate_dual(NarrationFields {
+        narrate(NarrationFields {
             actor: ACTOR_HTTP_SERVER,
             action: ACTION_ERROR,
             target: job_id.clone(),
@@ -45,7 +45,7 @@ pub async fn handle_stream_job(
             error_kind: Some("job_not_found".to_string()),
             job_id: Some(job_id.clone()),
             ..Default::default()
-        });
+        }, NarrationLevel::Info);
 
         return Err((axum::http::StatusCode::NOT_FOUND, format!("Job {job_id} not found")));
     }
@@ -54,7 +54,7 @@ pub async fn handle_stream_job(
     if let Some(JobState::Failed(error)) = state.registry.get_job_state(&job_id) {
         warn!(job_id = %job_id, error = %error, "Job failed");
 
-        narration::narrate_dual(NarrationFields {
+        narrate(NarrationFields {
             actor: ACTOR_HTTP_SERVER,
             action: ACTION_ERROR,
             target: job_id.clone(),
@@ -63,7 +63,7 @@ pub async fn handle_stream_job(
             error_kind: Some("job_failed".to_string()),
             job_id: Some(job_id.clone()),
             ..Default::default()
-        });
+        }, NarrationLevel::Info);
 
         return Err((
             axum::http::StatusCode::INTERNAL_SERVER_ERROR,
@@ -75,7 +75,7 @@ pub async fn handle_stream_job(
     let mut response_rx = state.registry.take_token_receiver(&job_id).ok_or_else(|| {
         warn!(job_id = %job_id, "Job has no token receiver");
 
-        narration::narrate_dual(NarrationFields {
+        narrate(NarrationFields {
             actor: ACTOR_HTTP_SERVER,
             action: ACTION_ERROR,
             target: job_id.clone(),
@@ -84,7 +84,7 @@ pub async fn handle_stream_job(
             error_kind: Some("no_token_receiver".to_string()),
             job_id: Some(job_id.clone()),
             ..Default::default()
-        });
+        }, NarrationLevel::Info);
 
         (
             axum::http::StatusCode::INTERNAL_SERVER_ERROR,
@@ -92,7 +92,7 @@ pub async fn handle_stream_job(
         )
     })?;
 
-    narration::narrate_dual(NarrationFields {
+    narrate(NarrationFields {
         actor: ACTOR_HTTP_SERVER,
         action: "stream_started",
         target: job_id.clone(),
@@ -100,7 +100,7 @@ pub async fn handle_stream_job(
         cute: Some(format!("Streaming job {job_id} now! 📡")),
         job_id: Some(job_id.clone()),
         ..Default::default()
-    });
+    }, NarrationLevel::Info);
 
     // Build SSE stream
     let started_event = InferenceEvent::Started {

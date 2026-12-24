@@ -616,7 +616,7 @@ mod tests {
 
     #[test]
     fn cross_site_request_without_origin_is_forbidden() {
-        // e.g. <img src="http://localhost:7835/v1/capabilities?queen_url=...">
+        // e.g. <img src="http://localhost:7835/v1/capabilities">
         let p = policy(false);
         assert_eq!(p.classify(&headers(&[("sec-fetch-site", "cross-site")])), Caller::Forbidden(None));
     }

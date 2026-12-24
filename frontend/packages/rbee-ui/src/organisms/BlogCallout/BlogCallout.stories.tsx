@@ -73,7 +73,7 @@ export const Tip: Story = {
     children: (
       <p>
         Use worker metadata to tag workers with custom properties like <code>region</code>, <code>gpu_type</code>, or{' '}
-        <code>cost_tier</code>. This enables advanced routing logic in your Rhai scripts.
+        <code>cost_tier</code>.
       </p>
     ),
   },
@@ -111,7 +111,7 @@ export const Pricing: Story = {
         </div>
         <div>
           <p className="font-semibold">Premium Modules (€129-499 one-time)</p>
-          <p className="text-sm">Advanced scheduling, Rhai scripting, telemetry, GDPR auditing, priority support</p>
+          <p className="text-sm">Advanced scheduling, telemetry, GDPR auditing, priority support</p>
         </div>
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <span>✓ No subscriptions</span>

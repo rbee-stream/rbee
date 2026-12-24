@@ -1,4 +1,4 @@
-# TEAM-275: Scheduler crate (stub for future Rhai scheduler)
+# TEAM-275: Scheduler crate
 
 [package]
 name = "queen-rbee-scheduler"
@@ -29,6 +29,3 @@ queen-rbee-telemetry-registry = { path = "../telemetry-registry" }
 operations-contract = { path = "../../97_contracts/operations-contract" }
 url = "2.5"
 env-config = { path = "../../99_shared_crates/env-config" }
-
-# TODO M2: Add Rhai for programmable scheduler
-# rhai = "1.16"

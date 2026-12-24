@@ -2,7 +2,6 @@
 //!
 //! Modified by: (updated to use Mutex-wrapped backend)
 //! Modified by: (renamed to /v1/inference, added \[DONE\] marker)
-//! Modified by: (added narration channel for real-time user visibility)
 //! Modified by: (real-time streaming with request queue)
 //! Modified by: (fixed streaming hang - removed blocking `narration_stream`)
 //! Modified by: (dual-call pattern - POST returns JSON, not SSE)

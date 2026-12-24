@@ -105,7 +105,6 @@ pub async fn handle_hive_lifecycle(action: HiveLifecycleAction, queen_url: &str)
                 let network_queen_url = format!("http://{}:{}", local_ip, queen_port);
                 
                 n!("remote_hive_queen_url", "🌐 Remote hive will use Queen at: {}", network_queen_url);
-                n!("vite_dev_server", "🎨 Vite dev server will be at: http://{}:7836", local_ip);
                 
                 let args = vec![
                     "--port".to_string(),

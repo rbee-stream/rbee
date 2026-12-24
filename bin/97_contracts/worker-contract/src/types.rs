@@ -7,7 +7,7 @@ pub use shared_contract::OperationalStatus as WorkerStatus;
 
 /// Worker information
 ///
-/// Complete state of a worker, sent in heartbeats and returned by /info endpoint.
+/// Complete state of a worker, returned by the /info endpoint.
 ///
 /// # Fields
 ///

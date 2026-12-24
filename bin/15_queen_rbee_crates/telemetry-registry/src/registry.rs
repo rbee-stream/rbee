@@ -2,7 +2,7 @@
 //!
 //! Thread-safe registry for tracking hive state
 
-use hive_contract::{HiveHeartbeat, HiveInfo};
+use hive_contract::HiveInfo;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, RwLock};
 
@@ -42,7 +42,6 @@ use rbee_hive_monitor::ProcessStats;
 /// registry.remove_hive("localhost");
 /// ```
 pub struct TelemetryRegistry {
-    // Just store HiveInfo, not HiveHeartbeat
     // If it's in the map, it's online (has active connection)
     hives: RwLock<HashMap<String, HiveInfo>>,
 
@@ -241,8 +240,7 @@ impl Default for TelemetryRegistry {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::{Duration, Utc};
-    use shared_contract::{HealthStatus, HeartbeatTimestamp, OperationalStatus};
+    use shared_contract::{HealthStatus, OperationalStatus};
 
     fn create_hive(id: &str, status: OperationalStatus) -> HiveInfo {
         HiveInfo {
@@ -265,7 +263,6 @@ mod tests {
     fn registry_update_hive() {
         let registry = TelemetryRegistry::new();
         let hive = create_hive("hive-1", OperationalStatus::Ready);
-        let heartbeat = HiveHeartbeat::new(hive.clone());
 
         registry.register_hive(hive);
 
@@ -299,20 +296,11 @@ mod tests {
     fn registry_list_online_hives() {
         let registry = TelemetryRegistry::new();
 
-        // Add recent hive
         let hive1 = create_hive("hive-1", OperationalStatus::Ready);
         registry.register_hive(hive1);
 
-        // Add old hive
         let hive2 = create_hive("hive-2", OperationalStatus::Ready);
-        let old_timestamp = HeartbeatTimestamp::from_datetime(Utc::now() - Duration::seconds(120));
-        let old_heartbeat = HiveHeartbeat {
-            hive: hive2.clone(),
-            timestamp: old_timestamp,
-            workers: Vec::new(),
-            capabilities: None,
-        };
-        registry.register_hive(old_heartbeat.hive);
+        registry.register_hive(hive2);
 
         let online = registry.list_online_hives();
         assert_eq!(online.len(), 2); // Both hives are in the map, so both are online

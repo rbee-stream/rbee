@@ -9,12 +9,10 @@
 //! Core library code for rbee-hive daemon
 
 pub mod heartbeat; // Hive heartbeat to queen
-pub mod hive_check; // Hive narration check (tests SSE streaming)
 
 /// Operation handlers (split from job_router.rs)
 ///
 /// Contains focused modules for different operation types:
-/// - hive: Hive management operations
 /// - worker: Worker catalog and process operations
 /// - model: Model catalog and provisioning operations
 pub mod operations;

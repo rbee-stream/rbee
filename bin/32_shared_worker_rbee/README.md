@@ -20,14 +20,8 @@ Created by: **TEAM-390**
 - Device verification and smoke tests
 - Feature-gated compilation for different backends
 
-### Heartbeat System
-- Worker-to-queen heartbeat protocol
-- Periodic heartbeat task spawning
-- Worker health status reporting
-
 ### Worker Patterns
 - Common worker initialization
-- Worker info structures
 - Lifecycle management patterns
 
 ## Architecture
@@ -42,12 +36,7 @@ Created by: **TEAM-390**
 │  ├─ init_metal_device(gpu_id)           │
 │  └─ verify_device(device)               │
 ├─────────────────────────────────────────┤
-│  Heartbeat System                       │
-│  ├─ send_heartbeat_to_queen()           │
-│  └─ start_heartbeat_task()              │
-├─────────────────────────────────────────┤
 │  Worker Patterns                        │
-│  ├─ WorkerInfo                          │
 │  └─ Common initialization helpers       │
 └─────────────────────────────────────────┘
          ▲                    ▲
@@ -78,27 +67,6 @@ let device = device::init_cuda_device(0)?;
 let device = device::init_metal_device(0)?;
 ```
 
-### Heartbeat
-
-```rust
-use shared_worker_rbee::heartbeat;
-use worker_contract::WorkerInfo;
-
-let worker_info = WorkerInfo {
-    worker_id: "llm-worker-1".to_string(),
-    worker_type: "llm".to_string(),
-    // ... other fields
-};
-
-// Start periodic heartbeat task
-let heartbeat_handle = heartbeat::start_heartbeat_task(
-    worker_info,
-    "http://localhost:8500".to_string(),
-);
-
-// Heartbeat runs every 30s in background
-```
-
 ## Features
 
 ### Backend Selection (Mutually Exclusive)
@@ -121,22 +89,15 @@ cargo build --features metal
 
 ### Core
 - `candle-core` - Device management (feature-gated)
-- `observability-narration-core` - Logging
-- `worker-contract` - Worker types
-
-### Runtime
-- `tokio` - Async runtime for heartbeat
-- `anyhow`, `thiserror` - Error handling
 
 ## Extracted From
 
 This crate consolidates code that was duplicated between:
 - `bin/30_llm_worker_rbee/src/device.rs` → `src/device.rs`
-- `bin/30_llm_worker_rbee/src/heartbeat.rs` → `src/heartbeat.rs`
 
 ## Benefits
 
-✅ **Single source of truth** - Device and heartbeat logic in one place  
+✅ **Single source of truth** - Device logic in one place  
 ✅ **No duplication** - LLM and SD workers share the same code  
 ✅ **Consistent behavior** - All workers use the same patterns  
 ✅ **Easier maintenance** - Fix bugs once, all workers benefit  

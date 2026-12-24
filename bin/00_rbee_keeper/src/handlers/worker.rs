@@ -10,8 +10,7 @@ use operations_contract::{
     WorkerProcessListRequest, WorkerRemoveRequest, WorkerSpawnRequest,
 };
 
-use crate::handlers::hive_jobs::hive_job_url;
-use crate::job_client::submit_and_stream_job_to_hive;
+use crate::job_client::{hive_job_url, submit_and_stream_job};
 
 #[derive(Subcommand)]
 pub enum WorkerAction {
@@ -149,5 +148,5 @@ pub async fn handle_worker(hive_id: String, action: WorkerAction) -> Result<()> 
 
     // Through the queen when it runs (it knows remote hives), else straight to the hive
     let hive_url = hive_job_url(&hive_id).await;
-    submit_and_stream_job_to_hive(&hive_url, operation).await
+    submit_and_stream_job(&hive_url, operation).await
 }

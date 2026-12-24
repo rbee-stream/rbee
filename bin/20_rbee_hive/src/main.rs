@@ -17,7 +17,6 @@ use observability_narration_core::n;
 use tower_http::cors::{AllowOrigin, CorsLayer}; // CORS support for web UI
 
 use axum::{
-    extract::{Query, State}, // Query for queen_url parameter, State for HiveState
     routing::{delete, get, post},
     Json,
     Router,
@@ -28,10 +27,8 @@ use rbee_hive_artifact_catalog::ArtifactCatalog; // Trait for catalog methods
 use rbee_hive_model_catalog::ModelCatalog; // Model catalog
 use rbee_hive_model_provisioner::ModelProvisioner; // Model provisioner for downloads
 use rbee_hive_worker_catalog::WorkerCatalog; // Worker catalog
-use serde::{Deserialize, Serialize}; // Deserialize for CapabilitiesQuery
-use std::sync::atomic::{AtomicBool, Ordering}; // Atomic for heartbeat control
+use serde::Serialize;
 use std::sync::Arc;
-use tokio::sync::RwLock; // RwLock for dynamic queen_url
 use tokio::sync::broadcast; // For SSE broadcast channel
 
 #[derive(Parser, Debug)]
@@ -113,17 +110,6 @@ async fn main() -> anyhow::Result<()> {
     // Create PortAssigner for dynamic worker port allocation
     let port_assigner = port_assigner::PortAssigner::new();
 
-    // Create shared HiveState for dynamic queen_url and heartbeat control
-    let hive_state = Arc::new(HiveState {
-        job_registry: job_registry.clone(),
-        model_catalog: model_catalog.clone(),
-        worker_catalog: worker_catalog.clone(),
-        port_assigner, // Dynamic port allocation
-        queen_url: Arc::new(RwLock::new(Some(queen_url.clone()))), // Dynamic queen URL
-        heartbeat_running: Arc::new(AtomicBool::new(false)), // Heartbeat control
-        hive_info: hive_info.clone(),
-    });
-
     // Browser pairing and origin policy (see http/auth.rs)
     let auth_state = Arc::new(http::auth::AuthState::new(
         hive_id.clone(),
@@ -154,7 +140,7 @@ async fn main() -> anyhow::Result<()> {
         model_catalog,
         model_provisioner,
         worker_catalog,
-        port_assigner: hive_state.port_assigner.clone(), // Share port assigner
+        port_assigner,
     };
 
     // ============================================================
@@ -188,7 +174,6 @@ async fn main() -> anyhow::Result<()> {
     #[cfg(debug_assertions)]
     {
         eprintln!("🔧 [HIVE] Running in DEBUG mode");
-        eprintln!("   - /dev/{{*path}} → Proxy to Vite dev server (port 7836)");
         eprintln!("   - / → Static files (if built)");
     }
     #[cfg(not(debug_assertions))]
@@ -197,13 +182,9 @@ async fn main() -> anyhow::Result<()> {
         eprintln!("   - / → Embedded static files (production)");
     }
 
-    // Create router with two different states
-    // - HiveState for capabilities endpoint (needs queen_url)
-    // - JobState for job endpoints (existing pattern)
     let mut app = Router::new()
         .route("/health", get(health_check))
         .route("/v1/capabilities", get(get_capabilities))
-        .with_state(hive_state.clone()) // HiveState for capabilities
         // SSE heartbeat stream (for Queen and Hive SDK)
         .route("/v1/heartbeats/stream", get(http::handle_heartbeat_stream))
         .with_state(heartbeat_stream_state)
@@ -219,37 +200,6 @@ async fn main() -> anyhow::Result<()> {
         .route("/v1/pair/code", get(http::auth::handle_pair_code))
         .with_state(auth_state.clone());
     app = app.merge(pair_router);
-
-    // Development proxy - Extract Vite dev server URL from queen_url
-    // For remote hives, proxy to the dev machine (where queen is running)
-    // CRITICAL: Axum requires {*path} syntax for wildcard capture, NOT *path
-    // Using *path will panic: "Path segments must not start with `*`"
-    // CRITICAL: Must be added BEFORE static router merge, otherwise static fallback catches it!
-    // CRITICAL: Need both /dev and /dev/{*path} to handle root and subpaths
-    
-    // Extract hostname from queen_url (e.g., "http://localhost:7833" → "localhost")
-    let vite_host = if let Ok(queen_uri) = queen_url.parse::<axum::http::Uri>() {
-        queen_uri.host().unwrap_or("localhost").to_string()
-    } else {
-        "localhost".to_string()
-    };
-    let vite_url = format!("http://{}:7836", vite_host);
-    
-    n!("dev_proxy_config", "🔧 Dev proxy configured: /dev → {}", vite_url);
-    
-    let dev_proxy_state = http::DevProxyState {
-        vite_url: std::sync::Arc::new(vite_url),
-    };
-    
-    // Create dev proxy router with its own state
-    let dev_router = Router::new()
-        .route("/dev", get(http::dev_proxy_handler))
-        .route("/dev/", get(http::dev_proxy_handler))
-        .route("/dev/{*path}", get(http::dev_proxy_handler))
-        .with_state(dev_proxy_state);
-    
-    // Merge dev router into main app
-    app = app.merge(dev_router);
 
     // Merge static router AFTER API routes so API takes priority
     // Static router has fallback handler for SPA routing
@@ -306,13 +256,7 @@ async fn main() -> anyhow::Result<()> {
     auth_state.announce_code();
 
     // Start heartbeat task with discovery (exponential backoff)
-    // EDGE CASE #1 - Pass running_flag to prevent duplicate tasks
-    // EDGE CASE #2 FIX - queen_url is optional (standalone mode)
-    let _heartbeat_handle = heartbeat::start_heartbeat_task(
-        hive_info.clone(),
-        Some(queen_url.clone()),
-        hive_state.heartbeat_running.clone(),
-    );
+    let _heartbeat_handle = heartbeat::start_heartbeat_task(hive_info, queen_url.clone());
 
     n!("heartbeat_start", "💓 Heartbeat task started (sending to {})", queen_url);
 
@@ -343,105 +287,10 @@ struct CapabilitiesResponse {
     devices: Vec<HiveDevice>,
 }
 
-/// Query parameters for capabilities endpoint
-#[derive(Debug, Deserialize)]
-struct CapabilitiesQuery {
-    /// Queen URL for bidirectional discovery
-    queen_url: Option<String>,
-}
-
-/// Shared state for dynamic Queen URL and heartbeat control
-#[derive(Clone)]
-pub struct HiveState {
-    pub job_registry: Arc<JobRegistry<String>>,
-    pub model_catalog: Arc<ModelCatalog>,
-    pub worker_catalog: Arc<WorkerCatalog>,
-    pub port_assigner: port_assigner::PortAssigner, // Dynamic port allocation
-    pub queen_url: Arc<RwLock<Option<String>>>, // Dynamic queen URL
-    pub heartbeat_running: Arc<AtomicBool>, // Prevent duplicate tasks
-    pub hive_info: hive_contract::HiveInfo, // For heartbeat
-}
-
-impl HiveState {
-    /// Store queen URL dynamically
-    /// EDGE CASE #2 - Validate URL before storing
-    pub async fn set_queen_url(&self, url: String) -> Result<(), String> {
-        // Validate URL
-        if url.is_empty() {
-            return Err("Cannot set empty queen_url".to_string());
-        }
-        
-        if let Err(e) = url::Url::parse(&url) {
-            return Err(format!("Invalid queen_url '{}': {}", url, e));
-        }
-        
-        *self.queen_url.write().await = Some(url);
-        Ok(())
-    }
-    
-    /// Start heartbeat task (idempotent - only starts once)
-    /// EDGE CASE #3 - Handle Queen URL changes
-    /// EDGE CASE #2 FIX - queen_url is optional
-    pub async fn start_heartbeat_task(&self, queen_url: Option<String>) {
-        // Handle None case (standalone mode)
-        let url = match queen_url {
-            None => {
-                n!("heartbeat_skip", "ℹ️  No queen_url provided, skipping heartbeat (standalone mode)");
-                return;
-            }
-            Some(u) => u,
-        };
-        
-        // EDGE CASE #3 - Check if URL changed
-        let current_url = self.queen_url.read().await.clone();
-        if let Some(existing) = current_url {
-            if existing != url {
-                n!("heartbeat_url_changed", "⚠️  Queen URL changed: {} → {}. Heartbeat will continue to old URL.", existing, url);
-                // TODO: In future, implement graceful task restart for URL changes
-                // For now, keep sending to original Queen (prevents thrashing)
-            }
-        }
-        
-        // Only start if not already running
-        if self.heartbeat_running.swap(true, Ordering::SeqCst) {
-            n!("heartbeat_skip", "💓 Heartbeat already running, skipping");
-            return;
-        }
-        
-        n!("heartbeat_start", "💓 Starting heartbeat task to {}", url);
-        let hive_info = self.hive_info.clone();
-        heartbeat::start_heartbeat_task(
-            hive_info,
-            Some(url),
-            self.heartbeat_running.clone(),
-        );
-    }
-}
-
 /// Capabilities endpoint - returns detected GPU/CPU devices
-async fn get_capabilities(
-    Query(params): Query<CapabilitiesQuery>,
-    State(state): State<Arc<HiveState>>,
-) -> Json<CapabilitiesResponse> {
+async fn get_capabilities() -> Json<CapabilitiesResponse> {
     // Narrate incoming request
-    n!("caps_request", "📡 Received capabilities request from queen");
-    
-    // Handle queen_url parameter for discovery
-    // EDGE CASE #2 - Validate queen_url before using
-    if let Some(queen_url) = params.queen_url {
-        n!("caps_queen_url", "🔗 Queen URL received: {}", queen_url);
-        
-        // Validate and store URL
-        // Pass Some(url) for optional parameter
-        match state.set_queen_url(queen_url.clone()).await {
-            Ok(_) => {
-                state.start_heartbeat_task(Some(queen_url)).await;
-            }
-            Err(e) => {
-                n!("caps_invalid_url", "❌ Invalid queen_url rejected: {}", e);
-            }
-        }
-    }
+    n!("caps_request", "📡 Received capabilities request");
 
     // Narrate GPU detection attempt
     n!("caps_gpu_check", "🔍 Detecting GPUs via nvidia-smi...");

@@ -206,7 +206,6 @@ All workers implement a simple HTTP contract defined in `/bin/97_contracts/worke
 - `POST /v1/infer` - Execute inference/task
 
 **Required behavior:**
-- Send heartbeat to Queen every 30 seconds
 - Report status (Starting → Ready → Busy → Ready)
 - Handle graceful shutdown
 
@@ -224,14 +223,10 @@ cat README.md  # Read the complete specification
 # - GET /info
 # - POST /v1/infer
 
-# 3. Implement heartbeat
-# - Send to Queen every 30 seconds
-# - POST /v1/worker-heartbeat
-
-# 4. Test locally
+# 3. Test locally
 rbee-hive spawn-worker --worker your-worker --device 0
 
-# 5. Package and distribute
+# 4. Package and distribute
 # - Via marketplace (coming soon)
 # - Via GitHub releases
 # - Via custom distribution
@@ -288,7 +283,6 @@ Complete API specification and examples available at:
 **Key types:**
 - `WorkerInfo` - Worker metadata and status
 - `WorkerStatus` - Current state (Starting, Ready, Busy, Stopped)
-- `WorkerHeartbeat` - Periodic status update
 - `InferRequest` - Inference parameters
 - `InferResponse` - Inference result
 

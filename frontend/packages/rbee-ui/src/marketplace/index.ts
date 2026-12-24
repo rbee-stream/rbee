@@ -1,5 +1,5 @@
 // TEAM-401: Marketplace components exports
-// TEAM-405: Added ModelTable, ModelListTableTemplate, and detail molecules
+// TEAM-405: Added detail molecules
 // TEAM-410: Added compatibility components
 
 // ============================================================================
@@ -8,8 +8,6 @@
 
 // Atoms (Pure presentation)
 export * from './atoms/CompatibilityBadge'
-// Constants (TEAM-467: Shared filter constants)
-export * from './constants'
 // Molecules (Pure presentation)
 export * from './molecules/DatasetsUsedCard' // TEAM-464: HuggingFace datasets display
 export type { FilterDropdownProps, FilterOption } from './molecules/FilterDropdown'
@@ -36,17 +34,12 @@ export * from './organisms/FilterBar' // TEAM-476: Filter bar organism
 export * from './organisms/HFModelListCard' // TEAM-481: HuggingFace list card
 export * from './organisms/ModelCard'
 export * from './organisms/ModelCardVertical'
-export * from './organisms/ModelTable'
-export * from './organisms/UniversalFilterBar' // TEAM-423: Works in both SSG and GUI
-export * from './organisms/WorkerCard'
 export * from './organisms/WorkerCompatibilityList'
 export * from './organisms/WorkerListCard' // TEAM-482: Worker list card
 // Templates (Pure presentation, no hooks)
-export * from './templates/ArtifactDetailPageTemplate' // TEAM-421: Unified artifact detail template
 export * from './templates/CivitAIModelDetail' // TEAM-463: CivitAI Stable Diffusion model detail
 export * from './templates/HFModelDetail' // TEAM-463: HuggingFace LLM model detail
 export * from './templates/WorkerDetail' // TEAM-501: Worker detail template
-export * from './templates/WorkerListTemplate' // TEAM-463: Worker list (used in Tauri app)
 // Types
 export * from './types/compatibility'
 export * from './types/filters'
@@ -57,14 +50,8 @@ export * from './types/filters'
 // Import these explicitly in client components only:
 // - ./organisms/FilterBar (uses controlled state)
 // - ./hooks/useModelFilters (React hooks)
-// - ./hooks/useArtifactActions (React hooks, TEAM-421)
-// - ./templates/ModelListTableTemplate (uses useModelFilters)
 //
 // Example:
 // 'use client'
-// import { ModelListTableTemplate } from '@rbee/ui/marketplace/templates/ModelListTableTemplate'
-// import { useArtifactActions } from '@rbee/ui/marketplace/hooks'
+// import { useModelFilters } from '@rbee/ui/marketplace/hooks'
 // ============================================================================
-
-// TEAM-421: Environment-aware action hooks (CLIENT-ONLY)
-export * from './hooks/useArtifactActions'

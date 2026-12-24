@@ -16,7 +16,7 @@ import {
   TableHeader,
   TableRow,
 } from '@rbee/ui/atoms'
-import { HardDrive, Info, Play, Trash2 } from 'lucide-react'
+import { HardDrive, Info, Trash2 } from 'lucide-react'
 import type { ModelInfo } from './types'
 
 interface DownloadedModelsViewProps {
@@ -25,7 +25,6 @@ interface DownloadedModelsViewProps {
   error: Error | null
   selectedModel: ModelInfo | null
   onSelect: (model: ModelInfo) => void
-  onLoad: (modelId: string) => void
   onDelete: (modelId: string) => void
 }
 
@@ -35,7 +34,6 @@ export function DownloadedModelsView({
   error,
   selectedModel,
   onSelect,
-  onLoad,
   onDelete,
 }: DownloadedModelsViewProps) {
   if (loading) {
@@ -70,7 +68,7 @@ export function DownloadedModelsView({
             <HardDrive className="h-12 w-12" />
           </EmptyMedia>
           <EmptyTitle>No models downloaded</EmptyTitle>
-          <EmptyDescription>Search HuggingFace to download models</EmptyDescription>
+          <EmptyDescription>Find models on rbee.stream</EmptyDescription>
         </EmptyHeader>
       </Empty>
     )
@@ -104,30 +102,17 @@ export function DownloadedModelsView({
               <Badge variant={model.status === 'available' ? 'default' : 'secondary'}>{model.status}</Badge>
             </TableCell>
             <TableCell className="text-right">
-              <div className="flex gap-2 justify-end">
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    onLoad(model.id)
-                  }}
-                  title="Load to RAM"
-                >
-                  <Play className="h-4 w-4" />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    onDelete(model.id)
-                  }}
-                  title="Delete"
-                >
-                  <Trash2 className="h-4 w-4 text-destructive" />
-                </Button>
-              </div>
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  onDelete(model.id)
+                }}
+                title="Delete"
+              >
+                <Trash2 className="h-4 w-4 text-destructive" />
+              </Button>
             </TableCell>
           </TableRow>
         ))}

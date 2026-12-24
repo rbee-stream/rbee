@@ -305,7 +305,6 @@ rbee CLI → Queen → Hive (gaming-pc) → Workers
 - Documentation polish
 
 **M2 (Q2 2026) - Advanced Features:**
-- Rhai scheduler (custom routing scripts)
 - Web UI dashboard
 - Advanced telemetry
 - Multi-user support
@@ -470,8 +469,8 @@ RBEE_HIVES=gpu=http://100.64.0.19:7835 RBEE_TOKEN=$(cat ~/.config/rbee/token) qu
 
 # Anywhere the CLI runs: worker/model commands go through the queen
 export RBEE_TOKEN=$(cat ~/.config/rbee/token)
-rbee model --hive gpu download --model Qwen/Qwen2.5-0.5B-Instruct-GGUF
-rbee hive-jobs --hive gpu worker-spawn --model Qwen/Qwen2.5-0.5B-Instruct-GGUF --worker cuda
+rbee model --hive gpu download Qwen/Qwen2.5-0.5B-Instruct-GGUF
+rbee worker --hive gpu spawn --model Qwen/Qwen2.5-0.5B-Instruct-GGUF --worker cuda
 rbee infer --model Qwen/Qwen2.5-0.5B-Instruct-GGUF "Hello"
 ```
 
@@ -557,7 +556,6 @@ This project is **99% AI-generated code** via Character-Driven Development. Six 
 - Documentation polish
 
 ### M2 - Advanced Features (Q2 2026)
-- Rhai scheduler (custom routing scripts)
 - Web UI dashboard
 - Advanced telemetry
 - Multi-user support

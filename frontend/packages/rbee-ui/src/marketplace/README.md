@@ -8,13 +8,10 @@
 marketplace/
 ├── organisms/   (Reusable cards and controls)
 │   ├── ModelCard/
-│   ├── WorkerCard/
-│   ├── MarketplaceGrid/
 │   └── FilterBar/
 ├── templates/   (Page sections)
 │   ├── ModelListTemplate/
-│   ├── ModelDetailTemplate/
-│   └── WorkerListTemplate/
+│   └── ModelDetailTemplate/
 └── pages/       (Complete pages)
     ├── ModelsPage/
     ├── ModelDetailPage/
@@ -30,23 +27,6 @@ import { ModelsPage, defaultModelsPageProps } from '@rbee/ui/marketplace/pages/M
 
 export default function Page() {
   return <ModelsPage {...defaultModelsPageProps} />
-}
-```
-
-### In Tauri (Keeper app)
-
-```tsx
-import { ModelCard } from '@rbee/ui/marketplace/organisms/ModelCard'
-
-export function MarketplaceTab() {
-  const models = useModels() // From marketplace SDK
-  return (
-    <div className="grid grid-cols-3 gap-6">
-      {models.map(model => (
-        <ModelCard key={model.id} model={model} onAction={handleDownload} />
-      ))}
-    </div>
-  )
 }
 ```
 
@@ -71,37 +51,6 @@ Displays a single model with image, tags, stats, and action button.
     size: '1.2 GB'
   }}
   onAction={(id) => console.log('Download', id)}
-/>
-```
-
-#### WorkerCard
-Displays a worker binary with platform/architecture badges.
-
-```tsx
-<WorkerCard
-  worker={{
-    id: 'llama-cpp-cuda',
-    name: 'llama.cpp CUDA',
-    description: 'CUDA-accelerated inference worker',
-    version: '1.0.0',
-    platform: ['Linux', 'Windows'],
-    architecture: ['x86_64'],
-    workerType: 'cuda'
-  }}
-  onAction={(id) => console.log('Install', id)}
-/>
-```
-
-#### MarketplaceGrid
-Generic grid with loading/error/empty states.
-
-```tsx
-<MarketplaceGrid
-  items={models}
-  renderItem={(model) => <ModelCard model={model} />}
-  isLoading={loading}
-  error={error}
-  columns={3}
 />
 ```
 
@@ -155,19 +104,6 @@ Detailed model view with specs and related models.
 />
 ```
 
-#### WorkerListTemplate
-Worker browsing interface (similar to ModelListTemplate).
-
-```tsx
-<WorkerListTemplate
-  title="Inference Workers"
-  workers={workers}
-  filters={{ search: '', sort: 'name' }}
-  onFilterChange={handleFilterChange}
-  onWorkerAction={handleInstall}
-/>
-```
-
 ### Pages
 
 #### ModelsPage
@@ -215,7 +151,6 @@ Complete workers page.
 3. **CONSISTENT STYLING** - Follow rbee-ui patterns (Card structure, spacing)
 4. **SSG-READY** - All data in Props files (perfect for Next.js SSG)
 5. **TYPED** - Full TypeScript support with exported types
-6. **FLEXIBLE** - Works in both Next.js (marketplace site) and Tauri (Keeper app)
 
 ## Styling
 
@@ -241,70 +176,6 @@ pnpm storybook              # Visual testing
 ```
 
 ## Common Patterns
-
-### Pagination
-
-Use the existing `Pagination` atom with `MarketplaceGrid`:
-
-```tsx
-import { 
-  Pagination, 
-  PaginationContent, 
-  PaginationItem, 
-  PaginationLink,
-  PaginationPrevious,
-  PaginationNext,
-  PaginationEllipsis
-} from '@rbee/ui/atoms/Pagination'
-import { MarketplaceGrid } from '@rbee/ui/marketplace/organisms/MarketplaceGrid'
-
-function ModelsWithPagination() {
-  const [page, setPage] = useState(1)
-  const totalPages = 10
-  
-  return (
-    <MarketplaceGrid
-      items={models}
-      renderItem={(model) => <ModelCard model={model} />}
-      pagination={
-        <Pagination>
-          <PaginationContent>
-            <PaginationItem>
-              <PaginationPrevious 
-                href="#" 
-                onClick={() => setPage(p => Math.max(1, p - 1))}
-              />
-            </PaginationItem>
-            
-            {[1, 2, 3].map((p) => (
-              <PaginationItem key={p}>
-                <PaginationLink 
-                  href="#" 
-                  isActive={page === p}
-                  onClick={() => setPage(p)}
-                >
-                  {p}
-                </PaginationLink>
-              </PaginationItem>
-            ))}
-            
-            <PaginationItem>
-              <PaginationEllipsis />
-            </PaginationItem>
-            
-            <PaginationItem>
-              <PaginationNext 
-                href="#" 
-                onClick={() => setPage(p => Math.min(totalPages, p + 1))}
-              />
-            </PaginationItem>
-          </PaginationContent>
-        </Pagination>
-      }
-    />
-  )
-}
-```
 
 ### Filter Chips
 
@@ -363,29 +234,6 @@ export default async function Page() {
         filters: { search: '', sort: 'popular' }
       }}
     />
-  )
-}
-```
-
-### Dynamic with Tauri
-```tsx
-// src/pages/MarketplacePage.tsx
-import { ModelCard } from '@rbee/ui/marketplace/organisms/ModelCard'
-import { useMarketplaceSDK } from '@/hooks/useMarketplaceSDK'
-
-export function MarketplacePage() {
-  const { models, download } = useMarketplaceSDK()
-  
-  return (
-    <div className="grid grid-cols-3 gap-6">
-      {models.map(model => (
-        <ModelCard
-          key={model.id}
-          model={model}
-          onAction={download}
-        />
-      ))}
-    </div>
   )
 }
 ```

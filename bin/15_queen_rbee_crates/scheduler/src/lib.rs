@@ -1,4 +1,3 @@
-// Scheduler crate (stub for future Rhai scheduler)
 #![warn(missing_docs)]
 #![warn(clippy::all)]
 
@@ -6,7 +5,6 @@
 //!
 //! **Category:** Orchestration
 //! **Pattern:** Strategy Pattern (pluggable scheduler implementations)
-//! **Future:** M2 - Rhai programmable scheduler
 //!
 //! # Purpose
 //!
@@ -16,49 +14,18 @@
 //! - **Resource requirements:** VRAM, CPU, multi-GPU
 //! - **Custom policies:** Cost, latency, geo-location, compliance
 //!
-//! # Current Implementation (M0/M1)
+//! # Implementation
 //!
 //! Simple first-available scheduler:
 //! - Find workers serving requested model
 //! - Filter by online + available status
 //! - Return first match (no load balancing)
-//!
-//! # Future Implementation (M2+)
-//!
-//! Rhai programmable scheduler:
-//! - User-written Rhai scripts for custom routing
-//! - 40+ built-in helper functions
-//! - YAML config support (compiles to Rhai)
-//! - Web UI policy builder
-//! - Platform mode (immutable) vs Home/Lab mode (customizable)
-//! - Multi-modal routing (LLM, image-gen, batch, distributed)
-//!
-//! See: `.business/stakeholders/RHAI_PROGRAMMABLE_SCHEDULER.md`
-//!
-//! # Architecture
-//!
-//! ```text
-//! ┌─────────────────────────────────────────┐
-//! │  JobScheduler (trait)                   │
-//! └─────────────────┬───────────────────────┘
-//!                   │
-//!        ┌──────────┴──────────┐
-//!        │                     │
-//! ┌──────▼──────┐      ┌──────▼──────────┐
-//! │ SimpleScheduler │  │ RhaiScheduler   │
-//! │ (M0/M1)        │  │ (M2+)           │
-//! └────────────────┘  └─────────────────┘
-//! ```
 
 mod simple;
 mod types;
 
 pub use simple::SimpleScheduler;
 pub use types::{JobRequest, ScheduleResult, SchedulerError};
-
-// TODO M2: Add Rhai scheduler
-// pub mod rhai;
-// pub use rhai::RhaiScheduler;
 
 /// Job scheduler trait
 ///
@@ -72,8 +39,7 @@ pub use types::{JobRequest, ScheduleResult, SchedulerError};
 ///
 /// # Implementations
 ///
-/// - `SimpleScheduler` - First available worker (M0/M1)
-/// - `RhaiScheduler` - Programmable Rhai scripts (M2+)
+/// - `SimpleScheduler` - First available worker
 ///
 /// # Example
 ///

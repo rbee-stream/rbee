@@ -203,7 +203,6 @@ Hive exposes the following HTTP endpoints:
 ### System
 
 - `POST /v1/shutdown` - Graceful shutdown
-- `GET /dev/*` - Development proxy (dev mode only)
 
 <Separator />
 
@@ -296,14 +295,9 @@ n!("provisioner_init", "📥 Model provisioner initialized (HuggingFace)");
 ```bash
 # Start Hive in development
 rbee-hive --port 7835 --queen-url http://localhost:7833
-
-# UI proxied from Vite dev server (port 7836)
-curl http://localhost:7835/dev/
 ```
 
 **Features:**
-- `/dev/*` routes proxy to Vite dev server
-- Hot module replacement (HMR)
 - Debug logging enabled
 
 ### Production Mode

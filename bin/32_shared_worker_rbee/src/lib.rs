@@ -10,7 +10,6 @@
 )]
 
 pub mod device;
-pub mod heartbeat;
 
 pub use device::verify_device;
 
@@ -22,5 +21,3 @@ pub use device::init_cuda_device;
 
 #[cfg(feature = "metal")]
 pub use device::init_metal_device;
-
-pub use heartbeat::{send_heartbeat_to_queen, start_heartbeat_task};

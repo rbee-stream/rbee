@@ -6,7 +6,7 @@ Complete HTTP API reference for all rbee stream services: Queen, Hive, and Worke
 
 ## Queen API (Port 7833)
 
-### Health & Info
+### Health
 
 **GET /health**
 
@@ -20,26 +20,6 @@ curl http://localhost:7833/health
 ```json
 {
   "status": "healthy"
-}
-```
-
----
-
-**GET /v1/info**
-
-Get Queen service information.
-
-```bash
-curl http://localhost:7833/v1/info
-```
-
-**Response:**
-```json
-{
-  "service": "queen-rbee",
-  "version": "0.1.0",
-  "base_url": "http://localhost:7833",
-  "port": 7833
 }
 ```
 
@@ -359,7 +339,7 @@ For non-loopback deployments, use bearer token authentication:
 export LLORCH_API_TOKEN="your-secure-token"
 
 curl -H "Authorization: Bearer $LLORCH_API_TOKEN" \
-  http://queen.example.com:7833/v1/info
+  http://queen.example.com:7833/v1/models
 ```
 
 **See:** [Security Configuration](/configuration/security) for setup.

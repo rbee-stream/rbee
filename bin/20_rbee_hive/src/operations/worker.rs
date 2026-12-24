@@ -447,6 +447,7 @@ fn worker_args(
         model_path.display().to_string(),
         "--port".to_string(),
         port.to_string(),
+        // A worker of 0.1.1 does not start without --hive-url; newer ones ignore it
         "--hive-url".to_string(),
         env_config::hive_url(),
     ];
@@ -480,6 +481,7 @@ mod tests {
         assert!(cpu.windows(2).any(|w| w == ["--model-ref", "hf:Qwen/X"]));
         assert!(cpu.windows(2).any(|w| w == ["--model", "/models/q.gguf"]));
         assert!(!cpu.contains(&"--queen-url".to_string()));
+        assert!(cpu.contains(&"--hive-url".to_string()));
 
         let cuda = worker_args(Path::new("/bin/llm-worker-rbee-cuda"), "w", model, "Qwen/X", "cuda", 1, 8080);
         assert!(cuda.windows(2).any(|w| w == ["--cuda-device", "1"]));

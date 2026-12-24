@@ -3,37 +3,26 @@
 // TEAM-339: Simplified to work with react-resizable-panels (removed fixed-width Sidebar wrapper)
 // TEAM-340: Added Queen navigation item with iframe page
 // TEAM-342: Added Hives section with dynamic navigation to installed hives
-// TEAM-405: Added Marketplace section with LLM Models, Image Models, Rbee Workers
-// TEAM-413: Added DownloadPanel for tracking model/worker downloads
-// TEAM-423: Renamed LLM Models → HuggingFace Models, Image Models → Civitai Models for clarity
 
 import { ThemeToggle } from '@rbee/ui/molecules'
-import {
-  BrainIcon,
-  CrownIcon,
-  HelpCircleIcon,
-  HomeIcon,
-  ImageIcon,
-  PackageIcon,
-  ServerIcon,
-  SettingsIcon,
-} from 'lucide-react'
+import { CrownIcon, ExternalLinkIcon, HelpCircleIcon, HomeIcon, ServerIcon, SettingsIcon } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
-import { useDownloadStore } from '@/store/downloadStore'
+import { commands } from '@/generated/bindings'
 import type { SshHive } from '@/store/hiveQueries'
 import { useInstalledHives, useSshHives } from '@/store/hiveQueries'
-import { DownloadPanel } from './DownloadPanel'
 
 export function KeeperSidebar() {
   const location = useLocation()
   const { data: hives = [] } = useSshHives()
   const { data: installedHives = [] } = useInstalledHives()
 
-  // TEAM-413: Download tracking
-  const { downloads, cancelDownload, retryDownload, removeDownload } = useDownloadStore()
-
   // TEAM-367: Filter hives by actual install status from backend
   const installedHivesList = hives.filter((hive: SshHive) => installedHives.includes(hive.host))
+
+  const openMarketplace = async () => {
+    const result = await commands.openUrl('https://rbee.stream')
+    if (result.status === 'error') console.error('Failed to open https://rbee.stream:', result.error)
+  }
 
   const mainNavigation = [
     {
@@ -95,49 +84,20 @@ export function KeeperSidebar() {
             </nav>
           </div>
 
-          {/* TEAM-405: Marketplace section */}
+          {/* Marketplace: opens in the system browser */}
           <div className="space-y-2">
             <h3 className="text-xs font-semibold font-serif text-muted-foreground uppercase tracking-wider px-2">
               Marketplace
             </h3>
-            <nav className="space-y-1">
-              <Link
-                to="/marketplace/huggingface"
-                title="Browse language models from HuggingFace"
-                className={`flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium transition-colors ${
-                  location.pathname === '/marketplace/huggingface'
-                    ? 'bg-primary text-primary-foreground'
-                    : 'text-foreground hover:bg-muted'
-                }`}
-              >
-                <BrainIcon className="w-4 h-4 flex-shrink-0" />
-                <span className="truncate">HuggingFace Models</span>
-              </Link>
-              <Link
-                to="/marketplace/civitai"
-                title="Browse image models from Civitai"
-                className={`flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium transition-colors ${
-                  location.pathname === '/marketplace/civitai'
-                    ? 'bg-primary text-primary-foreground'
-                    : 'text-foreground hover:bg-muted'
-                }`}
-              >
-                <ImageIcon className="w-4 h-4 flex-shrink-0" />
-                <span className="truncate">Civitai Models</span>
-              </Link>
-              <Link
-                to="/marketplace/rbee-workers"
-                title="Browse rbee worker binaries"
-                className={`flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium transition-colors ${
-                  location.pathname === '/marketplace/rbee-workers'
-                    ? 'bg-primary text-primary-foreground'
-                    : 'text-foreground hover:bg-muted'
-                }`}
-              >
-                <PackageIcon className="w-4 h-4 flex-shrink-0" />
-                <span className="truncate">Rbee Workers</span>
-              </Link>
-            </nav>
+            <button
+              type="button"
+              onClick={openMarketplace}
+              title="Browse models and workers on rbee.stream"
+              className="flex w-full items-center gap-3 px-3 py-2 rounded-md text-sm font-medium transition-colors text-foreground hover:bg-muted"
+            >
+              <ExternalLinkIcon className="w-4 h-4 flex-shrink-0" />
+              <span className="truncate">rbee.stream</span>
+            </button>
           </div>
 
           {/* TEAM-342: Hives section */}
@@ -171,16 +131,6 @@ export function KeeperSidebar() {
           </div>
         </div>
       </div>
-
-      {/* TEAM-413: Downloads section */}
-      {downloads.length > 0 && (
-        <DownloadPanel
-          downloads={downloads}
-          onCancel={cancelDownload}
-          onRetry={retryDownload}
-          onClear={removeDownload}
-        />
-      )}
 
       {/* System section */}
       <div className="border-t border-border p-4">

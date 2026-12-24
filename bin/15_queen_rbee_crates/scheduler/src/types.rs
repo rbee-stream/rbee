@@ -64,7 +64,7 @@ pub struct WorkerJobResponse {
 #[derive(Debug, thiserror::Error)]
 pub enum SchedulerError {
     /// No workers available for the requested model
-    #[error("No available worker found for model '{model}'. Make sure a worker is running and has sent heartbeats to queen.")]
+    #[error("No available worker found for model '{model}'. Make sure a worker is running and its hive is connected to the queen.")]
     NoWorkersAvailable {
         /// Model that was requested
         model: String,

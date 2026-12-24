@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { applyStateEvent, type Snapshot, signInToQueen, subscribe } from './state'
-import { type FakeHive, fakeHive, recorded } from './testing'
+import { eventStream, type FakeHive, fakeHive, fixture } from './testing'
 
 let server: FakeHive | undefined
 afterEach(async () => {
@@ -33,10 +33,12 @@ describe('applyStateEvent', () => {
   })
 })
 
+const HEARTBEAT = eventStream(fixture('heartbeat'))
+
 describe('subscribe', () => {
-  it('reads what a 0.1.1 hive sends, reports a loss and connects again', async () => {
+  it('reads what a hive sends, reports a loss and connects again', async () => {
     server = await fakeHive((res) => {
-      res.write(recorded('heartbeats'))
+      res.write(HEARTBEAT)
       if (server?.requests.length === 1) setTimeout(() => res.destroy(), 20)
     })
     const snapshots: Snapshot[] = []
@@ -47,13 +49,14 @@ describe('subscribe', () => {
       (now) => connected.at(-1) !== now && connected.push(now),
     )
     await vi.waitFor(() => expect(connected).toEqual([true, false, true]), 4000)
-    expect(snapshots[0]).toEqual({ machines: [{ id: 'workstation', workers: [] }] })
+    const { hive_id, workers } = fixture<{ hive_id: string; workers: unknown[] }>('heartbeat')
+    expect(snapshots[0]).toEqual({ machines: [{ id: hive_id, workers }] })
     stop()
   })
 
   it('is not connected after 30 s without a byte', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
-    server = await fakeHive((res) => void res.write(recorded('heartbeats')))
+    server = await fakeHive((res) => void res.write(HEARTBEAT))
     const connected: boolean[] = []
     const stop = subscribe(
       server.url,
@@ -77,7 +80,7 @@ describe('subscribe', () => {
     server = await fakeHive((res, req) => {
       if (req.headers.authorization !== 'Bearer key') return void res.writeHead(401).end('{"error":"token_required"}')
       if (req.url === '/v1/models') return void res.end('{"data":[]}')
-      res.write(recorded('heartbeats'))
+      res.write(HEARTBEAT)
     })
     const seen: string[] = []
     const stop = subscribe(
@@ -95,7 +98,7 @@ describe('subscribe', () => {
   })
 
   it('stops for good', async () => {
-    server = await fakeHive((res) => void res.write(recorded('heartbeats')))
+    server = await fakeHive((res) => void res.write(HEARTBEAT))
     let calls = 0
     const stop = subscribe(
       server.url,

@@ -1,8 +1,8 @@
-import heartbeats from '@rbee/client/fixtures/v0.1.1/heartbeats.json'
-import capabilities from '@rbee/client/fixtures/v0.2/capabilities.json'
-import modelList from '@rbee/client/fixtures/v0.2/model_list.json'
-import installed from '@rbee/client/fixtures/v0.2/worker_list_installed.json'
-import processes from '@rbee/client/fixtures/v0.2/worker_process_list.json'
+import capabilities from '@rbee/client/fixtures/capabilities.json'
+import heartbeat from '@rbee/client/fixtures/heartbeat.json'
+import modelList from '@rbee/client/fixtures/model_list.json'
+import installed from '@rbee/client/fixtures/worker_list_installed.json'
+import processes from '@rbee/client/fixtures/worker_process_list.json'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import App from './App'
@@ -60,7 +60,7 @@ beforeEach(() => {
       return new Response(
         new ReadableStream({
           start(controller) {
-            controller.enqueue(new TextEncoder().encode(heartbeats.stream.join('\n')))
+            controller.enqueue(new TextEncoder().encode(stream(heartbeat)))
             dropHeartbeats = () => controller.close()
           },
         }),
@@ -100,7 +100,7 @@ it('shows why a worker did not start, after one request', async () => {
   fail()
   expect((await region('Models').findByRole('alert')).textContent).toContain('is not downloaded on this machine')
   await vi.waitFor(() => expect(button(/^Start a worker/).disabled).toBe(false))
-  expect(sent('worker_spawn')).toEqual([{ operation: 'worker_spawn', hive_id: 'localhost', model: MODEL }])
+  expect(sent('worker_spawn')).toEqual([{ operation: 'worker_spawn', model: MODEL }])
 })
 
 it('shows the error of the last change of a model only', async () => {
@@ -130,7 +130,7 @@ it('reads the models again after one is deleted', async () => {
   fireEvent.click(await screen.findByRole('button', { name: `Delete ${MODEL}` }))
   answers.model_list = result({ models: [] })
   expect(await screen.findByText(/^No models yet/)).toBeTruthy()
-  expect(sent('model_delete')).toEqual([{ operation: 'model_delete', hive_id: 'localhost', id: MODEL }])
+  expect(sent('model_delete')).toEqual([{ operation: 'model_delete', id: MODEL }])
 })
 
 it('stops a worker', async () => {
@@ -148,9 +148,7 @@ it('downloads the model that is typed in', async () => {
   expect(sent('model_list')).toHaveLength(1)
   fireEvent.click(button(/^Download$/))
   await vi.waitFor(() => expect(sent('model_list')).toHaveLength(2))
-  expect(sent('model_download')).toEqual([
-    { operation: 'model_download', hive_id: 'localhost', model: 'org/repo:a.gguf' },
-  ])
+  expect(sent('model_download')).toEqual([{ operation: 'model_download', model: 'org/repo:a.gguf' }])
 })
 
 it('says that the connection is lost and keeps the lists', async () => {

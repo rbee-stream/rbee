@@ -10,7 +10,7 @@ const meta: Meta<typeof TestimonialCard> = {
       description: {
         component: `
 ## Overview
-TestimonialCard displays customer testimonials with support for both new API (structured testimonial data) and legacy API (individual props). It includes sector icons, ratings, verification badges, and responsive layouts.
+TestimonialCard displays customer testimonials. It includes sector icons, ratings, verification badges, and responsive layouts.
 
 ## Composition
 This molecule is composed of:
@@ -27,8 +27,6 @@ This molecule is composed of:
 - Success stories (customer wins)
 
 ## Variants
-- **New API**: Accepts structured testimonial object with sector, rating, payout
-- **Legacy API**: Accepts individual props for backward compatibility
 - **With/without avatar**: Optional avatar image or gradient
 - **With/without rating**: Optional star rating display
 

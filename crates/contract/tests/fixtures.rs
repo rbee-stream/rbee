@@ -19,13 +19,14 @@ fn assert_same<T: DeserializeOwned + Serialize>(json: Value) {
 
 #[test]
 fn results_are_what_the_client_expects() {
-    assert_same::<Capabilities>(fixture("v0.2/capabilities"));
-    assert_same::<JobAccepted>(fixture("v0.2/job_accepted"));
-    assert_same::<ModelInfo>(fixture("v0.2/model_download"));
-    assert_same::<ModelList>(fixture("v0.2/model_list"));
-    assert_same::<InstalledWorkers>(fixture("v0.2/worker_list_installed"));
-    assert_same::<WorkerProcesses>(fixture("v0.2/worker_process_list"));
-    assert_same::<WorkerSpawned>(fixture("v0.2/worker_spawn"));
+    assert_same::<Capabilities>(fixture("capabilities"));
+    assert_same::<HiveEvent>(fixture("heartbeat"));
+    assert_same::<JobAccepted>(fixture("job_accepted"));
+    assert_same::<ModelInfo>(fixture("model_download"));
+    assert_same::<ModelList>(fixture("model_list"));
+    assert_same::<InstalledWorkers>(fixture("worker_list_installed"));
+    assert_same::<WorkerProcesses>(fixture("worker_process_list"));
+    assert_same::<WorkerSpawned>(fixture("worker_spawn"));
 }
 
 #[test]
@@ -40,7 +41,7 @@ fn job_events_are_what_the_client_expects() {
         ("failed", JobEvent::Failed(JobError::new(ErrorCode::NotFound, message))),
         ("cancelled", JobEvent::Cancelled),
     ];
-    let expected = fixture("v0.2/job_events");
+    let expected = fixture("job_events");
     assert_eq!(expected.as_object().unwrap().len(), events.len());
     for (name, event) in events {
         assert_eq!(serde_json::to_value(&event).unwrap(), expected[name]);
@@ -50,32 +51,7 @@ fn job_events_are_what_the_client_expects() {
 
 #[test]
 fn an_accepted_job_says_where_its_stream_is() {
-    let expected = fixture("v0.2/job_accepted");
+    let expected = fixture("job_accepted");
     let accepted = JobAccepted::new(expected["job_id"].as_str().unwrap().to_string());
     assert_eq!(serde_json::to_value(accepted).unwrap(), expected);
-}
-
-/// The JSON in the first event of a recorded stream that starts with `start`.
-fn recorded(name: &str, start: &str) -> Value {
-    let recording = fixture(name);
-    let lines = recording["stream"].as_array().unwrap().iter().map(|line| line.as_str().unwrap());
-    let json = lines.filter_map(|line| line.strip_prefix("data: ")).find(|data| data.starts_with(start));
-    serde_json::from_str(json.unwrap()).unwrap()
-}
-
-#[test]
-fn results_that_did_not_change_since_0_1_1() {
-    assert_same::<HiveEvent>(recorded("v0.1.1/heartbeats", "{\"type\":"));
-    assert_same::<InstalledWorkers>(recorded("v0.1.1/worker_list_installed", "{\"workers\":"));
-}
-
-#[test]
-fn a_worker_in_telemetry_keeps_its_fields() {
-    let mut event = recorded("v0.1.1/heartbeats", "{\"type\":");
-    event["workers"] = json!([{
-        "pid": 1234, "group": "llm", "instance": "8080", "cpu_pct": 1.5, "rss_mb": 512, "io_r_mb_s": 0.0,
-        "io_w_mb_s": 0.0, "uptime_s": 60, "gpu_util_pct": 0.0, "vram_mb": 0, "total_vram_mb": 24576,
-        "model": "Qwen/Qwen2.5-0.5B-Instruct-GGUF"
-    }]);
-    assert_same::<HiveEvent>(event);
 }

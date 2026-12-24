@@ -343,12 +343,12 @@ async fn unknown_jobs_and_bad_requests_are_refused() {
     }
 }
 
-/// The browser client is tested with these bytes (`newStream` in frontend/packages/client/src/testing.ts).
+/// The browser client is tested with these bytes (`jobStream` in frontend/packages/client/src/testing.ts).
 #[tokio::test]
 async fn a_stream_has_the_bytes_of_the_client_fixtures() {
     let path = concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../frontend/packages/client/fixtures/v0.2/job_events.json"
+        "/../../frontend/packages/client/fixtures/job_events.json"
     );
     let fixture: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
     let expected = |names: &[&str]| {

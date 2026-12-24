@@ -1,4 +1,4 @@
-// Telemetry pipeline testing - HiveRegistry worker storage tests
+// Telemetry pipeline testing - TelemetryRegistry worker storage tests
 //!
 //! Tests for worker telemetry storage and scheduling queries
 //!
@@ -8,7 +8,7 @@
 //! - Thread safety (concurrent access)
 //! - Stale worker cleanup
 
-use queen_rbee_telemetry_registry::HiveRegistry;
+use queen_rbee_telemetry_registry::TelemetryRegistry;
 use rbee_contract::ProcessStats;
 use std::sync::Arc;
 use std::thread;
@@ -20,7 +20,7 @@ use std::thread;
 #[test]
 fn test_update_workers_stores_correctly() {
     // GIVEN: Empty registry
-    let registry = HiveRegistry::new();
+    let registry = TelemetryRegistry::new();
 
     // WHEN: Store workers for hive
     let workers = vec![
@@ -42,7 +42,7 @@ fn test_update_workers_stores_correctly() {
 #[test]
 fn test_get_workers_returns_stored() {
     // GIVEN: Registry with workers
-    let registry = HiveRegistry::new();
+    let registry = TelemetryRegistry::new();
     let workers = vec![create_test_worker(2001, "llm", "8080", 0.0, 0, None)];
     registry.update_workers("hive-1", workers);
 
@@ -63,7 +63,7 @@ fn test_get_workers_returns_stored() {
 #[test]
 fn test_get_all_workers_flattens() {
     // GIVEN: Multiple hives with workers
-    let registry = HiveRegistry::new();
+    let registry = TelemetryRegistry::new();
 
     registry.update_workers(
         "hive-1",
@@ -89,7 +89,7 @@ fn test_get_all_workers_flattens() {
 #[test]
 fn test_update_workers_replaces_existing() {
     // GIVEN: Registry with workers
-    let registry = HiveRegistry::new();
+    let registry = TelemetryRegistry::new();
     registry
         .update_workers("localhost", vec![create_test_worker(5001, "llm", "8080", 0.0, 0, None)]);
 
@@ -117,7 +117,7 @@ fn test_update_workers_replaces_existing() {
 #[test]
 fn test_find_idle_workers_filters() {
     // GIVEN: Mix of idle and busy workers
-    let registry = HiveRegistry::new();
+    let registry = TelemetryRegistry::new();
     registry.update_workers(
         "localhost",
         vec![
@@ -141,7 +141,7 @@ fn test_find_idle_workers_filters() {
 #[test]
 fn test_find_workers_with_model_matches() {
     // GIVEN: Workers with different models
-    let registry = HiveRegistry::new();
+    let registry = TelemetryRegistry::new();
     registry.update_workers(
         "localhost",
         vec![
@@ -176,7 +176,7 @@ fn test_find_workers_with_model_matches() {
 #[test]
 fn test_find_workers_with_capacity_checks_vram() {
     // GIVEN: Workers with different VRAM usage
-    let registry = HiveRegistry::new();
+    let registry = TelemetryRegistry::new();
     registry.update_workers(
         "localhost",
         vec![
@@ -221,13 +221,13 @@ fn test_find_workers_with_capacity_checks_vram() {
 #[test]
 fn test_update_workers_thread_safe() {
     // GIVEN: Shared registry
-    let registry = Arc::new(HiveRegistry::new());
+    let registry = Arc::new(TelemetryRegistry::new());
 
     // WHEN: Multiple threads update workers
     let mut handles = vec![];
 
     for i in 0..10 {
-        let reg: Arc<HiveRegistry> = Arc::clone(&registry);
+        let reg: Arc<TelemetryRegistry> = Arc::clone(&registry);
         let handle = thread::spawn(move || {
             let workers = vec![create_test_worker((i * 100) as u32, "llm", "8080", 0.0, 0, None)];
             reg.update_workers(&format!("hive-{}", i), workers);
@@ -247,7 +247,7 @@ fn test_update_workers_thread_safe() {
 #[test]
 fn test_concurrent_read_write() {
     // GIVEN: Registry with initial workers
-    let registry = Arc::new(HiveRegistry::new());
+    let registry = Arc::new(TelemetryRegistry::new());
     registry
         .update_workers("localhost", vec![create_test_worker(9001, "llm", "8080", 0.0, 0, None)]);
 
@@ -255,7 +255,7 @@ fn test_concurrent_read_write() {
     let mut handles = vec![];
 
     // Writer thread
-    let reg: Arc<HiveRegistry> = Arc::clone(&registry);
+    let reg: Arc<TelemetryRegistry> = Arc::clone(&registry);
     let write_handle = thread::spawn(move || {
         for i in 0..100 {
             let workers = vec![create_test_worker((9000 + i) as u32, "llm", "8080", 0.0, 0, None)];
@@ -266,7 +266,7 @@ fn test_concurrent_read_write() {
 
     // Reader threads
     for _ in 0..5 {
-        let reg: Arc<HiveRegistry> = Arc::clone(&registry);
+        let reg: Arc<TelemetryRegistry> = Arc::clone(&registry);
         let read_handle = thread::spawn(move || {
             for _ in 0..100 {
                 let _ = reg.get_workers("localhost");
@@ -290,7 +290,7 @@ fn test_concurrent_read_write() {
 #[test]
 fn test_empty_workers_array() {
     // GIVEN: Registry
-    let registry = HiveRegistry::new();
+    let registry = TelemetryRegistry::new();
 
     // WHEN: Update with empty workers
     registry.update_workers("localhost", vec![]);
@@ -304,7 +304,7 @@ fn test_empty_workers_array() {
 #[test]
 fn test_multiple_hives_isolated() {
     // GIVEN: Multiple hives
-    let registry = HiveRegistry::new();
+    let registry = TelemetryRegistry::new();
 
     registry.update_workers("hive-1", vec![create_test_worker(10001, "llm", "8080", 0.0, 0, None)]);
 
@@ -325,7 +325,7 @@ fn test_multiple_hives_isolated() {
 #[test]
 fn test_scheduling_on_empty_registry() {
     // GIVEN: Empty registry
-    let registry = HiveRegistry::new();
+    let registry = TelemetryRegistry::new();
 
     // WHEN: Run scheduling queries
     let idle = registry.find_idle_workers();

@@ -1,4 +1,4 @@
-# queen-rbee-hive-registry
+# queen-rbee-telemetry-registry
 
 **TEAM-284**: Hive registry for queen-rbee
 
@@ -9,18 +9,18 @@ Tracks hive state in RAM while its telemetry stream is connected. It also holds 
 ## Architecture
 
 ```text
-Queen → GET /v1/heartbeats/stream on the hive → HiveRegistry
+Queen → GET /v1/heartbeats/stream on the hive → TelemetryRegistry
 ```
 
 ## Usage
 
 ```rust
-use queen_rbee_hive_registry::HiveRegistry;
+use queen_rbee_telemetry_registry::TelemetryRegistry;
 use rbee_contract::{HealthStatus, HiveInfo, OperationalStatus};
 
-let registry = HiveRegistry::new();
+let registry = TelemetryRegistry::new();
 
-// Hive sends heartbeat
+// The queen opened the hive's stream
 let hive = HiveInfo {
     id: "localhost".to_string(),
     hostname: "127.0.0.1".to_string(),
@@ -34,30 +34,27 @@ registry.register_hive(hive);
 
 // Query hives
 let online = registry.list_online_hives();
-let available = registry.list_available_hives();
 let count = registry.count_online();
 
-// Cleanup stale entries
-let removed = registry.cleanup_stale();
+// The stream broke
+registry.remove_hive("localhost");
 ```
 
 ## API
 
 ### Core Operations
 - `new()` - Create empty registry
-- `update_hive(heartbeat)` - Update hive from heartbeat
+- `follow_hive(id, url)` - Remember where a hive is, before it is connected
+- `followed_url(id)` - URL of a hive, connected or not
+- `register_hive(hive)` - Add a hive when its stream is open
 - `get_hive(id)` - Get hive by ID
-- `remove_hive(id)` - Remove hive
+- `remove_hive(id)` - Remove a hive and its workers when its stream breaks
 
 ### Queries
-- `list_all_hives()` - All hives (including stale)
-- `list_online_hives()` - Hives with recent heartbeats
-- `list_available_hives()` - Online + ready hives
+- `followed_hives()` - Names of all hives, connected or not
+- `list_online_hives()` - Connected hives
 - `count_online()` - Count of online hives
-- `count_available()` - Count of available hives
-
-### Maintenance
-- `cleanup_stale()` - Remove hives with old heartbeats
+- `count_available()` - The same count
 
 ## Thread Safety
 

@@ -83,8 +83,8 @@ export function ConnectFlow() {
   const [name, setName] = useState('')
   const [devices, setDevices] = useState<HiveDevice[]>([])
   const [copied, setCopied] = useState(false)
-  // Hives from before pairing existed answer without a code; newer ones need one.
-  const [needsCode, setNeedsCode] = useState(false)
+  // Not when this browser is already paired with the machine
+  const [needsCode, setNeedsCode] = useState(true)
   const [code, setCode] = useState('')
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
@@ -103,13 +103,13 @@ export function ConnectFlow() {
     const ok = await checkHealth(target)
     if (ok) {
       setUrl(target)
-      setNeedsCode(false)
       try {
         setDevices(await getDevices(target))
+        setNeedsCode(false)
       } catch (error) {
         setDevices([])
-        if (needsPairing(error)) setNeedsCode(true)
-        else if (error instanceof HivePairingError) {
+        setNeedsCode(true)
+        if (error instanceof HivePairingError && !needsPairing(error)) {
           track('machine_pair_fail', 'error')
           setBlocked(true)
           setChecking(false)
@@ -300,8 +300,9 @@ export function ConnectFlow() {
                 role="alert"
                 className="rounded border border-[#5c2a2a] bg-[#2a1414] p-4 text-sm leading-relaxed text-red-200"
               >
-                rbee stream is running there, but it doesn’t accept requests from this website. Update rbee stream on
-                that machine and try again.
+                rbee stream is running there, but it doesn’t accept requests from this website. Add this site’s address
+                to <code className="font-mono">RBEE_ALLOWED_ORIGINS</code> of the rbee-hive there, start it again and
+                try once more.
               </p>
             )}
           </div>

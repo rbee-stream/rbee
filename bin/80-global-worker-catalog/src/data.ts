@@ -70,7 +70,7 @@ export const WORKERS: Worker[] = [
     availability: 'coming-soon',
     coverImage: 'https://gwc.rbee.stream/images/sd-worker-rbee.webp',
     readmeUrl: 'https://raw.githubusercontent.com/rbee-stream/rbee/development/bin/31_sd_worker_rbee/README.md',
-    // No recipes: a 0.1.x hive stops with "PKGBUILD not found".
+    // No recipes: a hive refuses to install it.
     variants: [
       { backend: 'cpu', platforms: ['linux', 'macos'], architectures: ['x86_64', 'aarch64'] },
       { backend: 'cuda', platforms: ['linux'], architectures: ['x86_64'] },

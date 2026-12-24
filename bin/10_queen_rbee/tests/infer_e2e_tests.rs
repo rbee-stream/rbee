@@ -211,9 +211,8 @@ async fn cancelling_an_inference_stops_the_worker() {
 }
 
 #[tokio::test]
-async fn a_worker_from_before_0_2_0_is_named_with_the_way_to_update_it() {
-    // Its first answer to a request it can not read
-    let refuse = || async { (axum::http::StatusCode::INTERNAL_SERVER_ERROR, "missing field `hive_id`") };
+async fn a_worker_of_an_older_version_is_named_with_the_way_to_update_it() {
+    let refuse = || async { (axum::http::StatusCode::BAD_REQUEST, [("x-rbee-protocol", "0"), ("x-rbee-version", "0.0.9")]) };
     let worker_url = serve(Router::new().route("/v1/jobs", post(refuse))).await;
     let queen = queen("http://127.0.0.1:7835", &worker_url).await;
 
@@ -221,7 +220,7 @@ async fn a_worker_from_before_0_2_0_is_named_with_the_way_to_update_it() {
 
     let error = failure(result);
     assert_eq!(error.code, ErrorCode::Unavailable);
-    assert!(error.message.contains("on hive 'localhost' is older than 0.2.0"), "{}", error.message);
+    assert!(error.message.contains("on hive 'localhost' is version 0.0.9"), "{}", error.message);
     assert!(error.message.contains("rbee worker --hive localhost download"), "{}", error.message);
 }
 
@@ -256,6 +255,23 @@ async fn a_hive_operation_gives_what_the_hive_gave() {
 
     let (_, result) = run(&queen, on("elsewhere", HiveOperation::ModelList)).await;
     assert_eq!(failure(result).code, ErrorCode::NotFound);
+}
+
+#[tokio::test]
+async fn an_operation_for_a_hive_of_an_older_version_tells_how_to_update_it() {
+    let old = || async { [("x-rbee-protocol", "0"), ("x-rbee-version", "0.0.9")] };
+    let hive_url = serve(Router::new().fallback(old)).await;
+    let queen = queen("http://127.0.0.1:7835", "http://127.0.0.1:1").await;
+    let ready = json!({"hive_id": "pc", "hive_url": hive_url});
+    let answer = queen.http.post(format!("{}/v1/hive/ready", queen.base_url)).json(&ready).send().await.unwrap();
+    answer.error_for_status().unwrap();
+
+    let list = QueenRequest::Hive { hive_id: "pc".into(), operation: HiveOperation::ModelList };
+    let error = failure(run(&queen, list).await.1);
+
+    assert_eq!(error.code, ErrorCode::Unavailable);
+    assert!(error.message.contains("hive 'pc' is version 0.0.9"), "{}", error.message);
+    assert!(error.message.contains("rbee hive install pc"), "{}", error.message);
 }
 
 #[tokio::test]

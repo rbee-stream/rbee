@@ -103,7 +103,7 @@ function MachineCard({
   const start = async (model: HiveModel) => {
     setStarting((s) => ({ ...s, [model.id]: 'starting' }))
     try {
-      const outcome = await spawnWorker(machine.url, model.id, status?.devices ?? [])
+      const outcome = await spawnWorker(machine.url, model.id)
       setStarting((s) => ({
         ...s,
         [model.id]: outcome.end === 'done' ? 'started' : outcome.end === 'failed' ? outcome.message : 'Cancelled',
@@ -205,7 +205,8 @@ function MachineCard({
         <div className="px-5 pb-5">
           {pairing === 'origin_not_allowed' ? (
             <p className="text-sm leading-relaxed text-red-200">
-              This machine doesn’t accept requests from this website. Update rbee stream on it.
+              This machine doesn’t accept requests from this website. Add this site’s address to{' '}
+              <code className="font-mono">RBEE_ALLOWED_ORIGINS</code> of the rbee-hive there.
             </p>
           ) : (
             <PairForm hiveUrl={machine.url} reason={pairing} onPaired={onRefresh} />
@@ -276,8 +277,8 @@ export function MachinesDashboard() {
         <div className="flex flex-col items-start gap-4 rounded-lg border border-dashed border-[#33425c] bg-muted p-10">
           <h2 className="text-xl font-semibold">No machines yet</h2>
           <p className="max-w-xl leading-relaxed text-muted-foreground">
-            Install rbee stream on a computer with a GPU, connect it here, and you can install and start models on it from any
-            page of this site.
+            Install rbee stream on a computer with a GPU, connect it here, and you can install and start models on it
+            from any page of this site.
           </p>
           <Link
             href="/connect"

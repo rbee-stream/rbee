@@ -11,10 +11,3 @@
 
 mod registry;
 pub use registry::{InFlightGuard, TelemetryRegistry};
-
-// Backward compatibility type aliases
-/// Legacy type alias for TelemetryRegistry (hive operations)
-pub type HiveRegistry = TelemetryRegistry;
-
-/// Legacy type alias for TelemetryRegistry (worker operations)  
-pub type WorkerRegistry = TelemetryRegistry;

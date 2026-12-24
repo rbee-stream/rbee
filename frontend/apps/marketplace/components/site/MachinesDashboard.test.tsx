@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import capabilities from '@rbee/client/fixtures/v0.2/capabilities.json'
-import modelList from '@rbee/client/fixtures/v0.2/model_list.json'
+import capabilities from '@rbee/client/fixtures/capabilities.json'
+import modelList from '@rbee/client/fixtures/model_list.json'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { MachinesDashboard } from './MachinesDashboard'
@@ -42,7 +42,6 @@ it('shows the size of a ready model and starts it', async () => {
   expect(await ready.findByText('Started')).toBeTruthy()
   expect(requests.map((r) => r.body)).toContainEqual({
     operation: 'worker_spawn',
-    hive_id: 'localhost',
     model: 'Qwen/Qwen2.5-0.5B-Instruct-GGUF:qwen2.5-0.5b-instruct-q4_k_m.gguf',
   })
 })

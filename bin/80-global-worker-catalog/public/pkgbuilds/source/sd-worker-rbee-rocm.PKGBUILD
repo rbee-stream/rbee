@@ -10,9 +10,6 @@ pkgdesc="rbee stream sd-worker-rbee for AMD GPUs (ROCm) (built from source)"
 arch=('x86_64')
 url="https://github.com/rbee-stream/rbee"
 license=('GPL-3.0-or-later')
-# build() clones the repository itself. rbee-hive 0.1.0 refuses an empty source list and
-# skips entries it doesn't recognise, so this placeholder keeps that hive working.
-source=("cloned-by-build")
 
 build() {
     export PATH="$HOME/.cargo/bin:$PATH"

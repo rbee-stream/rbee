@@ -89,19 +89,6 @@ test.describe('TemplateBackground - All Variants', () => {
 })
 
 test.describe('TemplateContainer - Background Integration', () => {
-  test('should work with all legacy bgVariant values', async ({ page }) => {
-    const legacyVariants = ['background', 'secondary', 'card', 'muted', 'subtle', 'destructive-gradient']
-
-    for (const _variant of legacyVariants) {
-      await page.goto(`${STORYBOOK_URL}/?path=/story/molecules-templatecontainer--all-props-showcase`)
-      await page.waitForSelector('#storybook-root')
-
-      // Check content is visible
-      const content = await page.locator('text=All Props Showcase').first()
-      await expect(content).toBeVisible({ timeout: 5000 })
-    }
-  })
-
   test('should work in dark mode', async ({ page }) => {
     await page.goto(`${STORYBOOK_URL}/?path=/story/molecules-templatecontainer--all-props-showcase&globals=theme:dark`)
     await page.waitForSelector('#storybook-root')

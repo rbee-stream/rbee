@@ -40,7 +40,7 @@ cp "$target/examples/fake_worker" "$worker"
 echo "not a model" > "$folder/model.gguf"
 cat > "$folder/metadata.json" <<JSON
 {"artifact": {"id": "$model", "name": "fake-model", "author": null, "source": "Local", "path": "$folder/model.gguf",
-  "size": 12, "status": "Available", "addedAt": "2026-01-01T00:00:00Z", "modelType": "Llm", "config": {}},
+  "size": 12, "status": "Available", "addedAt": "2026-01-01T00:00:00Z", "modelType": "Llm"},
  "added_at": "2026-01-01T00:00:00Z", "last_accessed": null}
 JSON
 

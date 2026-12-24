@@ -4,7 +4,7 @@ use anyhow::Context;
 use eventsource_stream::{Event, EventStreamError, Eventsource};
 use futures::{stream, Stream, StreamExt};
 use rbee_contract::{ErrorCode, JobAccepted, JobError, JobEvent, PROTOCOL};
-use reqwest::{header::HeaderMap, RequestBuilder, Response, StatusCode};
+use reqwest::{RequestBuilder, Response, StatusCode};
 use serde::{de::DeserializeOwned, Serialize};
 use serde_json::Value;
 use std::pin::Pin;
@@ -26,11 +26,13 @@ const RECONNECT_PAUSE: Duration = Duration::from_secs(1);
 pub enum ClientError {
     #[error("Could not reach {name} at {url}: {cause}")]
     Unreachable { name: String, url: String, cause: String },
-    #[error("{}", other_version(.name, .theirs.as_ref(), .ours, .update))]
+    #[error("{}", other_version(.name, *.protocol, .theirs, .ours, .update))]
     OtherVersion {
         name: String,
-        /// Its protocol number and version. A program older than 0.2.0 sends none.
-        theirs: Option<(u32, String)>,
+        /// Its protocol number
+        protocol: u32,
+        /// Its version
+        theirs: String,
         /// Version of this program
         ours: String,
         /// The command that updates it
@@ -67,18 +69,13 @@ impl ClientError {
     }
 }
 
-fn other_version(name: &str, theirs: Option<&(u32, String)>, ours: &str, update: &str) -> String {
-    match theirs {
-        None => format!("{name} is older than 0.2.0. Update it with: {update}"),
-        Some((protocol, version)) => {
-            let advice = if *protocol < PROTOCOL {
-                format!("Update it with: {update}")
-            } else {
-                "Update this one.".into()
-            };
-            format!("{name} is version {version} and this program {ours}; they do not understand each other. {advice}")
-        }
-    }
+fn other_version(name: &str, protocol: u32, theirs: &str, ours: &str, update: &str) -> String {
+    let advice = if protocol < PROTOCOL {
+        format!("Update it with: {update}")
+    } else {
+        "Update this one.".into()
+    };
+    format!("{name} is version {theirs} and this program {ours}; they do not understand each other. {advice}")
 }
 
 /// Starts jobs on another rbee program
@@ -127,6 +124,18 @@ impl JobClient {
         Ok(job)
     }
 
+    /// Open the event stream at `path`.
+    pub async fn events(&self, path: &str) -> Result<impl Stream<Item = Result<Event, StreamError>> + Send, ClientError> {
+        self.open(self.http.get(self.url(path))).await
+    }
+
+    async fn open(
+        &self,
+        request: RequestBuilder,
+    ) -> Result<impl Stream<Item = Result<Event, StreamError>> + Send, ClientError> {
+        Ok(sse_events(self.in_time(ANSWER_LIMIT, self.send(request)).await?))
+    }
+
     fn url(&self, path: &str) -> String {
         format!("{}{path}", self.base_url.trim_end_matches('/'))
     }
@@ -152,7 +161,7 @@ impl JobClient {
             None => request,
         };
         let answer = request.send().await.map_err(|error| self.unreachable(error.without_url()))?;
-        self.check_version(answer.headers())?;
+        self.check_version(&answer)?;
         if answer.status().is_success() {
             return Ok(answer);
         }
@@ -168,20 +177,22 @@ impl JobClient {
         })
     }
 
-    fn check_version(&self, headers: &HeaderMap) -> Result<(), ClientError> {
-        let header = |name| headers.get(name).and_then(|value| value.to_str().ok());
-        let protocol = header(PROTOCOL_HEADER).and_then(|number| number.parse().ok());
-        if protocol == Some(PROTOCOL) {
-            return Ok(());
-        }
-        Err(ClientError::OtherVersion {
-            name: self.name.clone(),
-            theirs: protocol.map(|protocol| {
-                (protocol, header(VERSION_HEADER).unwrap_or("unknown").to_string())
+    fn check_version(&self, answer: &Response) -> Result<(), ClientError> {
+        let header = |name| answer.headers().get(name).and_then(|value| value.to_str().ok());
+        match header(PROTOCOL_HEADER).and_then(|number| number.parse().ok()) {
+            Some(PROTOCOL) => Ok(()),
+            Some(protocol) => Err(ClientError::OtherVersion {
+                name: self.name.clone(),
+                protocol,
+                theirs: header(VERSION_HEADER).unwrap_or("unknown").to_string(),
+                ours: self.version.to_string(),
+                update: self.update.clone(),
             }),
-            ours: self.version.to_string(),
-            update: self.update.clone(),
-        })
+            None => {
+                let status = answer.status();
+                Err(self.unreachable(anyhow::anyhow!("something else answers there ({status})")))
+            }
+        }
     }
 
     async fn cancel(&self, id: &str) -> Result<Cancel, ClientError> {
@@ -231,8 +242,7 @@ impl RemoteJob {
         if !self.last_id.is_empty() {
             request = request.header("last-event-id", &self.last_id);
         }
-        let answer = self.client.in_time(ANSWER_LIMIT, self.client.send(request)).await?;
-        self.events = sse_events(answer).boxed();
+        self.events = self.client.open(request).await?.boxed();
         Ok(())
     }
 

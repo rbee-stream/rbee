@@ -1,5 +1,4 @@
-// A catalog entry. Hives of release 0.1.x and the marketplace site parse these fields, so their
-// names and shapes must not change.
+// A catalog entry, as rbee-hive (src/worker_install.rs) and the marketplace site read it.
 
 export interface WorkerVariant {
   backend: 'cpu' | 'cuda' | 'metal'
@@ -24,7 +23,7 @@ export interface Worker {
   availability: 'release' | 'coming-soon'
   coverImage: string
   readmeUrl: string
-  /** A 0.1.x hive installs the first variant with the wanted backend, so list each backend once. */
+  /** A hive installs the first variant with the wanted backend, so list each backend once. */
   variants: WorkerVariant[]
   capabilities: {
     supportedFormats: string[]

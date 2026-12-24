@@ -73,7 +73,7 @@ mod tests {
 
     #[test]
     fn capabilities_are_what_the_client_expects() {
-        let fixture = include_str!("../../../frontend/packages/client/fixtures/v0.2/capabilities.json");
+        let fixture = include_str!("../../../frontend/packages/client/fixtures/capabilities.json");
         assert_eq!(Capabilities { devices: machine_with_gpu() }, serde_json::from_str(fixture).unwrap());
     }
 

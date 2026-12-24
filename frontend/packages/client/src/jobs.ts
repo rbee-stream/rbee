@@ -1,41 +1,20 @@
 // Every action on a hive is a job: POST /v1/jobs with {"operation": "...", ...fields}, then read the
 // job's server-sent event stream until its one end event.
-import type { JobEvent as ContractEvent, ErrorCode, HiveOperation, JobAccepted } from './generated'
+import type { ErrorCode, HiveOperation, JobAccepted, JobEvent } from './generated'
 import { authHeaders, fetchWithTimeout, throwIfRefused } from './http'
-import { readLegacyEvent } from './legacy'
-import { LOST_CONNECTION, readEvents, type SseEvent } from './sse'
-
-/** A 0.1.x hive gives no code for a failure. */
-export type JobEvent = ContractEvent | { type: 'failed'; code?: undefined; message: string }
+import { LOST_CONNECTION, readEvents } from './sse'
 
 export type JobOutcome =
   | { end: 'done'; value?: unknown }
-  | { end: 'failed'; code?: ErrorCode; message: string }
+  | { end: 'failed'; code: ErrorCode; message: string }
   | { end: 'cancelled' }
 
 export type OnProgress = (message: string, percent?: number) => void
 
-/** An operation of the hive that hive_id names. */
-export type JobRequest = HiveOperation & { hive_id: string }
-
-/** A hive that speaks the new protocol sends at least a comment every 10 s. */
-const SILENCE_MS = 30_000
-
-/** The event in the new protocol, or null when it is a 0.1.x hive's. */
-function readNewEvent({ type, data }: SseEvent): JobEvent | null {
-  if (type !== 'message' || !data.startsWith('{')) return null
-  try {
-    const event = JSON.parse(data) as { type?: unknown }
-    return typeof event.type === 'string' ? (event as JobEvent) : null
-  } catch {
-    return null
-  }
-}
-
 /** Start a job and follow it to its end. Aborting the signal cancels the job on the machine. */
 export async function runJob(
   hiveUrl: string,
-  request: JobRequest,
+  operation: HiveOperation,
   onProgress?: OnProgress,
   signal?: AbortSignal,
 ): Promise<JobOutcome> {
@@ -45,7 +24,7 @@ export async function runJob(
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...authHeaders(hiveUrl) },
-      body: JSON.stringify(request),
+      body: JSON.stringify(operation),
     },
     8000,
   )
@@ -66,10 +45,8 @@ export async function followJob(
   signal?: AbortSignal,
 ): Promise<JobOutcome> {
   const stream = new AbortController()
-  let cancelling: Promise<boolean> | undefined
   const cancel = () => {
-    cancelling = cancelJob(hiveUrl, jobId)
-    cancelling.catch((error) => stream.abort(error))
+    cancelJob(hiveUrl, jobId).catch((error) => stream.abort(error))
   }
   signal?.addEventListener('abort', cancel)
   try {
@@ -82,14 +59,11 @@ export async function followJob(
     await throwIfRefused(hiveUrl, res, 'The machine did not show the job')
     if (!res.body) throw new Error(LOST_CONNECTION)
 
-    // A 0.1.x hive sends nothing while a job is quiet, so silence only counts once the new protocol shows.
-    let silenceMs = Number.POSITIVE_INFINITY
     let value: unknown
-    for await (const sse of readEvents(res.body, () => silenceMs)) {
-      const fresh = readNewEvent(sse)
-      if (fresh || sse.type === 'comment') silenceMs = SILENCE_MS
-      const event = fresh ?? readLegacyEvent(sse)
-      switch (event?.type) {
+    for await (const data of readEvents(res.body)) {
+      if (data === null) continue
+      const event = JSON.parse(data) as JobEvent
+      switch (event.type) {
         case 'progress':
           onProgress?.(event.message, event.percent ?? undefined)
           break
@@ -99,9 +73,7 @@ export async function followJob(
         case 'done':
           return { end: 'done', value }
         case 'failed':
-          // In a 0.1.x hive the work sees the cancel too, and may end first with an error about it.
-          if (!fresh && (await cancelling)) return { end: 'cancelled' }
-          return { end: 'failed', message: event.message, ...(event.code ? { code: event.code } : {}) }
+          return { end: 'failed', code: event.code, message: event.message }
         case 'cancelled':
           return signal?.aborted
             ? { end: 'cancelled' }
@@ -118,14 +90,13 @@ export async function followJob(
   }
 }
 
-/** Ask the machine to stop a job. False when it no longer knows the job or the job has already ended. */
-export async function cancelJob(hiveUrl: string, jobId: string): Promise<boolean> {
+/** Ask the machine to stop a job. No error when it no longer knows the job: then there is nothing to stop. */
+export async function cancelJob(hiveUrl: string, jobId: string): Promise<void> {
   const res = await fetchWithTimeout(
     `${hiveUrl}/v1/jobs/${encodeURIComponent(jobId)}`,
     { method: 'DELETE', headers: authHeaders(hiveUrl) },
     15_000,
   )
-  if (res.status === 404) return false
+  if (res.status === 404) return
   await throwIfRefused(hiveUrl, res, 'The machine did not cancel the job')
-  return true
 }

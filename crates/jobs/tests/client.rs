@@ -463,16 +463,23 @@ async fn a_refusal_shows_what_the_server_said() {
 
 #[tokio::test]
 async fn a_program_of_another_version_is_named_before_its_answer_is_read() {
-    let old = "hive 'pc' is older than 0.2.0. Update it with: rbee hive install pc";
-    for answer in [
-        "HTTP/1.1 404 Not Found\r\ncontent-type: text/plain\r\ncontent-length: 9\r\n\r\nNot Found",
-        "HTTP/1.1 200 OK\r\ncontent-type: text/html\r\ncontent-length: 15\r\n\r\n<!doctype html>",
-    ] {
-        assert_eq!(answer_with(answer).await.to_string(), old);
-    }
+    let versions = "and this program 0.2.0; they do not understand each other.";
+    let older = "HTTP/1.1 404 X\r\nx-rbee-protocol: 0\r\nx-rbee-version: 0.0.9\r\ncontent-length: 0\r\n\r\n";
+    let message = format!("hive 'pc' is version 0.0.9 {versions} Update it with: rbee hive install pc");
+    assert_eq!(answer_with(older).await.to_string(), message);
     let newer = "HTTP/1.1 418 X\r\nx-rbee-protocol: 99\r\nx-rbee-version: 9.9.9\r\ncontent-length: 0\r\n\r\n";
-    let message = "hive 'pc' is version 9.9.9 and this program 0.2.0; they do not understand each other. Update this one.";
+    let message = format!("hive 'pc' is version 9.9.9 {versions} Update this one.");
     assert_eq!(answer_with(newer).await.to_string(), message);
+}
+
+#[tokio::test]
+async fn an_answer_of_another_kind_of_program_is_not_read() {
+    let page = "HTTP/1.1 200 OK\r\ncontent-type: text/html\r\ncontent-length: 15\r\n\r\n<!doctype html>";
+    let error = answer_with(page).await;
+    assert!(
+        matches!(&error, ClientError::Unreachable { cause, .. } if cause == "something else answers there (200 OK)"),
+        "{error:?}"
+    );
 }
 
 #[tokio::test]

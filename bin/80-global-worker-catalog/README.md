@@ -1,11 +1,7 @@
 # Worker catalog
 
-The Cloudflare Worker behind https://gwc.rbee.stream. Hives of release 0.1.x install their workers from it, and
-the site rbee.stream shows its entries.
-
-It is frozen: the recipes stay at release v0.1.1, and the fields those hives and the site read keep their names and
-shapes. `tests/v0.1.1/` holds those fields as the catalog served them on 2026-12-24, before it was cut
-down to two workers, and the file list of the release.
+The Cloudflare Worker behind https://gwc.rbee.stream. rbee-hive installs its workers from it, and the site
+rbee.stream shows its entries. The recipes download release v0.1.1; `tests/v0.1.1/` holds the file list of that release.
 
 - `GET /workers`, `GET /workers/:id`: the entries of `src/data.ts`
 - `GET /health`: the version from `package.json`

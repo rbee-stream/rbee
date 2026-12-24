@@ -69,7 +69,7 @@ export async function throwIfRefused(hiveUrl: string, res: Response, what: strin
   try {
     body = JSON.parse(text) as typeof body
   } catch {
-    // Plain text: a 0.1.x hive, or a proxy.
+    // Plain text: from a proxy.
   }
   if (res.status === 403 && body.error === 'origin_not_allowed') {
     throw new HivePairingError('origin_not_allowed', 'This machine does not accept requests from this website.')

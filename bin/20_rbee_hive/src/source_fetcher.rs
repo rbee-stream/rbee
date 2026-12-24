@@ -31,7 +31,7 @@ pub(crate) async fn fetch_sources(sources: &[String], srcdir: &Path, job: &JobCt
             // TODO: Implement tarball/file download
             anyhow::bail!("HTTP/HTTPS file downloads not yet implemented. Use git+ URLs for now.");
         } else {
-            job.progress(format!("⏭️  Skipping unknown source type: {source}"));
+            anyhow::bail!("Unknown source type: {source}");
         }
     }
 
@@ -187,5 +187,16 @@ mod tests {
 
         assert_eq!(jobs.cancel(&id).await, Some(Cancel::Ended(JobEvent::Cancelled)));
         assert_eq!(processes_with(&address), Vec::<String>::new());
+    }
+
+    #[tokio::test]
+    async fn an_unknown_source_is_an_error() {
+        let (tell, told) = tokio::sync::oneshot::channel();
+        let work = |job: JobCtx| async move {
+            let _ = tell.send(fetch_sources(&["local.patch".into()], Path::new("/nowhere"), &job).await);
+            Ok(())
+        };
+        rbee_jobs::Jobs::default().start(rbee_jobs::Policy::ToEnd, work).unwrap();
+        assert_eq!(told.await.unwrap().unwrap_err().to_string(), "Unknown source type: local.patch");
     }
 }

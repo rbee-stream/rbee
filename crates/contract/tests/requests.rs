@@ -1,4 +1,4 @@
-//! The bodies that other programs send must keep parsing, and a wrong one must say what is wrong with it.
+//! What the programs send each other parses, and a wrong body says what is wrong with it.
 
 use rbee_contract::{Backend, HiveOperation, Input, QueenRequest, WorkerRequest};
 use serde_json::json;
@@ -9,9 +9,9 @@ fn error<T: serde::de::DeserializeOwned>(body: serde_json::Value) -> String {
     serde_json::from_value::<T>(body).err().expect("should be refused").to_string()
 }
 
-/// rbee.stream talks to 0.1.x and 0.2 hives alike, so it always sends a hive_id.
+/// The keeper sends the same body to a queen and to a hive.
 #[test]
-fn bodies_of_the_live_site_parse() {
+fn a_hive_takes_what_the_queen_takes() {
     let cases = [
         (json!({"operation": "model_list", "hive_id": "localhost"}), HiveOperation::ModelList),
         (
@@ -31,7 +31,6 @@ fn bodies_of_the_live_site_parse() {
         assert_eq!(serde_json::from_value::<HiveOperation>(body.clone()).unwrap(), operation);
         let request = QueenRequest::Hive { hive_id: "localhost".into(), operation };
         assert_eq!(serde_json::from_value::<QueenRequest>(body.clone()).unwrap(), request);
-        // What the keeper and the queen send on, also to a 0.1.x hive.
         assert_eq!(serde_json::to_value(request).unwrap(), body);
     }
 }
@@ -72,27 +71,21 @@ fn each_daemon_takes_only_its_own_requests() {
     assert!(error::<WorkerRequest>(json!({"operation": "model_list"})).contains("unknown variant `model_list`"));
 }
 
-/// What a 0.1.1 keeper and queen send.
 #[test]
-fn inference_of_an_older_sender_parses() {
-    let mut body = json!({
-        "operation": "infer", "hive_id": "localhost", "model": MODEL, "prompt": "user: Hi\nassistant:",
-        "max_tokens": 20, "temperature": 0.5, "top_p": null, "top_k": 40, "device": null, "worker_id": null,
-        "stream": true, "messages": null, "stop": [], "seed": 7
+fn an_inference_keeps_its_settings_from_queen_to_worker() {
+    let body = json!({
+        "operation": "infer", "hive_id": "localhost", "model": MODEL, "prompt": "Hi",
+        "max_tokens": 20, "temperature": 0.5, "top_p": 0.25, "top_k": 40, "repetition_penalty": 1.5, "seed": 7,
+        "stop": ["\n"]
     });
     let QueenRequest::Infer { request, hive_id, worker_id } = serde_json::from_value(body.clone()).unwrap() else {
         panic!("not an inference");
     };
     assert_eq!((hive_id.as_deref(), worker_id), (Some("localhost"), None));
-    assert_eq!(request.input, Input::Prompt { prompt: "user: Hi\nassistant:".into() });
-    let sampling = &request.sampling;
-    assert_eq!((sampling.max_tokens, sampling.temperature, sampling.top_p), (Some(20), Some(0.5), None));
-    assert_eq!((sampling.top_k, sampling.seed), (Some(40), Some(7)));
-    assert_eq!(serde_json::from_value::<WorkerRequest>(body.clone()).unwrap(), WorkerRequest::Infer(request));
-
-    body["messages"] = json!([{"role": "user", "content": "Hi"}]);
-    let WorkerRequest::Infer(request) = serde_json::from_value(body).unwrap();
-    assert!(matches!(request.input, Input::Messages { messages } if messages[0].content == "Hi"));
+    assert_eq!(request.input, Input::Prompt { prompt: "Hi".into() });
+    let mut sent = body;
+    sent.as_object_mut().unwrap().remove("hive_id");
+    assert_eq!(serde_json::to_value(WorkerRequest::Infer(request)).unwrap(), sent);
 }
 
 #[test]

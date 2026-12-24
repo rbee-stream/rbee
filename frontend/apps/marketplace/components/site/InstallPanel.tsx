@@ -3,7 +3,7 @@
 // "Install on a machine" panel for a HuggingFace model page.
 // Picks the GGUF file that suits the chosen machine, sends model_download for exactly that file
 // to the machine's rbee-hive, and streams its progress here.
-import { downloadModel, spawnWorker, usableMemoryGb, workerBackendFor } from '@rbee/client'
+import { downloadModel, spawnWorker, usableMemoryGb } from '@rbee/client'
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import { modelFamily, track } from '@/lib/analytics'
@@ -122,13 +122,11 @@ export function InstallPanel({
 
   const start = async () => {
     if (!chosen) return
-    const devices = status[chosen.id]?.devices ?? []
-    const worker = workerBackendFor(devices)?.worker ?? 'auto'
     setPhase({ kind: 'starting' })
-    track('worker_spawn_start', worker)
+    track('worker_spawn_start')
     try {
-      const outcome = await spawnWorker(chosen.url, `${modelId}:${file?.path}`, devices, pushLog)
-      if (outcome.end === 'done') track('worker_spawn_done', worker)
+      const outcome = await spawnWorker(chosen.url, `${modelId}:${file?.path}`, pushLog)
+      if (outcome.end === 'done') track('worker_spawn_done')
       else track('worker_spawn_fail', 'error')
       setPhase(
         outcome.end === 'done'

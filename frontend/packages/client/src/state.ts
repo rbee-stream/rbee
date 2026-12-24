@@ -41,7 +41,6 @@ export function applyStateEvent(snapshot: Snapshot, event: StateEvent): Snapshot
   }
 }
 
-const SILENCE_MS = 30_000
 const RETRY_MS = 2000
 
 const pause = (ms: number, signal: AbortSignal) =>
@@ -75,10 +74,10 @@ export function subscribe(
       const res = await fetchWithTimeout(url, { headers: authHeaders(baseUrl) }, 15_000, connection)
       await throwIfRefused(baseUrl, res, 'State request failed')
       if (!res.body) return
-      for await (const { data, type } of readEvents(res.body, () => SILENCE_MS)) {
+      for await (const data of readEvents(res.body)) {
         if (stop.signal.aborted) return
         onConnection(true, false)
-        if (type === 'comment') continue
+        if (data === null) continue
         snapshot = applyStateEvent(snapshot, JSON.parse(data) as QueenEvent | HiveEvent)
         onSnapshot(snapshot)
       }

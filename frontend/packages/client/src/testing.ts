@@ -7,13 +7,13 @@ export function fixture<T = unknown>(name: string): T {
   return JSON.parse(readFileSync(new URL(`../fixtures/${name}.json`, import.meta.url), 'utf8')) as T
 }
 
-/** The bytes of a stream recorded from a 0.1.1 hive. */
-export const recorded = (name: string) => fixture<{ stream: string[] }>(`v0.1.1/${name}`).stream.join('\n')
+const events = fixture<Record<string, unknown>>('job_events')
 
-const events = fixture<Record<string, unknown>>('v0.2/job_events')
+/** The bytes a hive sends for an event with this data. */
+export const eventStream = (data: unknown) => `data: ${JSON.stringify(data)}\n\n`
 
-/** The bytes a new hive sends for these events of v0.2/job_events.json. */
-export const newStream = (...names: string[]) =>
+/** The bytes a hive sends for these events of job_events.json. */
+export const jobStream = (...names: string[]) =>
   names.map((name, i) => `id: ${i + 1}\ndata: ${JSON.stringify(events[name])}\n\n`).join('')
 
 export interface FakeHive {
@@ -29,7 +29,7 @@ export type Answer = (res: ServerResponse, req: IncomingMessage) => void
 
 /** `stream` answers GET .../stream; `on` answers other requests by "METHOD /path", before the defaults. */
 export async function fakeHive(stream: Answer, on: Record<string, Answer> = {}): Promise<FakeHive> {
-  const accepted = fixture<{ job_id: string }>('v0.2/job_accepted')
+  const accepted = fixture<{ job_id: string }>('job_accepted')
   const requests: string[] = []
   const posted: Record<string, unknown>[] = []
   const server = createServer(async (req, res) => {

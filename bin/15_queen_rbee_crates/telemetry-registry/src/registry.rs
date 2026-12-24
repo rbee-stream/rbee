@@ -41,6 +41,9 @@ pub struct TelemetryRegistry {
     // If it's in the map, it's online (has active connection)
     hives: RwLock<HashMap<String, HiveInfo>>,
 
+    /// URL of each hive that the queen follows, also while it is not connected
+    followed: RwLock<HashMap<String, String>>,
+
     // Worker telemetry storage (hive_id -> workers)
     workers: RwLock<HashMap<String, Vec<ProcessStats>>>,
 
@@ -71,15 +74,32 @@ impl TelemetryRegistry {
     pub fn new() -> Self {
         Self {
             hives: RwLock::new(HashMap::new()),
+            followed: RwLock::new(HashMap::new()),
             workers: RwLock::new(HashMap::new()),
             in_flight: Arc::new(Mutex::new(HashMap::new())),
         }
     }
 
+    /// Remember where a hive is, before it is connected
+    pub fn follow_hive(&self, hive_id: &str, url: &str) {
+        self.followed.write().unwrap().insert(hive_id.to_string(), url.to_string());
+    }
+
+    /// URL of a hive that the queen follows, connected or not
+    pub fn followed_url(&self, hive_id: &str) -> Option<String> {
+        self.followed.read().unwrap().get(hive_id).cloned()
+    }
+
+    /// Names of the hives that the queen follows, sorted
+    pub fn followed_hives(&self) -> Vec<String> {
+        let mut names: Vec<String> = self.followed.read().unwrap().keys().cloned().collect();
+        names.sort();
+        names
+    }
+
     /// Register hive when SSE connection opens
     ///
     /// Call this when Queen establishes SSE connection to hive.
-    /// Replaces update_hive() - no timestamps needed.
     pub fn register_hive(&self, hive_info: HiveInfo) {
         let mut hives = self.hives.write().unwrap();
         hives.insert(hive_info.id.clone(), hive_info);
@@ -198,24 +218,6 @@ impl TelemetryRegistry {
 
     pub fn list_online_workers(&self) -> Vec<ProcessStats> {
         self.get_all_workers()
-    }
-
-
-    // Backward compatibility methods for WorkerRegistry/HiveRegistry API
-
-    /// Legacy method - update worker (compatibility)
-    ///
-    /// NOTE: This method doesn't make sense in the new telemetry architecture
-    /// since workers are tracked per-hive, not globally. This is provided
-    /// only for backward compatibility with existing tests.
-    pub fn update_worker(&self, _worker: ()) {
-        // No-op - workers are now tracked via update_workers per hive
-        // This method exists only for test compatibility
-    }
-
-    /// Legacy method - update hive (compatibility)
-    pub fn update_hive(&self, hive_info: HiveInfo) {
-        self.register_hive(hive_info);
     }
 }
 

@@ -9,8 +9,7 @@ pub struct InferRequest {
     pub sampling: Sampling,
 }
 
-/// Messages are rendered with the model's chat template. They win when a request has both: a 0.1.x queen
-/// sends its own transcript as `prompt` beside them.
+/// Messages are rendered with the model's chat template.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(untagged, expecting = "missing or invalid field `prompt` (a text) or `messages` (a list of role and content)")]
 pub enum Input {

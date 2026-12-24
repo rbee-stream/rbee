@@ -137,7 +137,7 @@ mod tests {
             health_status: HealthStatus::Healthy,
             version: "0.1.0".to_string(),
         };
-        state.hive_registry.update_hive(hive);
+        state.hive_registry.register_hive(hive);
 
         let event = create_queen_heartbeat(&state);
 

@@ -113,7 +113,7 @@ mod tests {
 
     #[test]
     fn an_equal_id_wins() {
-        // Models of 0.1.x can be stored without the name of their file.
+        // A model that was downloaded by its repository is stored without the name of its file.
         assert_eq!(resolve("a/b", ["a/b", "a/b:x"]), Ok("a/b"));
         assert_eq!(resolve("a/b:x", ["a/b", "a/b:x"]), Ok("a/b:x"));
         assert_eq!(resolve("a/b:x", ["a/b"]), Err(NoSingleModel::NotFound));

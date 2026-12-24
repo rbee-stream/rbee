@@ -1,4 +1,4 @@
-// Shared artifact types. What is stored in metadata.json must stay readable for 0.1.x hives.
+// Shared artifact types, stored in metadata.json
 use rbee_contract::Backend;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -56,7 +56,6 @@ pub struct ModelEntry {
     pub name: String,
 
     /// Author or organization
-    #[serde(default)]
     pub author: Option<String>,
 
     /// Where it came from
@@ -72,14 +71,10 @@ pub struct ModelEntry {
     pub status: ArtifactStatus,
 
     /// When it was added to the catalog
-    #[serde(default = "chrono::Utc::now")]
     pub added_at: chrono::DateTime<chrono::Utc>,
 
     /// Kind of model
     pub model_type: ModelType,
-
-    /// Not used, but a 0.1.x hive can not read an entry without it
-    pub config: serde_json::Value,
 }
 
 impl ModelEntry {
@@ -95,7 +90,6 @@ impl ModelEntry {
             status: ArtifactStatus::Available,
             added_at: chrono::Utc::now(),
             model_type: ModelType::Llm,
-            config: serde_json::json!({}),
         }
     }
 }
@@ -131,11 +125,10 @@ impl Platform {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WorkerBinary {
-    /// Unique worker ID (e.g., "llm-worker-rbee-cpu-0.1.1-linux")
+    /// Unique worker ID (e.g., "llm-worker-rbee-cpu-0.2.0-linux")
     pub id: String,
 
     /// What it computes on
-    #[serde(rename = "workerType")]
     pub backend: Backend,
 
     /// Platform
@@ -154,7 +147,6 @@ pub struct WorkerBinary {
     pub version: String,
 
     /// When the worker was added
-    #[serde(default = "chrono::Utc::now")]
     pub added_at: chrono::DateTime<chrono::Utc>,
 }
 
@@ -282,40 +274,5 @@ impl Artifact for WorkerBinary {
 
     fn name(&self) -> &str {
         &self.id
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use serde_json::json;
-
-    /// metadata.json of a 0.1.1 hive; it reads what this version writes with the same required fields.
-    #[test]
-    fn stored_entries_keep_their_format() {
-        let mut model = json!({
-            "id": "org/repo:file.gguf", "name": "repo", "author": null, "source": "Local",
-            "path": "/models/model.gguf", "size": 42, "status": "Available",
-            "addedAt": "2026-12-24T20:16:49.227592296Z", "modelType": "Llm", "config": {}
-        });
-        let entry: ModelEntry = serde_json::from_value(model.clone()).unwrap();
-        assert_eq!(serde_json::to_value(entry).unwrap(), model);
-        model["status"] = json!({"Failed": {"error": "no space"}});
-        let entry: ModelEntry = serde_json::from_value(model.clone()).unwrap();
-        assert_eq!(serde_json::to_value(entry).unwrap(), model);
-
-        let worker = json!({
-            "id": "llm-worker-rbee-cuda-0.1.1-linux", "workerType": "cuda", "platform": "linux",
-            "path": "/workers/llm-worker-rbee-cuda", "size": 42, "status": "Available", "version": "0.1.1",
-            "addedAt": "2026-12-24T20:16:49.227592296Z"
-        });
-        let mut old = worker.clone();
-        old["supportedArchitectures"] = json!([]);
-        old["supportedFormats"] = json!([]);
-        old["maxContextLength"] = json!(8192);
-        old["supportsStreaming"] = json!(true);
-        old["supportsBatching"] = json!(false);
-        let entry: WorkerBinary = serde_json::from_value(old).unwrap();
-        assert_eq!(serde_json::to_value(entry).unwrap(), worker);
     }
 }

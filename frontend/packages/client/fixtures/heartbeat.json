@@ -1,0 +1,29 @@
+{
+  "type": "telemetry",
+  "hive_id": "workstation",
+  "hive_info": {
+    "id": "workstation",
+    "hostname": "127.0.0.1",
+    "port": 7835,
+    "operational_status": "ready",
+    "health_status": { "status": "healthy" },
+    "version": "0.2.0"
+  },
+  "timestamp": "2027-01-05T10:00:00+00:00",
+  "workers": [
+    {
+      "pid": 76,
+      "group": "llm",
+      "instance": "8080",
+      "cpu_pct": 1.5,
+      "rss_mb": 512,
+      "io_r_mb_s": 0.5,
+      "io_w_mb_s": 0.5,
+      "uptime_s": 60,
+      "gpu_util_pct": 2.5,
+      "vram_mb": 640,
+      "total_vram_mb": 24576,
+      "model": "Qwen/Qwen2.5-0.5B-Instruct-GGUF:model.gguf"
+    }
+  ]
+}

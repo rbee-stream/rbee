@@ -1,14 +1,13 @@
-import { cancelJob, deleteModel, downloadModel, type HiveDevice, type HiveModel, spawnWorker } from '@rbee/client'
+import { cancelJob, deleteModel, downloadModel, type HiveModel, spawnWorker } from '@rbee/client'
 import { Button, Input, Label } from '@rbee/ui/atoms'
 import { useRef, useState } from 'react'
-import { HIVE_URL, succeed, useChange, useDevices, useModels } from '../useHive'
+import { HIVE_URL, succeed, useChange, useModels } from '../useHive'
 import { ErrorText, Row, Section } from './Section'
 
 const formatGb = (bytes: number) => `${(bytes / 1_000_000_000).toFixed(2)} GB`
 
 export function Models() {
   const models = useModels()
-  const devices = useDevices()
   return (
     <Section
       title="Models"
@@ -19,7 +18,7 @@ export function Models() {
         model.state === 'downloading' ? (
           <DownloadingModel key={model.id} model={model} />
         ) : (
-          <ReadyModel key={model.id} model={model} devices={devices.data} />
+          <ReadyModel key={model.id} model={model} />
         )
       }
     >
@@ -86,20 +85,18 @@ function DownloadingModel({ model }: { model: HiveModel }) {
   )
 }
 
-function ReadyModel({ model, devices }: { model: HiveModel; devices: HiveDevice[] | undefined }) {
-  const start = useChange((on: HiveDevice[], onProgress) => succeed(spawnWorker(HIVE_URL, model.id, on, onProgress)))
+function ReadyModel({ model }: { model: HiveModel }) {
+  const start = useChange<void>((_, onProgress) => succeed(spawnWorker(HIVE_URL, model.id, onProgress)))
   const remove = useChange(() => deleteModel(HIVE_URL, model.id))
   const busy = start.pending || remove.pending
   return (
     <Row title={model.id} detail={formatGb(model.size)} progress={start.progress} error={start.error ?? remove.error}>
       <Button
         size="sm"
-        // The hive's devices decide which kind of worker to ask for.
-        disabled={busy || !devices}
+        disabled={busy}
         onClick={() => {
-          if (!devices) return
           remove.clear()
-          start.run(devices)
+          start.run()
         }}
         aria-label={`Start a worker with ${model.id}`}
       >

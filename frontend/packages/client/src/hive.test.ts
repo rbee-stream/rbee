@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   deleteModel,
   getDevices,
-  type HiveDevice,
   listInstalledWorkers,
   listModels,
   listWorkers,
@@ -12,7 +11,9 @@ import {
   stopWorker,
 } from './hive'
 import { type HivePairingError, needsPairing } from './http'
-import { type FakeHive, fakeHive, fixture, newStream, recorded } from './testing'
+import { eventStream, type FakeHive, fakeHive, fixture, jobStream } from './testing'
+
+const resultStream = (value: unknown) => eventStream({ type: 'result', value }) + jobStream('done')
 
 const TOKENS = 'rbee.hiveTokens.v1'
 let hive: FakeHive
@@ -57,90 +58,49 @@ describe('normalizeHiveUrl', () => {
 })
 
 describe('models', () => {
-  it('of a 0.1.1 hive are ready', async () => {
-    hive = await fakeHive((res) => res.end(recorded('model_list')))
-    expect(await listModels(hive.url)).toMatchObject([{ size: 397808192, state: 'ready' }])
-    expect(hive.posted).toEqual([{ operation: 'model_list', hive_id: 'localhost' }])
-  })
-
-  it('of a new hive keep their state', async () => {
-    const list = fixture<{ models: unknown[] }>('v0.2/model_list')
-    const result = `data: ${JSON.stringify({ type: 'result', value: list })}\n\n`
-    hive = await fakeHive((res) => res.end(result + newStream('done')))
+  it('keep their state', async () => {
+    const list = fixture<{ models: unknown[] }>('model_list')
+    hive = await fakeHive((res) => res.end(resultStream(list)))
     expect(await listModels(hive.url)).toEqual(list.models)
+    expect(hive.posted).toEqual([{ operation: 'model_list' }])
   })
 
   it('that cannot be deleted give the reason', async () => {
-    hive = await fakeHive((res) => res.end(newStream('failed')))
+    hive = await fakeHive((res) => res.end(jobStream('failed')))
     await expect(deleteModel(hive.url, 'nobody/missing')).rejects.toThrow('is not on this machine')
     expect(hive.posted).toMatchObject([{ operation: 'model_delete', id: 'nobody/missing' }])
   })
 })
 
-describe('starting a worker', () => {
-  const spawnOn = async (devices: HiveDevice[]) => {
-    hive = await fakeHive((res) => res.end(newStream('done')))
-    await spawnWorker(hive.url, 'org/repo', devices)
-    return hive.posted[0]
-  }
-
-  it('leaves the choice to a hive that names its backends', async () => {
-    const { devices } = fixture<{ devices: HiveDevice[] }>('v0.2/capabilities')
-    expect(await spawnOn(devices)).toEqual({ operation: 'worker_spawn', hive_id: 'localhost', model: 'org/repo' })
+describe('workers', () => {
+  it('are started without a device, which the hive chooses', async () => {
+    hive = await fakeHive((res) => res.end(jobStream('done')))
+    await spawnWorker(hive.url, 'org/repo')
+    expect(hive.posted).toEqual([{ operation: 'worker_spawn', model: 'org/repo' }])
   })
-
-  it('asks a 0.1.1 hive for cuda on its GPU', async () => {
-    const { devices } = fixture<{ devices: HiveDevice[] }>('v0.1.1/capabilities')
-    expect(await spawnOn(devices)).toMatchObject({ worker: 'cuda', device: 0 })
-    await hive.close()
-    expect(await spawnOn([{ ...devices[0], id: 'GPU-2' } as HiveDevice])).toMatchObject({ worker: 'cuda', device: 2 })
-  })
-
-  it('asks a 0.1.1 hive without a GPU for cpu', async () => {
-    const { devices } = fixture<{ devices: HiveDevice[] }>('v0.1.1/capabilities')
-    const cpu = devices.filter((device) => device.device_type === 'cpu')
-    expect(await spawnOn(cpu)).toMatchObject({ worker: 'cpu', device: 0 })
-  })
-})
-
-describe('workers of a new hive', () => {
-  // A result as crates/jobs/tests/server.rs has it, with the value of a contract fixture
-  const resultStream = (name: string) =>
-    `id: 1\ndata: ${JSON.stringify({ type: 'result', value: fixture(name) })}\n\nid: 2\ndata: {"type":"done"}\n\n`
 
   it('come from the result of the job', async () => {
-    hive = await fakeHive((res) => res.end(resultStream('v0.2/worker_process_list')))
-    expect({ workers: await listWorkers(hive.url) }).toEqual(fixture('v0.2/worker_process_list'))
+    hive = await fakeHive((res) => res.end(resultStream(fixture('worker_process_list'))))
+    expect({ workers: await listWorkers(hive.url) }).toEqual(fixture('worker_process_list'))
     await hive.close()
-    hive = await fakeHive((res) => res.end(resultStream('v0.2/worker_list_installed')))
-    expect({ workers: await listInstalledWorkers(hive.url) }).toEqual(fixture('v0.2/worker_list_installed'))
+    hive = await fakeHive((res) => res.end(resultStream(fixture('worker_list_installed'))))
+    expect({ workers: await listInstalledWorkers(hive.url) }).toEqual(fixture('worker_list_installed'))
   })
 
   it('may be none', async () => {
-    hive = await fakeHive((res) =>
-      res.end('data: {"type":"result","value":{"workers":[]}}\n\ndata: {"type":"done"}\n\n'),
-    )
+    hive = await fakeHive((res) => res.end(resultStream({ workers: [] })))
     expect(await listWorkers(hive.url)).toEqual([])
   })
-})
 
-describe('workers of a 0.1.1 hive', () => {
-  it('are read from its process list and stopped by process id', async () => {
-    hive = await fakeHive((res) => res.end(recorded('worker_process_list')))
-    const workers = await listWorkers(hive.url)
-    expect(workers).toEqual([{ id: 'worker-cpu-8080', pid: 76, model: 'Qwen/Qwen2.5-0.5B-Instruct-GGUF' }])
+  it('are stopped by process id', async () => {
+    hive = await fakeHive((res) => res.end(jobStream('done')))
     await stopWorker(hive.url, 76)
-    expect(hive.posted[1]).toEqual({ operation: 'worker_process_delete', hive_id: 'localhost', pid: 76 })
-  })
-
-  it('that are installed are read from its log', async () => {
-    hive = await fakeHive((res) => res.end(recorded('worker_list_installed')))
-    expect(await listInstalledWorkers(hive.url)).toMatchObject([{ id: 'llm-worker-rbee-cpu-local-linux', size: 360 }])
+    expect(hive.posted).toEqual([{ operation: 'worker_process_delete', pid: 76 }])
   })
 })
 
 describe('pairing', () => {
-  const refusals = fixture<Record<string, { status: number; body: { message: string } }>>('v0.2/refusals')
+  const refusals = fixture<Record<string, { status: number; body: { message: string } }>>('refusals')
   const refused = async (name: string) => {
     const { status, body } = refusals[name] as { status: number; body: unknown }
     hive = await fakeHive((res) => void res.writeHead(status).end(JSON.stringify(body)))
@@ -169,7 +129,7 @@ describe('pairing', () => {
     hive = await fakeHive(
       (res, req) => {
         seen.push(req.headers.authorization)
-        res.end(recorded('model_list'))
+        res.end(resultStream({ models: [] }))
       },
       { 'POST /v1/pair': (res) => res.end('{"token":"rbee_t","token_type":"Bearer","hive_id":"gpu"}') },
     )

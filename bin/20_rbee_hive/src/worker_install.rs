@@ -28,20 +28,11 @@ use std::sync::Arc;
 /// Worker metadata from catalog
 ///
 /// The catalog (bin/80-global-worker-catalog) lists one entry per worker with a build
-/// variant per backend; older entries had platforms/architectures at the top level.
+/// variant per backend.
 #[derive(Debug, serde::Deserialize)]
 struct WorkerMetadata {
-    #[allow(dead_code)] // Deserialized but not used
-    id: String,
     name: String,
     version: String,
-    #[serde(default)]
-    platforms: Vec<String>,
-    #[serde(default)]
-    architectures: Vec<String>,
-    #[serde(default)]
-    depends: Vec<String>,
-    #[serde(default)]
     variants: Vec<WorkerVariant>,
     // Ignore other fields we don't need
 }
@@ -51,9 +42,7 @@ struct WorkerMetadata {
 #[serde(rename_all = "camelCase")]
 struct WorkerVariant {
     backend: String,
-    #[serde(default)]
     platforms: Vec<String>,
-    #[serde(default)]
     architectures: Vec<String>,
     #[serde(default)]
     depends: Vec<String>,
@@ -117,31 +106,28 @@ pub(crate) async fn install_worker(
     let variant = select_variant(&worker, backend)?;
 
     // 2. Check platform compatibility
-    check_platform_compatibility(&worker, variant.as_ref())?;
+    check_platform_compatibility(variant)?;
 
     // 3. Download PKGBUILD: the prebuilt binary's, or the from-source one
-    let from_source = build_from_source(variant.as_ref(), settings.from_source);
+    let (Some((recipe, from_source)), Some(binary_name)) = (recipe(variant, settings.from_source), &variant.binary_name)
+    else {
+        let message = format!("Worker '{worker_id}' can not be installed yet: the catalog has no recipe for it");
+        return Err(JobError::new(ErrorCode::NotFound, message).into());
+    };
     job.progress(format!(
         "📄 Downloading PKGBUILD of {} v{} ({})...",
         worker.name,
         worker.version,
         if from_source { "build from source" } else { "prebuilt binary" }
     ));
-    let pkgbuild_path = variant.as_ref().and_then(|v| {
-        if from_source { v.pkgbuild_url_git.as_deref() } else { v.pkgbuild_url.as_deref() }
-    });
-    let pkgbuild_content = download_pkgbuild(worker_id, pkgbuild_path, settings).await?;
+    let pkgbuild_content = download_pkgbuild(recipe, settings).await?;
 
     // 4. Parse PKGBUILD
     let pkgbuild = crate::pkgbuild_parser::PkgBuild::parse(&pkgbuild_content)?;
 
     // 5. Tell which programs the build needs
-    let depends = match &variant {
-        Some(v) if !v.depends.is_empty() => &v.depends,
-        _ => &worker.depends,
-    };
-    if !depends.is_empty() {
-        job.progress(format!("🔧 Needs: {}", depends.join(", ")));
+    if !variant.depends.is_empty() {
+        job.progress(format!("🔧 Needs: {}", variant.depends.join(", ")));
     }
 
     // Preflight check - determine install directory before building
@@ -157,8 +143,7 @@ pub(crate) async fn install_worker(
     built?;
 
     // 9. Install binary
-    let binary_name = variant.as_ref().and_then(|v| v.binary_name.as_deref());
-    let binary_path = install_binary(&temp_dir, &pkgbuild, binary_name, &install_dir)?;
+    let binary_path = install_binary(&temp_dir, binary_name, &install_dir)?;
     job.progress(format!("💾 Installed {}", binary_path.display()));
 
     // 10. Add to worker catalog
@@ -240,17 +225,12 @@ async fn fetch_worker_metadata(worker_id: &str, settings: &WorkerSettings) -> Re
     Ok(metadata)
 }
 
-/// Pick the variant for `backend`. `Ok(None)` for old catalog entries without variants.
-fn select_variant(worker: &WorkerMetadata, backend: Backend) -> Result<Option<WorkerVariant>> {
-    if worker.variants.is_empty() {
-        return Ok(None);
-    }
+/// Pick the variant for `backend`.
+fn select_variant(worker: &WorkerMetadata, backend: Backend) -> Result<&WorkerVariant> {
     worker
         .variants
         .iter()
         .find(|v| v.backend.eq_ignore_ascii_case(backend.as_str()))
-        .cloned()
-        .map(Some)
         .ok_or_else(|| {
             let available: Vec<&str> = worker.variants.iter().map(|v| v.backend.as_str()).collect();
             anyhow::anyhow!(
@@ -262,25 +242,22 @@ fn select_variant(worker: &WorkerMetadata, backend: Backend) -> Result<Option<Wo
         })
 }
 
-/// Whether to build the worker from source instead of downloading the prebuilt binary:
-/// when that is `wanted` (`RBEE_WORKER_BUILD=source`), or when the variant has no prebuilt binary.
-fn build_from_source(variant: Option<&WorkerVariant>, wanted: bool) -> bool {
-    let Some(v) = variant else { return false };
-    v.pkgbuild_url_git.is_some() && (wanted || v.pkgbuild_url.is_none())
+/// The variant's recipe, and whether it builds the worker from source instead of downloading the prebuilt binary:
+/// when that is `wanted` (`RBEE_WORKER_BUILD=source`), or when there is no prebuilt binary. A variant can have only
+/// one of the two recipes, or none.
+fn recipe(variant: &WorkerVariant, source_wanted: bool) -> Option<(&str, bool)> {
+    let prebuilt = variant.pkgbuild_url.as_deref().map(|recipe| (recipe, false));
+    let source = variant.pkgbuild_url_git.as_deref().map(|recipe| (recipe, true));
+    if source_wanted { source.or(prebuilt) } else { prebuilt.or(source) }
 }
 
 /// Check platform compatibility
-fn check_platform_compatibility(worker: &WorkerMetadata, variant: Option<&WorkerVariant>) -> Result<()> {
+fn check_platform_compatibility(WorkerVariant { platforms, architectures, .. }: &WorkerVariant) -> Result<()> {
     let current_os = std::env::consts::OS;
     let current_arch = std::env::consts::ARCH;
-    let (platforms, architectures) = match variant {
-        Some(v) if !v.platforms.is_empty() => (&v.platforms, &v.architectures),
-        _ => (&worker.platforms, &worker.architectures),
-    };
 
-    // Check OS ("macos" and "darwin" are the same platform)
-    let os_matches = |p: &String| p == current_os || (current_os == "macos" && p == "darwin");
-    if !platforms.iter().any(os_matches) {
+    // Check OS
+    if !platforms.iter().any(|p| p == current_os) {
         anyhow::bail!(
             "Platform incompatible. Worker requires: {:?}, Current platform: {}",
             platforms,
@@ -289,7 +266,7 @@ fn check_platform_compatibility(worker: &WorkerMetadata, variant: Option<&Worker
     }
 
     // Check architecture
-    if !architectures.is_empty() && !architectures.iter().any(|a| a == current_arch) {
+    if !architectures.iter().any(|a| a == current_arch) {
         anyhow::bail!(
             "Architecture incompatible. Worker requires: {:?}, Current architecture: {}",
             architectures,
@@ -300,18 +277,9 @@ fn check_platform_compatibility(worker: &WorkerMetadata, variant: Option<&Worker
     Ok(())
 }
 
-/// Download PKGBUILD from catalog: the variant's PKGBUILD if it names one, else
-/// `/workers/{id}/PKGBUILD`.
-async fn download_pkgbuild(
-    worker_id: &str,
-    variant_path: Option<&str>,
-    settings: &WorkerSettings,
-) -> Result<String> {
-    let catalog_url = &settings.catalog_url;
-    let url = match variant_path {
-        Some(path) => format!("{}/{}", catalog_url, path.trim_start_matches('/')),
-        None => format!("{}/workers/{}/PKGBUILD", catalog_url, worker_id),
-    };
+/// Download the PKGBUILD at `path` of the catalog
+async fn download_pkgbuild(path: &str, settings: &WorkerSettings) -> Result<String> {
+    let url = format!("{}{path}", settings.catalog_url);
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(10))
         .build()
@@ -324,8 +292,7 @@ async fn download_pkgbuild(
     
     if !response.status().is_success() {
         anyhow::bail!(
-            "PKGBUILD not found for worker '{}' (HTTP {})",
-            worker_id,
+            "PKGBUILD not found at {url} (HTTP {})",
             response.status()
         );
     }
@@ -382,27 +349,11 @@ fn determine_install_directory() -> Result<PathBuf> {
 /// 
 /// Install to user-provided directory (from preflight check)
 fn install_binary(
-    temp_dir: &PathBuf, 
-    pkgbuild: &crate::pkgbuild_parser::PkgBuild,
-    variant_binary: Option<&str>,
+    temp_dir: &PathBuf,
+    binary_name: &str,
     install_dir: &PathBuf,
 ) -> Result<PathBuf> {
-    let bin_dir = temp_dir.join("pkg").join("usr").join("local").join("bin");
-
-    // The binary is named by the catalog variant, or after the package without its
-    // -bin/-git suffix (llm-worker-rbee-bin installs llm-worker-rbee), or the package.
-    let pkgname = pkgbuild.pkgname.as_str();
-    let stripped = pkgname.strip_suffix("-bin").or_else(|| pkgname.strip_suffix("-git"));
-    let candidates: Vec<&str> = variant_binary.into_iter().chain(stripped).chain([pkgname]).collect();
-    let Some(binary_name) = candidates.iter().copied().find(|name| bin_dir.join(name).exists()) else {
-        anyhow::bail!(
-            "No binary named {} found in {}",
-            candidates.join(" or "),
-            bin_dir.display()
-        );
-    };
-    let binary_src = bin_dir.join(binary_name);
-
+    let binary_src = temp_dir.join("pkg/usr/local/bin").join(binary_name);
     let binary_dest = install_dir.join(binary_name);
 
     // Copy binary
@@ -481,33 +432,25 @@ mod tests {
     }
 
     #[test]
-    fn parses_current_catalog_entry_and_picks_variant() {
-        let json = serde_json::json!({
+    fn a_backend_selects_its_variant_and_recipe() {
+        let worker: WorkerMetadata = serde_json::from_value(serde_json::json!({
             "id": "llm-worker-rbee",
             "name": "LLM Worker rbee",
-            "version": "0.1.0",
+            "version": "1.0.0",
             "variants": [
                 {"backend": "cpu", "platforms": ["linux", "macos"], "architectures": ["x86_64", "aarch64"],
-                 "depends": ["gcc"], "pkgbuildUrl": "/pkgbuilds/arch/llm-worker-rbee-bin.PKGBUILD",
-                 "binaryName": "llm-worker-rbee"},
+                 "depends": ["gcc"], "pkgbuildUrl": "/release/cpu", "pkgbuildUrlGit": "/source/cpu",
+                 "binaryName": "llm-worker-rbee-cpu"},
                 {"backend": "cuda", "platforms": ["linux"], "architectures": ["x86_64"]}
             ]
-        });
-        let worker: WorkerMetadata = serde_json::from_value(json).unwrap();
-        let cpu = select_variant(&worker, Backend::Cpu).unwrap().unwrap();
-        assert_eq!(cpu.pkgbuild_url.as_deref(), Some("/pkgbuilds/arch/llm-worker-rbee-bin.PKGBUILD"));
-        assert_eq!(cpu.binary_name.as_deref(), Some("llm-worker-rbee"));
+        }))
+        .unwrap();
+        let cpu = select_variant(&worker, Backend::Cpu).unwrap();
+        assert_eq!(recipe(cpu, false), Some(("/release/cpu", false)));
+        assert_eq!(recipe(cpu, true), Some(("/source/cpu", true)));
+        assert_eq!(cpu.binary_name.as_deref(), Some("llm-worker-rbee-cpu"));
+        assert_eq!(recipe(select_variant(&worker, Backend::Cuda).unwrap(), false), None);
         assert!(select_variant(&worker, Backend::Rocm).is_err());
-    }
-
-    #[test]
-    fn parses_legacy_catalog_entry() {
-        let json = serde_json::json!({
-            "id": "llm-worker-rbee-cpu", "name": "x", "version": "0.1.0",
-            "platforms": ["linux"], "architectures": ["x86_64"]
-        });
-        let worker: WorkerMetadata = serde_json::from_value(json).unwrap();
-        assert!(select_variant(&worker, Backend::Cpu).unwrap().is_none());
     }
 
     /// The end of a job that runs `build_fn`, cancelled once `ready` holds

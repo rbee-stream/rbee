@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 /// Number of the protocol between rbee programs, sent as `x-rbee-protocol`. Raise it in every commit that changes a
-/// message or a worker argument. A 0.1.x program sends none.
+/// message or a worker argument.
 pub const PROTOCOL: u32 = 1;
 
 /// Answer to `POST /v1/jobs`.

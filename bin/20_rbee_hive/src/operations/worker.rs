@@ -12,6 +12,7 @@ use rbee_hive_monitor::{MonitorConfig, ProcessMonitor};
 use rbee_hive_worker_catalog::{Platform, WorkerBinary, WorkerCatalog};
 use rbee_jobs::JobCtx;
 use serde_json::Value;
+use std::collections::BTreeSet;
 use std::net::IpAddr;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -82,13 +83,15 @@ pub(crate) async fn catalog_list(settings: &WorkerSettings) -> Result<CatalogWor
     Ok(CatalogWorkers { workers: workers.unwrap_or_default() })
 }
 
-fn catalog_worker(worker: &serde_json::Value) -> CatalogWorker {
+fn catalog_worker(worker: &Value) -> CatalogWorker {
     let text = |key: &str| worker[key].as_str().unwrap_or_default().to_string();
-    let platforms = worker["platforms"].as_array().map(|p| p.iter().filter_map(|v| v.as_str()).collect::<Vec<_>>());
+    let variants = worker["variants"].as_array().into_iter().flatten();
+    let platforms: BTreeSet<&str> =
+        variants.flat_map(|v| v["platforms"].as_array().into_iter().flatten()).filter_map(Value::as_str).collect();
     CatalogWorker {
         id: text("id"),
         name: text("name"),
-        platforms: platforms.map_or_else(|| "unknown".to_string(), |p| p.join(", ")),
+        platforms: Vec::from_iter(platforms).join(", "),
         description: text("description"),
     }
 }
@@ -400,7 +403,6 @@ mod tests {
         let cpu = worker_args(Path::new("/bin/llm-worker-rbee-cpu"), "w", model, "Qwen/X", Backend::Cpu, 0, 8080);
         assert!(cpu.windows(2).any(|w| w == ["--model-ref", "hf:Qwen/X"]));
         assert!(cpu.windows(2).any(|w| w == ["--model", "/models/q.gguf"]));
-        assert!(!cpu.contains(&"--queen-url".to_string()));
 
         let cuda = worker_args(Path::new("/bin/llm-worker-rbee-cuda"), "w", model, "Qwen/X", Backend::Cuda, 1, 8080);
         assert!(cuda.windows(2).any(|w| w == ["--cuda-device", "1"]));
@@ -413,6 +415,15 @@ mod tests {
         let generic = worker_args(Path::new("/bin/llm-worker-rbee"), "w", model, "Qwen/X", Backend::Cpu, 0, 8080);
         assert!(generic.windows(2).any(|w| w == ["--backend", "cpu"]));
         assert!(generic.windows(2).any(|w| w == ["--device", "0"]));
+    }
+
+    #[test]
+    fn a_catalog_worker_has_the_platforms_of_its_variants() {
+        let worker = catalog_worker(&serde_json::json!({
+            "id": "w", "name": "W", "description": "d",
+            "variants": [{"platforms": ["linux", "macos"]}, {"platforms": ["linux"]}]
+        }));
+        assert_eq!(worker.platforms, "linux, macos");
     }
 
     /// How the job ends that waits for the process `args`, and that process. `cancel` cancels the job at once.

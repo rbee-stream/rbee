@@ -642,8 +642,8 @@ pkgrel=1
         for (backend, content) in files {
             let pkgbuild = PkgBuild::parse(content).unwrap();
             assert_eq!(pkgbuild.pkgname, format!("llm-worker-rbee-{backend}-bin"));
-            // build() downloads the tarball itself; the source is a placeholder the fetcher skips.
-            assert_eq!(pkgbuild.source, vec!["downloaded-by-build"]);
+            // build() downloads the tarball itself.
+            assert!(pkgbuild.source.is_empty());
             let build_fn = pkgbuild.build_fn.expect("build()");
             assert!(build_fn.contains(&format!("llm-worker-rbee-$os-$cpu-{backend}.tar.gz")));
             assert!(build_fn.contains("SHA256SUMS"));

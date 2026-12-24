@@ -3,18 +3,17 @@
 //! After discovery handshake, Queen connects to each hive's
 //! GET /v1/heartbeats/stream and aggregates telemetry.
 
-use anyhow::{Context, Result};
+use crate::hive_forwarder::client_at;
+use anyhow::Result;
 use futures::{pin_mut, StreamExt};
 use queen_rbee_telemetry_registry::TelemetryRegistry;
 use rbee_contract::{HealthStatus, HiveEvent, HiveInfo, OperationalStatus, QueenEvent};
-use rbee_daemon::Peers;
+use rbee_daemon::{Address, Peers};
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::broadcast;
 
 /// Follow a hive's stream until it breaks. The hive is registered when the stream is open.
-///
-/// The protocol version is not checked: the telemetry of a 0.1.x hive reads the same.
 async fn follow_hive(
     http: &reqwest::Client,
     hives: &Peers,
@@ -23,12 +22,8 @@ async fn follow_hive(
     hive_registry: &TelemetryRegistry,
     queen_event_tx: &broadcast::Sender<QueenEvent>,
 ) -> Result<()> {
-    let mut request = http.get(format!("{}/v1/heartbeats/stream", hive_url));
-    if let Some(token) = hives.token_for(hive_url) {
-        request = request.bearer_auth(token);
-    }
-    let answer = tokio::time::timeout(Duration::from_secs(15), request.send()).await.context("no answer in 15 s")??;
-    let events = rbee_jobs::sse_events(answer.error_for_status()?);
+    let address = Address { url: hive_url.to_string(), token: hives.token_for(hive_url) };
+    let events = client_at(address, hive_id, http.clone()).events("/v1/heartbeats/stream").await?;
     pin_mut!(events);
 
     hive_registry.register_hive(HiveInfo {
@@ -64,6 +59,7 @@ pub fn start_hive_subscription(
     hive_registry: Arc<TelemetryRegistry>,
     queen_event_tx: broadcast::Sender<QueenEvent>,
 ) -> tokio::task::JoinHandle<()> {
+    hive_registry.follow_hive(&hive_id, &hive_url);
     tokio::spawn(async move {
         loop {
             tracing::info!("📡 Subscribing to hive {} at {}", hive_id, hive_url);

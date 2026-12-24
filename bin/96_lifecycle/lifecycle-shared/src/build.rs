@@ -2,14 +2,10 @@
 //!
 
 use anyhow::{Context, Result};
-use observability_narration_core::{n, process_capture::ProcessNarrationCapture};
-
 use std::path::PathBuf;
 use tokio::process::Command;
 
 /// Configuration for building daemon binary
-///
-/// Includes optional job_id for SSE streaming of cargo output
 #[derive(Debug, Clone)]
 pub struct BuildConfig {
     /// Name of the daemon binary
@@ -17,10 +13,6 @@ pub struct BuildConfig {
 
     /// Optional cross-compilation target
     pub target: Option<String>,
-
-    /// Optional job ID for SSE narration routing
-    /// When set, cargo build output streams through SSE!
-    pub job_id: Option<String>,
 
     /// Optional features to enable (e.g., "cpu", "cuda", "metal")
     /// For worker binaries with feature-gated backends
@@ -33,7 +25,6 @@ impl BuildConfig {
         Self {
             daemon_name: daemon_name.into(),
             target: None,
-            job_id: None,
             features: None,
         }
     }
@@ -41,12 +32,6 @@ impl BuildConfig {
     /// Set cross-compilation target
     pub fn with_target(mut self, target: impl Into<String>) -> Self {
         self.target = Some(target.into());
-        self
-    }
-
-    /// Set job ID for SSE streaming
-    pub fn with_job_id(mut self, job_id: impl Into<String>) -> Self {
-        self.job_id = Some(job_id.into());
         self
     }
 
@@ -60,25 +45,18 @@ impl BuildConfig {
 /// Build daemon binary locally
 ///
 /// Shared implementation used by both lifecycle-local and lifecycle-ssh
-/// Streams cargo build output through SSE when job_id is set
 ///
 /// # Implementation
 /// 1. Runs `cargo build --release --bin {daemon_name}` (or debug in dev mode)
 /// 2. Optionally supports cross-compilation via `--target`
 /// 3. Optionally supports features via `--features`
-/// 4. Captures stdout/stderr and streams through SSE (via ProcessNarrationCapture)
-/// 5. Returns path to built binary
-///
-/// # SSE Streaming
-/// When called with a job_id in BuildConfig, cargo build output
-/// streams in real-time through SSE to the web UI!
+/// 4. Returns path to built binary
 ///
 /// # Example
 /// ```rust,ignore
 /// use lifecycle_shared::{BuildConfig, build_daemon};
 ///
 /// let config = BuildConfig::new("llm-worker-rbee")
-///     .with_job_id("job-123")  // ← Cargo output streams through SSE!
 ///     .with_features("cuda");
 /// 
 /// let binary_path = build_daemon(config).await?;
@@ -88,13 +66,6 @@ pub async fn build_daemon(build_config: BuildConfig) -> Result<PathBuf> {
     let target = build_config.target.as_deref();
 
     n!("build_start", "🔨 Building {} from source...", daemon_name);
-
-    // Extract job_id from config for SSE streaming
-    // The #[with_job_id] macro automatically wraps this in NarrationContext
-    let job_id = build_config.job_id;
-
-    // Create process capture - cargo output streams through SSE if job_id is set!
-    let capture = ProcessNarrationCapture::new(job_id);
 
     // Build cargo command
     // Environment-aware build mode
@@ -129,14 +100,8 @@ pub async fn build_daemon(build_config: BuildConfig) -> Result<PathBuf> {
         n!("build_features", "🎯 Building with features: {}", features);
     }
 
-    n!("build_running", "⚙️  Running cargo build (output streaming via SSE)...");
-
-    // Spawn with capture - stdout/stderr stream through SSE!
-    let mut child = capture.spawn(command).await.context("Failed to spawn cargo build")?;
-
-    // Wait for build to complete
-    n!("build_waiting", "⏳ Waiting for cargo build to complete...");
-    let status = child.wait().await.context("Failed to wait for cargo build")?;
+    n!("build_running", "⚙️  Running cargo build...");
+    let status = command.status().await.context("Failed to run cargo build")?;
 
     if !status.success() {
         n!("build_failed", "❌ Cargo build failed with exit code: {:?}", status.code());

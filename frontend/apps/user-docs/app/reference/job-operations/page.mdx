@@ -50,15 +50,11 @@ Query live status of all hives and workers from registries.
 **Response (via SSE):**
 
 <TerminalWindow title="Status Output">
-{`data: {"action":"status_start","message":"Querying registries..."}
+{`id: 1
+data: {"type":"result","value":[{"worker_id":"llm-8080","model":"org/repo:model.gguf","device":"llm","port":8080,"status":"idle","gpu_util":"0.0%","vram_mb":0}]}
 
-data: {"action":"status_hives","message":"Hives: 2 online, 2 available"}
-
-data: {"action":"status_workers","message":"Workers: 4 online, 3 available"}
-
-data: {"action":"status_complete","message":"Status query complete"}
-
-data: [DONE]`}
+id: 2
+data: {"type":"done"}`}
 </TerminalWindow>
 
 **Use case:** Check cluster health, see what's online
@@ -144,29 +140,29 @@ Run inference with automatic worker provisioning.
 **Response (streaming):**
 
 <TerminalWindow title="Inference Output">
-{`data: {"action":"infer_start","message":"Starting inference..."}
+{`id: 1
+data: {"type":"token","text":"Hello"}
 
-data: {"action":"token","message":"Hello"}
+id: 2
+data: {"type":"token","text":"!"}
 
-data: {"action":"token","message":"!"}
+id: 3
+data: {"type":"token","text":" How"}
 
-data: {"action":"token","message":" How"}
+id: 4
+data: {"type":"token","text":" can"}
 
-data: {"action":"token","message":" can"}
+id: 5
+data: {"type":"token","text":" I"}
 
-data: {"action":"token","message":" I"}
+id: 6
+data: {"type":"token","text":" help"}
 
-data: {"action":"token","message":" help"}
+id: 7
+data: {"type":"token","text":"?"}
 
-data: {"action":"token","message":" you"}
-
-data: {"action":"token","message":" today"}
-
-data: {"action":"token","message":"?"}
-
-data: {"action":"infer_complete","message":"Inference complete"}
-
-data: [DONE]`}
+id: 8
+data: {"type":"done"}`}
 </TerminalWindow>
 
 **Flow:**
@@ -248,13 +244,17 @@ curl -X POST http://localhost:7835/v1/jobs \
 **Response:**
 
 <TerminalWindow title="Worker Spawn">
-{`data: {"action":"worker_spawn_start","message":"Spawning worker..."}
+{`id: 1
+data: {"type":"progress","message":"Starting a cpu worker..."}
 
-data: {"action":"worker_spawn_health_check","message":"Waiting for worker to start..."}
+id: 2
+data: {"type":"progress","message":"Waiting for worker 'worker-cpu-8080' to load the model"}
 
-data: {"action":"worker_spawn_complete","message":"Worker spawned (PID: 1234, port: 9301)"}
+id: 3
+data: {"type":"result","value":{"worker_id":"worker-cpu-8080"}}
 
-data: [DONE]`}
+id: 4
+data: {"type":"done"}`}
 </TerminalWindow>
 
 ---
@@ -275,11 +275,11 @@ curl -X POST http://localhost:7835/v1/jobs \
 **Response:**
 
 <TerminalWindow title="Worker List">
-{`data: {"action":"worker_proc_list_entry","message":"PID 1234 | llama-3.2-1b | GPU 0 | running"}
+{`id: 1
+data: {"type":"result","value":{"workers":[{"id":"worker-cpu-8080","pid":1234,"model":"org/repo:model.gguf"}]}}
 
-data: {"action":"worker_proc_list_entry","message":"PID 1235 | llama-3.2-3b | GPU 1 | running"}
-
-data: [DONE]`}
+id: 2
+data: {"type":"done"}`}
 </TerminalWindow>
 
 ---
@@ -317,13 +317,8 @@ curl -X POST http://localhost:7835/v1/jobs \
 **Response:**
 
 <TerminalWindow title="Worker Delete">
-{`data: {"action":"worker_proc_del_start","message":"Killing worker PID 1234"}
-
-data: {"action":"worker_proc_del_sigterm","message":"Sent SIGTERM"}
-
-data: {"action":"worker_proc_del_ok","message":"Worker killed successfully"}
-
-data: [DONE]`}
+{`id: 1
+data: {"type":"done"}`}
 </TerminalWindow>
 
 <Separator />
@@ -347,15 +342,17 @@ curl -X POST http://localhost:7835/v1/jobs \
 **Response:**
 
 <TerminalWindow title="Model Download">
-{`data: {"action":"model_download_start","message":"Downloading llama-3.2-1b"}
+{`id: 1
+data: {"type":"progress","message":"Downloading model.gguf","percent":10.0}
 
-data: {"action":"model_download_progress","message":"Downloaded 123 MB / 1230 MB (10%)"}
+id: 2
+data: {"type":"progress","message":"Downloading model.gguf","percent":20.0}
 
-data: {"action":"model_download_progress","message":"Downloaded 246 MB / 1230 MB (20%)"}
+id: 3
+data: {"type":"result","value":{"id":"org/repo:model.gguf","name":"repo","size":1230000000,"state":"ready"}}
 
-data: {"action":"model_download_complete","message":"Download complete"}
-
-data: [DONE]`}
+id: 4
+data: {"type":"done"}`}
 </TerminalWindow>
 
 ---
@@ -376,11 +373,11 @@ curl -X POST http://localhost:7835/v1/jobs \
 **Response:**
 
 <TerminalWindow title="Model List">
-{`data: {"action":"model_list_entry","message":"llama-3.2-1b | 1.23 GB | available"}
+{`id: 1
+data: {"type":"result","value":{"models":[{"id":"org/repo:model.gguf","name":"repo","size":1230000000,"state":"ready"}]}}
 
-data: {"action":"model_list_entry","message":"llama-3.2-3b | 3.45 GB | available"}
-
-data: [DONE]`}
+id: 2
+data: {"type":"done"}`}
 </TerminalWindow>
 
 ---
@@ -418,9 +415,8 @@ curl -X POST http://localhost:7835/v1/jobs \
 **Response:**
 
 <TerminalWindow title="Model Delete">
-{`data: {"action":"model_delete_complete","message":"Model deleted successfully"}
-
-data: [DONE]`}
+{`id: 1
+data: {"type":"done"}`}
 </TerminalWindow>
 
 <Separator />
@@ -519,14 +515,19 @@ Accept: text/event-stream
 **Response:**
 
 ```
-data: {"action":"...","message":"..."}
-data: {"action":"...","message":"..."}
-data: [DONE]
+id: 1
+data: {"type":"progress","message":"..."}
+
+id: 2
+data: {"type":"result","value":{...}}
+
+id: 3
+data: {"type":"done"}
 ```
 
 ### 3. Process Events
 
-Parse SSE events and handle based on `action` field.
+Parse SSE events and handle based on the `type` field.
 
 **See:** [Job-Based Pattern](/architecture/job-based-pattern) for complete details
 

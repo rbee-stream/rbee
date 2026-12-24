@@ -15,13 +15,15 @@ fn generated_types_are_current() {
     types
         .register::<Build>()
         .register::<Capabilities>()
-        .register::<CatalogWorker>()
+        .register::<CatalogWorkers>()
         .register::<HiveEvent>()
         .register::<HiveOperation>()
         .register::<InstalledWorkers>()
         .register::<JobAccepted>()
+        .register::<JobEvent>()
         .register::<ModelList>()
         .register::<QueenEvent>()
+        .register::<WorkerProcesses>()
         .register::<WorkerSpawned>();
     let mut expected = Typescript::default()
         .header("// Written by crates/contract/tests/typescript.rs. Do not edit.\n")

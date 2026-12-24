@@ -265,29 +265,6 @@ let cors = CorsLayer::new()
 
 <Separator />
 
-## Logging & Observability
-
-Hive uses the **narration** system for observability:
-
-```rust
-use observability_narration_core::n;
-
-n!("startup", "🐝 Starting rbee-hive on port {}", port);
-n!("catalog_init", "📚 Model catalog initialized ({} models)", count);
-n!("worker_cat_init", "🔧 Worker catalog initialized ({} binaries)", count);
-n!("provisioner_init", "📥 Model provisioner initialized (HuggingFace)");
-```
-
-**Narration events:**
-- `startup` - Hive startup
-- `catalog_init` - Model catalog initialization
-- `worker_cat_init` - Worker catalog initialization
-- `provisioner_init` - Model provisioner initialization
-- `listen` - HTTP server listening
-- `ready` - Ready to accept requests
-
-<Separator />
-
 ## Development vs Production
 
 ### Development Mode

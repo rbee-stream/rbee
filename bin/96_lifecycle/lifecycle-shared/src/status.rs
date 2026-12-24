@@ -168,7 +168,7 @@ pub async fn check_health_http(health_url: &str) -> bool {
     // - Release builds should be much faster (~2-3 seconds)
     // ============================================================
     // Show the actual URL being called
-    observability_narration_core::n!(
+    crate::n!(
         "health_check_url",
         "🔗 Checking URL: {}",
         health_url
@@ -178,7 +178,7 @@ pub async fn check_health_http(health_url: &str) -> bool {
         Ok(response) => {
             let status = response.status();
             let is_success = status.is_success();
-            observability_narration_core::n!(
+            crate::n!(
                 "health_check_response",
                 "🏥 Health check response: {} (success: {})",
                 status,
@@ -187,7 +187,7 @@ pub async fn check_health_http(health_url: &str) -> bool {
             is_success
         }
         Err(e) => {
-            observability_narration_core::n!(
+            crate::n!(
                 "health_check_error",
                 "❌ Health check failed: {}",
                 e

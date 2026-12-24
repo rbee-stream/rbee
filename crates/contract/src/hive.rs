@@ -87,6 +87,24 @@ pub struct WorkerSpawned {
     pub worker_id: String,
 }
 
+/// Result of `worker_process_list`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(specta::Type))]
+pub struct WorkerProcesses {
+    pub workers: Vec<WorkerProcess>,
+}
+
+/// Result of `worker_process_get`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(specta::Type))]
+pub struct WorkerProcess {
+    /// The id the hive gave the worker
+    pub id: String,
+    pub pid: u32,
+    /// Id of the model it serves
+    pub model: String,
+}
+
 /// Result of `worker_list_installed`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(specta::Type))]
@@ -112,7 +130,13 @@ pub struct InstalledWorker {
     pub added_at: String,
 }
 
-/// One row of the result of `worker_catalog_list`. `worker_catalog_get` gives the catalog's own answer.
+/// Result of `worker_catalog_list`. `worker_catalog_get` gives the catalog's own answer.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(specta::Type))]
+pub struct CatalogWorkers {
+    pub workers: Vec<CatalogWorker>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(specta::Type))]
 pub struct CatalogWorker {

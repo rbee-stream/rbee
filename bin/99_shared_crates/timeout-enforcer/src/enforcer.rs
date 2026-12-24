@@ -1,14 +1,13 @@
 //! Core TimeoutEnforcer struct and builder methods
 //!
 //! Created by:
-//! Updated by: (Universal context propagation)
 
 use std::time::Duration;
 
 /// Timeout enforcer with visual countdown feedback
 ///
 ///
-/// # Example (Client)
+/// # Example
 /// ```no_run
 /// use timeout_enforcer::TimeoutEnforcer;
 /// use std::time::Duration;
@@ -27,43 +26,14 @@ use std::time::Duration;
 ///     Ok(())
 /// }
 /// ```
-///
-/// # Example (Server with SSE)
-/// ```no_run
-/// use timeout_enforcer::TimeoutEnforcer;
-/// use observability_narration_core::{NarrationContext, with_narration_context};
-/// use std::time::Duration;
-///
-/// async fn slow_operation() -> anyhow::Result<()> {
-///     tokio::time::sleep(Duration::from_secs(5)).await;
-///     Ok(())
-/// }
-///
-/// #[tokio::main]
-/// async fn main() -> anyhow::Result<()> {
-///     let ctx = NarrationContext::new().with_job_id("job-123");
-///     
-///     with_narration_context(ctx, async {
-///         // job_id automatically included in timeout narration!
-///         TimeoutEnforcer::new(Duration::from_secs(10))
-///             .with_label("Slow operation")
-///             .enforce(slow_operation())
-///             .await?;
-///         Ok(())
-///     }).await
-/// }
-/// ```
 pub struct TimeoutEnforcer {
     pub(crate) duration: Duration,
     pub(crate) label: Option<String>,
     pub(crate) show_countdown: bool,
-    // Context propagates automatically via tokio::task_local
 }
 
 impl TimeoutEnforcer {
     /// Create a new timeout enforcer
-    ///
-    /// Context (job_id, correlation_id) propagates automatically!
     ///
     /// # Arguments
     /// * `duration` - Maximum time to wait before failing
@@ -76,7 +46,7 @@ impl TimeoutEnforcer {
     /// let enforcer = TimeoutEnforcer::new(Duration::from_secs(30));
     /// ```
     pub fn new(duration: Duration) -> Self {
-        // Countdown disabled by default to avoid interfering with narration output
+        // Countdown disabled by default to avoid interfering with other output
         Self { duration, label: None, show_countdown: false }
     }
 
@@ -95,34 +65,9 @@ impl TimeoutEnforcer {
         self
     }
 
-    //
-    // ❌ REMOVED: pub fn with_job_id(self, job_id: impl Into<String>) -> Self
-    //
-    // WHY: RULE ZERO - Breaking changes > backwards compatibility
-    //
-    // Pre-1.0 software is ALLOWED to break. The compiler will catch breaking changes.
-    // Entropy from "backwards compatibility" functions is PERMANENT TECHNICAL DEBT.
-    //
-    // OLD API (deleted):
-    //   TimeoutEnforcer::new(timeout).with_job_id(&job_id).enforce(future).await
-    //
-    // NEW API (use this):
-    //   let ctx = NarrationContext::new().with_job_id(&job_id);
-    //   with_narration_context(ctx, async {
-    //       TimeoutEnforcer::new(timeout).enforce(future).await
-    //   }).await
-    //
-    // If you get a compilation error about missing with_job_id():
-    //   1. Wrap your code in with_narration_context()
-    //   2. The compiler found the call site for you (30 seconds)
-    //   3. Fix it (2 minutes)
-    //   4. Done - no permanent entropy!
-    //
-    // See: .windsurf/rules/engineering-rules.md (RULE ZERO)
-
     /// Enable countdown display (visual feedback)
     ///
-    /// Note: Countdown is disabled by default to avoid interfering with narration output.
+    /// Note: Countdown is disabled by default to avoid interfering with other output.
     /// Only enable if you need the visual countdown feedback.
     ///
     /// # Example

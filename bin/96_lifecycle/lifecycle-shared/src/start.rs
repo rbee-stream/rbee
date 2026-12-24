@@ -2,25 +2,16 @@
 //!
 
 use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
 
 /// Configuration for HTTP-based daemons
 ///
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct HttpDaemonConfig {
-    /// Daemon name for narration (e.g., "queen-rbee", "rbee-hive")
+    /// Daemon name (e.g., "queen-rbee", "rbee-hive")
     pub daemon_name: String,
 
     /// Health check URL (e.g., "http://localhost:7833/health")
     pub health_url: String,
-
-    /// Optional job ID for narration routing
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub job_id: Option<String>,
-
-    /// Path to daemon binary (optional - auto-resolved from daemon_name if not provided)
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub binary_path: Option<PathBuf>,
 
     /// Command-line arguments for daemon
     #[serde(default)]
@@ -41,16 +32,6 @@ pub struct HttpDaemonConfig {
     /// Graceful shutdown timeout in seconds (default: 5)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub graceful_timeout_secs: Option<u64>,
-
-    /// Monitoring group (e.g., "llm", "queen", "hive")
-    /// Used for cgroup organization on Linux
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub monitor_group: Option<String>,
-
-    /// Monitoring instance (e.g., port number)
-    /// Used for cgroup organization on Linux
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub monitor_instance: Option<String>,
 }
 
 impl HttpDaemonConfig {
@@ -59,28 +40,12 @@ impl HttpDaemonConfig {
         Self {
             daemon_name: daemon_name.into(),
             health_url: health_url.into(),
-            job_id: None,
-            binary_path: None,
             args: Vec::new(),
             max_health_attempts: None,
             health_initial_delay_ms: None,
             pid: None,
             graceful_timeout_secs: None,
-            monitor_group: None,
-            monitor_instance: None,
         }
-    }
-
-    /// Set job ID for narration routing
-    pub fn with_job_id(mut self, job_id: impl Into<String>) -> Self {
-        self.job_id = Some(job_id.into());
-        self
-    }
-
-    /// Set binary path
-    pub fn with_binary_path(mut self, path: PathBuf) -> Self {
-        self.binary_path = Some(path);
-        self
     }
 
     /// Set command-line arguments
@@ -110,18 +75,6 @@ impl HttpDaemonConfig {
     /// Set graceful shutdown timeout
     pub fn with_graceful_timeout_secs(mut self, timeout_secs: u64) -> Self {
         self.graceful_timeout_secs = Some(timeout_secs);
-        self
-    }
-
-    /// Set monitoring group
-    pub fn with_monitor_group(mut self, group: impl Into<String>) -> Self {
-        self.monitor_group = Some(group.into());
-        self
-    }
-
-    /// Set monitoring instance
-    pub fn with_monitor_instance(mut self, instance: impl Into<String>) -> Self {
-        self.monitor_instance = Some(instance.into());
         self
     }
 }

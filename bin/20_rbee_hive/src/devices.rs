@@ -1,6 +1,6 @@
 //! The devices of this machine that a worker can run on
 
-use rbee_contract::{Backend, Device, DeviceType};
+use rbee_contract::{Backend, Device, DeviceType, ErrorCode, JobError};
 use rbee_hive_device_detection::{detect_gpus, get_cpu_cores, get_system_ram_gb, GpuInfo};
 
 /// Detect the devices: GPUs first, the CPU last.
@@ -47,7 +47,10 @@ pub(crate) async fn choose(
         .iter()
         .find(|device| index.is_none_or(|index| device.index == index))
         .map(|device| (device.backend, device.index))
-        .ok_or_else(|| anyhow::anyhow!("This machine has no device {}", index.unwrap_or(0)))
+        .ok_or_else(|| {
+            let message = format!("This machine has no device {}", index.unwrap_or(0));
+            JobError::new(ErrorCode::InvalidRequest, message).into()
+        })
 }
 
 #[cfg(test)]

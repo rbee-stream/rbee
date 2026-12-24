@@ -1,60 +1,14 @@
-use anyhow::{anyhow, Result};
-use job_server::JobRegistry;
-use observability_narration_core::sse_sink;
-use rbee_contract::{InferRequest, JobAccepted, Sampling, WorkerRequest};
-use std::sync::Arc;
-
-use crate::backend::request_queue::{GenerationRequest, RequestQueue, TokenResponse};
+use crate::backend::request_queue::RequestQueue;
 use crate::common::SamplingConfig;
+use rbee_contract::{JobError, Sampling, WorkerRequest};
+use rbee_jobs::{Jobs, Policy};
 
-/// State required for job routing and execution
-#[derive(Clone)]
-pub struct JobState {
-    pub registry: Arc<JobRegistry<TokenResponse>>,
-    pub queue: Arc<RequestQueue>,
-}
-
-/// Create a new job and store its payload
-///
-/// Mirrors Hive pattern
-/// Called by HTTP layer to create jobs.
-pub async fn create_job(state: JobState, payload: serde_json::Value) -> Result<JobAccepted> {
-    // Parse operation from JSON
-    let WorkerRequest::Infer(request) =
-        serde_json::from_value(payload).map_err(|e| anyhow!("Failed to parse operation: {}", e))?;
-    execute_infer(state, request).await
-}
-
-/// Execute inference operation
-async fn execute_infer(
-    state: JobState,
-    request: InferRequest,
-) -> Result<JobAccepted> {
-    // Create job in registry
-    let job_id = state.registry.create_job();
-
-    // Create SSE channel for narration (job status updates)
-    sse_sink::create_job_channel(job_id.clone(), 1000);
-
-    // Create token channel for inference output
-    let (response_tx, response_rx) = tokio::sync::mpsc::unbounded_channel();
-    state.registry.set_token_receiver(&job_id, response_rx);
-
-    // Create generation request
-    let generation_request = GenerationRequest {
-        request_id: job_id.clone(),
-        input: request.input,
-        config: sampling_config(request.sampling),
-        response_tx,
-    };
-
-    // Add to queue
-    state
-        .queue
-        .add_request(generation_request)
-        .map_err(|e| anyhow!("Failed to queue request: {}", e))?;
-
-    Ok(JobAccepted::new(job_id))
+/// Start the job for a request
+pub fn accept(jobs: &Jobs, queue: &RequestQueue, request: WorkerRequest) -> Result<String, JobError> {
+    let WorkerRequest::Infer(request) = request;
+    let queue = queue.clone();
+    let config = sampling_config(request.sampling);
+    jobs.start(Policy::WhileWatched, move |ctx| async move { queue.generate(request.input, config, ctx).await })
 }
 
 /// The only place that gives a default to what a request leaves out

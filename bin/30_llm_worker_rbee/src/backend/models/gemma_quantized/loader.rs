@@ -6,7 +6,6 @@
 use anyhow::{Context, Result};
 use candle_core::Device;
 use candle_transformers::models::quantized_gemma3::ModelWeights;
-use observability_narration_core::n;
 use std::path::Path;
 
 use super::QuantizedGemmaModel;
@@ -32,14 +31,13 @@ impl QuantizedGemmaModel {
         }
         tracing::info!(path = ?path, "Loading GGUF Gemma model");
 
-        n!("gguf_load_start", "Loading GGUF Gemma model from {}", path.display());
+        tracing::info!("Loading GGUF Gemma model from {}", path.display());
 
         // Use helper functions
         let (mut file, content) = load_gguf_content(path)?;
 
         // Narrate metadata inspection
-        n!(
-            "gguf_inspect_metadata",
+        tracing::info!(
             "Inspecting GGUF metadata ({} keys found)",
             content.metadata.len()
         );
@@ -54,8 +52,7 @@ impl QuantizedGemmaModel {
         // Gemma uses EOS token ID 1 by default (different from Llama's 2)
         let eos_token_id = extract_eos_token_id(&content, 1); // Default EOS token for Gemma (different from Llama!)
 
-        n!(
-            "gguf_gemma_metadata_loaded",
+        tracing::info!(
             "Gemma GGUF metadata: vocab={}, eos={}, tensors={}",
             vocab_size,
             eos_token_id,
@@ -69,20 +66,18 @@ impl QuantizedGemmaModel {
             "Gemma GGUF metadata loaded"
         );
 
-        n!(
-            "gguf_gemma_load_weights",
+        tracing::info!(
             "Loading {} tensors from Gemma GGUF",
             content.tensor_infos.len()
         );
 
         // Load model weights from GGUF
         let model = ModelWeights::from_gguf(content, &mut file, device).with_context(|| {
-            n!("gguf_gemma_weights_failed", "Failed to load Gemma model weights from GGUF");
+            tracing::error!("Failed to load Gemma model weights from GGUF");
             "Failed to load Gemma model weights from GGUF"
         })?;
 
-        n!(
-            "gguf_gemma_load_complete",
+        tracing::info!(
             "Gemma GGUF model loaded (vocab={}, eos={})",
             vocab_size,
             eos_token_id

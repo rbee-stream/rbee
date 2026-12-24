@@ -3,7 +3,6 @@
 //! Quantized Llama model wrapper for GGUF files
 //!
 //! Created by:
-//! Modified by: (added comprehensive narration for debugging)
 //! Refactored by: (split into components/loader)
 //! Purpose: Load and run GGUF quantized models (`Q4_K_M`, `Q5_K_M`, etc.)
 

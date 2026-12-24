@@ -1,0 +1,14 @@
+{
+  "workers": [
+    {
+      "id": "llm-worker-rbee-cuda-0.2.0-linux",
+      "name": "llm-worker-rbee-cuda-0.2.0-linux",
+      "worker_type": "Cuda",
+      "platform": "Linux",
+      "version": "0.2.0",
+      "size": 48234496,
+      "path": "/home/user/.local/bin/llm-worker-rbee-cuda",
+      "added_at": "2027-01-05T10:00:00+00:00"
+    }
+  ]
+}

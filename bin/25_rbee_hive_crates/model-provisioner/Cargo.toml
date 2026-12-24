@@ -9,7 +9,6 @@ license = "GPL-3.0-or-later"
 anyhow = "1.0"
 async-trait = "0.1"
 tokio = { version = "1.0", features = ["fs", "io-util", "sync"] }
-tokio-util = "0.7"
 
 # HuggingFace Hub client (official Rust crate)
 # TEAM-379: Using sync API for real progress tracking via hf-hub-simple-progress
@@ -18,8 +17,7 @@ hf-hub-simple-progress = "0.1.2"  # Real-time download progress callbacks
 
 # Shared crates
 rbee-hive-artifact-catalog = { path = "../artifact-catalog" }
-observability-narration-core = { path = "../../99_shared_crates/narration-core" }
-stdext = "0.3"  # Required for n!() macro (function_name!())
+rbee-jobs = { path = "../../../crates/jobs" }
 
 # Utilities
 dirs = "5.0"

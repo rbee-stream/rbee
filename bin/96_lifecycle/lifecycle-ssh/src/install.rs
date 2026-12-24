@@ -45,7 +45,6 @@
 //!     daemon_name: "rbee-hive".to_string(),
 //!     ssh_config: ssh.clone(),
 //!     local_binary_path: None,
-//!     job_id: None,
 //!     force_reinstall: false,
 //! })
 //! .await?;
@@ -57,7 +56,6 @@
 //!     daemon_name: "rbee-hive".to_string(),
 //!     ssh_config: ssh,
 //!     local_binary_path: Some(binary),
-//!     job_id: None,
 //!     force_reinstall: false,
 //! })
 //! .await?;
@@ -70,14 +68,12 @@ use crate::utils::binary::check_binary_installed;
 use crate::utils::ssh::{scp_upload, ssh_exec};
 use crate::SshConfig;
 use anyhow::{Context, Result};
-use observability_narration_core::n;
+use lifecycle_shared::n;
 use timeout_enforcer::with_timeout;
 
 use std::path::PathBuf;
 
 /// Configuration for remote daemon installation
-///
-/// Includes optional job_id for SSE narration routing
 ///
 /// # Example
 /// ```rust,ignore
@@ -88,7 +84,6 @@ use std::path::PathBuf;
 ///     daemon_name: "llm-worker-rbee".to_string(),
 ///     ssh_config: ssh,
 ///     local_binary_path: None,
-///     job_id: Some("job-123".to_string()),  // For SSE routing
 /// };
 /// ```
 #[derive(Debug, Clone)]
@@ -101,10 +96,6 @@ pub struct InstallConfig {
 
     /// Optional path to pre-built binary (if None, will build from source)
     pub local_binary_path: Option<PathBuf>,
-
-    /// Optional job ID for SSE narration routing
-    /// When set, all narration (including timeout countdown) goes through SSE
-    pub job_id: Option<String>,
 
     /// Force reinstall even if binary already exists (used by rebuild)
     /// Allows rebuild_daemon to overwrite existing binaries
@@ -132,22 +123,6 @@ pub struct InstallConfig {
 /// - Build can take 2-3 minutes for large binaries
 /// - Transfer depends on binary size and network speed
 /// - SSH commands are fast (<1s each)
-///
-/// # Job ID Support
-/// When called from hive daemon managing worker lifecycle, set job_id in config:
-///
-/// ```rust,ignore
-/// let config = InstallConfig {
-///     daemon_name: "llm-worker-rbee".to_string(),
-///     ssh_config,
-///     local_binary_path: None,
-///     job_id: Some(job_id),  // ← Routes narration + countdown through SSE!
-/// };
-/// install_daemon(config).await?;
-/// ```
-///
-/// The #[with_job_id] macro automatically wraps the function in NarrationContext,
-/// routing ALL narration (including timeout countdown) through SSE!
 #[with_timeout(secs = 300, label = "Install daemon")]
 pub async fn install_daemon(install_config: InstallConfig) -> Result<()> {
     let daemon_name = &install_config.daemon_name;
@@ -180,7 +155,6 @@ pub async fn install_daemon(install_config: InstallConfig) -> Result<()> {
     let binary_path = resolve_binary_path(
         daemon_name,
         install_config.local_binary_path,
-        install_config.job_id.clone(),
     )
     .await?;
 

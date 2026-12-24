@@ -30,7 +30,7 @@ async fn test_collect_all_workers_returns_all() {
 
         let pid = ProcessMonitor::spawn_monitored(config, "/bin/sleep", vec!["300".to_string()])
             .await
-            .unwrap();
+            .unwrap().id().unwrap();
         pids.push(pid);
     }
 
@@ -77,7 +77,7 @@ async fn test_collect_group_filters_by_group() {
         };
         let pid = ProcessMonitor::spawn_monitored(config, "/bin/sleep", vec!["300".to_string()])
             .await
-            .unwrap();
+            .unwrap().id().unwrap();
         pids.push(pid);
     }
 
@@ -91,7 +91,7 @@ async fn test_collect_group_filters_by_group() {
         };
         let pid = ProcessMonitor::spawn_monitored(config, "/bin/sleep", vec!["300".to_string()])
             .await
-            .unwrap();
+            .unwrap().id().unwrap();
         pids.push(pid);
     }
 
@@ -137,7 +137,7 @@ async fn test_collect_instance_single_worker() {
 
     let pid = ProcessMonitor::spawn_monitored(config, "/bin/sleep", vec!["300".to_string()])
         .await
-        .unwrap();
+        .unwrap().id().unwrap();
 
     tokio::time::sleep(tokio::time::Duration::from_millis(100)).await;
 
@@ -219,7 +219,7 @@ async fn test_collect_all_workers_partial_failure() {
     // Spawn two workers
     let pid1 = ProcessMonitor::spawn_monitored(config1, "/bin/sleep", vec!["300".to_string()])
         .await
-        .unwrap();
+        .unwrap().id().unwrap();
 
     let pid2 = ProcessMonitor::spawn_monitored(
         config2,
@@ -227,7 +227,7 @@ async fn test_collect_all_workers_partial_failure() {
         vec!["1".to_string()], // Dies quickly
     )
     .await
-    .unwrap();
+    .unwrap().id().unwrap();
 
     // Wait for second worker to die
     tokio::time::sleep(tokio::time::Duration::from_secs(2)).await;

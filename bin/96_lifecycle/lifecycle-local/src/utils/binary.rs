@@ -1,7 +1,7 @@
 //! Binary installation utilities
 //!
 
-use observability_narration_core::n;
+use lifecycle_shared::n;
 
 /// Determines what locations to check for binary existence
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

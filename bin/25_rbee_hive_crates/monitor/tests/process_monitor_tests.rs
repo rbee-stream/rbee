@@ -42,7 +42,7 @@ async fn test_spawn_creates_cgroup() {
 
     // THEN: Spawn succeeds and cgroup exists
     assert!(result.is_ok(), "Spawn should succeed");
-    let pid = result.unwrap();
+    let pid = result.unwrap().id().unwrap();
 
     let cgroup_path = format!("/sys/fs/cgroup/rbee.slice/test/9999");
     assert!(std::path::Path::new(&cgroup_path).exists(), "Cgroup directory should exist");
@@ -71,7 +71,7 @@ async fn test_spawn_applies_cpu_limit() {
 
     // THEN: CPU limit applied in cgroup
     assert!(result.is_ok());
-    let pid = result.unwrap();
+    let pid = result.unwrap().id().unwrap();
 
     let cpu_max_path = "/sys/fs/cgroup/rbee.slice/test/9998/cpu.max";
     let cpu_max = std::fs::read_to_string(cpu_max_path).unwrap();
@@ -101,7 +101,7 @@ async fn test_spawn_applies_memory_limit() {
 
     // THEN: Memory limit applied
     assert!(result.is_ok());
-    let pid = result.unwrap();
+    let pid = result.unwrap().id().unwrap();
 
     let mem_max_path = "/sys/fs/cgroup/rbee.slice/test/9997/memory.max";
     let mem_max = std::fs::read_to_string(mem_max_path).unwrap();
@@ -132,7 +132,7 @@ async fn test_spawn_returns_valid_pid() {
 
     // THEN: Returns valid PID
     assert!(result.is_ok());
-    let pid = result.unwrap();
+    let pid = result.unwrap().id().unwrap();
     assert!(pid > 0, "PID should be positive");
 
     // Verify process exists
@@ -163,7 +163,7 @@ async fn test_collect_reads_cgroup_stats() {
 
     let pid = ProcessMonitor::spawn_monitored(config, "/bin/sleep", vec!["300".to_string()])
         .await
-        .unwrap();
+        .unwrap().id().unwrap();
 
     // Wait for cgroup population
     tokio::time::sleep(tokio::time::Duration::from_millis(100)).await;
@@ -202,7 +202,7 @@ async fn test_collect_queries_nvidia_smi() {
 
     let pid = ProcessMonitor::spawn_monitored(config, "/bin/sleep", vec!["300".to_string()])
         .await
-        .unwrap();
+        .unwrap().id().unwrap();
 
     tokio::time::sleep(tokio::time::Duration::from_millis(100)).await;
 
@@ -244,7 +244,7 @@ async fn test_collect_parses_cmdline() {
         ],
     )
     .await
-    .unwrap();
+    .unwrap().id().unwrap();
 
     tokio::time::sleep(tokio::time::Duration::from_millis(100)).await;
 
@@ -277,7 +277,7 @@ async fn test_collect_calculates_uptime() {
 
     let pid = ProcessMonitor::spawn_monitored(config, "/bin/sleep", vec!["300".to_string()])
         .await
-        .unwrap();
+        .unwrap().id().unwrap();
 
     // Wait 2 seconds
     tokio::time::sleep(tokio::time::Duration::from_secs(2)).await;
@@ -311,7 +311,7 @@ async fn test_collect_handles_missing_gpu() {
 
     let pid = ProcessMonitor::spawn_monitored(config, "/bin/sleep", vec!["300".to_string()])
         .await
-        .unwrap();
+        .unwrap().id().unwrap();
 
     tokio::time::sleep(tokio::time::Duration::from_millis(100)).await;
 
@@ -344,7 +344,7 @@ async fn test_collect_handles_dead_process() {
     };
 
     let pid =
-        ProcessMonitor::spawn_monitored(config, "/bin/sleep", vec!["1".to_string()]).await.unwrap();
+        ProcessMonitor::spawn_monitored(config, "/bin/sleep", vec!["1".to_string()]).await.unwrap().id().unwrap();
 
     // Wait for process to die
     tokio::time::sleep(tokio::time::Duration::from_secs(2)).await;
@@ -386,7 +386,7 @@ async fn test_enumerate_walks_cgroup_tree() {
     for config in configs {
         let pid = ProcessMonitor::spawn_monitored(config, "/bin/sleep", vec!["300".to_string()])
             .await
-            .unwrap();
+            .unwrap().id().unwrap();
         pids.push(pid);
     }
 

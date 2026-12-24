@@ -1,12 +1,11 @@
 //! Model operations: download, list, get and delete
 
 use anyhow::Result;
-use observability_narration_core::{n, sse_sink::emit_data};
-use rbee_contract::{resolve, ModelId, ModelInfo, ModelList, ModelState, NoSingleModel};
+use rbee_contract::{resolve, ErrorCode, JobError, ModelId, ModelInfo, ModelList, ModelState, NoSingleModel};
 use rbee_hive_artifact_catalog::{ArtifactCatalog, ArtifactProvisioner, ArtifactStatus};
 use rbee_hive_model_catalog::{ModelCatalog, ModelEntry};
 use rbee_hive_model_provisioner::ModelProvisioner;
-use tokio_util::sync::CancellationToken;
+use rbee_jobs::JobCtx;
 
 fn info(model: &ModelEntry) -> ModelInfo {
     ModelInfo {
@@ -26,7 +25,9 @@ fn stored_id(query: &str, catalog: &ModelCatalog) -> Result<Option<String>> {
         Ok(id) => Ok(Some(id.to_string())),
         Err(NoSingleModel::NotFound) => Ok(None),
         Err(NoSingleModel::Several(files)) => {
-            anyhow::bail!("Several files of '{}' are on this machine. Ask for one of: {}", query, files.join(", "))
+            let files = files.join(", ");
+            let message = format!("Several files of '{query}' are on this machine. Ask for one of: {files}");
+            Err(JobError::new(ErrorCode::InvalidRequest, message).into())
         }
     }
 }
@@ -34,9 +35,15 @@ fn stored_id(query: &str, catalog: &ModelCatalog) -> Result<Option<String>> {
 /// The stored model that `query` means
 pub(crate) fn find(query: &str, catalog: &ModelCatalog) -> Result<ModelEntry> {
     let id = stored_id(query, catalog)?.ok_or_else(|| {
-        anyhow::anyhow!("Model '{}' is not downloaded on this machine. Download it first (model_download).", query)
+        let message = format!("Model '{query}' is not downloaded on this machine. Download it first (model_download).");
+        JobError::new(ErrorCode::NotFound, message)
     })?;
     catalog.get(&id)
+}
+
+fn parse(id: &str) -> Result<String> {
+    let id = ModelId::parse(id).map_err(|error| JobError::new(ErrorCode::InvalidRequest, error.to_string()))?;
+    Ok(id.to_string())
 }
 
 /// Download a model from HuggingFace
@@ -44,68 +51,37 @@ pub async fn download(
     model: &str,
     catalog: &ModelCatalog,
     provisioner: &ModelProvisioner,
-    job_id: &str,
-    cancel_token: CancellationToken,
-) -> Result<()> {
-    let id = ModelId::parse(model)?.to_string();
-    n!("model_download_start", "📥 Downloading model '{}'", id);
-
+    job: &JobCtx,
+) -> Result<ModelInfo> {
+    let id = parse(model)?;
     if catalog.contains(&id) {
-        n!("model_download_exists", "⚠️  Model '{}' already exists in catalog", id);
-        return Err(anyhow::anyhow!("Model '{}' already exists", id));
+        return Err(JobError::new(ErrorCode::Conflict, format!("Model '{id}' already exists")).into());
     }
-
-    let entry = provisioner.provision(&id, job_id, cancel_token).await?;
+    let entry = provisioner.provision(&id, job).await?;
     let result = info(&entry);
     catalog.add(entry)?;
-
-    emit_data(job_id, "model_download", serde_json::to_value(result)?);
-    n!("model_download_complete", "✅ Model '{}' downloaded and added to catalog", id);
-    Ok(())
+    Ok(result)
 }
 
 /// List the models on this machine
-pub fn list(catalog: &ModelCatalog, job_id: &str) -> Result<()> {
-    n!("model_list_start", "📋 Listing models");
-
-    let stored = catalog.list();
-    let models: Vec<ModelInfo> = stored.iter().filter(|m| m.status == ArtifactStatus::Available).map(info).collect();
-
-    n!("model_list_result", "Found {} model(s)", models.len());
-    let rows = models.iter().map(serde_json::to_value).collect::<Result<Vec<_>, _>>()?;
-    if rows.is_empty() {
-        n!("model_list_empty", "No models found. Download a model with: ./rbee model download <model-id>");
-    } else {
-        n!("model_list_table", table: &rows);
-    }
-
-    emit_data(job_id, "model_list", serde_json::to_value(ModelList { models })?);
-    n!("model_list_complete", "✅ Model list operation complete");
-    Ok(())
+pub fn list(catalog: &ModelCatalog) -> ModelList {
+    let models = catalog.list();
+    ModelList { models: models.iter().filter(|m| m.status == ArtifactStatus::Available).map(info).collect() }
 }
 
 /// Show one model
-pub fn get(query: &str, catalog: &ModelCatalog, job_id: &str) -> Result<()> {
-    n!("model_get_start", "🔍 Getting model '{}'", query);
-
-    let model = find(query, catalog)?;
-    n!("model_get_found", "✅ Model: {} | Name: {} | Path: {}", model.id, model.name, model.path.display());
-    emit_data(job_id, "model_get", serde_json::to_value(info(&model))?);
-    Ok(())
+pub fn get(query: &str, catalog: &ModelCatalog) -> Result<ModelInfo> {
+    Ok(info(&find(query, catalog)?))
 }
 
 /// Delete a model and its file
 pub fn delete(query: &str, catalog: &ModelCatalog) -> Result<()> {
-    n!("model_delete_start", "🗑️  Deleting model '{}'", query);
-
     let id = match stored_id(query, catalog)? {
         Some(id) => id,
         // The catalog does not list a model with broken or missing metadata, but its folder can go.
-        None => ModelId::parse(query)?.to_string(),
+        None => parse(query)?,
     };
-    catalog.remove(&id)?;
-    n!("model_delete_complete", "✅ Model '{}' deleted successfully", id);
-    Ok(())
+    catalog.remove(&id)
 }
 
 #[cfg(test)]

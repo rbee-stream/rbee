@@ -321,14 +321,12 @@ async fn infer(req: InferRequest) -> Result<InferResponse> {
 ### Logging
 
 ```rust
-use observability_narration_core::n;
-
 async fn infer(req: InferRequest) -> Result<InferResponse> {
-    n!("infer_start", "Processing request: {} tokens", req.prompt.len());
+    tracing::info!("Processing a prompt of {} bytes", req.prompt.len());
     
     let output = run_model(&req.prompt).await?;
     
-    n!("infer_complete", "Generated {} tokens", output.len());
+    tracing::info!("Generated {} bytes", output.len());
     
     Ok(InferResponse { output })
 }

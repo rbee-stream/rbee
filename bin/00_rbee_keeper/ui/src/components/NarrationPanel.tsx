@@ -92,46 +92,25 @@ export function NarrationPanel({ onClose }: NarrationPanelProps) {
             {entries.length === 0 ? (
               <div className="text-center text-sm text-muted-foreground py-8">Waiting for events...</div>
             ) : (
-              entries.map((entry, index) => {
-                // TEAM-339: Check if fn_name changed from previous entry
-                const prevEntry = index > 0 ? entries[index - 1] : null
-                const fnNameChanged = !prevEntry || prevEntry.fn_name !== entry.fn_name
-
-                return (
-                  <div key={entry.id}>
-                    {/* TEAM-339: Show fn_name title with timestamp when it changes */}
-                    {fnNameChanged && entry.fn_name && (
-                      <div className="px-3 py-1.5 text-xs font-medium bg-muted border-l-4 border-blue-500 mb-1 overflow-hidden">
-                        <div className="space-y-1">
-                          <div className="text-muted-foreground font-mono text-[10px]">
-                            {formatTime(entry.timestamp)}
-                          </div>
-                          <div className="text-foreground break-words overflow-wrap-anywhere">{entry.fn_name}</div>
-                        </div>
-                      </div>
-                    )}
-
-                    <div className="p-2 rounded-md bg-muted/30 hover:bg-muted/50 transition-colors text-xs space-y-1 overflow-hidden">
-                      {/* Action and level */}
-                      <div className="flex items-center justify-between gap-2 min-w-0">
-                        <span className="text-muted-foreground font-mono truncate">
-                          {/* TEAM-339: Always show action */}
-                          {entry.action || '—'}
-                        </span>
-                        {/* TEAM-350: Handle optional level field with default */}
-                        <span className={`${getLevelBadge(entry.level)} shrink-0`}>
-                          {(entry.level || 'INFO').toUpperCase()}
-                        </span>
-                      </div>
-
-                      {/* Message */}
-                      <div className="text-foreground break-words overflow-wrap-anywhere font-mono leading-relaxed">
-                        {entry.message}
-                      </div>
-                    </div>
+              entries.map((entry) => (
+                <div key={entry.id} className="p-2 rounded-md bg-muted/30 hover:bg-muted/50 transition-colors text-xs space-y-1 overflow-hidden">
+                  {/* Time, action and level */}
+                  <div className="flex items-center justify-between gap-2 min-w-0">
+                    <span className="text-muted-foreground font-mono truncate">
+                      {formatTime(entry.timestamp)} {entry.action}
+                    </span>
+                    {/* TEAM-350: Handle optional level field with default */}
+                    <span className={`${getLevelBadge(entry.level)} shrink-0`}>
+                      {(entry.level || 'INFO').toUpperCase()}
+                    </span>
                   </div>
-                )
-              })
+
+                  {/* Message */}
+                  <div className="text-foreground break-words overflow-wrap-anywhere font-mono leading-relaxed">
+                    {entry.message}
+                  </div>
+                </div>
+              ))
             )}
           </div>
         </ScrollArea>

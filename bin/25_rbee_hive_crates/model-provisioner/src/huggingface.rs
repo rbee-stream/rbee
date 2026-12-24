@@ -2,18 +2,15 @@
 //!
 //! Downloads GGUF models from HuggingFace Hub with:
 //! - Cancellation support
-//! - Progress tracking via DownloadTracker
-//! - Proper narration context propagation
+//! - Progress of the download
 
-use crate::download_tracker::DownloadTracker;
-use anyhow::Result;
+use anyhow::{Context, Result};
 use hf_hub::api::sync::{Api, ApiBuilder};
 use hf_hub_simple_progress::{sync::callback_builder, ProgressEvent};
-use observability_narration_core::n;
 use rbee_hive_artifact_catalog::VendorSource;
+use rbee_jobs::JobCtx;
 use std::path::Path;
 use std::sync::Arc;
-use tokio_util::sync::CancellationToken;
 
 /// HuggingFace vendor for downloading models
 ///
@@ -27,18 +24,12 @@ use tokio_util::sync::CancellationToken;
 /// ```rust,no_run
 /// use rbee_hive_model_provisioner::HuggingFaceVendor;
 /// use rbee_hive_artifact_catalog::VendorSource;
-/// use tokio_util::sync::CancellationToken;
+/// use rbee_jobs::JobCtx;
 /// use std::path::Path;
 ///
-/// # async fn example() -> anyhow::Result<()> {
+/// # async fn example(job: JobCtx) -> anyhow::Result<()> {
 /// let vendor = HuggingFaceVendor::new()?;
-/// let cancel_token = CancellationToken::new();
-/// let size = vendor.download(
-///     "TheBloke/Llama-2-7B-Chat-GGUF",
-///     Path::new("/tmp/model.gguf"),
-///     "job-123",
-///     cancel_token
-/// ).await?;
+/// let size = vendor.download("TheBloke/Llama-2-7B-Chat-GGUF", Path::new("/tmp/model.gguf"), &job).await?;
 /// # Ok(())
 /// # }
 /// ```
@@ -169,7 +160,7 @@ impl HuggingFaceVendor {
     /// A saved token that is expired or malformed makes Hugging Face answer 401 even for
     /// public repositories, so if the authenticated client is rejected and an anonymous
     /// one is not, the anonymous one is used.
-    async fn api_for(&self, repo_id: &str) -> Arc<Api> {
+    async fn api_for(&self, repo_id: &str, job: &JobCtx) -> Arc<Api> {
         let (api, anonymous) = (self.api.clone(), self.anonymous_api.clone());
         let repo = repo_id.to_string();
         let use_anonymous = tokio::task::spawn_blocking(move || {
@@ -181,7 +172,7 @@ impl HuggingFaceVendor {
         .await
         .unwrap_or(false);
         if use_anonymous {
-            n!("hf_token_rejected", "⚠️  Saved Hugging Face token was rejected; downloading anonymously");
+            job.progress("⚠️  Saved Hugging Face token was rejected; downloading anonymously");
             self.anonymous_api.clone()
         } else {
             self.api.clone()
@@ -192,13 +183,9 @@ impl HuggingFaceVendor {
     ///
     /// Lists the repository's files and picks one with [`pick_gguf_file`]
     /// (case-insensitive quant match, Q4_K_M first).
-    async fn find_gguf_file(&self, api: Arc<Api>, repo_id: &str, cancel_token: &CancellationToken) -> Result<String> {
+    async fn find_gguf_file(&self, api: Arc<Api>, repo_id: &str) -> Result<String> {
         let api_clone = api;
         let repo_id_clone = repo_id.to_string();
-
-        if cancel_token.is_cancelled() {
-            return Err(anyhow::anyhow!("Download cancelled"));
-        }
 
         // Use spawn_blocking for sync API
         let files = tokio::task::spawn_blocking(move || {
@@ -235,111 +222,55 @@ impl HuggingFaceVendor {
 
 #[async_trait::async_trait]
 impl VendorSource for HuggingFaceVendor {
-    async fn download(
-        &self,
-        id: &str,
-        dest: &Path,
-        job_id: &str,
-        cancel_token: CancellationToken,
-    ) -> Result<u64> {
-        n!("hf_download_start", "📥 Downloading model '{}' from HuggingFace", id);
-
+    async fn download(&self, id: &str, dest: &Path, job: &JobCtx) -> Result<u64> {
         // Parse ID: "repo/model" or "repo/model:filename.gguf"
-        let (repo_id, filename) = if let Some((repo, file)) = id.split_once(':') {
-            (repo, Some(file.to_string()))
-        } else {
-            (id, None)
+        let (repo_id, filename) = match id.split_once(':') {
+            Some((repo, file)) => (repo, Some(file.to_string())),
+            None => (id, None),
         };
 
-        let api = self.api_for(repo_id).await;
-        let filename = if let Some(f) = filename {
-            f
-        } else {
-            n!("hf_find_gguf", "🔍 Looking for GGUF file in repository...");
-            self.find_gguf_file(api.clone(), repo_id, &cancel_token).await?
-        };
-
-        n!("hf_download_file", "📥 Downloading file: {}", filename);
-
-        // Create download tracker and start heartbeat
-        let (tracker, _progress_rx) = DownloadTracker::new(
-            job_id.to_string(),
-            None,  // Total size unknown until download starts
-            cancel_token.clone(),
-        );
-        let heartbeat_handle = tracker.start_heartbeat(filename.clone());
-
-        // Download with real-time progress callback
-        let api_clone = api;
-        let repo_id_clone = repo_id.to_string();
-        let filename_clone = filename.clone();
-        let tracker_clone = tracker.clone();
-        let cancel_token_clone = cancel_token.clone();
-        
-        let cached_path = tokio::task::spawn_blocking(move || {
-            let repo = api_clone.model(repo_id_clone);
-            
-            // Progress callback checks cancellation and updates tracker
-            // Note: We use Arc<AtomicBool> to signal cancellation since the callback
-            // can't return Result. When cancelled, the download will fail on next chunk.
-            let cancelled_flag = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
-            let cancelled_flag_clone = cancelled_flag.clone();
-            
-            let callback = callback_builder(move |progress: ProgressEvent| {
-                // Check if cancelled - set flag to abort download
-                if cancel_token_clone.is_cancelled() {
-                    cancelled_flag_clone.store(true, std::sync::atomic::Ordering::Relaxed);
-                    // Return early - download will fail when hf-hub checks
-                    return;
-                }
-                
-                // ProgressEvent has: url, percentage (0.0-1.0), elapsed_time, remaining_time
-                tracker_clone.update_percentage(progress.percentage as f64);
-            });
-            
-            // Perform download
-            let result = repo.download_with_progress(&filename_clone, callback);
-            
-            // If cancelled during download, return cancellation error
-            if cancelled_flag.load(std::sync::atomic::Ordering::Relaxed) {
-                return Err(anyhow::anyhow!("Download cancelled by user"));
+        let api = self.api_for(repo_id, job).await;
+        let filename = match filename {
+            Some(file) => file,
+            None => {
+                job.progress("🔍 Looking for GGUF file in repository...");
+                self.find_gguf_file(api.clone(), repo_id).await?
             }
-            
-            result.map_err(|e| anyhow::anyhow!("HuggingFace download failed: {}", e))
+        };
+        anyhow::ensure!(!job.cancel.is_cancelled(), "Download cancelled");
+
+        // hf-hub can not be stopped: after a cancel this returns when the file is complete
+        let cached_path = tokio::task::spawn_blocking({
+            let (job, repo_id, filename) = (job.clone(), repo_id.to_string(), filename.clone());
+            move || {
+                let message = format!("📥 Downloading {filename}");
+                job.percent(message.as_str(), 0.0);
+                let callback = {
+                    let job = job.clone();
+                    // The percentage of a ProgressEvent is 0.0-1.0
+                    callback_builder(move |progress: ProgressEvent| job.percent(message.as_str(), progress.percentage * 100.0))
+                };
+                api.model(repo_id).download_with_progress(&filename, callback)
+            }
         })
-        .await
-        .map_err(|e| anyhow::anyhow!("Task join error: {}", e))??;
+        .await?
+        .context("HuggingFace download failed")?;
+        anyhow::ensure!(!job.cancel.is_cancelled(), "Download cancelled");
 
-        // Stop heartbeat
-        heartbeat_handle.abort();
-
-        n!("hf_download_cached", "✅ File downloaded and cached at: {}", cached_path.display());
-
-        // Copy to destination
-        let metadata = tokio::fs::metadata(&cached_path).await?;
-        let size = metadata.len();
-
-        // Create destination directory
+        let size = tokio::fs::metadata(&cached_path).await?.len();
         if let Some(parent) = dest.parent() {
             tokio::fs::create_dir_all(parent).await?;
         }
 
-        // Copy file to destination with cancellation support
         #[allow(clippy::cast_precision_loss)]
         let size_gb = size as f64 / 1_000_000_000.0_f64;
-        n!("hf_copy_start", "📋 Copying to model cache... ({:.2} GB)", size_gb);
-
-        tokio::select! {
-            _ = cancel_token.cancelled() => {
-                return Err(anyhow::anyhow!("Copy cancelled by user"));
-            }
-            result = tokio::fs::copy(&cached_path, dest) => {
-                result?;
-            }
+        job.progress(format!("📋 Copying to model cache... ({size_gb:.2} GB)"));
+        let copied = tokio::fs::copy(&cached_path, dest).await;
+        if job.cancel.is_cancelled() {
+            let _ = tokio::fs::remove_file(dest).await;
+            anyhow::bail!("Download cancelled");
         }
-
-        n!("hf_download_complete", "✅ Model ready: {} ({:.2} GB)", filename, size_gb);
-
+        copied.context("Failed to copy the model to the model cache")?;
         Ok(size)
     }
 

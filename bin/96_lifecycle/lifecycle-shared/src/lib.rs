@@ -2,15 +2,12 @@
 //!
 //! Shared utilities for lifecycle management (local and remote)
 //!
-//! Allow missing_docs for macro-generated wrapper functions
-//!
-#![allow(missing_docs)] // #[with_job_id] macro generates undocumented wrappers
 //! # Shared Components
 //!
 //! ## Types
 //! - `HttpDaemonConfig` - Daemon configuration (name, health_url, args, etc.)
 //! - `DaemonStatus` - Daemon status information (is_running, is_installed)
-//! - `BuildConfig` - Build configuration (daemon_name, target, job_id, features)
+//! - `BuildConfig` - Build configuration (daemon_name, target, features)
 //!
 //! ## Utils
 //! - `utils::serde` - Serde helpers for SystemTime serialization
@@ -36,6 +33,15 @@
 /// Used by install, uninstall, start, and status operations.
 /// MUST be consistent across all lifecycle operations.
 pub const BINARY_INSTALL_DIR: &str = ".local/bin";
+
+#[doc(hidden)]
+pub use tracing;
+
+/// Tell a person what a lifecycle operation is doing
+#[macro_export]
+macro_rules! n {
+    ($action:expr, $($message:tt)+) => { $crate::tracing::info!(action = $action, $($message)+) };
+}
 
 pub mod build;
 pub mod install;

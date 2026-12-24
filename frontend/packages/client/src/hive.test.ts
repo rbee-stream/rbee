@@ -103,6 +103,27 @@ describe('starting a worker', () => {
   })
 })
 
+describe('workers of a new hive', () => {
+  // A result as crates/jobs/tests/server.rs has it, with the value of a contract fixture
+  const resultStream = (name: string) =>
+    `id: 1\ndata: ${JSON.stringify({ type: 'result', value: fixture(name) })}\n\nid: 2\ndata: {"type":"done"}\n\n`
+
+  it('come from the result of the job', async () => {
+    hive = await fakeHive((res) => res.end(resultStream('v0.2/worker_process_list')))
+    expect({ workers: await listWorkers(hive.url) }).toEqual(fixture('v0.2/worker_process_list'))
+    await hive.close()
+    hive = await fakeHive((res) => res.end(resultStream('v0.2/worker_list_installed')))
+    expect({ workers: await listInstalledWorkers(hive.url) }).toEqual(fixture('v0.2/worker_list_installed'))
+  })
+
+  it('may be none', async () => {
+    hive = await fakeHive((res) =>
+      res.end('data: {"type":"result","value":{"workers":[]}}\n\ndata: {"type":"done"}\n\n'),
+    )
+    expect(await listWorkers(hive.url)).toEqual([])
+  })
+})
+
 describe('workers of a 0.1.1 hive', () => {
   it('are read from its process list and stopped by process id', async () => {
     hive = await fakeHive((res) => res.end(recorded('worker_process_list')))

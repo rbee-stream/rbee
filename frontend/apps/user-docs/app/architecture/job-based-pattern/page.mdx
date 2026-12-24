@@ -11,7 +11,7 @@ All operations follow this flow:
 1. **Submit job** → Get `job_id` and `sse_url`
 2. **Connect to SSE stream** → Receive real-time events
 3. **Process events** → Handle progress, results, errors
-4. **Job completes** → Stream ends with `[DONE]`
+4. **Job ends** → The last event is `done`, `failed` or `cancelled`
 
 <Callout variant="info">
 This pattern applies to ALL operations: inference, worker spawn, model download, etc.
@@ -53,32 +53,31 @@ curl http://localhost:7833/v1/jobs/abc-123-def-456/stream
 
 **Stream Output:**
 <TerminalWindow title="SSE Stream">
-{`data: {"action":"infer_start","message":"Starting inference..."}
+{`id: 1
+data: {"type":"token","text":"Hello"}
 
-data: {"action":"token","message":"Hello"}
+id: 2
+data: {"type":"token","text":"!"}
 
-data: {"action":"token","message":"!"}
+id: 3
+data: {"type":"token","text":" I"}
 
-data: {"action":"token","message":" I"}
+id: 4
+data: {"type":"token","text":"'m"}
 
-data: {"action":"token","message":"'m"}
-
-data: {"action":"infer_complete","message":"Inference complete"}
-
-data: [DONE]`}
+id: 5
+data: {"type":"done"}`}
 </TerminalWindow>
 
 ---
 
 ## SSE Event Format
 
-Each event is a JSON object with:
-- `action` - Event type (e.g., "token", "infer_start", "error")
-- `message` - Human-readable message or token content
-- Optional fields depending on event type
+Each event is a JSON object with a `type`. See [Event Types](#event-types).
 
 <Callout variant="info" title="Event Format">
-Events are sent as `data: {...}` lines. The stream ends with `data: [DONE]`.
+Events are sent as `data: {...}` lines, each with an `id`. After a lost connection, connect again with the header
+`Last-Event-ID` to get only the events you missed. While a job is quiet the server sends a comment every 10 seconds.
 </Callout>
 
 ---
@@ -117,13 +116,12 @@ for line in stream_response.iter_lines():
         line = line.decode('utf-8')
         if line.startswith('data: '):
             data = line[6:]  # Remove 'data: ' prefix
-            if data == '[DONE]':
-                break
             event = json.loads(data)
-            if event['action'] == 'token':
-                print(event['message'], end='', flush=True)
-            elif event['action'] == 'error':
+            if event['type'] == 'token':
+                print(event['text'], end='', flush=True)
+            elif event['type'] == 'failed':
                 print("Error: " + event['message'])
+            if event['type'] in ('done', 'failed', 'cancelled'):
                 break
 
 print()  # Final newline
@@ -153,17 +151,14 @@ const eventSource = new EventSource('http://localhost:7833' + sseUrl);
 
 // 3. Process events
 eventSource.onmessage = (event) => {
-  if (event.data === '[DONE]') {
-    eventSource.close();
-    return;
-  }
-  
   const data = JSON.parse(event.data);
   
-  if (data.action === 'token') {
-    process.stdout.write(data.message);
-  } else if (data.action === 'error') {
+  if (data.type === 'token') {
+    process.stdout.write(data.text);
+  } else if (data.type === 'failed') {
     console.error('Error:', data.message);
+  }
+  if (['done', 'failed', 'cancelled'].includes(data.type)) {
     eventSource.close();
   }
 };
@@ -206,7 +201,7 @@ curl -N http://localhost:7833$SSE_URL
          │
          ▼
 ┌─────────────────┐
-│  Job Queued     │
+│  Job Started    │
 │  (in memory)    │
 └────────┬────────┘
          │
@@ -218,67 +213,54 @@ curl -N http://localhost:7833$SSE_URL
          │
          ▼
 ┌─────────────────┐
-│  Job Complete   │
-│  data: [DONE]   │
+│  Job Ended      │
+│  one end event  │
 └─────────────────┘
 ```
 
 ---
 
-## Common Event Types
+## Event Types
 
-### Inference Events
+Exactly one of `done`, `failed` and `cancelled` ends the stream.
 
 <APIParameterTable
   parameters={[
     {
-      name: 'infer_start',
+      name: 'progress',
       type: 'event',
-      required: true,
-      description: 'Inference has started'
+      required: false,
+      description: 'Text for people in message, and sometimes a percent. At most one per second'
     },
     {
       name: 'token',
       type: 'event',
-      required: true,
-      description: 'Generated token (message contains the token text)'
+      required: false,
+      description: 'A piece of generated text, in text'
     },
     {
-      name: 'infer_complete',
-      type: 'event',
-      required: true,
-      description: 'Inference finished successfully'
-    },
-    {
-      name: 'error',
+      name: 'result',
       type: 'event',
       required: false,
-      description: 'An error occurred (message contains error details)'
-    }
-  ]}
-/>
-
-### Worker Spawn Events
-
-<APIParameterTable
-  parameters={[
-    {
-      name: 'worker_spawn_start',
-      type: 'event',
-      required: true,
-      description: 'Worker spawn initiated'
+      description: 'What the operation gives back, in value. Comes right before done'
     },
     {
-      name: 'worker_spawn_health_check',
+      name: 'done',
       type: 'event',
-      required: true,
-      description: 'Waiting for worker health check'
+      required: false,
+      description: 'The job succeeded'
     },
     {
-      name: 'worker_spawn_complete',
+      name: 'failed',
       type: 'event',
-      required: true,
-      description: 'Worker spawned successfully (message contains PID and port)'
+      required: false,
+      description: 'The job failed: code (invalid_request, not_found, conflict, unavailable or internal) and message'
+    },
+    {
+      name: 'cancelled',
+      type: 'event',
+      required: false,
+      description: 'The job was cancelled with DELETE /v1/jobs/{job_id}'
     }
   ]}
 />
@@ -288,23 +270,22 @@ curl -N http://localhost:7833$SSE_URL
 ## Error Handling
 
 <Callout variant="warning" title="Always Handle Errors">
-Jobs can fail at submission OR during execution. Always check for error events in the stream.
+Jobs can fail at submission OR during execution. Always check for a `failed` event in the stream.
 </Callout>
 
-### Submission Errors (HTTP 400/500)
+### Submission Errors (HTTP 400/503)
 
 ```json
 {
-  "error": "Invalid operation",
-  "details": "Unknown operation: invalid_op"
+  "error": "invalid_request",
+  "message": "..."
 }
 ```
 
 ### Execution Errors (SSE Stream)
 
 ```bash
-data: {"action":"error","message":"Worker crashed during inference"}
-data: [DONE]
+data: {"type":"failed","code":"unavailable","message":"Lost the connection to worker 'llm-8080' on hive 'localhost'"}
 ```
 
 ---
@@ -313,7 +294,7 @@ data: [DONE]
 
 ### 1. Always Connect to SSE Stream
 
-Even for operations that seem "instant", always connect to the SSE stream to get completion confirmation and error details.
+A job starts when it is submitted, but only the stream tells how it ended. An inference is cancelled when nobody has read its stream for 30 seconds; other jobs go on.
 
 ### 2. Handle Disconnections
 

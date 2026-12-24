@@ -49,7 +49,6 @@
 //!     shutdown_url: "http://192.168.1.100:7835/v1/shutdown".to_string(),
 //!     health_url: "http://192.168.1.100:7835/health".to_string(),
 //!     ssh_config: ssh,
-//!     job_id: None,
 //! };
 //! shutdown_daemon(config).await?;
 //! # Ok(())
@@ -59,15 +58,13 @@
 use crate::utils::ssh::ssh_exec;
 use crate::SshConfig;
 use anyhow::{Context, Result};
-use observability_narration_core::n;
+use lifecycle_shared::n;
 use timeout_enforcer::with_timeout;
 
 use std::time::Duration;
 use tokio::time::sleep;
 
 /// Configuration for shutting down daemon on remote machine
-///
-/// Includes optional job_id for SSE narration routing
 #[derive(Debug, Clone)]
 pub struct ShutdownConfig {
     /// Name of daemon to shutdown
@@ -81,9 +78,6 @@ pub struct ShutdownConfig {
 
     /// SSH connection configuration (for fallback)
     pub ssh_config: SshConfig,
-
-    /// Optional job ID for SSE narration routing
-    pub job_id: Option<String>,
 }
 
 /// SSH-based shutdown of daemon on remote machine
@@ -100,9 +94,6 @@ pub struct ShutdownConfig {
 /// - SIGTERM wait: 5 seconds
 /// - SIGKILL: 2 seconds
 /// - Buffer: 8 seconds
-///
-/// # Job ID Support
-/// When called with job_id in ShutdownConfig, all narration routes through SSE
 ///
 /// # Note
 /// This is called as a fallback from stop_daemon() when HTTP shutdown fails

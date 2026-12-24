@@ -10,7 +10,7 @@ TEAM-367: Eliminate code duplication between `lifecycle-local` and `lifecycle-ss
 
 ### Types
 
-- **`BuildConfig`** - Build configuration (daemon_name, target, job_id, features)
+- **`BuildConfig`** - Build configuration (daemon_name, target, features)
 - **`HttpDaemonConfig`** - Daemon configuration (name, health_url, args, etc.)
 - **`DaemonStatus`** - Daemon status information (is_running, is_installed)
 

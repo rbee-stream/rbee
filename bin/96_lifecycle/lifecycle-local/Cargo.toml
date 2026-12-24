@@ -14,15 +14,8 @@ lifecycle-shared = { path = "../lifecycle-shared" }
 
 anyhow = "1.0"
 tokio = { version = "1.0", features = ["full"] }
-observability-narration-core = { path = "../../99_shared_crates/narration-core" }
-# TEAM-385: narration-macros removed (context injected by job-server)
 # TEAM-330: Removed daemon-lifecycle dependency - now self-contained
 timeout-enforcer = { path = "../../99_shared_crates/timeout-enforcer" } # TEAM-330: Timeout enforcement
 reqwest = { version = "0.11", features = ["rustls-tls"], default-features = false } # TEAM-330: HTTP client
 health-poll = { path = "../health-poll" } # TEAM-358: Health polling utility
-stdext = "0.3" # TEAM-330: Required for n!() macro (function_name!())
 whoami = "1.5" # TEAM-331: For localhost detection
-
-# TEAM-358: Process monitoring (RULE ZERO - always monitor)
-# Uses existing rbee-hive-monitor crate (cross-platform)
-rbee-hive-monitor = { path = "../../25_rbee_hive_crates/monitor" }

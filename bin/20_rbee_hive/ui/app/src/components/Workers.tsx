@@ -1,4 +1,4 @@
-import { type HiveWorker, stopWorker } from '@rbee/client'
+import { type WorkerProcess, stopWorker } from '@rbee/client'
 import { Button } from '@rbee/ui/atoms'
 import { HIVE_URL, useChange, useInstalledWorkers, useWorkers } from '../useHive'
 import { Row, Section } from './Section'
@@ -15,7 +15,7 @@ export function Workers() {
   )
 }
 
-function RunningWorker({ worker }: { worker: HiveWorker }) {
+function RunningWorker({ worker }: { worker: WorkerProcess }) {
   const stop = useChange(() => stopWorker(HIVE_URL, worker.pid))
   return (
     <Row title={worker.model || worker.id} detail={`${worker.id} · process ${worker.pid}`} error={stop.error}>

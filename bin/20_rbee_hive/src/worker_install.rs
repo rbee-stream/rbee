@@ -7,20 +7,22 @@
 //! 2. Check platform compatibility
 //! 3. Download PKGBUILD
 //! 4. Parse PKGBUILD
-//! 5. Check dependencies
+//! 5. Tell the dependencies
 //! 6. Execute build()
 //! 7. Execute package()
 //! 8. Install binary
-//! 9. Update capabilities
+//! 9. Add to the worker catalog
 //! 10. Cleanup temp files
 
 use anyhow::{Context, Result};
-use observability_narration_core::n;
-use rbee_contract::Backend;
+use crate::pkgbuild_executor::PkgBuildExecutor;
+use crate::pkgbuild_parser::PkgBuild;
+use rbee_contract::{Backend, ErrorCode, JobError};
 use rbee_hive_worker_catalog::WorkerCatalog;
-use std::path::PathBuf;
+use rbee_jobs::JobCtx;
+use std::collections::VecDeque;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use tokio_util::sync::CancellationToken; // For cancellable operations
 
 /// Worker metadata from catalog
 ///
@@ -74,7 +76,8 @@ fn split_backend(worker_id: &str) -> (&str, Option<Backend>) {
 /// No release has a ROCm worker.
 pub(crate) fn refuse_unsupported(backend: Backend) -> Result<()> {
     if backend == Backend::Rocm {
-        anyhow::bail!("Backend '{}' is not supported by this hive", backend);
+        let message = format!("Backend '{backend}' is not supported by this hive");
+        return Err(JobError::new(ErrorCode::InvalidRequest, message).into());
     }
     Ok(())
 }
@@ -85,169 +88,122 @@ pub(crate) fn refuse_unsupported(backend: Backend) -> Result<()> {
 ///
 /// `worker_id` is a catalog id, optionally with a backend suffix
 /// (`llm-worker-rbee`, `llm-worker-rbee-cuda`). Without a suffix the CPU build is installed.
-pub async fn handle_worker_install(
-    worker_id: String,
-    worker_catalog: Arc<WorkerCatalog>,
-    cancel_token: CancellationToken,
-) -> Result<()> {
-    let (catalog_id, backend) = split_backend(&worker_id);
-    install_worker(catalog_id, backend.unwrap_or(Backend::Cpu), worker_catalog, cancel_token).await
+pub async fn handle_worker_install(worker_id: &str, worker_catalog: Arc<WorkerCatalog>, job: &JobCtx) -> Result<()> {
+    let (catalog_id, backend) = split_backend(worker_id);
+    install_worker(catalog_id, backend.unwrap_or(Backend::Cpu), worker_catalog, job).await
 }
 
-/// Install the `backend` build of catalog worker `catalog_id` and register it in the
-/// worker catalog. Narrates every step.
+/// Install the `backend` build of catalog worker `worker_id` and register it in the
+/// worker catalog.
 pub async fn install_worker(
-    catalog_id: &str,
+    worker_id: &str,
     backend: Backend,
     worker_catalog: Arc<WorkerCatalog>,
-    cancel_token: CancellationToken,
+    job: &JobCtx,
 ) -> Result<()> {
-    let worker_id = catalog_id.to_string();
     refuse_unsupported(backend)?;
-    // Check cancellation before starting
-    if cancel_token.is_cancelled() {
-        n!("install_cancelled", "❌ Installation cancelled before start");
-        anyhow::bail!("Installation cancelled");
-    }
     // 1. Fetch worker metadata from catalog
-    n!("fetch_metadata", "📦 Fetching worker metadata from catalog...");
-    let worker = fetch_worker_metadata(&worker_id).await?;
-    n!(
-        "fetch_metadata_ok",
-        "✓ Worker: {} v{}",
-        worker.name,
-        worker.version
-    );
+    job.progress("📦 Fetching worker metadata from catalog...");
+    let worker = fetch_worker_metadata(worker_id).await?;
 
     // 1.5 Pick the build variant for the requested backend
     let variant = select_variant(&worker, backend)?;
-    if let Some(v) = &variant {
-        n!("select_variant", "✓ Backend: {}", v.backend);
-    }
 
     // 2. Check platform compatibility
-    n!("check_platform", "🔍 Checking platform compatibility...");
     check_platform_compatibility(&worker, variant.as_ref())?;
-    n!("check_platform_ok", "✓ Platform compatible");
 
     // 3. Download PKGBUILD: the prebuilt binary's, or the from-source one
     let from_source = build_from_source(variant.as_ref());
-    n!(
-        "download_pkgbuild",
-        "📄 Downloading PKGBUILD ({})...",
+    job.progress(format!(
+        "📄 Downloading PKGBUILD of {} v{} ({})...",
+        worker.name,
+        worker.version,
         if from_source { "build from source" } else { "prebuilt binary" }
-    );
+    ));
     let pkgbuild_path = variant.as_ref().and_then(|v| {
         if from_source { v.pkgbuild_url_git.as_deref() } else { v.pkgbuild_url.as_deref() }
     });
-    let pkgbuild_content = download_pkgbuild(&worker_id, pkgbuild_path).await?;
-    n!(
-        "download_pkgbuild_ok",
-        "✓ PKGBUILD downloaded ({} bytes)",
-        pkgbuild_content.len()
-    );
+    let pkgbuild_content = download_pkgbuild(worker_id, pkgbuild_path).await?;
 
     // 4. Parse PKGBUILD
-    n!("parse_pkgbuild", "🔍 Parsing PKGBUILD...");
     let pkgbuild = crate::pkgbuild_parser::PkgBuild::parse(&pkgbuild_content)?;
-    n!(
-        "parse_pkgbuild_ok",
-        "✓ Parsed: pkgname={}, pkgver={}",
-        pkgbuild.pkgname,
-        pkgbuild.pkgver
-    );
 
-    // 5. Check dependencies
-    n!("check_deps", "🔧 Checking dependencies...");
-    check_dependencies(&worker, variant.as_ref())?;
-    n!("check_deps_ok", "✓ All dependencies satisfied");
-
-    // 6. Create temp directories
-    n!("create_temp", "📁 Creating temporary directories...");
-    let temp_dir = create_temp_directories(&worker_id)?;
-    n!("create_temp_ok", "✓ Temp directory: {}", temp_dir.display());
+    // 5. Tell which programs the build needs
+    let depends = match &variant {
+        Some(v) if !v.depends.is_empty() => &v.depends,
+        _ => &worker.depends,
+    };
+    if !depends.is_empty() {
+        job.progress(format!("🔧 Needs: {}", depends.join(", ")));
+    }
 
     // Preflight check - determine install directory before building
-    n!("preflight_check", "🔍 Checking installation permissions...");
     let install_dir = determine_install_directory()?;
-    n!("preflight_ok", "✓ Will install to: {}", install_dir.display());
 
-    // 6.5. Fetch sources (git clone, etc.)
-    n!("fetch_sources", "📦 Fetching sources from PKGBUILD...");
-    let srcdir = temp_dir.join("src");
-    crate::source_fetcher::fetch_sources(&pkgbuild.source, &srcdir).await?;
-    n!("fetch_sources_ok", "✓ Sources fetched to: {}", srcdir.display());
-
-    // 7. Execute build() - THIS IS THE LONG-RUNNING OPERATION
-    n!("build_start", "🏗️  Starting build phase (cancellable)...");
-    let executor = crate::pkgbuild_executor::PkgBuildExecutor::new(
-        temp_dir.join("src"),
-        temp_dir.join("pkg"),
-        temp_dir.clone(),
-    );
-
-    // Build with cancellation support
-    // The build phase is the longest operation (cargo build can take minutes)
-    // Pass the cancel_token to the executor so it can check for cancellation
-    if let Err(e) = executor
-        .build_with_cancellation(&pkgbuild, cancel_token.clone(), |line| {
-            n!("build_output", "{}", line);
-        })
-        .await
-    {
-        // Check if it was cancelled
-        if cancel_token.is_cancelled() {
-            n!("build_cancelled", "❌ Build cancelled by user");
-            cleanup_temp_directories(&temp_dir).ok(); // Best effort cleanup
-            anyhow::bail!("Build cancelled");
-        }
-        n!("build_failed", "❌ Build failed: {}", e);
-        n!("build_error_detail", "Error details: {:?}", e);
-        return Err(e.into());
+    // 6. Create temp directories
+    let temp_dir = create_temp_directories(worker_id)?;
+    let built = build(&pkgbuild, &temp_dir, job).await;
+    if job.cancel.is_cancelled() {
+        cleanup_temp_directories(&temp_dir).ok(); // Best effort cleanup
+        anyhow::bail!("Installation cancelled");
     }
-    n!("build_complete", "✓ Build complete");
-
-    // 8. Execute package()
-    n!("package_start", "📦 Starting package phase...");
-    if let Err(e) = executor
-        .package(&pkgbuild, |line| {
-            n!("package_output", "{}", line);
-        })
-        .await
-    {
-        n!("package_failed", "❌ Package failed: {}", e);
-        n!("package_error_detail", "Error details: {:?}", e);
-        return Err(e.into());
-    }
-    n!("package_complete", "✓ Package complete");
+    built?;
 
     // 9. Install binary
-    n!("install_binary", "💾 Installing binary...");
-    let binary_path = install_binary(
-        &temp_dir,
-        &pkgbuild,
-        variant.as_ref().and_then(|v| v.binary_name.as_deref()),
-        &install_dir,
-    )?;
-    n!("install_binary_ok", "✓ Binary installed to: {}", binary_path.display());
+    let binary_name = variant.as_ref().and_then(|v| v.binary_name.as_deref());
+    let binary_path = install_binary(&temp_dir, &pkgbuild, binary_name, &install_dir)?;
+    job.progress(format!("💾 Installed {}", binary_path.display()));
 
     // 10. Add to worker catalog
-    n!("catalog_add", "📝 Adding to worker catalog...");
     add_to_catalog(&format!("{}-{}", worker_id, backend), backend, &pkgbuild, &binary_path, &worker_catalog)?;
-    n!("catalog_add_ok", "✓ Added to catalog");
-
-    // 11. Update capabilities (placeholder - actual implementation depends on capabilities system)
-    n!("update_caps", "📝 Updating capabilities cache...");
-    // TODO: Implement capabilities update when capabilities system is ready
-    n!("update_caps_ok", "✓ Capabilities updated");
 
     // 11. Cleanup
-    n!("cleanup", "🧹 Cleaning up temp files...");
-    cleanup_temp_directories(&temp_dir)?;
-    n!("cleanup_ok", "✓ Cleanup complete");
+    cleanup_temp_directories(&temp_dir)
+}
 
-    n!("install_complete", "✅ Worker installation complete!");
-    Ok(())
+/// Fetch the sources, then run build() and package() of the PKGBUILD
+async fn build(pkgbuild: &PkgBuild, temp_dir: &Path, job: &JobCtx) -> Result<()> {
+    let srcdir = temp_dir.join("src");
+    crate::source_fetcher::fetch_sources(&pkgbuild.source, &srcdir, job).await?;
+
+    let executor = PkgBuildExecutor::new(srcdir, temp_dir.join("pkg"), temp_dir.to_path_buf());
+    let mut output = LastLines::default();
+    executor
+        .build_with_cancellation(pkgbuild, job.cancel.clone(), |line| {
+            output.add(line);
+            job.progress(line);
+        })
+        .await
+        .map_err(|error| output.add_to(error))?;
+    anyhow::ensure!(!job.cancel.is_cancelled(), "Installation cancelled");
+
+    let mut output = LastLines::default();
+    executor
+        .package(pkgbuild, |line| {
+            output.add(line);
+            job.progress(line);
+        })
+        .await
+        .map_err(|error| output.add_to(error))
+}
+
+/// The end of a script's output, for its error: progress skips lines that come fast
+#[derive(Default)]
+struct LastLines(VecDeque<String>);
+
+impl LastLines {
+    const MAX: usize = 20;
+
+    fn add(&mut self, line: &str) {
+        if self.0.len() == Self::MAX {
+            self.0.pop_front();
+        }
+        self.0.push_back(line.to_string());
+    }
+
+    fn add_to(&self, error: impl std::fmt::Display) -> anyhow::Error {
+        anyhow::anyhow!("{error}. Last output:\n{}", Vec::from(self.0.clone()).join("\n"))
+    }
 }
 
 /// Fetch worker metadata from catalog
@@ -255,37 +211,25 @@ async fn fetch_worker_metadata(worker_id: &str) -> Result<WorkerMetadata> {
     let catalog_url = env_config::worker_catalog_url();
 
     let url = format!("{}/workers/{}", catalog_url.trim_end_matches('/'), worker_id);
-    n!("fetch_url", "📡 Fetching from: {}", url);
-
-    n!("build_client", "🔧 Building HTTP client with 10s timeout...");
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(10))
         .build()
         .context("Failed to create HTTP client")?;
-    n!("build_client_ok", "✓ HTTP client built");
-    
-    n!("send_request", "📤 Sending GET request to catalog...");
     let response = client
         .get(&url)
         .send()
         .await
         .context("Failed to fetch worker metadata")?;
-    n!("send_request_ok", "✓ Response received: {}", response.status());
 
-    if !response.status().is_success() {
-        anyhow::bail!(
-            "Worker '{}' not found in catalog (HTTP {})",
-            worker_id,
-            response.status()
-        );
+    if response.status() == reqwest::StatusCode::NOT_FOUND {
+        let message = format!("Worker '{worker_id}' not found in catalog");
+        return Err(JobError::new(ErrorCode::NotFound, message).into());
     }
-
-    n!("parse_json", "📄 Parsing JSON response...");
+    let response = response.error_for_status().context("The worker catalog refused the request")?;
     let metadata: WorkerMetadata = response
         .json()
         .await
         .context("Failed to parse worker metadata")?;
-    n!("parse_json_ok", "✓ Metadata parsed: {} v{}", metadata.name, metadata.version);
 
     Ok(metadata)
 }
@@ -348,9 +292,6 @@ fn check_platform_compatibility(worker: &WorkerMetadata, variant: Option<&Worker
         );
     }
 
-    n!("platform_check", "✓ Platform: {}", current_os);
-    n!("arch_check", "✓ Architecture: {}", current_arch);
-
     Ok(())
 }
 
@@ -363,22 +304,15 @@ async fn download_pkgbuild(worker_id: &str, variant_path: Option<&str>) -> Resul
         Some(path) => format!("{}/{}", catalog_url.trim_end_matches('/'), path.trim_start_matches('/')),
         None => format!("{}/workers/{}/PKGBUILD", catalog_url.trim_end_matches('/'), worker_id),
     };
-    n!("pkgbuild_url", "📡 Fetching from: {}", url);
-
-    n!("pkgbuild_http_start", "🌐 Creating HTTP client...");
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(10))
         .build()
         .context("Failed to create HTTP client")?;
-    
-    n!("pkgbuild_http_get", "📤 Sending GET request...");
     let response = client
         .get(&url)
         .send()
         .await
         .context("Failed to download PKGBUILD")?;
-
-    n!("pkgbuild_http_response", "📥 Response status: {}", response.status());
     
     if !response.status().is_success() {
         anyhow::bail!(
@@ -387,31 +321,12 @@ async fn download_pkgbuild(worker_id: &str, variant_path: Option<&str>) -> Resul
             response.status()
         );
     }
-
-    n!("pkgbuild_read_body", "📖 Reading response body...");
     let content = response
         .text()
         .await
         .context("Failed to read PKGBUILD content")?;
-    
-    n!("pkgbuild_read_ok", "✓ PKGBUILD content received ({} bytes)", content.len());
 
     Ok(content)
-}
-
-/// Check dependencies
-fn check_dependencies(worker: &WorkerMetadata, variant: Option<&WorkerVariant>) -> Result<()> {
-    // For now, just log the dependencies
-    // TODO: Implement actual dependency checking (which, dpkg -l, etc.)
-    let depends = match variant {
-        Some(v) if !v.depends.is_empty() => &v.depends,
-        _ => &worker.depends,
-    };
-    for dep in depends {
-        n!("dep_check", "  Dependency: {}", dep);
-    }
-
-    Ok(())
 }
 
 /// Create temp directories for build
@@ -500,12 +415,6 @@ fn install_binary(
         std::fs::set_permissions(&binary_dest, perms)?;
     }
 
-    n!(
-        "install_path",
-        "✓ Binary installed: {}",
-        binary_dest.display()
-    );
-
     Ok(binary_dest)
 }
 
@@ -523,19 +432,14 @@ fn add_to_catalog(
     use rbee_hive_worker_catalog::{WorkerBinary, Platform};
     use rbee_hive_artifact_catalog::catalog::ArtifactCatalog;
     
-    eprintln!("[add_to_catalog] worker_id={}, type={:?}, binary_path={}", worker_id, backend, binary_path.display());
-    
     // Get current platform
     let platform = Platform::current();
-    eprintln!("[add_to_catalog] Platform: {:?}", platform);
     
     // Get binary size
     let size = std::fs::metadata(binary_path)?.len();
-    eprintln!("[add_to_catalog] Binary size: {} bytes", size);
     
     // Create unique ID: worker_id-version-platform
     let id = format!("{}-{}-{:?}", worker_id, pkgbuild.pkgver, platform).to_lowercase();
-    eprintln!("[add_to_catalog] Generated ID: {}", id);
     
     // Create WorkerBinary entry
     let worker_binary = WorkerBinary::new(
@@ -546,11 +450,9 @@ fn add_to_catalog(
         size,
         pkgbuild.pkgver.clone(),
     );
-    eprintln!("[add_to_catalog] WorkerBinary created, calling catalog.add()...");
     
     // Add to catalog
     catalog.add(worker_binary)?;
-    eprintln!("[add_to_catalog] ✓ catalog.add() succeeded");
     
     Ok(())
 }
@@ -601,5 +503,51 @@ mod tests {
         });
         let worker: WorkerMetadata = serde_json::from_value(json).unwrap();
         assert!(select_variant(&worker, Backend::Cpu).unwrap().is_none());
+    }
+
+    /// The end of a job that runs `build_fn`, cancelled once `ready` holds
+    async fn end_of_build(build_fn: &str, dir: &Path, ready: Option<&Path>) -> (Option<rbee_jobs::Cancel>, PathBuf) {
+        let pkgbuild = PkgBuild::parse(&format!(
+            "pkgname=x\npkgver=1\npkgrel=1\nbuild() {{\n{build_fn}\n}}\npackage() {{\ntouch \"$pkgdir/packaged\"\n}}\n"
+        ));
+        let (pkgbuild, temp_dir) = (pkgbuild.unwrap(), dir.to_path_buf());
+        for sub in ["src", "pkg"] {
+            std::fs::create_dir_all(dir.join(sub)).unwrap();
+        }
+        let jobs = rbee_jobs::Jobs::default();
+        let work = move |job: JobCtx| async move { build(&pkgbuild, &temp_dir, &job).await };
+        let id = jobs.start(rbee_jobs::Policy::ToEnd, work).unwrap();
+        match ready {
+            Some(path) => while !path.exists() { tokio::time::sleep(std::time::Duration::from_millis(5)).await },
+            None => tokio::time::sleep(std::time::Duration::from_secs(1)).await,
+        }
+        (jobs.cancel(&id).await, dir.join("pkg/packaged"))
+    }
+
+    #[tokio::test]
+    async fn a_failed_build_tells_the_end_of_its_output() {
+        let dir = tempfile::tempdir().unwrap();
+        let script = "for i in $(seq 50); do echo line $i; done; echo 'no compiler found' >&2; exit 3";
+        let (end, packaged) = end_of_build(script, dir.path(), None).await;
+
+        let Some(rbee_jobs::Cancel::Ended(rbee_contract::JobEvent::Failed(error))) = end else { panic!("{end:?}") };
+        assert!(error.message.contains("no compiler found"), "{}", error.message);
+        assert!(error.message.contains("line 50") && !error.message.contains("line 10\n"), "{}", error.message);
+        assert!(error.message.contains("exit code 3"), "{}", error.message);
+        assert!(!packaged.exists());
+    }
+
+    #[tokio::test]
+    async fn a_cancelled_build_has_stopped_with_its_child_processes() {
+        let dir = tempfile::tempdir().unwrap();
+        let pid_file = dir.path().join("pid");
+        let script = format!("sleep 1000 & echo $! > {0}.new; mv {0}.new {0}; wait", pid_file.display());
+        let (end, packaged) = end_of_build(&script, dir.path(), Some(&pid_file)).await;
+
+        assert_eq!(end, Some(rbee_jobs::Cancel::Ended(rbee_contract::JobEvent::Cancelled)));
+        let pid = std::fs::read_to_string(&pid_file).unwrap();
+        let state = std::fs::read_to_string(format!("/proc/{}/stat", pid.trim())).unwrap_or_default();
+        assert!(state.is_empty() || state.contains(") Z "), "still runs: {state}");
+        assert!(!packaged.exists());
     }
 }

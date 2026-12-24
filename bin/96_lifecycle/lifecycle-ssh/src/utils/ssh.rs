@@ -25,7 +25,7 @@
 
 use crate::SshConfig;
 use anyhow::{Context, Result};
-use observability_narration_core::n;
+use lifecycle_shared::n;
 use std::path::PathBuf;
 
 /// Execute SSH command on remote machine

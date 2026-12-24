@@ -34,9 +34,6 @@ use anyhow::Result;
 use clap::Parser;
 use rbee_contract::{InferRequest, Input, Sampling};
 
-// Formatting belongs in narration-core/src/format.rs, not in main.rs
-// Use standard tracing compact formatter instead
-
 use cli::{Cli, Commands};
 use handlers::{
     handle_hive_lifecycle, handle_infer, handle_model, handle_queen, handle_status, handle_worker,

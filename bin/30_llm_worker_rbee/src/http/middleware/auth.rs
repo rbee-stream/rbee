@@ -52,12 +52,9 @@ pub async fn auth_middleware(
         tracing::warn!("auth failed: missing or invalid Authorization header");
         return Err((
             StatusCode::UNAUTHORIZED,
-            Json(json!({
-                "error": {
-                    "code": "MISSING_API_KEY",
-                    "message": "Missing API key"
-                }
-            })),
+            Json(
+                json!({"error": "token_required", "message": "This worker requires RBEE_TOKEN as a bearer token."}),
+            ),
         ));
     };
 
@@ -70,12 +67,9 @@ pub async fn auth_middleware(
         );
         return Err((
             StatusCode::UNAUTHORIZED,
-            Json(json!({
-                "error": {
-                    "code": "INVALID_API_KEY",
-                    "message": "Invalid or missing API key"
-                }
-            })),
+            Json(
+                json!({"error": "invalid_token", "message": "The bearer token is not this worker's RBEE_TOKEN."}),
+            ),
         ));
     }
 

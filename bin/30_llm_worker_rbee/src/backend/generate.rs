@@ -6,6 +6,7 @@ use crate::common::SamplingConfig;
 use crate::token_output_stream::TokenOutputStream;
 use anyhow::{bail, Context, Result};
 use candle_core::{DType, Device, Tensor};
+use tokio_util::sync::CancellationToken;
 
 /// Why generation stopped
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -16,20 +17,21 @@ pub enum Finish {
     Stop,
     /// `max_tokens` or the model's context length was reached
     Length,
-    /// The consumer stopped accepting text (e.g. the client disconnected)
+    /// The caller cancelled it
     Cancelled,
 }
 
 /// Generate a completion for `prompt`, passing text to `emit` as it is produced.
 ///
-/// `emit` returns `false` to stop early. `add_special_tokens` should be `false` when the
-/// prompt was produced by a chat template, which already contains the BOS token.
+/// `cancel` is looked at before the prompt and before each token. `add_special_tokens` should be `false` when
+/// the prompt was produced by a chat template, which already contains the BOS token.
 pub fn generate(
     backend: &mut CandleInferenceBackend,
     prompt: &str,
     add_special_tokens: bool,
     config: &SamplingConfig,
-    mut emit: impl FnMut(String) -> bool,
+    cancel: &CancellationToken,
+    mut emit: impl FnMut(String),
 ) -> Result<Finish> {
     let encoding = backend
         .tokenizer
@@ -54,6 +56,9 @@ pub fn generate(
     let mut stops = StopFilter::new(&config.stop_strings);
 
     for step in 0..max_new {
+        if cancel.is_cancelled() {
+            return Ok(Finish::Cancelled);
+        }
         // The first step feeds the whole prompt; later steps feed only the newest token,
         // at its absolute position so the KV cache and rotary embeddings line up.
         let (input, index_pos) = if step == 0 {
@@ -80,8 +85,8 @@ pub fn generate(
 
         if let Some(text) = decoder.next_token(next)? {
             let (out, hit_stop) = stops.push(&text);
-            if !out.is_empty() && !emit(out) {
-                return Ok(Finish::Cancelled);
+            if !out.is_empty() {
+                emit(out);
             }
             if hit_stop {
                 return Ok(Finish::Stop);
@@ -96,7 +101,7 @@ pub fn generate(
 fn flush(
     decoder: &TokenOutputStream,
     stops: &mut StopFilter,
-    emit: &mut impl FnMut(String) -> bool,
+    emit: &mut impl FnMut(String),
     finish: Finish,
 ) -> Result<Finish> {
     let mut out = String::new();
@@ -104,15 +109,15 @@ fn flush(
         let (text, hit_stop) = stops.push(&rest);
         out.push_str(&text);
         if hit_stop {
-            if !out.is_empty() && !emit(out) {
-                return Ok(Finish::Cancelled);
+            if !out.is_empty() {
+                emit(out);
             }
             return Ok(Finish::Stop);
         }
     }
     out.push_str(&stops.finish());
-    if !out.is_empty() && !emit(out) {
-        return Ok(Finish::Cancelled);
+    if !out.is_empty() {
+        emit(out);
     }
     Ok(finish)
 }

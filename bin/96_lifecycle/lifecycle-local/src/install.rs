@@ -38,7 +38,6 @@
 //! let config = InstallConfig {
 //!     daemon_name: "rbee-hive".to_string(),
 //!     local_binary_path: None,
-//!     job_id: None,
 //!     force_reinstall: false,
 //! };
 //! install_daemon(config).await?;
@@ -48,7 +47,6 @@
 //! let config = InstallConfig {
 //!     daemon_name: "rbee-hive".to_string(),
 //!     local_binary_path: Some(binary),
-//!     job_id: None,
 //!     force_reinstall: false,
 //! };
 //! install_daemon(config).await?;
@@ -60,7 +58,7 @@ use lifecycle_shared::resolve_binary_path;
 use crate::utils::{check_binary_exists, CheckMode};
 use crate::utils::local::local_copy;
 use anyhow::{Context, Result};
-use observability_narration_core::n;
+use lifecycle_shared::n;
 use timeout_enforcer::with_timeout;
 
 use std::path::PathBuf;
@@ -74,10 +72,6 @@ pub struct InstallConfig {
 
     /// Optional path to pre-built binary (if None, will build from source)
     pub local_binary_path: Option<PathBuf>,
-
-    /// Optional job ID for SSE narration routing
-    /// When set, all narration (including timeout countdown) goes through SSE
-    pub job_id: Option<String>,
 
     /// Force reinstall even if binary already exists (used by rebuild)
     /// Allows rebuild_daemon to overwrite existing binaries
@@ -104,9 +98,6 @@ pub struct InstallConfig {
 /// - Build can take 2-3 minutes for large binaries
 /// - Transfer depends on binary size and network speed
 /// - SSH commands are fast (<1s each)
-///
-/// # Job ID Support
-/// When called with job_id, narration routes through SSE
 #[with_timeout(secs = 300, label = "Install daemon")]
 pub async fn install_daemon(install_config: InstallConfig) -> Result<()> {
     let daemon_name = &install_config.daemon_name;
@@ -125,7 +116,6 @@ pub async fn install_daemon(install_config: InstallConfig) -> Result<()> {
     let binary_path = resolve_binary_path(
         daemon_name,
         install_config.local_binary_path,
-        install_config.job_id.clone(),
     )
     .await?;
 

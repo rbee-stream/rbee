@@ -47,7 +47,6 @@
 //!     daemon_name: "rbee-hive".to_string(),
 //!     shutdown_url: "http://localhost:7835/v1/shutdown".to_string(),
 //!     health_url: "http://localhost:7835/health".to_string(),
-//!     job_id: None,
 //! };
 //! shutdown_daemon(config).await?;
 //! # Ok(())
@@ -55,7 +54,7 @@
 //! ```
 
 use anyhow::{Context, Result};
-use observability_narration_core::n;
+use lifecycle_shared::n;
 use timeout_enforcer::with_timeout;
 
 use std::time::Duration;
@@ -73,9 +72,6 @@ pub struct ShutdownConfig {
 
     /// Health endpoint URL (for polling)
     pub health_url: String,
-
-    /// Optional job ID for SSE narration routing
-    pub job_id: Option<String>,
 }
 
 /// LOCAL shutdown of daemon
@@ -91,9 +87,6 @@ pub struct ShutdownConfig {
 /// - SIGTERM wait: 5 seconds
 /// - SIGKILL: 2 seconds
 /// - Buffer: 8 seconds
-///
-/// # Job ID Support
-/// When called with job_id in ShutdownConfig, all narration routes through SSE
 ///
 /// # Note
 /// This is called as a fallback from stop_daemon() when HTTP shutdown fails

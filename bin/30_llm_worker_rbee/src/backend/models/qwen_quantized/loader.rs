@@ -6,7 +6,6 @@
 use anyhow::{Context, Result};
 use candle_core::Device;
 use candle_transformers::models::quantized_qwen2::ModelWeights;
-use observability_narration_core::n;
 use std::path::Path;
 
 use super::QuantizedQwenModel;
@@ -30,7 +29,7 @@ impl QuantizedQwenModel {
         }
         tracing::info!(path = ?path, "Loading GGUF Qwen model");
 
-        n!("gguf_load_start", "Loading GGUF Qwen model from {}", path.display());
+        tracing::info!("Loading GGUF Qwen model from {}", path.display());
 
         // Use helper functions
         let (mut file, content) = load_gguf_content(path)?;
@@ -47,7 +46,7 @@ impl QuantizedQwenModel {
         let model = ModelWeights::from_gguf(content, &mut file, device)
             .with_context(|| "Failed to load Qwen model weights from GGUF")?;
 
-        n!("gguf_load_complete", "GGUF Qwen model loaded (vocab={}, eos={})", vocab_size, eos_token_id);
+        tracing::info!("GGUF Qwen model loaded (vocab={}, eos={})", vocab_size, eos_token_id);
 
         // Quantized Qwen capabilities
         let capabilities = crate::backend::models::ModelCapabilities::quantized(crate::backend::models::arch::QWEN, 32768, candle_core::DType::F32); // Quantized models use native dtype from GGUF

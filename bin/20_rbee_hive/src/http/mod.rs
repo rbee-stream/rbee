@@ -3,7 +3,6 @@
 //! Job-based architecture - ALL operations go through POST /v1/jobs
 
 pub mod auth; // Browser pairing, bearer tokens, origin allow-list
-pub mod jobs;
 pub mod shutdown; // Graceful shutdown endpoint
 pub mod heartbeat_stream; // SSE heartbeat stream
 pub mod static_files; // Static file serving

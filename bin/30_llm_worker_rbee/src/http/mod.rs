@@ -14,16 +14,12 @@
 //! - M0-W-1330: Execute endpoint
 //!
 //! Integrated by: (from worker-http crate)
-//! Modified by: (added stream endpoint for dual-call pattern)
 
 pub mod backend;
-pub mod jobs;
 pub mod health;
 pub mod middleware; // Authentication middleware
 pub mod routes;
 pub mod server;
-pub mod sse;
-pub mod stream; // Stream endpoint for dual-call pattern
 
 // Re-export commonly used types
 pub use backend::{AppState, InferenceBackend};

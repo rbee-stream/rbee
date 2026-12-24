@@ -2,12 +2,9 @@
 //!
 //! LOCAL daemon lifecycle management
 //!
-//! Allow missing_docs for macro-generated wrapper functions
-//!
 //! This crate provides local process execution for daemon lifecycle operations.
 //! For remote/SSH operations, use lifecycle-ssh crate instead.
 //!
-#![allow(missing_docs)] // #[with_job_id] macro generates undocumented wrappers
 //! # Types/Utils Copied from daemon-lifecycle (REFERENCE)
 //!
 //! **IMPORTANT:** This crate is self-contained for LOCAL operations only.
@@ -24,7 +21,6 @@
 //! - Uses `health-poll` crate (shared across lifecycle-local, lifecycle-ssh, lifecycle-monitored)
 //!
 //! ## What Each Operation Uses
-//! - **build.rs** - None (uses ProcessNarrationCapture directly)
 //! - **install.rs** - utils::local::{local_copy}
 //! - **start.rs** - start::HttpDaemonConfig, health_poll::poll_health(), utils::local::local_exec
 //! - **stop.rs** - HTTP shutdown + local process termination

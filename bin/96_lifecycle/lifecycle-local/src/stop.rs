@@ -40,7 +40,6 @@
 //!     daemon_name: "rbee-hive".to_string(),
 //!     shutdown_url: "http://localhost:7835/v1/shutdown".to_string(),
 //!     health_url: "http://localhost:7835/health".to_string(),
-//!     job_id: None,
 //! };
 //! stop_daemon(config).await?;
 //! # Ok(())
@@ -49,7 +48,7 @@
 
 use crate::shutdown::{shutdown_daemon, ShutdownConfig};
 use anyhow::{Context, Result};
-use observability_narration_core::n;
+use lifecycle_shared::n;
 use timeout_enforcer::with_timeout;
 
 use std::time::Duration;
@@ -66,9 +65,6 @@ pub struct StopConfig {
 
     /// Health endpoint URL (for polling)
     pub health_url: String,
-
-    /// Optional job ID for SSE narration routing
-    pub job_id: Option<String>,
 }
 
 /// Stop daemon LOCALLY via HTTP
@@ -84,9 +80,6 @@ pub struct StopConfig {
 /// - HTTP shutdown: 10 seconds
 /// - Health polling: 5 seconds
 /// - SSH fallback: handled by shutdown_daemon (30s)
-///
-/// # Job ID Support
-/// When called with job_id in StopConfig, all narration routes through SSE
 #[with_timeout(secs = 20, label = "Stop daemon")]
 pub async fn stop_daemon(stop_config: StopConfig) -> Result<()> {
     let daemon_name = &stop_config.daemon_name;
@@ -140,7 +133,6 @@ pub async fn stop_daemon(stop_config: StopConfig) -> Result<()> {
         daemon_name: daemon_name.to_string(),
         shutdown_url: shutdown_url.to_string(),
         health_url: health_url.to_string(),
-        job_id: stop_config.job_id.clone(),
     };
 
     shutdown_daemon(shutdown_config).await.context("Local shutdown failed")?;

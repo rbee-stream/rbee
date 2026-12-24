@@ -2,12 +2,9 @@
 //!
 //! SSH-based daemon lifecycle management
 //!
-//! Allow missing_docs for macro-generated wrapper functions
-//!
 //! This crate provides SSH-based remote execution for daemon lifecycle operations.
 //! For local operations, use lifecycle-local crate instead.
 //!
-#![allow(missing_docs)] // #[with_job_id] macro generates undocumented wrappers to work over SSH connections.
 #![warn(clippy::all)]
 
 pub mod install;

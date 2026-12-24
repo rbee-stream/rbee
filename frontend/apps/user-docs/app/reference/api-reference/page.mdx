@@ -63,11 +63,14 @@ curl -N http://localhost:7833/v1/jobs/job_abc123/stream
 
 **Event Stream:**
 ```
-data: {"event":"job_started","timestamp":"2025-11-08T15:30:01Z"}
+id: 1
+data: {"type":"progress","message":"Starting a cpu worker..."}
 
-data: {"event":"progress","progress":50,"message":"Downloading model..."}
+id: 2
+data: {"type":"result","value":{"worker_id":"worker-cpu-8080"}}
 
-data: {"event":"job_completed","result":{"worker_id":"worker_xyz"}}
+id: 3
+data: {"type":"done"}
 ```
 
 ---
@@ -80,13 +83,8 @@ Cancel a running job.
 curl -X DELETE http://localhost:7833/v1/jobs/job_abc123
 ```
 
-**Response:**
-```json
-{
-  "job_id": "job_abc123",
-  "status": "cancelled"
-}
-```
+The answer is the event the job ended with, usually `{"type":"cancelled"}`. When the work does not stop within 10
+seconds the answer is `202` with `{"state":"cancelling"}`, and the job's stream tells when it has stopped.
 
 ### Hive Management
 

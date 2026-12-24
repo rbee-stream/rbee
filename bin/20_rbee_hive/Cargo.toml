@@ -42,18 +42,13 @@ shadow-rs = { version = "0.35", default-features = false }
 # TEAM-284: Hive contract types (includes heartbeat)
 rbee-contract = { path = "../../crates/contract" }
 reqwest = { workspace = true }  # TEAM-285: For sending heartbeats to queen
-observability-narration-core = { path = "../99_shared_crates/narration-core" }
-# TEAM-385: narration-macros removed (context injected by job-server)
-stdext = "0.3"  # TEAM-313: Required for n!() macro (function_name!())
 
 # TEAM-205: Device detection for capabilities endpoint
 rbee-hive-device-detection = { path = "../25_rbee_hive_crates/device-detection" }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 
-# TEAM-261: Job server pattern (mirrors queen-rbee)
-job-server = { path = "../99_shared_crates/job-server" }
-futures = "0.3"
+rbee-jobs = { path = "../../crates/jobs" }
 async-stream = "0.3"
 
 # TEAM-268: Model catalog for model management
@@ -65,10 +60,8 @@ rbee-hive-model-provisioner = { path = "../25_rbee_hive_crates/model-provisioner
 # TEAM-361: Worker telemetry (GPU, model detection, cgroup monitoring)
 rbee-hive-monitor = { path = "../25_rbee_hive_crates/monitor" }
 
-# TEAM-334: Use daemon-lifecycle directly (worker-lifecycle removed)
-# TEAM-358: RULE ZERO - lifecycle-local ALWAYS monitors (platform-specific)
-#   - lifecycle-local: For installing/building/running workers (with monitoring)
-lifecycle-local = { path = "../96_lifecycle/lifecycle-local" }
+# Waits until a started worker answers
+health-poll = { path = "../96_lifecycle/health-poll" }
 
 # TEAM-272: Random port allocation
 rand = "0.8"

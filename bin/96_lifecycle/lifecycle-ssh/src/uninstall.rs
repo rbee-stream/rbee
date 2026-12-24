@@ -40,7 +40,6 @@
 //!     ssh_config: ssh,
 //!     health_url: Some("http://192.168.1.100:7835".to_string()),
 //!     health_timeout_secs: Some(2),
-//!     job_id: None,
 //! };
 //! uninstall_daemon(config).await?;
 //! # Ok(())
@@ -51,13 +50,11 @@ use crate::utils::ssh::ssh_exec;
 use crate::SshConfig;
 use anyhow::{Context, Result};
 use lifecycle_shared::normalize_health_url;
-use observability_narration_core::n;
+use lifecycle_shared::n;
 use timeout_enforcer::with_timeout;
 
 
 /// Configuration for remote daemon uninstallation
-///
-/// Includes optional job_id for SSE narration routing
 ///
 /// # Example
 /// ```rust,ignore
@@ -69,7 +66,6 @@ use timeout_enforcer::with_timeout;
 ///     ssh_config: ssh,
 ///     health_url: Some("http://192.168.1.100:7835".to_string()),
 ///     health_timeout_secs: Some(2),
-///     job_id: Some("job-123".to_string()),  // For SSE routing
 /// };
 /// ```
 #[derive(Debug, Clone)]
@@ -86,10 +82,6 @@ pub struct UninstallConfig {
 
     /// Health check timeout in seconds (default: 2)
     pub health_timeout_secs: Option<u64>,
-
-    /// Optional job ID for SSE narration routing
-    /// When set, all narration (including timeout countdown) goes through SSE
-    pub job_id: Option<String>,
 }
 
 /// Uninstall daemon binary from remote machine
@@ -105,23 +97,6 @@ pub struct UninstallConfig {
 /// - Total timeout: 1 minute (uninstall is fast, just rm command)
 /// - Health check: 2 seconds (configurable)
 /// - SSH commands: <1 second each
-///
-/// # Job ID Support
-/// When called from hive daemon managing worker lifecycle, set job_id in config:
-///
-/// ```rust,ignore
-/// let config = UninstallConfig {
-///     daemon_name: "llm-worker-rbee".to_string(),
-///     ssh_config,
-///     health_url: Some("http://192.168.1.100:7835".to_string()),
-///     health_timeout_secs: Some(2),
-///     job_id: Some(job_id),  // ← Routes narration + countdown through SSE!
-/// };
-/// uninstall_daemon(config).await?;
-/// ```
-///
-/// The #[with_job_id] macro automatically wraps the function in NarrationContext,
-/// routing ALL narration (including timeout countdown) through SSE!
 #[with_timeout(secs = 60, label = "Uninstall daemon")]
 pub async fn uninstall_daemon(uninstall_config: UninstallConfig) -> Result<()> {
     let daemon_name = &uninstall_config.daemon_name;

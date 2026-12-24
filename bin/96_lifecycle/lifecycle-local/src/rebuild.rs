@@ -45,7 +45,6 @@
 //! let config = RebuildConfig {
 //!     daemon_name: "rbee-hive".to_string(),
 //!     daemon_config,
-//!     job_id: None,
 //! };
 //!
 //! rebuild_daemon(config).await?;
@@ -59,13 +58,11 @@ use crate::start::HttpDaemonConfig;
 use crate::start::{start_daemon, StartConfig};
 use crate::stop::{stop_daemon, StopConfig};
 use anyhow::{Context, Result};
-use observability_narration_core::n;
+use lifecycle_shared::n;
 use timeout_enforcer::with_timeout;
 
 
 /// Configuration for rebuilding daemon on remote machine
-///
-/// Includes optional job_id for SSE narration routing
 ///
 /// # Example
 /// ```rust,ignore
@@ -80,7 +77,6 @@ use timeout_enforcer::with_timeout;
 ///     daemon_name: "llm-worker-rbee".to_string(),
 ///     ssh_config: ssh,
 ///     daemon_config,
-///     job_id: Some("job-123".to_string()),  // For SSE routing
 /// };
 /// ```
 #[derive(Debug, Clone)]
@@ -90,10 +86,6 @@ pub struct RebuildConfig {
 
     /// Daemon configuration (for restart)
     pub daemon_config: HttpDaemonConfig,
-
-    /// Optional job ID for SSE narration routing
-    /// When set, all narration (including timeout countdown) goes through SSE
-    pub job_id: Option<String>,
 }
 
 /// Rebuild and hot-reload daemon on remote machine
@@ -112,22 +104,6 @@ pub struct RebuildConfig {
 /// - Stop: 20 seconds (handled by stop_daemon)
 /// - Install: up to 5 minutes (handled by install_daemon)
 /// - Start: 2 minutes (handled by start_daemon)
-///
-/// # Job ID Support
-/// When called with job_id in RebuildConfig, all narration routes through SSE:
-///
-/// ```rust,ignore
-/// let config = RebuildConfig {
-///     daemon_name: "llm-worker-rbee".to_string(),
-///     ssh_config,
-///     daemon_config,
-///     job_id: Some(job_id),  // ← Routes narration + countdown through SSE!
-/// };
-/// rebuild_daemon(config).await?;
-/// ```
-///
-/// The #[with_job_id] macro automatically wraps the function in NarrationContext,
-/// routing ALL narration (including timeout countdown) through SSE!
 #[with_timeout(secs = 600, label = "Rebuild daemon")]
 pub async fn rebuild_daemon(rebuild_config: RebuildConfig) -> Result<()> {
     let daemon_name = &rebuild_config.daemon_name;
@@ -140,7 +116,6 @@ pub async fn rebuild_daemon(rebuild_config: RebuildConfig) -> Result<()> {
     let build_config = BuildConfig {
         daemon_name: daemon_name.clone(),
         target: None,
-        job_id: rebuild_config.job_id.clone(),
         features: None,
     };
 
@@ -160,7 +135,6 @@ pub async fn rebuild_daemon(rebuild_config: RebuildConfig) -> Result<()> {
         daemon_name: daemon_name.clone(),
         shutdown_url,
         health_url: health_url.clone(),
-        job_id: rebuild_config.job_id.clone(),
     };
 
     // Ignore errors if daemon is not running
@@ -175,7 +149,6 @@ pub async fn rebuild_daemon(rebuild_config: RebuildConfig) -> Result<()> {
     let install_config = InstallConfig {
         daemon_name: daemon_name.clone(),
         local_binary_path: Some(binary_path),
-        job_id: rebuild_config.job_id.clone(),
         force_reinstall: true, // Allow overwriting existing binary
     };
 
@@ -187,7 +160,6 @@ pub async fn rebuild_daemon(rebuild_config: RebuildConfig) -> Result<()> {
     n!("rebuild_start_daemon", "🚀 Starting daemon with new binary");
     let start_config = StartConfig {
         daemon_config: daemon_config.clone(),
-        job_id: rebuild_config.job_id.clone(),
     };
 
     let pid = start_daemon(start_config).await.context("Failed to start daemon with new binary")?;

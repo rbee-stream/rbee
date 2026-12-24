@@ -1,6 +1,9 @@
 //! The TypeScript client is tested against the same files.
 
-use rbee_contract::{Capabilities, HiveEvent, InstalledWorkers, JobAccepted, ModelInfo, ModelList, WorkerSpawned};
+use rbee_contract::{
+    Capabilities, ErrorCode, HiveEvent, InstalledWorkers, JobAccepted, JobError, JobEvent, ModelInfo, ModelList,
+    WorkerProcesses, WorkerSpawned,
+};
 use serde::{de::DeserializeOwned, Serialize};
 use serde_json::{json, Value};
 
@@ -20,7 +23,29 @@ fn results_are_what_the_client_expects() {
     assert_same::<JobAccepted>(fixture("v0.2/job_accepted"));
     assert_same::<ModelInfo>(fixture("v0.2/model_download"));
     assert_same::<ModelList>(fixture("v0.2/model_list"));
+    assert_same::<InstalledWorkers>(fixture("v0.2/worker_list_installed"));
+    assert_same::<WorkerProcesses>(fixture("v0.2/worker_process_list"));
     assert_same::<WorkerSpawned>(fixture("v0.2/worker_spawn"));
+}
+
+#[test]
+fn job_events_are_what_the_client_expects() {
+    let message = "Model 'nobody/missing' is not on this machine.";
+    let events = [
+        ("progress", JobEvent::Progress { message: "Checking the model".into(), percent: None }),
+        ("progress_percent", JobEvent::Progress { message: "Downloading".into(), percent: Some(42.5) }),
+        ("token", JobEvent::Token { text: "Hello".into() }),
+        ("result", JobEvent::Result { value: json!({"worker_id": "cuda0-7f3a"}) }),
+        ("done", JobEvent::Done),
+        ("failed", JobEvent::Failed(JobError::new(ErrorCode::NotFound, message))),
+        ("cancelled", JobEvent::Cancelled),
+    ];
+    let expected = fixture("v0.2/job_events");
+    assert_eq!(expected.as_object().unwrap().len(), events.len());
+    for (name, event) in events {
+        assert_eq!(serde_json::to_value(&event).unwrap(), expected[name]);
+        assert_eq!(serde_json::from_value::<JobEvent>(expected[name].clone()).unwrap(), event);
+    }
 }
 
 #[test]

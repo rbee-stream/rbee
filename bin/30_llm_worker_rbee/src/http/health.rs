@@ -10,9 +10,7 @@
 //! - M0-W-1320: Health endpoint returns 200 OK with {"status": "healthy"}
 
 use crate::http::backend::InferenceBackend;
-use crate::narration::ACTION_HEALTH_CHECK;
 use axum::{extract::State, Json};
-use observability_narration_core::n;
 use serde::Serialize;
 use std::sync::Arc;
 use tokio::sync::Mutex;
@@ -40,8 +38,6 @@ pub async fn handle_health<B: InferenceBackend>(
     let backend = backend.lock().await;
     let status = if backend.is_healthy() { "healthy" } else { "unhealthy" };
     let vram_bytes = backend.vram_usage();
-
-    n!(ACTION_HEALTH_CHECK, "Health check: {} (VRAM: {} MB)", status, vram_bytes / 1_000_000);
 
     Json(HealthResponse { status: status.to_string(), vram_bytes })
 }

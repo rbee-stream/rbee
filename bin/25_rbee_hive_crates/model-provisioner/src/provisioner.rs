@@ -3,10 +3,9 @@
 //! Coordinates HuggingFace vendor to provision ModelEntry artifacts.
 
 use anyhow::Result;
-use observability_narration_core::n;
 use rbee_hive_artifact_catalog::{ArtifactProvisioner, ModelEntry, VendorSource};
+use rbee_jobs::JobCtx;
 use std::path::PathBuf;
-use tokio_util::sync::CancellationToken;
 
 use crate::HuggingFaceVendor;
 
@@ -19,16 +18,11 @@ use crate::HuggingFaceVendor;
 /// ```rust,no_run
 /// use rbee_hive_model_provisioner::ModelProvisioner;
 /// use rbee_hive_artifact_catalog::ArtifactProvisioner;
-/// use tokio_util::sync::CancellationToken;
+/// use rbee_jobs::JobCtx;
 ///
-/// # async fn example() -> anyhow::Result<()> {
+/// # async fn example(job: JobCtx) -> anyhow::Result<()> {
 /// let provisioner = ModelProvisioner::new()?;
-/// let cancel_token = CancellationToken::new();
-/// let model = provisioner.provision(
-///     "TheBloke/Llama-2-7B-Chat-GGUF",
-///     "job-123",
-///     cancel_token
-/// ).await?;
+/// let model = provisioner.provision("TheBloke/Llama-2-7B-Chat-GGUF", &job).await?;
 /// # Ok(())
 /// # }
 /// ```
@@ -92,14 +86,7 @@ impl Default for ModelProvisioner {
 
 #[async_trait::async_trait]
 impl ArtifactProvisioner<ModelEntry> for ModelProvisioner {
-    async fn provision(
-        &self,
-        id: &str,
-        job_id: &str,
-        cancel_token: CancellationToken,
-    ) -> Result<ModelEntry> {
-        n!("model_provision_start", "🚀 Provisioning model '{}'", id);
-
+    async fn provision(&self, id: &str, job: &JobCtx) -> Result<ModelEntry> {
         // Check if vendor supports this ID
         if !self.vendor.supports(id) {
             return Err(anyhow::anyhow!(
@@ -111,22 +98,13 @@ impl ArtifactProvisioner<ModelEntry> for ModelProvisioner {
         // Determine destination path
         let dest_path = self.model_file_path(id);
 
-        let size = self.vendor.download(id, &dest_path, job_id, cancel_token).await?;
+        let size = self.vendor.download(id, &dest_path, job).await?;
 
         // Extract model name from ID
         let name = id.split('/').last().unwrap_or(id).split(':').next().unwrap_or(id).to_string();
 
         // Create ModelEntry
-        let model = ModelEntry::new(id.to_string(), name, dest_path, size);
-
-        n!(
-            "model_provision_complete",
-            "✅ Model '{}' provisioned successfully ({:.2} GB)",
-            id,
-            size as f64 / 1_000_000_000.0_f64
-        );
-
-        Ok(model)
+        Ok(ModelEntry::new(id.to_string(), name, dest_path, size))
     }
 
     fn supports(&self, id: &str) -> bool {

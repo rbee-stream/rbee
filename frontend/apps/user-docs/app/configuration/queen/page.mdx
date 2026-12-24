@@ -159,11 +159,7 @@ Queen maintains several in-memory registries:
 
 ### Job Registry
 
-```rust
-let job_server: Arc<JobRegistry<String>> = Arc::new(JobRegistry::new());
-```
-
-- Tracks active jobs
+- Tracks active jobs, and finished ones for 10 minutes
 - Manages job lifecycle
 - Provides SSE streams for job events
 
@@ -209,27 +205,6 @@ cargo build --release --bin queen-rbee
 - Static files served from embedded `dist/`
 - Optimized binary size
 - No development proxy
-
-<Separator />
-
-## Logging & Observability
-
-Queen uses the **narration** system for observability:
-
-```rust
-use observability_narration_core::n;
-
-n!("start", "Queen-rbee starting on port {}", port);
-n!("listen", "Listening on http://{}", addr);
-n!("ready", "Ready to accept connections");
-```
-
-**Narration events:**
-- `start` - Queen startup
-- `listen` - HTTP server listening
-- `ready` - Ready to accept requests
-- `discovery_error` - Hive discovery failures
-- `error` - Server errors
 
 <Separator />
 

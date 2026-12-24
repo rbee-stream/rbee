@@ -33,7 +33,7 @@ Implements the `VendorSource` trait from `artifact-catalog`.
 - Automatic GGUF file detection (tries common quantizations: Q4_K_M, Q5_K_M, Q4_0, etc.)
 - Uses HuggingFace cache (~/.cache/huggingface/)
 - Supports custom cache directories
-- Narration integration for progress visibility
+- Reports progress to the job
 
 ### 2. ModelProvisioner
 
@@ -52,15 +52,15 @@ Implements the `ArtifactProvisioner<ModelEntry>` trait.
 ```rust
 use rbee_hive_model_provisioner::ModelProvisioner;
 use rbee_hive_artifact_catalog::ArtifactProvisioner;
+use rbee_jobs::JobCtx;
 
-#[tokio::main]
-async fn main() -> anyhow::Result<()> {
+async fn download(job: JobCtx) -> anyhow::Result<()> {
     let provisioner = ModelProvisioner::new()?;
     
     // Download model from HuggingFace
     let model = provisioner.provision(
         "TheBloke/Llama-2-7B-Chat-GGUF",
-        "job-123"
+        &job,
     ).await?;
     
     println!("Downloaded: {} ({} bytes)", model.id(), model.size());
@@ -74,29 +74,14 @@ async fn main() -> anyhow::Result<()> {
 // Specify exact GGUF file
 let model = provisioner.provision(
     "TheBloke/Llama-2-7B-Chat-GGUF:llama-2-7b-chat.Q4_K_M.gguf",
-    "job-123"
+    &job,
 ).await?;
 ```
 
 ### Integration with rbee-hive
 
-The provisioner is automatically initialized in `rbee-hive` and used by the `ModelDownload` operation:
-
-```rust
-// In job_router.rs
-HiveOperation::ModelDownload { model } => {
-    // Check if model already exists
-    if state.model_catalog.contains(&model) {
-        return Err(anyhow::anyhow!("Model '{}' already exists", model));
-    }
-    
-    // Provision model from HuggingFace
-    let model_entry = state.model_provisioner.provision(&model, &job_id).await?;
-    
-    // Add to catalog
-    state.model_catalog.add(model_entry)?;
-}
-```
+`rbee-hive` uses the provisioner for the `model_download` operation (`operations/model.rs`). The `JobCtx` that a job
+gets from `rbee-jobs` takes the progress and carries the cancel.
 
 ## Dependencies
 
@@ -116,7 +101,7 @@ HiveOperation::ModelDownload { model } => {
 
 - **rbee-hive-artifact-catalog** - Shared provisioner abstractions
 - **rbee-hive-model-catalog** - ModelEntry type
-- **observability-narration-core** - Progress narration
+- **rbee-jobs** - Progress and cancel of the job
 
 ## Storage
 
@@ -125,16 +110,6 @@ Models are stored in:
 - **Windows:** `%LOCALAPPDATA%\rbee\models\{model_id}\model.gguf`
 
 Model IDs are sanitized for filesystem (e.g., `meta-llama/Llama-2-7b` → `meta-llama-Llama-2-7b`).
-
-## Narration Events
-
-The provisioner emits narration events for SSE streaming:
-
-- `hf_download_start` - Download initiated
-- `hf_find_gguf` - Searching for GGUF file
-- `hf_download_file` - Downloading specific file
-- `hf_download_cached` - File cached by hf-hub
-- `hf_download_complete` - Download finished
 
 ## Testing
 
@@ -164,7 +139,6 @@ cargo test --package rbee-hive-model-provisioner -- --ignored
 
 ## Future Enhancements
 
-- [ ] Download progress tracking (percentage, speed)
 - [ ] GGUF metadata parsing (quantization, parameters)
 - [ ] Resume interrupted downloads
 - [ ] Parallel downloads for multi-file models
@@ -185,7 +159,6 @@ cargo test --package rbee-hive-model-provisioner -- --ignored
 - Download button placeholder (needs dialog)
 
 ⚠️ **Missing:**
-- Download progress UI
 - Model download dialog
 - Error handling UI
 - Cancel download functionality
@@ -217,7 +190,7 @@ curl -N http://localhost:7835/v1/jobs/{job_id}/stream
 ```rust
 provisioner.provision(
     "repo/model:exact-filename.gguf",
-    "job-123"
+    &job,
 ).await?
 ```
 

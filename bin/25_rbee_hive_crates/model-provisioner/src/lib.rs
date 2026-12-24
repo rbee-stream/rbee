@@ -20,10 +20,8 @@
 #![warn(missing_docs)]
 #![warn(clippy::all)]
 
-mod download_tracker;
 mod huggingface;
 mod provisioner;
 
-pub use download_tracker::{DownloadProgress, DownloadTracker};
 pub use huggingface::HuggingFaceVendor;
 pub use provisioner::ModelProvisioner;

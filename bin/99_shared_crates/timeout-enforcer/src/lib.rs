@@ -1,9 +1,6 @@
 //! Timeout Enforcer - Hard timeout enforcement with visual countdown
 //!
 //! Created by:
-//! Updated by: (narration-core v0.5.0 migration)
-//! Updated by: (narration-core v0.7.0 migration - n!() macro)
-//! Updated by: (Universal context propagation - works everywhere)
 //!
 //! # Purpose
 //! Prevents hanging operations by enforcing hard timeouts with visual feedback.
@@ -15,11 +12,9 @@
 //! - Clear error messages when timeout occurs
 //! - Zero tolerance for hanging operations
 //! - **Universal**: Works in client, server, and WASM contexts
-//! - **Context-aware**: Automatically includes job_id from narration context
 //!
 //! # Usage
 //!
-//! ## Simple (Client-side)
 //! ```no_run
 //! use timeout_enforcer::TimeoutEnforcer;
 //! use std::time::Duration;
@@ -36,32 +31,6 @@
 //!         .enforce(my_operation())
 //!         .await?;
 //!     Ok(())
-//! }
-//! ```
-//!
-//! ## With Context (Server-side - SSE routing)
-//! ```no_run
-//! use timeout_enforcer::TimeoutEnforcer;
-//! use observability_narration_core::{NarrationContext, with_narration_context};
-//! use std::time::Duration;
-//!
-//! async fn my_operation() -> anyhow::Result<String> {
-//!     Ok("done".to_string())
-//! }
-//!
-//! #[tokio::main]
-//! async fn main() -> anyhow::Result<()> {
-//!     let ctx = NarrationContext::new()
-//!         .with_job_id("job-123");
-//!     
-//!     with_narration_context(ctx, async {
-//!         // Timeout narration automatically includes job_id for SSE routing!
-//!         let result = TimeoutEnforcer::new(Duration::from_secs(30))
-//!             .with_label("Starting queen-rbee")
-//!             .enforce(my_operation())
-//!             .await?;
-//!         Ok(())
-//!     }).await
 //! }
 //! ```
 

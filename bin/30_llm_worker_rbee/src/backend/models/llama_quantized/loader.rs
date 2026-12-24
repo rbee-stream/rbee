@@ -1,13 +1,11 @@
 //! Quantized Llama model loader
 //!
 //! Created by:
-//! Modified by: (added comprehensive narration for debugging)
 //! Refactored by: (split into components/loader, now uses helper functions)
 
 use anyhow::{Context, Result};
 use candle_core::Device;
 use candle_transformers::models::quantized_llama::ModelWeights;
-use observability_narration_core::n;
 use std::path::Path;
 
 use super::QuantizedLlamaModel;
@@ -32,14 +30,13 @@ impl QuantizedLlamaModel {
         tracing::info!(path = ?path, "Loading GGUF model");
 
         // Narrate GGUF loading start
-        n!("gguf_load_start", "Loading GGUF model from {}", path.display());
+        tracing::info!("Loading GGUF model from {}", path.display());
 
         // Use helper function to load GGUF content
         let (mut file, content) = load_gguf_content(path)?;
 
         // Narrate metadata inspection
-        n!(
-            "gguf_inspect_metadata",
+        tracing::info!(
             "Inspecting GGUF metadata ({} keys found)",
             content.metadata.len()
         );
@@ -54,8 +51,7 @@ impl QuantizedLlamaModel {
         let eos_token_id = extract_eos_token_id(&content, 2); // Default EOS token for Llama
 
         // Narrate successful metadata extraction
-        n!(
-            "gguf_metadata_loaded",
+        tracing::info!(
             "GGUF metadata: vocab={}, eos={}, tensors={}",
             vocab_size,
             eos_token_id,
@@ -70,17 +66,17 @@ impl QuantizedLlamaModel {
         );
 
         // Narrate model weight loading
-        n!("gguf_load_weights", "Loading {} tensors from GGUF", content.tensor_infos.len());
+        tracing::info!("Loading {} tensors from GGUF", content.tensor_infos.len());
 
         // Load model weights from GGUF
         let model = ModelWeights::from_gguf(content, &mut file, device).with_context(|| {
             // Narrate weight loading failure
-            n!("gguf_weights_failed", "Failed to load model weights from GGUF");
+            tracing::error!("Failed to load model weights from GGUF");
             "Failed to load model weights from GGUF"
         })?;
 
         // Narrate successful load
-        n!("gguf_load_complete", "GGUF model loaded (vocab={}, eos={})", vocab_size, eos_token_id);
+        tracing::info!("GGUF model loaded (vocab={}, eos={})", vocab_size, eos_token_id);
 
         tracing::info!("GGUF model loaded successfully");
 

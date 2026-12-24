@@ -10,27 +10,14 @@
 //! - Maintain educational value
 //!
 //! Created by: (Foundation)
-//! Modified by: (added comprehensive error narration)
 
 // Build metadata via shadow-rs
 use shadow_rs::shadow;
 shadow!(build);
 
 use clap::Parser;
-use job_server::JobRegistry;
-use llm_worker_rbee::{
-    backend::{
-        generation_engine::GenerationEngine,
-        request_queue::{RequestQueue, TokenResponse},
-        CandleInferenceBackend,
-    },
-    create_router,
-    narration::{ACTION_MODEL_LOAD, ACTION_STARTUP},
-    HttpServer,
-};
-use observability_narration_core::n;
+use llm_worker_rbee::{backend::CandleInferenceBackend, setup_worker_with_backend, HttpServer};
 use std::net::SocketAddr;
-use std::sync::{Arc, Mutex};
 
 /// CLI arguments for worker daemon
 ///
@@ -132,30 +119,20 @@ async fn main() -> anyhow::Result<()> {
         "Candle worker starting"
     );
 
-    n!(ACTION_STARTUP, "Starting Candle worker on port {}", args.port);
-
     // ============================================================
     // STEP 1: Load model to memory
     // ============================================================
     // Device is compile-time (CPU), no runtime selection
     tracing::info!(model = %args.model, "Loading Llama model...");
 
-    n!(ACTION_MODEL_LOAD, "Loading Llama model from {}", args.model);
-
-    // Wrap model loading with error narration
     let backend = match CandleInferenceBackend::load(&args.model) {
         Ok(backend) => {
             tracing::info!("Model loaded successfully");
 
-            n!("model_load_success", "Model loaded successfully");
-
             backend
         }
         Err(e) => {
-            // Narrate model loading failure with detailed error
             let error_msg = format!("{e:#}");
-
-            n!("model_load_failed", "Model load failed: {}", error_msg.lines().next().unwrap_or("unknown error"));
 
             tracing::error!(
                 model = %args.model,
@@ -168,32 +145,7 @@ async fn main() -> anyhow::Result<()> {
     };
 
     // ============================================================
-    // STEP 2: Create request queue and start generation engine
-    // ============================================================
-    // Real-time streaming architecture
-    // - Request queue decouples HTTP from generation
-    // - Generation engine runs in spawn_blocking
-    // - Tokens flow through channels to SSE streams
-    tracing::info!("Creating request queue, job registry, and generation engine");
-
-    // Wrap backend in Arc<Mutex> for sharing between engine and warmup
-    let backend = Arc::new(Mutex::new(backend));
-
-    // Create request queue
-    let (request_queue, request_rx) = RequestQueue::new();
-    let request_queue = Arc::new(request_queue);
-
-    // Create job registry for dual-call pattern
-    // Generic over TokenResponse type from request_queue
-    let job_server: Arc<JobRegistry<TokenResponse>> = Arc::new(JobRegistry::new());
-
-    // Start generation engine in background
-    let generation_engine = GenerationEngine::new(Arc::clone(&backend), request_rx);
-    generation_engine.start();
-    tracing::info!("Generation engine started");
-
-    // ============================================================
-    // STEP 3: Start HTTP server (runs forever)
+    // STEP 2: Start HTTP server (runs forever)
     // ============================================================
     tracing::info!("Worker ready, starting HTTP server");
 
@@ -218,16 +170,13 @@ async fn main() -> anyhow::Result<()> {
         (SocketAddr::from(([0, 0, 0, 0], args.port)), token)
     };
 
-    // Create router with request queue (not backend directly)
-    // HTTP handlers add requests to queue and return immediately
-    // Generation happens in spawn_blocking, tokens stream in real-time
-    let router = create_router(request_queue, job_server, expected_token);
+    let router = setup_worker_with_backend(backend, expected_token);
 
     // Start HTTP server (worker-http)
     let server = HttpServer::new(addr, router).await?;
 
     // ============================================================
-    // STEP 4: Run forever (until killed)
+    // STEP 3: Run forever (until killed)
     // ============================================================
     // This blocks forever, processing HTTP requests
     // Pool-managerd will kill this process when:

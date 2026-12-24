@@ -1,8 +1,8 @@
 // Generic provisioner abstraction
 use crate::types::Artifact;
 use anyhow::Result;
+use rbee_jobs::JobCtx;
 use std::path::Path;
-use tokio_util::sync::CancellationToken;
 
 /// Vendor source trait
 ///
@@ -14,8 +14,7 @@ pub trait VendorSource: Send + Sync {
     /// # Arguments
     /// * `id` - Artifact identifier (e.g., "meta-llama/Llama-2-7b", "v0.1.0")
     /// * `dest` - Destination path
-    /// * `job_id` - Job ID for narration routing
-    /// * `cancel_token` - Cancellation token to abort download
+    /// * `job` - Takes the progress and says when to stop
     ///
     /// # Returns
     /// Size in bytes
@@ -27,14 +26,13 @@ pub trait VendorSource: Send + Sync {
         &self,
         id: &str,
         dest: &Path,
-        job_id: &str,
-        cancel_token: CancellationToken,
+        job: &JobCtx,
     ) -> Result<u64>;
 
     /// Check if this vendor supports the given artifact ID
     fn supports(&self, id: &str) -> bool;
 
-    /// Vendor name for logging/narration
+    /// Vendor name for logging
     fn name(&self) -> &str;
 }
 
@@ -47,8 +45,7 @@ pub trait ArtifactProvisioner<T: Artifact>: Send + Sync {
     ///
     /// # Arguments
     /// * `id` - Artifact identifier
-    /// * `job_id` - Job ID for narration routing
-    /// * `cancel_token` - Cancellation token to abort provisioning
+    /// * `job` - Takes the progress and says when to stop
     ///
     /// # Returns
     /// Provisioned artifact
@@ -59,8 +56,7 @@ pub trait ArtifactProvisioner<T: Artifact>: Send + Sync {
     async fn provision(
         &self,
         id: &str,
-        job_id: &str,
-        cancel_token: CancellationToken,
+        job: &JobCtx,
     ) -> Result<T>;
 
     /// Check if any vendor supports this artifact
@@ -92,8 +88,7 @@ impl<T: Artifact + Send + Sync> ArtifactProvisioner<T> for MultiVendorProvisione
     async fn provision(
         &self,
         id: &str,
-        _job_id: &str,
-        _cancel_token: CancellationToken,
+        _job: &JobCtx,
     ) -> Result<T> {
         let _vendor = self
             .find_vendor(id)
@@ -160,8 +155,7 @@ mod tests {
             &self,
             _id: &str,
             _dest: &Path,
-            _job_id: &str,
-            _cancel_token: CancellationToken,
+            _job: &JobCtx,
         ) -> Result<u64> {
             Ok(1024)
         }

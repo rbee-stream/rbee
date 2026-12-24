@@ -21,10 +21,12 @@ min_compute: [number, number] | null }
  */
 export type Capabilities = { devices: Device[] }
 
-/**
- * One row of the result of `worker_catalog_list`. `worker_catalog_get` gives the catalog's own answer.
- */
 export type CatalogWorker = { id: string; name: string; platforms: string; description: string }
+
+/**
+ * Result of `worker_catalog_list`. `worker_catalog_get` gives the catalog's own answer.
+ */
+export type CatalogWorkers = { workers: CatalogWorker[] }
 
 export type Device = { 
 /**
@@ -49,6 +51,20 @@ vram_gb: number | null;
 compute_capability: string | null }
 
 export type DeviceType = "gpu" | "cpu"
+
+export type ErrorCode = 
+/**
+ * The request itself is wrong
+ */
+"invalid_request" | "not_found" | 
+/**
+ * It can not be done in the present state
+ */
+"conflict" | 
+/**
+ * Not now, or not here
+ */
+"unavailable" | "internal"
 
 export type HealthStatus = { status: "healthy" }
 
@@ -105,6 +121,24 @@ export type JobAccepted = { job_id: string;
 sse_url: string }
 
 /**
+ * Why a job failed.
+ */
+export type JobError = { code: ErrorCode; message: string }
+
+/**
+ * One event of `GET /v1/jobs/{id}/stream`. The last one is `done`, `failed` or `cancelled`.
+ */
+export type JobEvent = 
+/**
+ * Text for people
+ */
+{ type: "progress"; message: string; percent?: number | null } | 
+/**
+ * A piece of generated text
+ */
+{ type: "token"; text: string } | { type: "result"; value: unknown } | { type: "done" } | ({ type: "failed" } & JobError) | { type: "cancelled" }
+
+/**
  * Result of `model_download` and `model_get`.
  */
 export type ModelInfo = { id: string; name: string; 
@@ -155,6 +189,24 @@ export type QueenEvent = { type: "hive_telemetry"; hive_id: string; timestamp: s
  * What a worker does.
  */
 export type WorkerKind = "llm"
+
+/**
+ * Result of `worker_process_get`.
+ */
+export type WorkerProcess = { 
+/**
+ * The id the hive gave the worker
+ */
+id: string; pid: number; 
+/**
+ * Id of the model it serves
+ */
+model: string }
+
+/**
+ * Result of `worker_process_list`.
+ */
+export type WorkerProcesses = { workers: WorkerProcess[] }
 
 /**
  * Result of `worker_spawn`.

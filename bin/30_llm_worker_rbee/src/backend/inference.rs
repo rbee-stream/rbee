@@ -5,13 +5,12 @@ use super::models::{self, Model};
 use super::tokenizer_loader;
 use crate::common::{InferenceResult, SamplingConfig, StopReason};
 use crate::http::InferenceBackend;
-use crate::narration::{ACTION_MODEL_LOAD, ACTION_WARMUP};
 use anyhow::{Context, Result};
 use async_trait::async_trait;
 use candle_core::{DType, Device, Tensor};
-use observability_narration_core::n;
 use std::path::Path;
 use tokenizers::Tokenizer;
+use tokio_util::sync::CancellationToken;
 
 /// End-of-turn tokens used by common chat models. Any of these that exist in the
 /// tokenizer's vocabulary end generation, in addition to the model's configured EOS.
@@ -92,13 +91,6 @@ impl CandleInferenceBackend {
             chat_template = chat_template.is_some(),
             "Model and tokenizer loaded"
         );
-        n!(
-            ACTION_MODEL_LOAD,
-            "Loaded {} model ({} MB, vocab: {})",
-            model.architecture(),
-            model_size_bytes / 1_000_000,
-            model.vocab_size()
-        );
 
         Ok(Self { model, tokenizer, device, eos_tokens, chat_template, model_size_bytes })
     }
@@ -110,7 +102,7 @@ impl CandleInferenceBackend {
 
     /// Run one forward pass so the first real request doesn't pay for kernel setup
     pub fn warmup(&mut self) -> Result<()> {
-        n!(ACTION_WARMUP, "Starting GPU warmup");
+        tracing::info!("Starting GPU warmup");
         let start = std::time::Instant::now();
         let encoding = self
             .tokenizer
@@ -118,7 +110,7 @@ impl CandleInferenceBackend {
             .map_err(|e| anyhow::anyhow!("Warmup tokenization failed: {e}"))?;
         let input_ids = Tensor::new(encoding.get_ids(), &self.device)?.unsqueeze(0)?;
         self.model.forward(&input_ids, 0).context("Warmup forward pass failed")?;
-        n!(ACTION_WARMUP, "GPU warmup complete ({} ms)", start.elapsed().as_millis());
+        tracing::info!("GPU warmup complete ({} ms)", start.elapsed().as_millis());
         Ok(())
     }
 }
@@ -148,10 +140,7 @@ impl InferenceBackend for CandleInferenceBackend {
     ) -> Result<InferenceResult, Box<dyn std::error::Error + Send + Sync>> {
         let start = std::time::Instant::now();
         let mut pieces = Vec::new();
-        let finish = generate::generate(self, prompt, true, config, |text| {
-            pieces.push(text);
-            true
-        })?;
+        let finish = generate::generate(self, prompt, true, config, &CancellationToken::new(), |text| pieces.push(text))?;
         let decode_time_ms = start.elapsed().as_millis() as u64;
 
         let stop_reason = match finish {

@@ -45,7 +45,6 @@
 //!
 //! let start_config = StartConfig {
 //!     daemon_config: config,
-//!     job_id: None,
 //! };
 //!
 //! let pid = start_daemon(start_config).await?;
@@ -56,7 +55,7 @@
 
 use crate::utils::local::local_exec;
 use anyhow::{Context, Result};
-use observability_narration_core::n;
+use lifecycle_shared::n;
 use timeout_enforcer::with_timeout;
 
 
@@ -69,10 +68,6 @@ pub use lifecycle_shared::{build_start_command, HttpDaemonConfig};
 pub struct StartConfig {
     /// Daemon configuration (name, health_url, args)
     pub daemon_config: HttpDaemonConfig,
-
-    /// Optional job ID for SSE narration routing
-    /// When set, all narration (including timeout) goes through SSE
-    pub job_id: Option<String>,
 }
 
 /// Start daemon on LOCAL machine
@@ -89,17 +84,6 @@ pub struct StartConfig {
 /// - Find binary: <1 second
 /// - Start daemon: <1 second
 /// - Health polling: up to 30 seconds (daemon startup time)
-///
-/// # Job ID Support
-/// When called with job_id in StartConfig, all narration routes through SSE:
-///
-/// ```rust,ignore
-/// let config = StartConfig {
-///     daemon_config,
-///     job_id: Some("job-123".to_string()),  // ← Routes through SSE!
-/// };
-/// start_daemon(config).await?;
-/// ```
 #[with_timeout(secs = 120, label = "Start daemon")]
 pub async fn start_daemon(start_config: StartConfig) -> Result<u32> {
     let daemon_config = &start_config.daemon_config;
@@ -112,8 +96,7 @@ pub async fn start_daemon(start_config: StartConfig) -> Result<u32> {
 
     // Phase 3 - Use smart check_binary_exists (prefers production, falls back to dev)
     use crate::utils::{check_binary_exists, CheckMode};
-    let explicit_binary = daemon_config.binary_path.as_ref().is_some_and(|p| p.exists());
-    if !explicit_binary && !check_binary_exists(daemon_name, CheckMode::Any).await {
+    if !check_binary_exists(daemon_name, CheckMode::Any).await {
         anyhow::bail!("Binary '{}' not found locally. Install it first with install_daemon()", daemon_name);
     }
 
@@ -121,10 +104,7 @@ pub async fn start_daemon(start_config: StartConfig) -> Result<u32> {
     use lifecycle_shared::BINARY_INSTALL_DIR;
     use std::path::PathBuf;
     
-    // An explicit binary_path (e.g. a worker binary from the hive's worker catalog) wins
-    let binary_path = if let Some(path) = daemon_config.binary_path.clone().filter(|p| p.exists()) {
-        path
-    } else if let Ok(home) = std::env::var("HOME") {
+    let binary_path = if let Ok(home) = std::env::var("HOME") {
         let installed_path = PathBuf::from(&home).join(BINARY_INSTALL_DIR).join(daemon_name);
         if installed_path.exists() {
             installed_path
@@ -135,59 +115,20 @@ pub async fn start_daemon(start_config: StartConfig) -> Result<u32> {
         PathBuf::from(format!("target/debug/{}", daemon_name))
     };
 
-    // Step 2: Start daemon in background (with monitoring)
+    // Step 2: Start daemon in background
     n!("starting", "▶️  Starting daemon in background...");
 
-    // Use ProcessMonitor for cgroup-based spawning
-    let pid = if let (Some(group), Some(instance)) =
-        (&daemon_config.monitor_group, &daemon_config.monitor_instance)
-    {
-        n!(
-            "monitored_spawn",
-            "📊 Spawning with monitoring: group={}, instance={}",
-            group,
-            instance
-        );
+    if !daemon_config.args.is_empty() {
+        n!("start_with_args", "⚙️  Starting with args: {}", daemon_config.args.join(" "));
+    }
 
-        let monitor_config = rbee_hive_monitor::MonitorConfig {
-            group: group.clone(),
-            instance: instance.clone(),
-            cpu_limit: None,    // TODO: Make configurable
-            memory_limit: None, // TODO: Make configurable
-        };
+    // Convert PathBuf to str for shell command
+    let binary_path_str = binary_path.to_str().context("Binary path contains invalid UTF-8")?;
 
-        if !daemon_config.args.is_empty() {
-            n!("start_with_args", "⚙️  Starting with args: {}", daemon_config.args.join(" "));
-        }
-
-        // Convert PathBuf to &str for spawn_monitored
-        let binary_path_str = binary_path.to_str()
-            .context("Binary path contains invalid UTF-8")?;
-
-        rbee_hive_monitor::ProcessMonitor::spawn_monitored(
-            monitor_config,
-            binary_path_str,
-            daemon_config.args.clone(),
-        )
-        .await
-        .context("Failed to spawn monitored daemon")?
-    } else {
-        // Fallback: Plain spawn without monitoring (for backwards compatibility)
-        n!("unmonitored_spawn", "⚠️  Spawning WITHOUT monitoring (no group/instance specified)");
-
-        if !daemon_config.args.is_empty() {
-            n!("start_with_args", "⚙️  Starting with args: {}", daemon_config.args.join(" "));
-        }
-
-        // Convert PathBuf to str for shell command
-        let binary_path_str = binary_path.to_str()
-            .context("Binary path contains invalid UTF-8")?;
-        
-        // Use shared build_start_command function
-        let start_cmd = build_start_command(binary_path_str, &daemon_config.args);
-        let pid_output = local_exec(&start_cmd).await.context("Failed to start daemon")?;
-        pid_output.trim().parse().context("Failed to parse PID from daemon start")?
-    };
+    // Use shared build_start_command function
+    let start_cmd = build_start_command(binary_path_str, &daemon_config.args);
+    let pid_output = local_exec(&start_cmd).await.context("Failed to start daemon")?;
+    let pid: u32 = pid_output.trim().parse().context("Failed to parse PID from daemon start")?;
 
     n!("started", "✅ Daemon started with PID: {}", pid);
 

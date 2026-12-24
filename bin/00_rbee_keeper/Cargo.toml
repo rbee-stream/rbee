@@ -23,6 +23,7 @@ default = ["gui"]
 # The desktop app (Tauri). Without it rbee-keeper is a plain CLI that needs no GTK or
 # WebKit to build or run: what servers and the release tarballs use.
 gui = [
+    "dep:chrono",
     "dep:tauri",
     "dep:specta",
     "dep:tauri-specta",
@@ -39,10 +40,6 @@ clap = { version = "4", features = ["derive"] }
 # Async runtime
 tokio = { version = "1", features = ["full"] }
 
-# HTTP client (for health checks)
-reqwest = { version = "0.11", features = ["json", "stream"] }
-
-# TEAM-155: SSE streaming dependencies
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 
@@ -58,15 +55,10 @@ whoami = "1.5"
 # TEAM-368: Local IP detection for remote hive queen_url
 local-ip-address = "0.6"
 
-# TEAM-155: Narration for observability
-observability-narration-core = { path = "../99_shared_crates/narration-core" }
-# TEAM-385: narration-macros removed (context injected by job-server)
-stdext = "0.3"  # TEAM-312: Required for n!() macro (function_name!())
-
-# TEAM-309: Tracing subscriber for CLI narration visibility
+# TEAM-309: Tracing subscriber for the CLI
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt", "registry"] }
-chrono = { version = "0.4", features = ["serde"] }  # TEAM-336: Timestamps for GUI narration events
+chrono = { version = "0.4", optional = true }  # Timestamps for GUI events
 
 # TEAM-152: Queen lifecycle management (consolidated)
 # TEAM-185: Consolidated queen-lifecycle crate dependencies directly into rbee-keeper
@@ -74,10 +66,10 @@ chrono = { version = "0.4", features = ["serde"] }  # TEAM-336: Timestamps for G
 # TEAM-XXX: Split daemon-lifecycle into lifecycle-local (local queen) and lifecycle-ssh (remote hive)
 lifecycle-local = { path = "../96_lifecycle/lifecycle-local" }
 lifecycle-ssh = { path = "../96_lifecycle/lifecycle-ssh" }
-timeout-enforcer = { path = "../99_shared_crates/timeout-enforcer" }
 rbee-contract = { path = "../../crates/contract" }
+rbee-jobs = { path = "../../crates/jobs" }
+env-config = { path = "../99_shared_crates/env-config" }
 # TEAM-290: DELETED rbee-config dependency (file-based config deprecated)
-job-client = { path = "../99_shared_crates/job-client" }  # TEAM-259: Shared job submission client
 toml = "0.8"
 ssh-config-parser = { path = "../99_shared_crates/ssh-config-parser" }  # TEAM-365: Shared SSH config parser
 
@@ -94,7 +86,7 @@ tauri-build = { version = "2", features = [], optional = true }
 
 [dev-dependencies]
 tempfile = "3.8" # TEAM-332: For SSH config parser tests
-wiremock = "0.6" # TEAM-375: For HTTP mocking in job_client tests
+axum = { workspace = true }
 
 # Used by build.rs, which cargo-machete does not read.
 [package.metadata.cargo-machete]

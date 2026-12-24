@@ -1,7 +1,6 @@
 //! Tells the queen that this hive is ready
 
 use anyhow::Result;
-use observability_narration_core::n; // Narration for discovery
 use rbee_contract::{HiveInfo, HiveReady};
 
 // Old POST-based continuous telemetry is deprecated.
@@ -53,11 +52,11 @@ pub fn start_heartbeat_task(
     queen_url: String,
 ) -> tokio::task::JoinHandle<()> {
     if queen_url.is_empty() {
-        n!("heartbeat_disabled", "ℹ️  Empty queen_url, heartbeat disabled (standalone mode)");
+        tracing::info!("ℹ️  Empty queen_url, heartbeat disabled (standalone mode)");
         return tokio::spawn(async {});
     }
     if let Err(e) = url::Url::parse(&queen_url) {
-        n!("heartbeat_invalid_url", "❌ Invalid queen_url '{}': {}. Heartbeat disabled.", queen_url, e);
+        tracing::info!("❌ Invalid queen_url '{}': {}. Heartbeat disabled.", queen_url, e);
         return tokio::spawn(async {});
     }
 
@@ -72,31 +71,31 @@ pub fn start_heartbeat_task(
 async fn start_discovery_with_backoff(hive_info: HiveInfo, queen_url: String) {
     let delays = [0, 2, 4, 8, 16]; // Exponential backoff in seconds
     
-    n!("discovery_start", "🔍 Starting discovery with exponential backoff");
+    tracing::info!("🔍 Starting discovery with exponential backoff");
     
     for (attempt, delay) in delays.iter().enumerate() {
         if *delay > 0 {
             tokio::time::sleep(tokio::time::Duration::from_secs(*delay)).await;
         }
         
-        n!("discovery_attempt", "🔍 Discovery attempt {} (delay: {}s)", attempt + 1, delay);
+        tracing::info!("🔍 Discovery attempt {} (delay: {}s)", attempt + 1, delay);
         
         // Send ready callback (one-time, no capabilities needed)
         // Queen will subscribe to our SSE stream after receiving this
         match send_ready_callback_to_queen(&hive_info, &queen_url).await {
             Ok(_) => {
-                n!("discovery_success", "✅ Discovery successful! Queen will subscribe to our SSE stream");
+                tracing::info!("✅ Discovery successful! Queen will subscribe to our SSE stream");
                 // No telemetry task needed - SSE broadcaster handles it
                 return;
             }
             Err(e) => {
-                n!("discovery_failed", "❌ Discovery attempt {} failed: {}", attempt + 1, e);
+                tracing::info!("❌ Discovery attempt {} failed: {}", attempt + 1, e);
             }
         }
     }
     
     // All 5 attempts failed
-    n!("discovery_stopped", "⏸️  All discovery attempts failed. Restart this hive once the queen runs, or list it in the queen's RBEE_HIVES");
+    tracing::info!("⏸️  All discovery attempts failed. Restart this hive once the queen runs, or list it in the queen's RBEE_HIVES");
 }
 
 // Old POST-based continuous telemetry (1s interval) is deprecated.

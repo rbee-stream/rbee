@@ -52,7 +52,6 @@
 //! let start_config = StartConfig {
 //!     ssh_config: ssh,
 //!     daemon_config: config,
-//!     job_id: None,
 //! };
 //! let pid = start_daemon(start_config).await?;
 //! println!("Started daemon with PID: {}", pid);
@@ -63,7 +62,7 @@
 use crate::utils::ssh::ssh_exec;
 use crate::SshConfig;
 use anyhow::{Context, Result};
-use observability_narration_core::n;
+use lifecycle_shared::n;
 use timeout_enforcer::with_timeout;
 
 
@@ -96,8 +95,6 @@ fn find_binary_command(daemon_name: &str) -> String {
 }
 
 /// Configuration for starting daemon on remote machine
-///
-/// Includes optional job_id for SSE narration routing
 #[derive(Debug, Clone)]
 pub struct StartConfig {
     /// SSH connection configuration
@@ -105,10 +102,6 @@ pub struct StartConfig {
 
     /// Daemon configuration (name, health_url, args)
     pub daemon_config: HttpDaemonConfig,
-
-    /// Optional job ID for SSE narration routing
-    /// When set, all narration (including timeout) goes through SSE
-    pub job_id: Option<String>,
 }
 
 /// Start daemon on remote machine via SSH
@@ -127,18 +120,6 @@ pub struct StartConfig {
 /// - Start daemon: <1 second
 /// - Health polling: up to 30 seconds (daemon startup time)
 /// - Buffer: extra time for slow networks
-///
-/// # Job ID Support
-/// When called with job_id in StartConfig, all narration routes through SSE:
-///
-/// ```rust,ignore
-/// let config = StartConfig {
-///     ssh_config,
-///     daemon_config,
-///     job_id: Some("job-123".to_string()),  // ← Routes through SSE!
-/// };
-/// start_daemon(config).await?;
-/// ```
 #[with_timeout(secs = 120, label = "Start daemon")]
 pub async fn start_daemon(start_config: StartConfig) -> Result<u32> {
     let ssh_config = &start_config.ssh_config;

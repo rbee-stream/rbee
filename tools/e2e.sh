@@ -67,7 +67,7 @@ operation() {
   local job
   job="$(curl -fsS "$queen/v1/jobs" --json "$1" | python3 -c 'import json, sys; print(json.load(sys.stdin)["sse_url"])')"
   curl -fsSN --max-time 60 "$queen$job" > "$home/job.log"
-  grep -q '^data: \[DONE\]' "$home/job.log"
+  grep -q '^data: {"type":"done"}' "$home/job.log"
 }
 serves_model() { curl -fsS "$queen/v1/models" | grep -F "\"$model\""; }
 

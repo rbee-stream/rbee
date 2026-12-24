@@ -108,23 +108,6 @@ async fn test_macro_with_ref_params() {
     assert_eq!(result.unwrap(), "HELLO");
 }
 
-// Test with context propagation
-#[tokio::test]
-async fn test_macro_with_context() {
-    use observability_narration_core::{with_narration_context, NarrationContext};
-
-    let ctx = NarrationContext::new().with_job_id("test-job-123");
-
-    let result = with_narration_context(ctx, async {
-        // Timeout narration automatically includes job_id!
-        quick_operation().await
-    })
-    .await;
-
-    assert!(result.is_ok());
-    assert_eq!(result.unwrap(), "success");
-}
-
 // Test multiple operations in sequence
 #[tokio::test]
 async fn test_macro_sequential_operations() {

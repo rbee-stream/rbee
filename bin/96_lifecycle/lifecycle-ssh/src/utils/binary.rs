@@ -3,7 +3,7 @@
 
 use crate::utils::ssh::ssh_exec;
 use crate::SshConfig;
-use observability_narration_core::n;
+use lifecycle_shared::n;
 
 /// Check if daemon binary is installed on REMOTE machine
 ///

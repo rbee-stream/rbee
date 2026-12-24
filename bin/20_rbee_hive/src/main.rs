@@ -1,5 +1,5 @@
 // Purpose: rbee-hive binary entry point (DAEMON ONLY - NO CLI!)
-// Status: Basic HTTP daemon with heartbeat and narration - ready for worker management implementation
+// Status: Basic HTTP daemon with heartbeat - ready for worker management implementation
 
 //! rbee-hive
 //!
@@ -13,21 +13,20 @@ mod job_router;
 use shadow_rs::shadow;
 shadow!(build);
 
-use observability_narration_core::n;
 use tower_http::cors::{AllowOrigin, CorsLayer}; // CORS support for web UI
 
 use axum::{
-    routing::{delete, get, post},
+    routing::{get, post},
     Json,
     Router,
 };
 use clap::Parser;
-use job_server::JobRegistry;
 use rbee_contract::{Capabilities, HealthStatus, HiveEvent, HiveInfo, OperationalStatus};
 use rbee_hive_artifact_catalog::ArtifactCatalog; // Trait for catalog methods
 use rbee_hive_model_catalog::ModelCatalog; // Model catalog
 use rbee_hive_model_provisioner::ModelProvisioner; // Model provisioner for downloads
 use rbee_hive_worker_catalog::WorkerCatalog; // Worker catalog
+use rbee_jobs::Jobs;
 use std::sync::Arc;
 use tokio::sync::broadcast; // For SSE broadcast channel
 
@@ -64,38 +63,29 @@ async fn main() -> anyhow::Result<()> {
         std::process::exit(0);
     }
 
-    // Tracing subscriber initialization removed
-    // The narration system handles its own output formatting
-    // We don't need to suppress tracing since narration uses its own channels
-
     // Use env-config for port/URL/ID with CLI overrides
     let port = args.port.unwrap_or_else(env_config::hive_port);
     let queen_url = args.queen_url.unwrap_or_else(env_config::hive_queen_url);
     let hive_id = args.hive_id.unwrap_or_else(env_config::hive_id);
     
-    // This automatically goes through job-scoped SSE (if in job context)
-    // and uses centralized formatting
-    n!("startup", "🐝 Starting rbee-hive on port {}", port);
-
-    // Initialize job registry for dual-call pattern
-    let job_registry: Arc<JobRegistry<String>> = Arc::new(JobRegistry::new());
+    tracing::info!("🐝 Starting rbee-hive on port {}", port);
 
     // Initialize model catalog
     let model_catalog = Arc::new(ModelCatalog::new().expect("Failed to initialize model catalog"));
 
-    n!("catalog_init", "📚 Model catalog initialized ({} models)", model_catalog.len());
+    tracing::info!("📚 Model catalog initialized ({} models)", model_catalog.len());
 
     // Initialize worker catalog
     let worker_catalog =
         Arc::new(WorkerCatalog::new().expect("Failed to initialize worker catalog"));
 
-    n!("worker_cat_init", "🔧 Worker catalog initialized ({} binaries)", worker_catalog.len());
+    tracing::info!("🔧 Worker catalog initialized ({} binaries)", worker_catalog.len());
 
     // Initialize model provisioner
     let model_provisioner = Arc::new(
         ModelProvisioner::new().expect("Failed to initialize model provisioner")
     );
-    n!("provisioner_init", "📥 Model provisioner initialized (HuggingFace)");
+    tracing::info!("📥 Model provisioner initialized (HuggingFace)");
 
     // Create HiveInfo for heartbeat
     let hive_info = HiveInfo {
@@ -134,41 +124,9 @@ async fn main() -> anyhow::Result<()> {
 
     tracing::info!("SSE telemetry broadcaster started");
 
-    // Create HTTP state for job endpoints (for backwards compatibility)
-    let job_state = http::jobs::HiveState {
-        registry: job_registry,
-        model_catalog,
-        model_provisioner,
-        worker_catalog,
-        port_assigner,
-    };
-
-    // ============================================================
-    // BUG FIX: | Fixed Axum routing panic on startup
-    // ============================================================
-    // SUSPICION:
-    // - reported hive crashes immediately after spawn
-    // - Error: "Path segments must not start with `:`. For capture groups, use `{capture}`"
-    //
-    // INVESTIGATION:
-    // - Checked Axum version in Cargo.toml - using 0.7.x
-    // - Found line 92 using old Axum 0.6 syntax `:job_id`
-    // - Axum 0.7+ requires new syntax `{job_id}`
-    //
-    // ROOT CAUSE:
-    // - Route pattern used old Axum 0.6 syntax (`:job_id`)
-    // - Axum 0.7+ requires curly braces (`{job_id}`)
-    // - This caused panic on router creation, before HTTP server started
-    //
-    // FIX:
-    // - Changed `:job_id` to `{job_id}` in route pattern
-    // - Now compatible with Axum 0.7+
-    //
-    // TESTING:
-    // - ./rbee hive start - SUCCESS (no crash)
-    // - pgrep -f rbee-hive - SUCCESS (process running)
-    // - curl http://localhost:9000/health - SUCCESS (returns "ok")
-    // ============================================================
+    let hive_state = job_router::HiveState { model_catalog, model_provisioner, worker_catalog, port_assigner };
+    let jobs = Jobs::default();
+    let job_routes = rbee_jobs::routes(jobs.clone(), move |operation| job_router::accept(&jobs, &hive_state, operation));
 
     // Log debug mode status
     #[cfg(debug_assertions)]
@@ -189,10 +147,7 @@ async fn main() -> anyhow::Result<()> {
         .route("/v1/heartbeats/stream", get(http::handle_heartbeat_stream))
         .with_state(heartbeat_stream_state)
         .route("/v1/shutdown", post(http::handle_shutdown)) // Graceful shutdown endpoint
-        .route("/v1/jobs", post(http::jobs::handle_create_job))
-        .route("/v1/jobs/{job_id}/stream", get(http::jobs::handle_stream_job))
-        .route("/v1/jobs/{job_id}", delete(http::jobs::handle_cancel_job))
-        .with_state(job_state);
+        .merge(job_routes);
 
     // Browser pairing: POST /v1/pair trades the printed code for a bearer token
     let pair_router = Router::new()
@@ -214,7 +169,7 @@ async fn main() -> anyhow::Result<()> {
     ));
 
     // CORS answers only allow-listed origins (rbee.stream, its localhost dev server, the
-    // Tauri keeper, and rbee's UI dev servers in debug builds). It is the outermost layer
+    // Tauri keeper, and rbee's UI dev servers in debug builds). It is outside the token check
     // so preflights and 401/403 responses carry CORS headers.
     let cors_policy = auth_state.policy().clone();
     let cors = CorsLayer::new()
@@ -238,19 +193,17 @@ async fn main() -> anyhow::Result<()> {
         .allow_private_network(true)
         .max_age(std::time::Duration::from_secs(600));
 
-    app = app.layer(cors);
+    app = app.layer(cors).layer(rbee_jobs::protocol_layer(env!("CARGO_PKG_VERSION")));
 
     // Loopback by default: the job API has no auth for non-browser callers.
     // A remote hive must opt in with RBEE_BIND_ADDR=0.0.0.0.
     let addr = env_config::bind_addr(port);
 
-    // Narrate listen address
-    n!("listen", "✅ Listening on http://{}", addr);
+    tracing::info!("✅ Listening on http://{}", addr);
 
     let listener = tokio::net::TcpListener::bind(addr).await?;
 
-    // Narrate ready state
-    n!("ready", "✅ Hive ready");
+    tracing::info!("✅ Hive ready");
 
     // One-time code for pairing a browser (rbee.stream) with this hive
     auth_state.announce_code();
@@ -258,7 +211,7 @@ async fn main() -> anyhow::Result<()> {
     // Start heartbeat task with discovery (exponential backoff)
     let _heartbeat_handle = heartbeat::start_heartbeat_task(hive_info, queen_url.clone());
 
-    n!("heartbeat_start", "💓 Heartbeat task started (sending to {})", queen_url);
+    tracing::info!("💓 Heartbeat task started (sending to {})", queen_url);
 
     axum::serve(listener, app).await?;
 
@@ -273,9 +226,9 @@ async fn health_check() -> &'static str {
 
 /// Capabilities endpoint - returns detected GPU/CPU devices
 async fn get_capabilities() -> Json<Capabilities> {
-    n!("caps_request", "📡 Received capabilities request");
+    tracing::info!("📡 Received capabilities request");
     let devices = rbee_hive::devices::detect();
-    n!("caps_response", "📤 Sending capabilities response ({} device(s))", devices.len());
+    tracing::info!("📤 Sending capabilities response ({} device(s))", devices.len());
     Json(Capabilities { devices })
 }
 

@@ -1,9 +1,9 @@
 // The operations of rbee-hive, the service that runs on each of the user's machines.
 // No rbee.stream server sits in between: the browser talks to the hive directly.
-import type { Backend, Device, HiveOperation, InstalledWorker, ModelInfo, ModelList } from './generated'
+import type { Backend, Device, HiveOperation, InstalledWorker, ModelInfo, ModelList, WorkerProcess } from './generated'
 import { authHeaders, fetchWithTimeout, forgetHiveToken, setHiveToken, throwIfRefused } from './http'
 import { type JobOutcome, type JobRequest, type OnProgress, runJob } from './jobs'
-import { type HiveWorker, installedWorkersIn, runningWorkersIn } from './legacy'
+import { installedWorkersIn, runningWorkersIn } from './legacy'
 
 /** Port rbee-hive listens on (bin/99_shared_crates/env-config, default 7835). */
 const HIVE_PORT = 7835
@@ -157,20 +157,25 @@ export function spawnWorker(
   return runJob(hiveUrl, forHive({ operation: 'worker_spawn', model, ...workerBackendFor(devices) }), onProgress)
 }
 
-async function linesOf(hiveUrl: string, request: JobRequest): Promise<string[]> {
+/** The workers in a job's result. A 0.1.x hive gives no result but prints them, for `inLines` to find. */
+async function workersOf<T>(
+  hiveUrl: string,
+  operation: HiveOperation,
+  inLines: (lines: string[]) => T[],
+): Promise<T[]> {
   const lines: string[] = []
-  await resultOf(hiveUrl, request, (line) => lines.push(line))
-  return lines
+  const result = await resultOf(hiveUrl, forHive(operation), (line) => lines.push(line))
+  return (result as { workers: T[] } | undefined)?.workers ?? inLines(lines)
 }
 
-export async function listWorkers(hiveUrl: string): Promise<HiveWorker[]> {
-  return runningWorkersIn(await linesOf(hiveUrl, forHive({ operation: 'worker_process_list' })))
+export function listWorkers(hiveUrl: string): Promise<WorkerProcess[]> {
+  return workersOf(hiveUrl, { operation: 'worker_process_list' }, runningWorkersIn)
 }
 
 export async function stopWorker(hiveUrl: string, pid: number): Promise<void> {
   await resultOf(hiveUrl, forHive({ operation: 'worker_process_delete', pid }))
 }
 
-export async function listInstalledWorkers(hiveUrl: string): Promise<InstalledWorker[]> {
-  return installedWorkersIn(await linesOf(hiveUrl, forHive({ operation: 'worker_list_installed' })))
+export function listInstalledWorkers(hiveUrl: string): Promise<InstalledWorker[]> {
+  return workersOf(hiveUrl, { operation: 'worker_list_installed' }, installedWorkersIn)
 }

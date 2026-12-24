@@ -1,4 +1,4 @@
-# queen-rbee-inference-scheduler
+# queen-rbee-scheduler
 
 **Category:** Orchestration  
 **Pattern:** Strategy Pattern (pluggable scheduler implementations)  
@@ -12,99 +12,35 @@ Inference scheduler for queen-rbee. Decides which worker should handle an infere
 
 ### Implementation
 
-**SimpleScheduler** - First available worker:
-- Find workers serving requested model
-- Filter by online + available status
-- Return first match (no load balancing)
+**SimpleScheduler** - Least-busy worker:
+- Find online workers serving the requested model
+- Take the one with the fewest requests in flight
 
 ---
 
 ## Usage
 
 ```rust
-use queen_rbee_inference_scheduler::{SimpleScheduler, InferenceRequest};
-use queen_rbee_worker_registry::WorkerRegistry;
-use std::sync::Arc;
+let http = rbee_jobs::JobClient::http();
+let scheduler = SimpleScheduler::new(registry, http);
 
-let registry = Arc::new(WorkerRegistry::new());
-let scheduler = SimpleScheduler::new(registry);
+// Find a worker
+let scheduled = scheduler.schedule(&request).await?;
 
-let request = InferenceRequest {
-    job_id: "job-123".to_string(),
-    model: "meta-llama/Llama-3-8b".to_string(),
-    prompt: "Hello!".to_string(),
-    max_tokens: 20,
-    temperature: 0.7,
-    top_p: None,
-    top_k: None,
-};
-
-// Schedule (find worker)
-let result = scheduler.schedule(request.clone()).await?;
-println!("Selected worker: {}", result.worker_id);
-
-// Execute (run inference and stream)
-scheduler.execute_inference(result, request, |line| {
-    println!("{}", line);
-    Ok(())
-}).await?;
-```
-
----
-
-## API
-
-### InferenceScheduler Trait
-
-```rust
-#[async_trait]
-pub trait InferenceScheduler: Send + Sync {
-    async fn schedule(
-        &self,
-        request: InferenceRequest
-    ) -> Result<ScheduleResult, SchedulerError>;
+// Start the inference on it. The worker counts as busy while the guard lives.
+let (mut job, _in_flight) = scheduler.start(scheduled, request).await?;
+while let Some(event) = job.next().await? {
+    // JobEvent::Token { text }, ...
 }
 ```
 
-### Types
-
-**InferenceRequest:**
-- `job_id` - Job ID for tracking
-- `model` - Model to use
-- `prompt` - Prompt text
-- `max_tokens` - Maximum tokens to generate
-- `temperature` - Sampling temperature
-- `top_p` - Nucleus sampling (optional)
-- `top_k` - Top-k sampling (optional)
-
-**ScheduleResult:**
-- `worker_id` - Selected worker ID
-- `worker_url` - Worker base URL
-- `worker_port` - Worker port
-- `model` - Model being served
-- `device` - Device worker is using
-
-**SchedulerError:**
-- `NoWorkersAvailable` - No workers for model
-- `WorkerCommunicationFailed` - HTTP error
-- `WorkerError` - Worker returned error
-- `ParseError` - Failed to parse response
-- `StreamConnectionFailed` - SSE connection failed
-- `StreamReadError` - Error reading stream
+`schedule` fails with a `JobError`: `not_found` when no worker serves the model, `invalid_request` when
+workers serve several files of the repository that was asked for.
 
 ---
 
 ## Testing
 
 ```bash
-cargo test -p queen-rbee-inference-scheduler
+cargo test -p queen-rbee-scheduler
 ```
-
----
-
-## Dependencies
-
-- `queen-rbee-worker-registry` - Worker tracking
-- `observability-narration-core` - Logging
-- `reqwest` - HTTP client
-- `futures` - Async streaming

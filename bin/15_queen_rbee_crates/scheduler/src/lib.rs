@@ -25,7 +25,9 @@ mod simple;
 mod types;
 
 pub use simple::SimpleScheduler;
-pub use types::{JobRequest, ScheduleResult, SchedulerError};
+pub use types::ScheduleResult;
+
+use rbee_contract::{InferRequest, JobError};
 
 /// Job scheduler trait
 ///
@@ -44,25 +46,22 @@ pub use types::{JobRequest, ScheduleResult, SchedulerError};
 /// # Example
 ///
 /// ```rust,no_run
-/// use queen_rbee_scheduler::{JobRequest, JobScheduler, SimpleScheduler};
+/// use queen_rbee_scheduler::{JobScheduler, SimpleScheduler};
 /// use queen_rbee_telemetry_registry::TelemetryRegistry;
 /// use rbee_contract::{InferRequest, Input, Sampling};
 /// use std::sync::Arc;
 ///
-/// # async fn example() -> anyhow::Result<()> {
+/// # async fn example() -> Result<(), rbee_contract::JobError> {
 /// let registry = Arc::new(TelemetryRegistry::new());
-/// let scheduler = SimpleScheduler::new(registry);
+/// let scheduler = SimpleScheduler::new(registry, rbee_jobs::JobClient::http());
 ///
-/// let request = JobRequest {
-///     job_id: "job-123".to_string(),
-///     infer: InferRequest {
-///         model: "meta-llama/Llama-3-8b".to_string(),
-///         input: Input::Prompt { prompt: "Hello!".to_string() },
-///         sampling: Sampling { max_tokens: Some(20), ..Default::default() },
-///     },
+/// let request = InferRequest {
+///     model: "meta-llama/Llama-3-8b".to_string(),
+///     input: Input::Prompt { prompt: "Hello!".to_string() },
+///     sampling: Sampling { max_tokens: Some(20), ..Default::default() },
 /// };
 ///
-/// let result = scheduler.schedule(request).await?;
+/// let result = scheduler.schedule(&request).await?;
 /// println!("Selected worker: {}", result.worker_id);
 /// # Ok(())
 /// # }
@@ -75,11 +74,11 @@ pub trait JobScheduler: Send + Sync {
     ///
     /// # Arguments
     ///
-    /// * `request` - Job request with model, prompt, parameters
+    /// * `request` - Inference with model, prompt, parameters
     ///
     /// # Returns
     ///
     /// * `Ok(ScheduleResult)` - Worker selected, contains worker_id and URL
-    /// * `Err(SchedulerError)` - No workers available or scheduling failed
-    async fn schedule(&self, request: JobRequest) -> Result<ScheduleResult, SchedulerError>;
+    /// * `Err(JobError)` - No workers available or scheduling failed
+    async fn schedule(&self, request: &InferRequest) -> Result<ScheduleResult, JobError>;
 }

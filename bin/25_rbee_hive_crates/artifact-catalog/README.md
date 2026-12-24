@@ -48,7 +48,7 @@ pub trait ArtifactCatalog<T: Artifact> {
 ```rust
 #[async_trait]
 pub trait VendorSource: Send + Sync {
-    async fn download(&self, id: &str, dest: &Path, job_id: &str) -> Result<u64>;
+    async fn download(&self, id: &str, dest: &Path, job: &JobCtx) -> Result<u64>;
     fn supports(&self, id: &str) -> bool;
     fn name(&self) -> &str;
 }

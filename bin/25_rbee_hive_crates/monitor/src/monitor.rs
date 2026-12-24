@@ -14,6 +14,7 @@ use crate::MonitorConfig;
 use rbee_contract::ProcessStats;
 use anyhow::{Context, Result};
 use std::process::Stdio;
+use tokio::process::Child;
 
 /// Process monitor for spawning and monitoring processes
 pub struct ProcessMonitor;
@@ -36,12 +37,12 @@ impl ProcessMonitor {
     /// - `args`: Command-line arguments
     ///
     /// # Returns
-    /// Process ID (PID) of spawned process
+    /// The spawned process. It goes on when this is dropped.
     pub async fn spawn_monitored(
         config: MonitorConfig,
         binary_path: &str,
         args: Vec<String>,
-    ) -> Result<u32> {
+    ) -> Result<Child> {
         #[cfg(target_os = "linux")]
         {
             Self::spawn_linux_cgroup(config, binary_path, args).await
@@ -104,7 +105,7 @@ impl ProcessMonitor {
         config: MonitorConfig,
         binary_path: &str,
         args: Vec<String>,
-    ) -> Result<u32> {
+    ) -> Result<Child> {
         use std::fs;
         use std::io::Write;
         use tokio::process::Command;
@@ -174,7 +175,7 @@ impl ProcessMonitor {
             tracing::warn!("Started PID {} but could not move it into {}: {}", pid, cgroup_path, e);
         }
 
-        Ok(pid)
+        Ok(child)
     }
 
     #[cfg(target_os = "linux")]
@@ -395,7 +396,7 @@ impl ProcessMonitor {
         config: MonitorConfig,
         binary_path: &str,
         args: Vec<String>,
-    ) -> Result<u32> {
+    ) -> Result<Child> {
         use tokio::process::Command;
 
         // Plain nohup spawn (no cgroups on macOS/Windows)
@@ -406,10 +407,7 @@ impl ProcessMonitor {
         cmd.stderr(stderr);
         cmd.stdin(Stdio::null());
 
-        let child = cmd.spawn().context("Failed to spawn process")?;
-        let pid = child.id().context("Failed to get PID")?;
-
-        Ok(pid)
+        cmd.spawn().context("Failed to spawn process")
     }
 
     #[cfg(not(target_os = "linux"))]

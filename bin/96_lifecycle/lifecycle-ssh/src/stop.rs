@@ -42,7 +42,6 @@
 //!     shutdown_url: "http://192.168.1.100:7835/v1/shutdown".to_string(),
 //!     health_url: "http://192.168.1.100:7835/health".to_string(),
 //!     ssh_config: ssh,
-//!     job_id: None,
 //! };
 //! stop_daemon(config).await?;
 //! # Ok(())
@@ -52,15 +51,13 @@
 use crate::shutdown::{shutdown_daemon, ShutdownConfig};
 use crate::SshConfig;
 use anyhow::{Context, Result};
-use observability_narration_core::n;
+use lifecycle_shared::n;
 use timeout_enforcer::with_timeout;
 
 use std::time::Duration;
 use tokio::time::sleep;
 
 /// Configuration for stopping daemon on remote machine
-///
-/// Includes optional job_id for SSE narration routing
 #[derive(Debug, Clone)]
 pub struct StopConfig {
     /// Name of daemon to stop
@@ -74,9 +71,6 @@ pub struct StopConfig {
 
     /// SSH connection configuration (for fallback)
     pub ssh_config: SshConfig,
-
-    /// Optional job ID for SSE narration routing
-    pub job_id: Option<String>,
 }
 
 /// Stop daemon on remote machine via HTTP
@@ -93,9 +87,6 @@ pub struct StopConfig {
 /// - HTTP shutdown: 10 seconds
 /// - Health polling: 5 seconds
 /// - SSH fallback: handled by shutdown_daemon (30s)
-///
-/// # Job ID Support
-/// When called with job_id in StopConfig, all narration routes through SSE
 #[with_timeout(secs = 20, label = "Stop daemon")]
 pub async fn stop_daemon(stop_config: StopConfig) -> Result<()> {
     let daemon_name = &stop_config.daemon_name;
@@ -155,7 +146,6 @@ pub async fn stop_daemon(stop_config: StopConfig) -> Result<()> {
         shutdown_url: shutdown_url.to_string(),
         health_url: health_url.to_string(),
         ssh_config: ssh_config.clone(),
-        job_id: stop_config.job_id.clone(),
     };
 
     shutdown_daemon(shutdown_config).await.context("SSH-based shutdown failed")?;

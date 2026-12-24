@@ -1,21 +1,16 @@
 // Every action on a hive is a job: POST /v1/jobs with {"operation": "...", ...fields}, then read the
 // job's server-sent event stream until its one end event.
-import type { HiveOperation, JobAccepted } from './generated'
+import type { JobEvent as ContractEvent, ErrorCode, HiveOperation, JobAccepted } from './generated'
 import { authHeaders, fetchWithTimeout, throwIfRefused } from './http'
 import { readLegacyEvent } from './legacy'
 import { LOST_CONNECTION, readEvents, type SseEvent } from './sse'
 
-export type JobEvent =
-  | { type: 'progress'; message: string; percent?: number }
-  | { type: 'token'; text: string }
-  | { type: 'result'; value: unknown }
-  | { type: 'done' }
-  | { type: 'failed'; code?: string; message: string }
-  | { type: 'cancelled' }
+/** A 0.1.x hive gives no code for a failure. */
+export type JobEvent = ContractEvent | { type: 'failed'; code?: undefined; message: string }
 
 export type JobOutcome =
   | { end: 'done'; value?: unknown }
-  | { end: 'failed'; code?: string; message: string }
+  | { end: 'failed'; code?: ErrorCode; message: string }
   | { end: 'cancelled' }
 
 export type OnProgress = (message: string, percent?: number) => void
@@ -96,7 +91,7 @@ export async function followJob(
       const event = fresh ?? readLegacyEvent(sse)
       switch (event?.type) {
         case 'progress':
-          onProgress?.(event.message, event.percent)
+          onProgress?.(event.message, event.percent ?? undefined)
           break
         case 'result':
           value = event.value

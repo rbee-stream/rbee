@@ -4,9 +4,8 @@
 
 use axum::{
     extract::State,
-    response::sse::{Event, KeepAlive, Sse},
+    response::{sse::Event, IntoResponse},
 };
-use futures::stream::Stream;
 use std::convert::Infallible;
 use std::time::Duration;
 use tokio::time::interval;
@@ -19,7 +18,7 @@ use rbee_contract::QueenEvent;
 /// Streams Queen heartbeats (2.5s) and Hive telemetry (1s)
 pub async fn handle_heartbeat_stream(
     State(state): State<HeartbeatState>,
-) -> Sse<impl Stream<Item = Result<Event, Infallible>>> {
+) -> impl IntoResponse {
     // Subscribe to broadcast channel for real-time events
     let mut event_rx = state.event_tx.subscribe();
 
@@ -35,7 +34,7 @@ pub async fn handle_heartbeat_stream(
                 _ = queen_interval.tick() => {
                     let event = create_queen_heartbeat(&state);
                     let json = serde_json::to_string(&event).unwrap_or_else(|_| "{}".to_string());
-                    yield Ok(Event::default().event("heartbeat").data(json));
+                    yield Ok::<_, Infallible>(Event::default().event("heartbeat").data(json));
                 }
 
                 // Forward all events (HiveTelemetry from hives)
@@ -47,7 +46,7 @@ pub async fn handle_heartbeat_stream(
         }
     };
 
-    Sse::new(stream).keep_alive(KeepAlive::default())
+    rbee_jobs::sse(stream)
 }
 
 /// Create queen's own heartbeat with current system status
@@ -95,6 +94,7 @@ mod tests {
             worker_registry: Arc::new(WorkerRegistry::new()),
             hive_registry: Arc::new(HiveRegistry::new()),
             event_tx,
+            http: Default::default(),
         };
 
         let event = create_queen_heartbeat(&state);
@@ -146,7 +146,7 @@ mod tests {
         hive_registry.update_hive(hive);
 
         let (event_tx, _) = broadcast::channel(100);
-        let state = HeartbeatState { worker_registry, hive_registry, event_tx };
+        let state = HeartbeatState { worker_registry, hive_registry, event_tx, http: Default::default() };
 
         let event = create_queen_heartbeat(&state);
 

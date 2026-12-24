@@ -1,76 +1,62 @@
-//! Request queue for decoupling HTTP handlers from generation
-//!
-//! This module implements the request queue pattern from candle-vllm:
-//! - HTTP handlers add requests to queue and return immediately
-//! - Generation engine processes requests sequentially
-//! - Tokens flow through channels to SSE streams
-//!
-//! Reference: reference/candle-vllm/src/openai/openai_server.rs
+//! The requests that wait for the generation engine
 
 use crate::common::SamplingConfig;
+use anyhow::{anyhow, bail, Context, Result};
 use rbee_contract::Input;
-use tokio::sync::mpsc;
+use rbee_jobs::JobCtx;
+use tokio::sync::{mpsc, oneshot};
 
-/// A generation request from an HTTP handler
-#[derive(Debug)]
+/// One generation. It ends when the engine reports to `outcome`, or drops it.
 pub struct GenerationRequest {
-    /// Unique request ID (`job_id` from HTTP request)
-    pub request_id: String,
-
     /// Text to continue, or chat messages to render with the model's chat template
     pub input: Input,
-
     /// Sampling configuration (temperature, `top_p`, etc.)
     pub config: SamplingConfig,
-
-    /// Channel to send token responses back to HTTP handler
-    pub response_tx: mpsc::UnboundedSender<TokenResponse>,
+    /// Takes the text and says when to stop
+    pub ctx: JobCtx,
+    turn: oneshot::Sender<()>,
+    outcome: oneshot::Sender<Result<()>>,
 }
 
-/// Response sent from generation engine to HTTP handler
-#[derive(Debug, Clone)]
-pub enum TokenResponse {
-    /// A generated token (decoded text)
-    Token(String),
-
-    /// An error occurred during generation
-    Error(String),
-
-    /// Generation completed successfully
-    Done,
+impl GenerationRequest {
+    /// Run `generate` as the outcome of this request, unless it was cancelled while it waited.
+    pub fn answer(self, generate: impl FnOnce(Input, &SamplingConfig, &JobCtx) -> Result<()>) {
+        if self.turn.send(()).is_ok() {
+            let _ = self.outcome.send(generate(self.input, &self.config, &self.ctx));
+        }
+    }
 }
 
-/// Request queue for adding generation requests
-///
-/// This is passed to HTTP handlers instead of the backend directly.
-/// Handlers add requests to the queue and return immediately with a stream.
+/// Where requests wait for the engine, which answers one at a time
 #[derive(Clone)]
 pub struct RequestQueue {
     tx: mpsc::UnboundedSender<GenerationRequest>,
 }
 
 impl RequestQueue {
-    /// Create a new request queue
-    ///
-    /// Returns the queue (for HTTP handlers) and receiver (for generation engine)
+    /// The queue, and the end the engine reads
     pub fn new() -> (Self, mpsc::UnboundedReceiver<GenerationRequest>) {
         let (tx, rx) = mpsc::unbounded_channel();
         (Self { tx }, rx)
     }
 
-    /// Add a request to the queue
-    ///
-    /// Returns Ok(()) if request was queued successfully.
-    /// Returns Err if the generation engine has stopped.
-    pub fn add_request(&self, request: GenerationRequest) -> Result<(), String> {
-        self.tx
-            .send(request)
-            .map_err(|e| format!("Queue send failed (generation engine stopped): {e}"))
-    }
-}
+    /// Wait for the engine to generate this. Returns after the engine has let go of the request.
+    pub async fn generate(&self, input: Input, config: SamplingConfig, ctx: JobCtx) -> Result<()> {
+        let cancel = ctx.cancel.clone();
+        let (turn, mut my_turn) = oneshot::channel();
+        let (outcome, my_outcome) = oneshot::channel();
+        let request = GenerationRequest { input, config, ctx, turn, outcome };
+        self.tx.send(request).map_err(|_| anyhow!("The generation engine has stopped"))?;
 
-impl Default for RequestQueue {
-    fn default() -> Self {
-        Self::new().0
+        tokio::select! {
+            _ = &mut my_turn => {}
+            _ = cancel.cancelled() => {
+                my_turn.close();
+                if my_turn.try_recv().is_err() {
+                    bail!("Cancelled before its turn");
+                }
+            }
+        }
+        my_outcome.await.context("The generation engine has stopped")?
     }
 }

@@ -238,9 +238,8 @@ user: string;
 port: number }
 /**
  * Narration event payload for Tauri frontend
- * Include ALL narration fields for rich UI display
  */
-export type NarrationEvent = { level: string; message: string; timestamp: string; actor: string | null; action: string | null; context: string | null; human: string | null; fn_name: string | null; target: string | null }
+export type NarrationEvent = { level: string; message: string; timestamp: string; action: string | null }
 /**
  * SSH target from ~/.ssh/config
  * 

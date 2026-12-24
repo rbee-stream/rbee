@@ -4,7 +4,6 @@
 
 use anyhow::Result;
 use clap::Subcommand;
-use observability_narration_core::n;
 
 use crate::ssh_resolver::resolve_ssh_config; // SSH config middleware
 
@@ -83,7 +82,7 @@ pub async fn handle_hive_lifecycle(action: HiveLifecycleAction, queen_url: &str)
                     alias.clone(),
                 ];
                 let daemon_config = lifecycle_local::HttpDaemonConfig::new("rbee-hive", &health_url).with_args(args);
-                let config = lifecycle_local::StartConfig { daemon_config, job_id: None };
+                let config = lifecycle_local::StartConfig { daemon_config };
                 let _pid = lifecycle_local::start_daemon(config).await?;
             } else {
                 // Remote - use lifecycle-ssh
@@ -96,15 +95,15 @@ pub async fn handle_hive_lifecycle(action: HiveLifecycleAction, queen_url: &str)
                 // Use SSH hostname as hint - if we can SSH to the remote, it can reach us back
                 let local_ip = local_ip().map_err(|e| anyhow::anyhow!("Failed to get local IP: {}", e))?;
                 
-                n!("detected_local_ip", "🔍 Detected local IP: {}", local_ip);
-                n!("ssh_target", "🎯 SSH target: {}@{}", ssh.user, ssh.hostname);
+                tracing::info!("🔍 Detected local IP: {}", local_ip);
+                tracing::info!("🎯 SSH target: {}@{}", ssh.user, ssh.hostname);
                 
                 let queen_port = queen_url.split(':').last()
                     .and_then(|p| p.parse::<u16>().ok())
                     .unwrap_or(7833);
                 let network_queen_url = format!("http://{}:{}", local_ip, queen_port);
                 
-                n!("remote_hive_queen_url", "🌐 Remote hive will use Queen at: {}", network_queen_url);
+                tracing::info!("🌐 Remote hive will use Queen at: {}", network_queen_url);
                 
                 let args = vec![
                     "--port".to_string(),
@@ -115,7 +114,7 @@ pub async fn handle_hive_lifecycle(action: HiveLifecycleAction, queen_url: &str)
                     alias.clone(),
                 ];
                 let daemon_config = lifecycle_ssh::HttpDaemonConfig::new("rbee-hive", &health_url).with_args(args);
-                let config = lifecycle_ssh::StartConfig { ssh_config: ssh, daemon_config, job_id: None };
+                let config = lifecycle_ssh::StartConfig { ssh_config: ssh, daemon_config };
                 let _pid = lifecycle_ssh::start_daemon(config).await?;
             }
             Ok(())
@@ -132,7 +131,6 @@ pub async fn handle_hive_lifecycle(action: HiveLifecycleAction, queen_url: &str)
                     daemon_name: "rbee-hive".to_string(),
                     shutdown_url,
                     health_url,
-                    job_id: None,
                 };
                 lifecycle_local::stop_daemon(config).await
             } else {
@@ -145,7 +143,6 @@ pub async fn handle_hive_lifecycle(action: HiveLifecycleAction, queen_url: &str)
                     shutdown_url,
                     health_url,
                     ssh_config: ssh,
-                    job_id: None,
                 };
                 lifecycle_ssh::stop_daemon(config).await
             }
@@ -159,9 +156,9 @@ pub async fn handle_hive_lifecycle(action: HiveLifecycleAction, queen_url: &str)
                 let status = lifecycle_local::check_daemon_health(health_url, "rbee-hive").await;
 
                 if status.is_running {
-                    n!("hive_status", "✅ hive '{}' is running on {}", alias, health_url);
+                    tracing::info!("✅ hive '{}' is running on {}", alias, health_url);
                 } else {
-                    n!("hive_status", "❌ hive '{}' is not running on {}", alias, health_url);
+                    tracing::info!("❌ hive '{}' is not running on {}", alias, health_url);
                 }
             } else {
                 // Remote - use lifecycle-ssh
@@ -170,9 +167,9 @@ pub async fn handle_hive_lifecycle(action: HiveLifecycleAction, queen_url: &str)
                 let status = lifecycle_ssh::check_daemon_health(&health_url, "rbee-hive", &ssh).await;
 
                 if status.is_running {
-                    n!("hive_status", "✅ hive '{}' is running on {}", alias, health_url);
+                    tracing::info!("✅ hive '{}' is running on {}", alias, health_url);
                 } else {
-                    n!("hive_status", "❌ hive '{}' is not running on {}", alias, health_url);
+                    tracing::info!("❌ hive '{}' is not running on {}", alias, health_url);
                 }
             }
             Ok(())
@@ -185,7 +182,6 @@ pub async fn handle_hive_lifecycle(action: HiveLifecycleAction, queen_url: &str)
                 let config = lifecycle_local::InstallConfig {
                     daemon_name: "rbee-hive".to_string(),
                     local_binary_path: binary.clone().map(|b| b.into()),
-                    job_id: None,
                     force_reinstall: false, // Normal install should check if already exists
                 };
                 lifecycle_local::install_daemon(config).await
@@ -196,7 +192,6 @@ pub async fn handle_hive_lifecycle(action: HiveLifecycleAction, queen_url: &str)
                     daemon_name: "rbee-hive".to_string(),
                     ssh_config: ssh,
                     local_binary_path: binary.map(|b| b.into()),
-                    job_id: None,
                     force_reinstall: false, // Normal install should check if already exists
                 };
                 lifecycle_ssh::install_daemon(config).await
@@ -210,7 +205,6 @@ pub async fn handle_hive_lifecycle(action: HiveLifecycleAction, queen_url: &str)
                     daemon_name: "rbee-hive".to_string(),
                     health_url: Some("http://localhost:7835".to_string()),
                     health_timeout_secs: Some(2),
-                    job_id: None,
                 };
                 lifecycle_local::uninstall_daemon(config).await
             } else {
@@ -222,7 +216,6 @@ pub async fn handle_hive_lifecycle(action: HiveLifecycleAction, queen_url: &str)
                     ssh_config: ssh,
                     health_url: Some(health_url),
                     health_timeout_secs: Some(2),
-                    job_id: None,
                 };
                 lifecycle_ssh::uninstall_daemon(config).await
             }
@@ -236,7 +229,6 @@ pub async fn handle_hive_lifecycle(action: HiveLifecycleAction, queen_url: &str)
                 let config = lifecycle_local::RebuildConfig {
                     daemon_name: "rbee-hive".to_string(),
                     daemon_config,
-                    job_id: None,
                 };
                 lifecycle_local::rebuild_daemon(config).await
             } else {
@@ -249,7 +241,6 @@ pub async fn handle_hive_lifecycle(action: HiveLifecycleAction, queen_url: &str)
                     daemon_name: "rbee-hive".to_string(),
                     ssh_config: ssh,
                     daemon_config,
-                    job_id: None,
                 };
                 lifecycle_ssh::rebuild_daemon(config).await
             }

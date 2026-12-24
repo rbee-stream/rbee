@@ -1,139 +1,108 @@
-//! Job routing and operation dispatch for rbee-hive
-//!
-//! Mirrors queen-rbee pattern for consistency
-//!
-//! This module handles:
-//! - Parsing operation payloads into a typed HiveOperation
-//! - Routing operations to appropriate handlers (operations module)
-//! - Job lifecycle management (create, register, execute)
+//! Starts the job for an operation
 
-use anyhow::Result;
-use job_server::JobRegistry;
-use observability_narration_core::n;
-use rbee_contract::HiveOperation;
+use rbee_contract::{HiveOperation, JobError};
 use rbee_hive::operations::{model, worker};
 use rbee_hive_model_catalog::ModelCatalog;
 use rbee_hive_model_provisioner::ModelProvisioner;
 use rbee_hive_worker_catalog::WorkerCatalog;
-use serde::Deserialize;
+use rbee_jobs::{JobCtx, Jobs, Policy};
+use serde_json::{to_value, Value};
 use std::sync::Arc;
 
-/// State required for job routing and execution
+/// What the operations work with
 #[derive(Clone)]
-pub struct JobState {
-    pub registry: Arc<JobRegistry<String>>,
+pub struct HiveState {
     pub model_catalog: Arc<ModelCatalog>,
     pub model_provisioner: Arc<ModelProvisioner>,
     pub worker_catalog: Arc<WorkerCatalog>,
-    pub port_assigner: port_assigner::PortAssigner, // Dynamic port allocation
+    pub port_assigner: port_assigner::PortAssigner,
 }
 
-/// Create a new job and store its payload
-///
-/// Server generates job_id, stores payload for deferred execution
-pub fn create_job(registry: Arc<JobRegistry<String>>, payload: serde_json::Value) -> String {
-    // ============================================================
-    // BUG FIX: | Missing SSE channel creation
-    // ============================================================
-    // SUSPICION:
-    // - mentioned "Job channel not found" error
-    // - Suspected it was pre-existing, but refactoring changed create_job()
-    //
-    // INVESTIGATION:
-    // - Compared job_router_old.rs (line 62) with new job_router.rs
-    // - Found sse_sink::create_job_channel() call was DELETED
-    // - Old version: Lines 54-67 had channel creation
-    // - New version: Lines 35-39 missing channel creation
-    // - Checked queen-rbee/src/job_router.rs - it DOES create channels (line 62)
-    //
-    // ROOT CAUSE:
-    // - refactoring simplified create_job() signature
-    // - Changed from async fn returning Result<JobResponse> to sync fn returning String
-    // - Accidentally deleted the sse_sink::create_job_channel() call (line 62 old version)
-    // - Without channel creation, sse_sink::take_job_receiver() returns None
-    // - This triggers "Job channel not found" error in http/jobs.rs line 130
-    //
-    // FIX:
-    // - Restored the missing sse_sink::create_job_channel() call
-    // - Used 10000 buffer size increased for high-volume ops like cargo build)
-    // - Placed AFTER set_payload() to match original order
-    //
-    // TESTING:
-    // - cargo build --bin rbee-hive (compilation check)
-    // - ./rbee model ls (should show models, not "Job channel not found")
-    // - ./rbee model remove (should work without SSE errors)
-    // - ./rbee worker install --name llama-cli (high-volume narration test)
-    // ============================================================
-    
-    let job_id = registry.create_job();
-    registry.set_payload(&job_id, payload);
-    
-    // Restore SSE channel creation (accidentally removed by TEAM-388)
-    // 10000 buffer for high-volume operations (cargo build produces many messages)
-    observability_narration_core::sse_sink::create_job_channel(job_id.clone(), 10000);
-    
-    n!("job_create", "Job {} created, waiting for client connection", job_id);
-    
-    job_id
+/// Start the job for `operation`. It goes on when its reader leaves.
+pub fn accept(jobs: &Jobs, hive: &HiveState, operation: HiveOperation) -> Result<String, JobError> {
+    let hive = hive.clone();
+    jobs.start(Policy::ToEnd, move |job| run(operation, hive, job))
 }
 
-/// Execute a job and stream results via SSE
-///
-/// Mirrors queen-rbee pattern
-/// Called by HTTP layer when client connects to SSE stream.
-pub async fn execute_job(
-    job_id: String,
-    state: JobState,
-) -> impl futures::stream::Stream<Item = String> {
-    let registry = state.registry.clone();
-    let state_clone = state.clone();
-
-    job_server::execute_and_stream(
-        job_id,
-        registry.clone(),
-        move |job_id, payload| route_operation(job_id, payload, state_clone.clone()),
-        None,
-    )
-    .await
-}
-
-/// Internal: Route operation to appropriate handler
-///
-/// Parse payload and dispatch to worker/model handlers
-/// Context now injected by job-server, no manual setup needed!
-/// Delegates to modular operation handlers
-async fn route_operation(
-    job_id: String,
-    payload: serde_json::Value,
-    state: JobState,
-) -> Result<()> {
-    let operation =
-        HiveOperation::deserialize(&payload).map_err(|e| anyhow::anyhow!("Failed to parse operation: {}", e))?;
-
-    n!("route_job", "Executing operation: {}", payload["operation"].as_str().unwrap_or_default());
-
-    let JobState { registry, model_catalog: models, model_provisioner: provisioner, worker_catalog: workers, port_assigner } =
-        state;
-    let cancel = || registry.get_cancellation_token(&job_id).unwrap_or_default();
-
-    match operation {
-        HiveOperation::ModelDownload { model } => {
-            model::download(&model, &models, &provisioner, &job_id, cancel()).await
-        }
-        HiveOperation::ModelList => model::list(&models, &job_id),
-        HiveOperation::ModelGet { id } => model::get(&id, &models, &job_id),
-        HiveOperation::ModelDelete { id } => model::delete(&id, &models),
+async fn run(operation: HiveOperation, hive: HiveState, job: JobCtx) -> anyhow::Result<Value> {
+    let HiveState { model_catalog: models, model_provisioner: provisioner, worker_catalog: workers, port_assigner } = hive;
+    Ok(match operation {
+        HiveOperation::ModelDownload { model } => to_value(model::download(&model, &models, &provisioner, &job).await?)?,
+        HiveOperation::ModelList => to_value(model::list(&models))?,
+        HiveOperation::ModelGet { id } => to_value(model::get(&id, &models)?)?,
+        HiveOperation::ModelDelete { id } => to_value(model::delete(&id, &models)?)?,
         HiveOperation::WorkerSpawn { model, worker, device } => {
-            worker::spawn(&model, worker, device, workers, &models, &port_assigner, &job_id, cancel()).await
+            to_value(worker::spawn(&model, worker, device, workers, &models, &port_assigner, &job).await?)?
         }
-        HiveOperation::WorkerProcessList => worker::process_list().await,
-        HiveOperation::WorkerProcessGet { pid } => worker::process_get(pid).await,
-        HiveOperation::WorkerProcessDelete { pid } => worker::process_delete(pid).await,
-        HiveOperation::WorkerInstall { worker_id } => worker::install(worker_id, workers, cancel()).await,
-        HiveOperation::WorkerListInstalled => worker::list_installed(&workers),
-        HiveOperation::WorkerInstalledGet { worker_id } => worker::installed_get(&worker_id, &workers),
-        HiveOperation::WorkerRemove { worker_id } => worker::remove(&worker_id, &workers),
-        HiveOperation::WorkerCatalogList => worker::catalog_list().await,
-        HiveOperation::WorkerCatalogGet { worker_id } => worker::catalog_get(&worker_id).await,
+        HiveOperation::WorkerProcessList => to_value(worker::process_list().await?)?,
+        HiveOperation::WorkerProcessGet { pid } => to_value(worker::process_get(pid).await?)?,
+        HiveOperation::WorkerProcessDelete { pid } => to_value(worker::process_delete(pid).await?)?,
+        HiveOperation::WorkerInstall { worker_id } => to_value(worker::install(&worker_id, workers, &job).await?)?,
+        HiveOperation::WorkerListInstalled => to_value(worker::list_installed(&workers))?,
+        HiveOperation::WorkerInstalledGet { worker_id } => to_value(worker::installed_get(&worker_id, &workers)?)?,
+        HiveOperation::WorkerRemove { worker_id } => to_value(worker::remove(&worker_id, &workers)?)?,
+        HiveOperation::WorkerCatalogList => to_value(worker::catalog_list().await?)?,
+        HiveOperation::WorkerCatalogGet { worker_id } => worker::catalog_get(&worker_id).await?,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rbee_contract::{ErrorCode, InstalledWorkers, ModelList};
+    use rbee_jobs::{ClientError, JobClient};
+    use serde::de::DeserializeOwned;
+    use serde_json::json;
+
+    async fn result<T: DeserializeOwned>(client: &JobClient, operation: Value) -> Result<T, ClientError> {
+        client.start(&operation).await?.finish(|_| ()).await
+    }
+
+    #[tokio::test]
+    async fn operations_answer_with_their_result_type() {
+        let dir = tempfile::tempdir().unwrap();
+        let hive = HiveState {
+            model_catalog: Arc::new(ModelCatalog::with_dir(dir.path().join("models")).unwrap()),
+            model_provisioner: Arc::new(ModelProvisioner::with_cache_dir(dir.path().join("cache")).unwrap()),
+            worker_catalog: Arc::new(WorkerCatalog::with_dir(dir.path().join("workers")).unwrap()),
+            port_assigner: port_assigner::PortAssigner::new(),
+        };
+        let jobs = Jobs::default();
+        let routes = rbee_jobs::routes(jobs.clone(), move |operation| accept(&jobs, &hive, operation));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let client = JobClient {
+            http: JobClient::http(),
+            base_url: format!("http://{}", listener.local_addr().unwrap()),
+            token: None,
+            name: "hive".into(),
+            update: "update".into(),
+            version: "test",
+        };
+        let router = routes.layer(rbee_jobs::protocol_layer("test"));
+        tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
+
+        // hive_id is what callers from before 0.2.0 add
+        let models: ModelList = result(&client, json!({"operation": "model_list", "hive_id": "pc"})).await.unwrap();
+        assert_eq!(models.models, []);
+        let workers: InstalledWorkers = result(&client, json!({"operation": "worker_list_installed"})).await.unwrap();
+        assert_eq!(workers.workers, []);
+
+        let code = |error: ClientError| match error {
+            ClientError::Failed(error) => error.code,
+            other => panic!("{other:?}"),
+        };
+        for (operation, expected) in [
+            (json!({"operation": "model_get", "id": "org/repo"}), ErrorCode::NotFound),
+            (json!({"operation": "model_delete", "id": "org/repo:a.gguf"}), ErrorCode::NotFound),
+            (json!({"operation": "model_download", "model": "https://x"}), ErrorCode::InvalidRequest),
+            (json!({"operation": "worker_remove", "worker_id": "w"}), ErrorCode::NotFound),
+            (json!({"operation": "worker_process_get", "pid": 1}), ErrorCode::NotFound),
+            (json!({"operation": "worker_process_delete", "pid": 1}), ErrorCode::InvalidRequest),
+        ] {
+            assert_eq!(code(result::<Value>(&client, operation.clone()).await.unwrap_err()), expected, "{operation}");
+        }
+
+        let removed = result::<Value>(&client, json!({"operation": "rhai_script_list"})).await.unwrap_err();
+        assert!(matches!(removed, ClientError::Refused { status: 400, .. }), "{removed:?}");
     }
 }

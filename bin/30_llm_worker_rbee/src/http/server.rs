@@ -13,11 +13,7 @@
 //! - M0-W-1320: Health endpoint
 //! - WORK-3010: HTTP server foundation
 
-use crate::narration::{
-    ACTION_ERROR, ACTION_SERVER_BIND, ACTION_SERVER_SHUTDOWN, ACTION_SERVER_START,
-};
 use axum::Router;
-use observability_narration_core::n;
 use std::net::SocketAddr;
 use thiserror::Error;
 use tokio::sync::broadcast;
@@ -84,8 +80,6 @@ impl HttpServer {
             "HTTP server initialized"
         );
 
-        n!(ACTION_SERVER_START, "HTTP server initialized on {}", addr);
-
         Ok(Self { addr, router, shutdown_tx })
     }
 
@@ -101,18 +95,14 @@ impl HttpServer {
     /// * `Ok(())` - Server shut down gracefully
     /// * `Err(ServerError)` - Server encountered an error
     pub async fn run(self) -> Result<(), ServerError> {
-        let listener = tokio::net::TcpListener::bind(self.addr).await.map_err(|source| {
-            n!(ACTION_ERROR, "Failed to bind to {}: {}", self.addr, source);
-
-            ServerError::BindFailed { addr: self.addr, source }
-        })?;
+        let listener = tokio::net::TcpListener::bind(self.addr)
+            .await
+            .map_err(|source| ServerError::BindFailed { addr: self.addr, source })?;
 
         info!(
             addr = %self.addr,
             "HTTP server listening"
         );
-
-        n!(ACTION_SERVER_BIND, "HTTP server listening on {}", self.addr);
 
         // Clone shutdown receiver for signal handler
         let mut shutdown_rx = self.shutdown_tx.subscribe();
@@ -138,8 +128,6 @@ impl HttpServer {
             .with_graceful_shutdown(async move {
                 let _ = shutdown_rx.recv().await;
                 warn!("HTTP server shutting down gracefully");
-
-                n!(ACTION_SERVER_SHUTDOWN, "HTTP server shutting down gracefully");
             })
             .await
             .map_err(|e| ServerError::Runtime(e.to_string()))?;

@@ -7,7 +7,6 @@
 use anyhow::{Context, Result};
 use candle_core::Device;
 use candle_transformers::models::quantized_llama::ModelWeights;
-use observability_narration_core::n;
 use std::path::Path;
 
 use super::QuantizedDeepSeekModel;
@@ -31,7 +30,7 @@ impl QuantizedDeepSeekModel {
         }
         tracing::info!(path = ?path, "Loading GGUF DeepSeek model");
 
-        n!("gguf_load_start", "Loading GGUF DeepSeek model from {}", path.display());
+        tracing::info!("Loading GGUF DeepSeek model from {}", path.display());
 
         // Use helper functions (DRY!)
         let (mut file, content) = load_gguf_content(path)?;

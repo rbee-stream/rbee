@@ -6,7 +6,6 @@
 use anyhow::{Context, Result};
 use candle_core::Device;
 use candle_transformers::models::quantized_phi3::ModelWeights;
-use observability_narration_core::n;
 use std::path::Path;
 
 use super::QuantizedPhiModel;
@@ -30,7 +29,7 @@ impl QuantizedPhiModel {
         }
         tracing::info!(path = ?path, "Loading GGUF Phi model");
 
-        n!("gguf_load_start", "Loading GGUF Phi model from {}", path.display());
+        tracing::info!("Loading GGUF Phi model from {}", path.display());
 
         // Use helper functions
         let (mut file, content) = load_gguf_content(path)?;
@@ -47,8 +46,7 @@ impl QuantizedPhiModel {
         let model = ModelWeights::from_gguf(false, content, &mut file, device)
             .with_context(|| "Failed to load Phi model weights from GGUF")?;
 
-        n!(
-            "gguf_load_complete",
+        tracing::info!(
             "GGUF Phi model loaded (vocab={}, eos={})",
             vocab_size,
             eos_token_id

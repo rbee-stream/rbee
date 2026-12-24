@@ -3,7 +3,6 @@
 //! Hive telemetry with worker details
 
 use axum::{extract::State, http::StatusCode, Json};
-use observability_narration_core::n; // Narration for hive ready callback
 use queen_rbee_telemetry_registry::TelemetryRegistry; // Telemetry registry
 use rbee_contract::{HiveReady, QueenEvent};
 use serde::Serialize;
@@ -23,6 +22,9 @@ pub struct HeartbeatState {
 
     /// Broadcast channel for real-time events
     pub event_tx: broadcast::Sender<QueenEvent>,
+
+    /// Client for the hives
+    pub http: reqwest::Client,
 }
 
 /// HTTP response for heartbeat acknowledgement
@@ -61,13 +63,14 @@ pub async fn handle_hive_ready(
     
     // Start SSE subscription to this hive
     let _subscription_handle = crate::hive_subscriber::start_hive_subscription(
+        state.http.clone(),
         callback.hive_url.clone(),
         callback.hive_id.clone(),
         state.hive_registry.clone(),
         state.event_tx.clone(),
     );
     
-    n!("hive_ready", "✅ Hive {} ready, subscription started", callback.hive_id);
+    tracing::info!("✅ Hive {} ready, subscription started", callback.hive_id);
     
     Ok(Json(HttpHeartbeatAcknowledgement {
         status: "ok".to_string(),

@@ -277,7 +277,6 @@ impl AuthState {
         eprintln!("   Enter it on https://rbee.stream to connect this machine.");
         eprintln!("   (one-time; a new code is printed after each pairing)");
         eprintln!();
-        observability_narration_core::n!("pairing_code", "🔑 Pairing code: {}", code);
     }
 
     /// Trade a pairing code for a new token. Rotates the code on success, and after

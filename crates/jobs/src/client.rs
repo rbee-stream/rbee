@@ -1,0 +1,389 @@
+use crate::http::{PROTOCOL_HEADER, VERSION_HEADER};
+use crate::{Cancel, JobCtx};
+use anyhow::Context;
+use eventsource_stream::{Event, EventStreamError, Eventsource};
+use futures::{stream, Stream, StreamExt};
+use rbee_contract::{ErrorCode, JobAccepted, JobError, JobEvent, PROTOCOL};
+use reqwest::{header::HeaderMap, RequestBuilder, Response, StatusCode};
+use serde::{de::DeserializeOwned, Serialize};
+use serde_json::Value;
+use std::pin::Pin;
+use std::time::Duration;
+use tokio::time::{sleep, timeout};
+
+const CONNECT_LIMIT: Duration = Duration::from_secs(5);
+/// For the answer to a POST, and for the headers of a stream
+const ANSWER_LIMIT: Duration = Duration::from_secs(15);
+/// The server may wait 10 s for the work to stop
+const CANCEL_LIMIT: Duration = Duration::from_secs(20);
+/// A server sends at least a comment every 10 s
+const SILENCE_LIMIT: Duration = Duration::from_secs(30);
+/// Attempts to go on with a cut stream before it counts as lost
+const RECONNECTS: u32 = 3;
+const RECONNECT_PAUSE: Duration = Duration::from_secs(1);
+
+#[derive(Debug, Clone, PartialEq, thiserror::Error)]
+pub enum ClientError {
+    #[error("Could not reach {name} at {url}: {cause}")]
+    Unreachable { name: String, url: String, cause: String },
+    #[error("{}", other_version(.name, .theirs.as_ref(), .ours, .update))]
+    OtherVersion {
+        name: String,
+        /// Its protocol number and version. A program older than 0.2.0 sends none.
+        theirs: Option<(u32, String)>,
+        /// Version of this program
+        ours: String,
+        /// The command that updates it
+        update: String,
+    },
+    #[error("{name} refused the request ({status}): {message}")]
+    Refused { name: String, status: u16, message: String },
+    #[error("{0}")]
+    Failed(JobError),
+    #[error("Cancelled")]
+    Cancelled,
+    #[error("Lost the connection to {name}")]
+    ConnectionLost { name: String },
+}
+
+impl ClientError {
+    /// How a job that depends on the other program fails
+    pub fn code(&self) -> ErrorCode {
+        match self {
+            Self::Failed(error) => error.code,
+            Self::Refused { status: 400, .. } => ErrorCode::InvalidRequest,
+            Self::Refused { status: 404, .. } => ErrorCode::NotFound,
+            Self::Refused { status: 409, .. } => ErrorCode::Conflict,
+            Self::Refused { status: 503, .. } => ErrorCode::Unavailable,
+            Self::Refused { .. } => ErrorCode::Internal,
+            Self::Unreachable { .. }
+            | Self::OtherVersion { .. }
+            | Self::Cancelled
+            | Self::ConnectionLost { .. } => ErrorCode::Unavailable,
+        }
+    }
+}
+
+fn other_version(name: &str, theirs: Option<&(u32, String)>, ours: &str, update: &str) -> String {
+    match theirs {
+        None => format!("{name} is older than 0.2.0. Update it with: {update}"),
+        Some((protocol, version)) => {
+            let advice = if *protocol < PROTOCOL {
+                format!("Update it with: {update}")
+            } else {
+                "Update this one.".into()
+            };
+            format!("{name} is version {version} and this program {ours}; they do not understand each other. {advice}")
+        }
+    }
+}
+
+/// Starts jobs on another rbee program
+#[derive(Debug, Clone)]
+pub struct JobClient {
+    /// From [`JobClient::http`]; share it, so that connections are used again
+    pub http: reqwest::Client,
+    pub base_url: String,
+    pub token: Option<String>,
+    /// The other program, for messages: "hive 'pc'"
+    pub name: String,
+    /// The command that updates it
+    pub update: String,
+    /// Version of this program
+    pub version: &'static str,
+}
+
+impl JobClient {
+    pub fn http() -> reqwest::Client {
+        reqwest::Client::builder()
+            .connect_timeout(CONNECT_LIMIT)
+            .build()
+            .expect("the TLS setup is fixed at build time")
+    }
+
+    /// Start a job and open its stream.
+    pub async fn start(&self, operation: &impl Serialize) -> Result<RemoteJob, ClientError> {
+        let post = async {
+            let answer = self.send(self.http.post(self.url("/v1/jobs")).json(operation)).await?;
+            answer.json::<JobAccepted>().await.map_err(|error| self.unreachable(error))
+        };
+        let accepted = self.in_time(ANSWER_LIMIT, post).await?;
+        let mut job = RemoteJob {
+            client: self.clone(),
+            id: accepted.job_id,
+            events: stream::empty().boxed(),
+            last_id: String::new(),
+            cuts: 0,
+            cancel_asked: false,
+            cancel_answered: false,
+            ended: false,
+            event_limit: None,
+        };
+        job.open().await?;
+        Ok(job)
+    }
+
+    fn url(&self, path: &str) -> String {
+        format!("{}{path}", self.base_url.trim_end_matches('/'))
+    }
+
+    fn unreachable(&self, cause: impl Into<anyhow::Error>) -> ClientError {
+        let cause = format!("{:#}", cause.into());
+        ClientError::Unreachable { name: self.name.clone(), url: self.base_url.clone(), cause }
+    }
+
+    async fn in_time<T>(
+        &self,
+        limit: Duration,
+        request: impl std::future::Future<Output = Result<T, ClientError>>,
+    ) -> Result<T, ClientError> {
+        let late = || self.unreachable(anyhow::anyhow!("no answer in {} s", limit.as_secs()));
+        timeout(limit, request).await.unwrap_or_else(|_| Err(late()))
+    }
+
+    /// Send a request; the answer is one of this protocol and not a refusal.
+    async fn send(&self, request: RequestBuilder) -> Result<Response, ClientError> {
+        let request = match &self.token {
+            Some(token) => request.bearer_auth(token),
+            None => request,
+        };
+        let answer = request.send().await.map_err(|error| self.unreachable(error.without_url()))?;
+        self.check_version(answer.headers())?;
+        if answer.status().is_success() {
+            return Ok(answer);
+        }
+        let status = answer.status().as_u16();
+        let body = answer.text().await.unwrap_or_default();
+        let message = serde_json::from_str::<Value>(&body)
+            .ok()
+            .and_then(|body| Some(body["message"].as_str()?.to_string()));
+        Err(ClientError::Refused {
+            name: self.name.clone(),
+            status,
+            message: message.unwrap_or(body),
+        })
+    }
+
+    fn check_version(&self, headers: &HeaderMap) -> Result<(), ClientError> {
+        let header = |name| headers.get(name).and_then(|value| value.to_str().ok());
+        let protocol = header(PROTOCOL_HEADER).and_then(|number| number.parse().ok());
+        if protocol == Some(PROTOCOL) {
+            return Ok(());
+        }
+        Err(ClientError::OtherVersion {
+            name: self.name.clone(),
+            theirs: protocol.map(|protocol| {
+                (protocol, header(VERSION_HEADER).unwrap_or("unknown").to_string())
+            }),
+            ours: self.version.to_string(),
+            update: self.update.clone(),
+        })
+    }
+
+    async fn cancel(&self, id: &str) -> Result<Cancel, ClientError> {
+        let delete = async {
+            let answer = self.send(self.http.delete(self.url(&format!("/v1/jobs/{id}")))).await?;
+            if answer.status() == StatusCode::ACCEPTED {
+                return Ok(Cancel::Cancelling);
+            }
+            answer.json().await.map(Cancel::Ended).map_err(|error| self.unreachable(error))
+        };
+        self.in_time(CANCEL_LIMIT, delete).await
+    }
+}
+
+/// A job on another program. Dropping it before its end cancels it there.
+pub struct RemoteJob {
+    client: JobClient,
+    id: String,
+    events: Pin<Box<dyn Stream<Item = Result<Event, StreamError>> + Send>>,
+    last_id: String,
+    /// Times the stream was cut since the last event
+    cuts: u32,
+    cancel_asked: bool,
+    cancel_answered: bool,
+    ended: bool,
+    event_limit: Option<Duration>,
+}
+
+impl RemoteJob {
+    /// Fail when no event comes for this long, also while the server still sends comments.
+    pub fn with_event_limit(mut self, limit: Duration) -> Self {
+        self.event_limit = Some(limit);
+        self
+    }
+
+    async fn open(&mut self) -> Result<(), ClientError> {
+        let mut request =
+            self.client.http.get(self.client.url(&format!("/v1/jobs/{}/stream", self.id)));
+        if !self.last_id.is_empty() {
+            request = request.header("last-event-id", &self.last_id);
+        }
+        let answer = self.client.in_time(ANSWER_LIMIT, self.client.send(request)).await?;
+        self.events = sse_events(answer).boxed();
+        Ok(())
+    }
+
+    /// The next event; `None` when the job is done. A job that ended otherwise is an error. A call may be dropped.
+    pub async fn next(&mut self) -> Result<Option<JobEvent>, ClientError> {
+        let Some(limit) = self.event_limit else { return self.next_event().await };
+        if let Ok(event) = timeout(limit, self.next_event()).await {
+            return event;
+        }
+        let message =
+            format!("{} did not go on with the job for {} s", self.client.name, limit.as_secs());
+        Err(ClientError::Failed(JobError::new(ErrorCode::Unavailable, message)))
+    }
+
+    async fn next_event(&mut self) -> Result<Option<JobEvent>, ClientError> {
+        if self.ended {
+            return Ok(None);
+        }
+        loop {
+            match self.events.next().await {
+                Some(Ok(event)) => {
+                    self.last_id = event.id;
+                    self.cuts = 0;
+                    return self.read(&event.data);
+                }
+                Some(Err(StreamError::Silent)) => return Err(self.lost()),
+                Some(Err(StreamError::Cut)) | None => self.reconnect().await?,
+            }
+        }
+    }
+
+    fn read(&mut self, data: &str) -> Result<Option<JobEvent>, ClientError> {
+        let event = serde_json::from_str::<JobEvent>(data).map_err(|error| {
+            let message =
+                format!("{} sent an event this program can not read: {error}", self.client.name);
+            ClientError::Failed(JobError::new(ErrorCode::Internal, message))
+        })?;
+        self.ended = event.is_end();
+        match event {
+            JobEvent::Done => Ok(None),
+            JobEvent::Failed(error) => Err(ClientError::Failed(error)),
+            JobEvent::Cancelled if self.cancel_asked => Err(ClientError::Cancelled),
+            JobEvent::Cancelled => {
+                let message = format!("The job was stopped on {}.", self.client.name);
+                Err(ClientError::Failed(JobError::new(ErrorCode::Unavailable, message)))
+            }
+            event => Ok(Some(event)),
+        }
+    }
+
+    fn lost(&self) -> ClientError {
+        ClientError::ConnectionLost { name: self.client.name.clone() }
+    }
+
+    async fn reconnect(&mut self) -> Result<(), ClientError> {
+        while self.cuts < RECONNECTS {
+            self.cuts += 1;
+            sleep(RECONNECT_PAUSE).await;
+            match self.open().await {
+                Ok(()) => return Ok(()),
+                // It restarted, or runs something else now: the job is gone.
+                Err(ClientError::Refused { .. } | ClientError::OtherVersion { .. }) => break,
+                Err(_) => {}
+            }
+        }
+        Err(self.lost())
+    }
+
+    /// Follow the job to its end and return its result; `on_event` gets the events before it.
+    pub async fn finish<T: DeserializeOwned>(
+        mut self,
+        mut on_event: impl FnMut(JobEvent),
+    ) -> Result<T, ClientError> {
+        let mut result = Value::Null;
+        while let Some(event) = self.next().await? {
+            match event {
+                JobEvent::Result { value } => result = value,
+                event => on_event(event),
+            }
+        }
+        serde_json::from_value(result).map_err(|error| {
+            let message =
+                format!("{} sent a result this program can not read: {error}", self.client.name);
+            ClientError::Failed(JobError::new(ErrorCode::Internal, message))
+        })
+    }
+
+    /// Follow the job as the work of a job here: its events go on unchanged, and a cancel here cancels it there.
+    pub async fn relay(mut self, ctx: &JobCtx) -> anyhow::Result<Value> {
+        let outcome = self.follow(ctx).await;
+        if ctx.cancel.is_cancelled() && !self.ended {
+            let name = &self.client.name;
+            return outcome.with_context(|| {
+                format!("{name} did not confirm the cancel, so the job may still run there")
+            });
+        }
+        Ok(outcome?)
+    }
+
+    async fn follow(&mut self, ctx: &JobCtx) -> Result<Value, ClientError> {
+        let mut result = Value::Null;
+        loop {
+            let event = tokio::select! {
+                event = self.next() => event?,
+                _ = ctx.cancel.cancelled(), if !self.cancel_asked => {
+                    self.cancel().await?;
+                    continue;
+                }
+            };
+            match event {
+                Some(JobEvent::Result { value }) => result = value,
+                Some(event) => ctx.forward(event),
+                None => return Ok(result),
+            }
+        }
+    }
+
+    /// Cancel the job there. Its stream goes on until the work has stopped.
+    pub async fn cancel(&mut self) -> Result<Cancel, ClientError> {
+        self.cancel_asked = true;
+        let answer = self.client.cancel(&self.id).await?;
+        self.cancel_answered = true;
+        Ok(answer)
+    }
+}
+
+impl Drop for RemoteJob {
+    fn drop(&mut self) {
+        if self.ended || self.cancel_answered {
+            return;
+        }
+        if let Ok(runtime) = tokio::runtime::Handle::try_current() {
+            let (client, id) = (self.client.clone(), std::mem::take(&mut self.id));
+            runtime.spawn(async move {
+                let _ = client.cancel(&id).await;
+            });
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum StreamError {
+    #[error("the connection was cut")]
+    Cut,
+    #[error("no data for {} s", SILENCE_LIMIT.as_secs())]
+    Silent,
+}
+
+/// The server-sent events of an answer. Ends with an error when it is cut, or when nothing arrives for 30 s, not even
+/// a comment.
+pub fn sse_events(answer: Response) -> impl Stream<Item = Result<Event, StreamError>> + Send {
+    let bytes = stream::unfold(answer, |mut answer| async {
+        match timeout(SILENCE_LIMIT, answer.chunk()).await {
+            Ok(Ok(Some(bytes))) => Some((Ok(bytes), answer)),
+            Ok(Ok(None)) => None,
+            Ok(Err(_)) => Some((Err(StreamError::Cut), answer)),
+            Err(_) => Some((Err(StreamError::Silent), answer)),
+        }
+    });
+    bytes.eventsource().map(|event| {
+        event.map_err(|error| match error {
+            EventStreamError::Transport(error) => error,
+            EventStreamError::Utf8(_) | EventStreamError::Parser(_) => StreamError::Cut,
+        })
+    })
+}

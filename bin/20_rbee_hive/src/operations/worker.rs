@@ -1,59 +1,47 @@
 //! Worker operations: the catalog of workers, the installed workers and the running worker processes
 
-use anyhow::Result;
-use observability_narration_core::{n, sse_sink::emit_data};
-use rbee_contract::{Backend, CatalogWorker, InstalledWorker, InstalledWorkers, WorkerSpawned};
+use anyhow::{Context, Result};
+use rbee_contract::{
+    Backend, CatalogWorker, CatalogWorkers, ErrorCode, InstalledWorker, InstalledWorkers, JobError, WorkerProcess,
+    WorkerProcesses, WorkerSpawned,
+};
 use rbee_hive_artifact_catalog::ArtifactCatalog; // Needed for trait methods
 use rbee_hive_model_catalog::ModelCatalog;
+use rbee_hive_monitor::{MonitorConfig, ProcessMonitor};
 use rbee_hive_worker_catalog::{Platform, WorkerBinary, WorkerCatalog};
+use rbee_jobs::JobCtx;
+use serde_json::Value;
 use std::path::PathBuf;
 use std::sync::Arc;
-use tokio_util::sync::CancellationToken;
+use std::time::Duration;
+use tokio::process::Child;
+use tokio::time::timeout;
+
+fn not_found(message: String) -> anyhow::Error {
+    JobError::new(ErrorCode::NotFound, message).into()
+}
 
 // ============================================================================
 // WORKER CATALOG OPERATIONS
 // ============================================================================
 
+/// The worker catalog's answer for `path` (WORKER_CATALOG_URL, default https://gwc.rbee.stream)
+async fn ask_catalog(path: &str) -> Result<reqwest::Response> {
+    let url = format!("{}{path}", env_config::worker_catalog_url().trim_end_matches('/'));
+    let client = reqwest::Client::builder().timeout(std::time::Duration::from_secs(30)).build()?;
+    client.get(&url).send().await.with_context(|| format!("Failed to query the worker catalog at {url}"))
+}
+
+async fn catalog_json(response: reqwest::Response) -> Result<Value> {
+    let response = response.error_for_status().context("The worker catalog refused the request")?;
+    response.json().await.context("Failed to parse the worker catalog's answer")
+}
+
 /// List the workers that the worker catalog offers
-pub async fn catalog_list() -> Result<()> {
-    n!("worker_catalog_list_start", "📋 Listing available workers from catalog");
-    
-    // Query the worker catalog (WORKER_CATALOG_URL, default https://gwc.rbee.stream)
-    let catalog_url = format!("{}/workers", env_config::worker_catalog_url().trim_end_matches('/'));
-    n!("worker_catalog_query", "🌐 Querying Hono catalog at {}", catalog_url);
-    
-    match reqwest::get(&catalog_url).await {
-        Ok(response) => {
-            match response.json::<serde_json::Value>().await {
-                Ok(catalog_data) => {
-                    let empty_vec = vec![];
-                    let workers = catalog_data["workers"]
-                        .as_array()
-                        .unwrap_or(&empty_vec);
-                    
-                    n!("worker_catalog_list_ok", "✅ Listed {} available workers from catalog", workers.len());
-                    
-                    // Create simplified, user-friendly table with only essential info
-                    let simplified = workers
-                        .iter()
-                        .map(|w| serde_json::to_value(catalog_worker(w)))
-                        .collect::<Result<Vec<_>, _>>()?;
-                    
-                    n!("worker_catalog_list_table", table: &simplified);
-                    Ok(())
-                }
-                Err(e) => {
-                    n!("worker_catalog_list_parse_error", "❌ Failed to parse catalog response: {}", e);
-                    Err(anyhow::anyhow!("Failed to parse catalog response: {}", e))
-                }
-            }
-        }
-        Err(e) => {
-            n!("worker_catalog_list_error", "❌ Failed to query Hono catalog: {}", e);
-            n!("worker_catalog_list_hint", "💡 Make sure Hono catalog server is running on port 8787");
-            Err(anyhow::anyhow!("Failed to query Hono catalog at {}: {}", catalog_url, e))
-        }
-    }
+pub async fn catalog_list() -> Result<CatalogWorkers> {
+    let catalog = catalog_json(ask_catalog("/workers").await?).await?;
+    let workers = catalog["workers"].as_array().map(|workers| workers.iter().map(catalog_worker).collect());
+    Ok(CatalogWorkers { workers: workers.unwrap_or_default() })
 }
 
 fn catalog_worker(worker: &serde_json::Value) -> CatalogWorker {
@@ -67,42 +55,13 @@ fn catalog_worker(worker: &serde_json::Value) -> CatalogWorker {
     }
 }
 
-/// Show one worker of the worker catalog
-pub async fn catalog_get(worker_id: &str) -> Result<()> {
-    n!("worker_catalog_get_start", "🔍 Getting worker '{}' from catalog", worker_id);
-    
-    // Query Hono catalog server for specific worker
-    let catalog_url = format!("{}/workers/{}", env_config::worker_catalog_url().trim_end_matches('/'), worker_id);
-    n!("worker_catalog_get_query", "🌐 Querying Hono catalog at {}", catalog_url);
-    
-    match reqwest::get(&catalog_url).await {
-        Ok(response) => {
-            if response.status().is_success() {
-                match response.json::<serde_json::Value>().await {
-                    Ok(worker_data) => {
-                        n!("worker_catalog_get_ok", "✅ Found worker '{}' in catalog", worker_id);
-                        n!("worker_catalog_get_json", "{}", worker_data.to_string());
-                        Ok(())
-                    }
-                    Err(e) => {
-                        n!("worker_catalog_get_parse_error", "❌ Failed to parse worker data: {}", e);
-                        Err(anyhow::anyhow!("Failed to parse worker data: {}", e))
-                    }
-                }
-            } else if response.status().as_u16() == 404 {
-                n!("worker_catalog_get_not_found", "❌ Worker '{}' not found in catalog", worker_id);
-                Err(anyhow::anyhow!("Worker '{}' not found in catalog", worker_id))
-            } else {
-                n!("worker_catalog_get_error", "❌ Catalog server returned status: {}", response.status());
-                Err(anyhow::anyhow!("Catalog server returned status: {}", response.status()))
-            }
-        }
-        Err(e) => {
-            n!("worker_catalog_get_error", "❌ Failed to query Hono catalog: {}", e);
-            n!("worker_catalog_get_hint", "💡 Make sure Hono catalog server is running on port 8787");
-            Err(anyhow::anyhow!("Failed to query Hono catalog at {}: {}", catalog_url, e))
-        }
+/// Show one worker of the worker catalog, as the catalog describes it
+pub async fn catalog_get(worker_id: &str) -> Result<Value> {
+    let response = ask_catalog(&format!("/workers/{worker_id}")).await?;
+    if response.status() == reqwest::StatusCode::NOT_FOUND {
+        return Err(not_found(format!("Worker '{worker_id}' not found in catalog")));
     }
+    catalog_json(response).await
 }
 
 fn installed(worker: &WorkerBinary) -> InstalledWorker {
@@ -119,54 +78,31 @@ fn installed(worker: &WorkerBinary) -> InstalledWorker {
 }
 
 /// Show one installed worker
-pub fn installed_get(worker_id: &str, catalog: &WorkerCatalog) -> Result<()> {
-    n!("worker_installed_get_start", "🔍 Getting installed worker '{}'", worker_id);
-
+pub fn installed_get(worker_id: &str, catalog: &WorkerCatalog) -> Result<InstalledWorker> {
     let workers = catalog.list();
-    let worker = workers.iter().find(|w| w.id == worker_id)
-        .ok_or_else(|| anyhow::anyhow!("Worker '{}' not found in catalog", worker_id))?;
-
-    n!("worker_installed_get_ok", "✅ Found installed worker '{}'", worker_id);
-    n!("worker_installed_get_json", "{}", serde_json::to_string(&installed(worker))?);
-    Ok(())
+    let worker = workers.iter().find(|w| w.id == worker_id);
+    worker.map(installed).ok_or_else(|| not_found(format!("Worker '{worker_id}' is not installed")))
 }
 
 /// Install a worker from the worker catalog
-pub async fn install(worker_id: String, catalog: Arc<WorkerCatalog>, cancel_token: CancellationToken) -> Result<()> {
-    n!("worker_install_start", "📦 Installing worker '{}'", worker_id);
-    crate::worker_install::handle_worker_install(worker_id.clone(), catalog, cancel_token).await?;
-    n!("worker_install_complete", "✅ Worker '{}' installation complete", worker_id);
-    Ok(())
+pub async fn install(worker_id: &str, catalog: Arc<WorkerCatalog>, job: &JobCtx) -> Result<()> {
+    crate::worker_install::handle_worker_install(worker_id, catalog, job).await
 }
 
 /// Remove an installed worker
 pub fn remove(worker_id: &str, catalog: &WorkerCatalog) -> Result<()> {
-    n!("worker_remove_start", "🗑️  Removing worker '{}'", worker_id);
-
     if !catalog.contains(worker_id) {
-        n!("worker_remove_not_found", "❌ Worker '{}' not found in catalog", worker_id);
-        return Err(anyhow::anyhow!("Worker '{}' not found in catalog", worker_id));
+        return Err(not_found(format!("Worker '{worker_id}' is not installed")));
     }
-    catalog.remove(worker_id)?;
-
-    n!("worker_remove_ok", "✅ Worker '{}' removed from catalog", worker_id);
-    Ok(())
+    catalog.remove(worker_id)
 }
 
 /// List the installed workers
-pub fn list_installed(catalog: &WorkerCatalog) -> Result<()> {
-    n!("worker_list_installed_start", "📋 Listing installed workers");
-
-    let result = InstalledWorkers { workers: catalog.list().iter().map(installed).collect() };
-
-    n!("worker_list_installed_count", "Found {} installed workers", result.workers.len());
-    n!("worker_list_installed_ok", "✅ Listed {} installed workers", result.workers.len());
-    n!("worker_list_installed_json", "{}", serde_json::to_string(&result)?);
-    Ok(())
+pub fn list_installed(catalog: &WorkerCatalog) -> InstalledWorkers {
+    InstalledWorkers { workers: catalog.list().iter().map(installed).collect() }
 }
 
 /// Start a worker that serves `model`, installing the worker first when this machine has none
-#[allow(clippy::too_many_arguments)]
 pub async fn spawn(
     model: &str,
     backend: Option<Backend>,
@@ -174,57 +110,55 @@ pub async fn spawn(
     worker_catalog: Arc<WorkerCatalog>,
     model_catalog: &ModelCatalog,
     port_assigner: &port_assigner::PortAssigner,
-    job_id: &str,
-    cancel_token: CancellationToken,
-) -> Result<()> {
-    use lifecycle_local::{start_daemon, HttpDaemonConfig, StartConfig};
-
+    job: &JobCtx,
+) -> Result<WorkerSpawned> {
     let (backend, device) = crate::devices::choose(backend, device, crate::devices::detect).await?;
-    n!("worker_spawn_start", "🚀 Spawning worker '{}' with model '{}' on device {}", backend, model, device);
 
     // The worker loads the model file the hive downloaded
     let model = super::model::find(model, model_catalog)?;
+    job.progress(format!("🚀 Starting a {backend} worker with model '{}' on device {device}", model.id));
 
     // Install the worker binary first if this machine has none for this backend
-    let binary_path = ensure_worker_binary(backend, worker_catalog, cancel_token).await?.path;
-    n!("worker_spawn_binary", "🔧 Using worker binary {}", binary_path.display());
+    let binary_path = ensure_worker_binary(backend, worker_catalog, job).await?.path;
+    anyhow::ensure!(!job.cancel.is_cancelled(), "Cancelled before the worker started");
 
     // Allocate port dynamically using PortAssigner
     let port = port_assigner.assign()
         .ok_or_else(|| anyhow::anyhow!("No ports available (all 8080-9999 in use)"))?;
-    
-    n!("worker_spawn_port", "📍 Assigned port {} to worker", port);
-    
+
     let worker_id = format!("worker-{}-{}", backend, port);
     let args = worker_args(&binary_path, &worker_id, &model.path, &model.id, backend, device, port);
 
-    // Start worker with monitoring
     // Health-check the worker on the address it listens on (see RBEE_WORKER_BIND_ADDR)
     let worker_ip = env_config::worker_bind_addr(port).ip();
     let worker_host = if worker_ip.is_unspecified() { "127.0.0.1".to_string() } else { worker_ip.to_string() };
-    let base_url = format!("http://{}:{}", worker_host, port);
-    let mut daemon_config = HttpDaemonConfig::new(&worker_id, format!("{}/health", base_url))
-        .with_args(args)
-        .with_monitor_group("llm")
-        .with_monitor_instance(port.to_string());
-    daemon_config.binary_path = Some(binary_path);
-    
-    let config = StartConfig {
-        daemon_config,
-        job_id: Some(job_id.to_string()),
+    let health_url = format!("http://{worker_host}:{port}/health");
+
+    job.progress(format!("⏳ Waiting for worker '{worker_id}' to load the model"));
+    let config = MonitorConfig { group: "llm".into(), instance: port.to_string(), cpu_limit: None, memory_limit: None };
+    let program = binary_path.to_str().context("Binary path contains invalid UTF-8")?;
+    let worker = ProcessMonitor::spawn_monitored(config, program, args).await?;
+    wait_until_ready(worker, &health_url, job).await.with_context(|| format!("Worker '{worker_id}' did not start"))?;
+    Ok(WorkerSpawned { worker_id })
+}
+
+/// Reading a large model from a slow disk takes minutes; a worker opens its port only after that
+const LOAD_LIMIT: Duration = Duration::from_secs(30 * 60);
+
+/// Wait until the started worker answers. One that does not, or whose start is cancelled, has ended when this returns.
+async fn wait_until_ready(mut worker: Child, health_url: &str, job: &JobCtx) -> Result<()> {
+    let ready = tokio::select! {
+        ready = timeout(LOAD_LIMIT, health_poll::poll_health(health_url, usize::MAX, 500, 1.0)) => {
+            ready.unwrap_or_else(|_| Err(anyhow::anyhow!("It did not answer within {} minutes", LOAD_LIMIT.as_secs() / 60)))
+        }
+        ended = worker.wait() => Err(anyhow::anyhow!("It stopped while it loaded the model ({})", ended?)),
+        _ = job.cancel.cancelled() => Err(anyhow::anyhow!("Cancelled")),
     };
-
-    let pid = start_daemon(config).await?;
-
-    n!(
-        "worker_spawn_complete",
-        "✅ Worker '{}' spawned (PID: {}, port: {})",
-        worker_id,
-        pid,
-        port
-    );
-    emit_data(job_id, "worker_spawn", serde_json::to_value(WorkerSpawned { worker_id })?);
-    Ok(())
+    if ready.is_err() {
+        // At once: it has no work to finish. Fails only when it has already ended.
+        let _ = worker.kill().await;
+    }
+    ready
 }
 
 /// Catalog id of the LLM worker in the global worker catalog
@@ -235,7 +169,7 @@ const LLM_WORKER_CATALOG_ID: &str = "llm-worker-rbee";
 async fn ensure_worker_binary(
     backend: Backend,
     worker_catalog: Arc<WorkerCatalog>,
-    cancel_token: CancellationToken,
+    job: &JobCtx,
 ) -> Result<WorkerBinary> {
     crate::worker_install::refuse_unsupported(backend)?;
     if let Some(binary) = worker_catalog
@@ -245,21 +179,20 @@ async fn ensure_worker_binary(
         return Ok(binary);
     }
 
-    n!("worker_spawn_install", "📦 No {} worker installed on this machine yet. Installing it first...", backend);
+    job.progress(format!("📦 No {backend} worker installed on this machine yet. Installing it first..."));
 
     if let Some(path) = find_local_worker_binary(backend) {
-        n!("worker_spawn_found_local", "✓ Found {} on this machine", path.display());
+        job.progress(format!("✓ Found {} on this machine", path.display()));
         let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
         let id = format!("{}-{}-local-{:?}", LLM_WORKER_CATALOG_ID, backend, Platform::current()).to_lowercase();
         let binary = WorkerBinary::new(id, backend, Platform::current(), path, size, "local".to_string());
         worker_catalog.add(binary.clone())?;
-        n!("worker_spawn_install_ok", "✅ {} worker registered", backend);
         return Ok(binary);
     }
 
-    crate::worker_install::install_worker(LLM_WORKER_CATALOG_ID, backend, worker_catalog.clone(), cancel_token)
+    crate::worker_install::install_worker(LLM_WORKER_CATALOG_ID, backend, worker_catalog.clone(), job)
         .await
-        .map_err(|e| anyhow::anyhow!("Could not install the {} worker: {}", backend, e))?;
+        .with_context(|| format!("Could not install the {backend} worker"))?;
 
     worker_catalog
         .find_by_backend_and_platform(backend, Platform::current())
@@ -339,9 +272,89 @@ fn worker_args(
     args
 }
 
+// ============================================================================
+// WORKER PROCESS OPERATIONS
+// ============================================================================
+
+/// The worker that a line of `ps -o pid=,args=` shows, if it is one a hive started
+fn worker_process(line: &str) -> Option<WorkerProcess> {
+    let (pid, args) = line.trim_start().split_once(' ')?;
+    let (program, _) = args.split_once(" --")?;
+    let value = |flag: &str| args.split_once(flag).and_then(|(_, rest)| rest.split_whitespace().next());
+    let id = value(" --worker-id ").filter(|_| program.contains("worker-rbee"))?;
+    let model = value(" --model-ref ").unwrap_or_default();
+    Some(WorkerProcess {
+        id: id.to_string(),
+        pid: pid.parse().ok()?,
+        model: model.strip_prefix("hf:").unwrap_or(model).to_string(),
+    })
+}
+
+/// List the running worker processes
+pub async fn process_list() -> Result<WorkerProcesses> {
+    let output = tokio::process::Command::new("ps")
+        .args(["-A", "-ww", "-o", "pid=,args="])
+        .output()
+        .await
+        .context("Failed to run ps")?;
+    anyhow::ensure!(output.status.success(), "ps failed: {}", String::from_utf8_lossy(&output.stderr).trim());
+    let lines = String::from_utf8_lossy(&output.stdout);
+    Ok(WorkerProcesses { workers: lines.lines().filter_map(worker_process).collect() })
+}
+
+/// Show one worker process
+pub async fn process_get(pid: u32) -> Result<WorkerProcess> {
+    let running = process_list().await?.workers.into_iter().find(|worker| worker.pid == pid);
+    running.ok_or_else(|| not_found(format!("No worker process has PID {pid}")))
+}
+
+/// True if `pid` is a running rbee worker (its executable name contains "worker-rbee").
+#[cfg(unix)]
+async fn is_worker_process(pid: i32) -> bool {
+    let Ok(output) = tokio::process::Command::new("ps")
+        .args(["-p", &pid.to_string(), "-o", "comm="])
+        .output()
+        .await
+    else {
+        return false;
+    };
+    output.status.success() && String::from_utf8_lossy(&output.stdout).contains("worker-rbee")
+}
+
+/// Stop a worker process
+#[cfg(unix)]
+pub async fn process_delete(pid: u32) -> Result<()> {
+    use nix::sys::signal::{kill, Signal};
+    use nix::unistd::Pid;
+
+    // Only signal a single, real worker process. pid 0 and negative pids
+    // (u32 values above i32::MAX) would signal whole process groups.
+    let refused = |reason: &str| JobError::new(ErrorCode::InvalidRequest, format!("Refusing to kill PID {pid}: {reason}"));
+    let raw = i32::try_from(pid).ok().filter(|p| *p > 1).ok_or_else(|| refused("not a valid worker PID"))?;
+    if !is_worker_process(raw).await {
+        return Err(refused("not an rbee worker process").into());
+    }
+
+    let pid = Pid::from_raw(raw);
+    // It may have ended by itself since the check
+    if kill(pid, Signal::SIGTERM).is_ok() {
+        tokio::time::sleep(tokio::time::Duration::from_secs(2)).await;
+        let _ = kill(pid, Signal::SIGKILL);
+    }
+    Ok(())
+}
+
+/// Stop a worker process
+#[cfg(not(unix))]
+pub async fn process_delete(_pid: u32) -> Result<()> {
+    anyhow::bail!("Process killing not supported on this platform")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rbee_contract::JobEvent;
+    use rbee_jobs::{Cancel, Jobs, Policy};
     use std::path::Path;
 
     #[test]
@@ -365,113 +378,95 @@ mod tests {
         assert!(generic.windows(2).any(|w| w == ["--backend", "cpu"]));
         assert!(generic.windows(2).any(|w| w == ["--device", "0"]));
     }
-}
 
-// ============================================================================
-// WORKER PROCESS OPERATIONS
-// ============================================================================
+    /// How the job ends that waits for the process `args`, and that process. `cancel` cancels the job at once.
+    async fn start_of(args: &[&str], health_url: String, cancel: bool) -> (JobEvent, u32) {
+        let worker = tokio::process::Command::new(args[0]).args(&args[1..]).spawn().unwrap();
+        let pid = worker.id().unwrap();
+        let jobs = Jobs::default();
+        let work = |job: JobCtx| async move { wait_until_ready(worker, &health_url, &job).await };
+        let id = jobs.start(Policy::ToEnd, work).unwrap();
+        if cancel {
+            let Some(Cancel::Ended(end)) = jobs.cancel(&id).await else { panic!("not ended") };
+            return (end, pid);
+        }
+        let routes = rbee_jobs::routes(jobs, |_: Value| unreachable!());
+        let url = format!("{}/v1/jobs/{id}/stream", serve(routes).await);
+        let events = reqwest::get(url).await.unwrap().text().await.unwrap();
+        let end = events.lines().rfind(|line| line.starts_with("data: ")).unwrap();
+        (serde_json::from_str(&end["data: ".len()..]).unwrap(), pid)
+    }
 
-/// List the running worker processes
-pub async fn process_list() -> Result<()> {
-    n!("worker_proc_list_start", "📋 Listing worker processes");
+    async fn serve(routes: axum::Router) -> String {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(listener, routes).await.unwrap() });
+        url
+    }
 
-    // Use ps to list worker processes
-    let output = tokio::process::Command::new("ps")
-        .args(&["aux"])
-        .output()
-        .await
-        .map_err(|e| anyhow::anyhow!("Failed to run ps: {}", e))?;
+    fn runs(pid: u32) -> bool {
+        nix::sys::signal::kill(nix::unistd::Pid::from_raw(pid as i32), None).is_ok()
+    }
 
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    let worker_lines: Vec<_> = stdout
-        .lines()
-        .filter(|line| line.contains("llm-worker") || line.contains("worker-rbee"))
-        .collect();
+    /// Nothing listens there
+    const SILENT: &str = "http://127.0.0.1:1/health";
 
-    n!("worker_proc_list_result", "Found {} worker process(es)", worker_lines.len());
+    #[tokio::test]
+    async fn a_cancelled_start_leaves_no_worker() {
+        // It does not listen to a SIGTERM either
+        let args = ["sh", "-c", "trap '' TERM; while :; do sleep 0.1; done"];
+        let (end, pid) = start_of(&args, SILENT.into(), true).await;
+        assert_eq!(end, JobEvent::Cancelled);
+        assert!(!runs(pid));
+    }
 
-    if worker_lines.is_empty() {
-        n!("worker_proc_list_empty", "No worker processes found");
-    } else {
-        for line in worker_lines {
-            n!("worker_proc_list_entry", "  {}", line);
+    #[tokio::test(start_paused = true)]
+    async fn a_worker_that_never_answers_is_stopped() {
+        let (end, pid) = start_of(&["sleep", "1000"], SILENT.into(), false).await;
+        let JobEvent::Failed(error) = end else { panic!("{end:?}") };
+        assert_eq!(error.message, "It did not answer within 30 minutes");
+        assert!(!runs(pid));
+    }
+
+    #[tokio::test]
+    async fn a_worker_that_ends_while_it_starts_fails_at_once() {
+        let (end, _) = start_of(&["sh", "-c", "exit 3"], SILENT.into(), false).await;
+        let JobEvent::Failed(error) = end else { panic!("{end:?}") };
+        assert_eq!(error.message, "It stopped while it loaded the model (exit status: 3)");
+    }
+
+    #[tokio::test]
+    async fn a_worker_that_answers_goes_on() {
+        let health = axum::Router::new().route("/health", axum::routing::get(|| async { "ok" }));
+        let health_url = format!("{}/health", serve(health).await);
+        let (end, pid) = start_of(&["sleep", "1000"], health_url, false).await;
+        assert_eq!(end, JobEvent::Done);
+        assert!(runs(pid));
+        nix::sys::signal::kill(nix::unistd::Pid::from_raw(pid as i32), nix::sys::signal::SIGKILL).unwrap();
+    }
+
+    #[test]
+    fn only_workers_of_a_hive_are_worker_processes() {
+        let args = worker_args(
+            Path::new("/home/a b/bin/llm-worker-rbee-cuda"),
+            "worker-cuda-8080",
+            Path::new("/models/q.gguf"),
+            "Qwen/X:q.gguf",
+            Backend::Cuda,
+            0,
+            8080,
+        );
+        let line = format!("  4321 /home/a b/bin/llm-worker-rbee-cuda {}", args.join(" "));
+        let worker = WorkerProcess { id: "worker-cuda-8080".into(), pid: 4321, model: "Qwen/X:q.gguf".into() };
+        assert_eq!(worker_process(&line), Some(worker));
+
+        for other in [
+            "  4322 grep --color=auto worker-rbee --worker-id w",
+            "  4323 /usr/bin/llm-worker-rbee-cpu --help",
+            "  4324 vim llm-worker-rbee.rs",
+            "",
+        ] {
+            assert_eq!(worker_process(other), None, "{other}");
         }
     }
-    Ok(())
-}
-
-/// Show one worker process
-pub async fn process_get(pid: u32) -> Result<()> {
-    n!("worker_proc_get_start", "🔍 Getting worker process PID {}", pid);
-
-    // Use ps to get specific process
-    let output = tokio::process::Command::new("ps")
-        .args(&["-p", &pid.to_string(), "-o", "pid,command"])
-        .output()
-        .await
-        .map_err(|e| anyhow::anyhow!("Failed to run ps: {}", e))?;
-
-    if !output.status.success() {
-        return Err(anyhow::anyhow!("Process {} not found", pid));
-    }
-
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    n!("worker_proc_get_found", "✅ PID {}: {}", pid, stdout.trim());
-    Ok(())
-}
-
-/// True if `pid` is a running rbee worker (its executable name contains "worker-rbee").
-#[cfg(unix)]
-async fn is_worker_process(pid: i32) -> bool {
-    let Ok(output) = tokio::process::Command::new("ps")
-        .args(["-p", &pid.to_string(), "-o", "comm="])
-        .output()
-        .await
-    else {
-        return false;
-    };
-    output.status.success() && String::from_utf8_lossy(&output.stdout).contains("worker-rbee")
-}
-
-/// Stop a worker process
-pub async fn process_delete(pid: u32) -> Result<()> {
-    n!("worker_proc_del_start", "🗑️  Deleting worker process PID {}", pid);
-
-    // Kill process using SIGTERM
-    #[cfg(unix)]
-    {
-        use nix::sys::signal::{kill, Signal};
-        use nix::unistd::Pid;
-
-        // Only signal a single, real worker process. pid 0 and negative pids
-        // (u32 values above i32::MAX) would signal whole process groups.
-        let raw = i32::try_from(pid).ok().filter(|p| *p > 1).ok_or_else(|| {
-            anyhow::anyhow!("Refusing to kill PID {}: not a valid worker PID", pid)
-        })?;
-        if !is_worker_process(raw).await {
-            return Err(anyhow::anyhow!("Refusing to kill PID {}: not an rbee worker process", pid));
-        }
-
-        let pid_nix = Pid::from_raw(raw);
-        match kill(pid_nix, Signal::SIGTERM) {
-            Ok(_) => {
-                n!("worker_proc_del_sigterm", "Sent SIGTERM to PID {}", pid);
-                // Wait briefly for graceful shutdown
-                tokio::time::sleep(tokio::time::Duration::from_secs(2)).await;
-                // Try SIGKILL if still alive
-                let _ = kill(pid_nix, Signal::SIGKILL);
-            }
-            Err(_) => {
-                n!("worker_proc_del_already_dead", "Process {} may already be dead", pid);
-            }
-        }
-    }
-
-    #[cfg(not(unix))]
-    {
-        return Err(anyhow::anyhow!("Process killing not supported on this platform"));
-    }
-
-    n!("worker_proc_del_ok", "✅ Worker process PID {} deleted successfully", pid);
-    Ok(())
 }

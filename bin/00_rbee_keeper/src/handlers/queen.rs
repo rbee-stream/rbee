@@ -12,7 +12,6 @@ use lifecycle_local::{
     uninstall_daemon, HttpDaemonConfig, InstallConfig, RebuildConfig, StartConfig,
     StopConfig, UninstallConfig,
 };
-use observability_narration_core::n;
 
 #[derive(Subcommand)]
 pub enum QueenAction {
@@ -50,7 +49,7 @@ pub async fn handle_queen(action: QueenAction, queen_url: &str) -> Result<()> {
             let health_url = format!("{}/health", base_url);
             let args = vec!["--port".to_string(), port.to_string()];
             let daemon_config = HttpDaemonConfig::new("queen-rbee", &health_url).with_args(args);
-            let config = StartConfig { daemon_config, job_id: None };
+            let config = StartConfig { daemon_config };
             let _pid = start_daemon(config).await?;
             Ok(())
         }
@@ -62,7 +61,6 @@ pub async fn handle_queen(action: QueenAction, queen_url: &str) -> Result<()> {
                 daemon_name: "queen-rbee".to_string(),
                 shutdown_url,
                 health_url,
-                job_id: None,
             };
             stop_daemon(config).await
         }
@@ -72,9 +70,9 @@ pub async fn handle_queen(action: QueenAction, queen_url: &str) -> Result<()> {
             let status = check_daemon_health(&health_url, "queen-rbee").await;
 
             if status.is_running {
-                n!("queen_status", "✅ queen 'localhost' is running on {}", queen_url);
+                tracing::info!("✅ queen 'localhost' is running on {}", queen_url);
             } else {
-                n!("queen_status", "❌ queen 'localhost' is not running on {}", queen_url);
+                tracing::info!("❌ queen 'localhost' is not running on {}", queen_url);
             }
             Ok(())
         }
@@ -85,7 +83,6 @@ pub async fn handle_queen(action: QueenAction, queen_url: &str) -> Result<()> {
             let config = RebuildConfig {
                 daemon_name: "queen-rbee".to_string(),
                 daemon_config,
-                job_id: None,
             };
             rebuild_daemon(config).await
         }
@@ -94,7 +91,6 @@ pub async fn handle_queen(action: QueenAction, queen_url: &str) -> Result<()> {
             let config = InstallConfig {
                 daemon_name: "queen-rbee".to_string(),
                 local_binary_path: binary.map(std::path::PathBuf::from),
-                job_id: None,
                 force_reinstall: false, // Normal install should check if already exists
             };
             install_daemon(config).await
@@ -105,7 +101,6 @@ pub async fn handle_queen(action: QueenAction, queen_url: &str) -> Result<()> {
                 daemon_name: "queen-rbee".to_string(),
                 health_url: Some(queen_url.to_string()),
                 health_timeout_secs: Some(2),
-                job_id: None,
             };
             uninstall_daemon(config).await
         }

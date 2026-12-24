@@ -8,16 +8,14 @@
 //! Created by:
 //! Modified by: (Removed Accelerate, added Metal)
 
-use crate::narration::ACTION_DEVICE_INIT;
 use candle_core::{Device, Result as CandleResult};
-use observability_narration_core::n;
 
 /// Initialize CPU device
 #[cfg(feature = "cpu")]
 pub fn init_cpu_device() -> CandleResult<Device> {
     tracing::info!("Initializing CPU device");
 
-    n!(ACTION_DEVICE_INIT, "Initialized CPU device");
+    tracing::info!("Initialized CPU device");
 
     Ok(Device::Cpu)
 }
@@ -29,7 +27,7 @@ pub fn init_cuda_device(gpu_id: usize) -> CandleResult<Device> {
 
     let device = Device::new_cuda(gpu_id)?;
 
-    n!(ACTION_DEVICE_INIT, "Initialized CUDA device {}", gpu_id);
+    tracing::info!("Initialized CUDA device {}", gpu_id);
 
     Ok(device)
 }
@@ -42,7 +40,7 @@ pub fn init_metal_device(gpu_id: usize) -> CandleResult<Device> {
 
     let device = Device::new_metal(gpu_id)?;
 
-    n!(ACTION_DEVICE_INIT, "Initialized Apple Metal device {}", gpu_id);
+    tracing::info!("Initialized Apple Metal device {}", gpu_id);
 
     Ok(device)
 }
@@ -55,7 +53,7 @@ pub fn init_rocm_device(gpu_id: usize) -> CandleResult<Device> {
 
     let device = Device::new_rocm(gpu_id)?;
 
-    n!(ACTION_DEVICE_INIT, "Initialized AMD ROCm device {}", gpu_id);
+    tracing::info!("Initialized AMD ROCm device {}", gpu_id);
 
     Ok(device)
 }

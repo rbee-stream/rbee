@@ -5,9 +5,8 @@
 
 use axum::{
     extract::State,
-    response::sse::{Event, KeepAlive, Sse},
+    response::{sse::Event, IntoResponse},
 };
-use futures::stream::Stream;
 use rbee_contract::{HiveEvent, HiveInfo};
 use std::convert::Infallible;
 use std::sync::Arc;
@@ -31,7 +30,7 @@ pub struct HeartbeatStreamState {
 /// Broadcasts worker telemetry every 1 second.
 pub async fn handle_heartbeat_stream(
     State(state): State<Arc<HeartbeatStreamState>>,
-) -> Sse<impl Stream<Item = Result<Event, Infallible>>> {
+) -> impl IntoResponse {
     tracing::info!("New SSE client connected to hive heartbeat stream");
     
     let mut event_rx = state.event_tx.subscribe();
@@ -42,7 +41,7 @@ pub async fn handle_heartbeat_stream(
                 Ok(event) => {
                     let json = serde_json::to_string(&event)
                         .unwrap_or_else(|_| "{}".to_string());
-                    yield Ok(Event::default().event("heartbeat").data(json));
+                    yield Ok::<_, Infallible>(Event::default().event("heartbeat").data(json));
                 }
                 Err(e) => {
                     tracing::warn!("SSE broadcast error: {}", e);
@@ -52,7 +51,7 @@ pub async fn handle_heartbeat_stream(
         }
     };
     
-    Sse::new(stream).keep_alive(KeepAlive::default())
+    rbee_jobs::sse(stream)
 }
 
 /// Background task to collect and broadcast telemetry

@@ -120,9 +120,8 @@ pub async fn queen_start() -> Result<String, String> {
     use crate::cli::QueenAction;
     use crate::handlers::handle_queen;
     use crate::Config;
-    use observability_narration_core::n;
 
-    n!("queen_start", "🚀 Starting queen from Tauri GUI");
+    tracing::info!("🚀 Starting queen from Tauri GUI");
 
     let config = Config::load().map_err(|e| format!("Config error: {}", e))?;
     let queen_url = config.queen_url();
@@ -250,10 +249,8 @@ pub async fn hive_stop(alias: String) -> Result<String, String> {
 #[tauri::command]
 #[specta::specta]
 pub async fn hive_status(alias: String) -> Result<lifecycle_ssh::DaemonStatus, String> {
-    use observability_narration_core::n;
-
     // Narrate status check start
-    n!("hive_status_check", "🔍 Checking status for hive '{}'", alias);
+    tracing::info!("🔍 Checking status for hive '{}'", alias);
 
     let status = if alias == "localhost" {
         // Localhost - use lifecycle-local (no SSH, fast)
@@ -272,11 +269,11 @@ pub async fn hive_status(alias: String) -> Result<lifecycle_ssh::DaemonStatus, S
 
     // Narrate status result
     if status.is_running {
-        n!("hive_status_running", "✅ Hive '{}' is running", alias);
+        tracing::info!("✅ Hive '{}' is running", alias);
     } else if status.is_installed {
-        n!("hive_status_stopped", "⏸️  Hive '{}' is installed but not running", alias);
+        tracing::info!("⏸️  Hive '{}' is installed but not running", alias);
     } else {
-        n!("hive_status_not_installed", "❌ Hive '{}' is not installed", alias);
+        tracing::info!("❌ Hive '{}' is not installed", alias);
     }
 
     Ok(status)
@@ -346,10 +343,9 @@ pub async fn hive_rebuild(alias: String) -> Result<String, String> {
 #[tauri::command]
 #[specta::specta]
 pub async fn ssh_open_config() -> Result<String, String> {
-    use observability_narration_core::n;
     use std::process::Command;
 
-    n!("ssh_open_config", "Opening SSH config in default editor");
+    tracing::info!("Opening SSH config in default editor");
 
     let home =
         std::env::var("HOME").map_err(|_| "HOME environment variable not set".to_string())?;
@@ -428,10 +424,9 @@ pub async fn open_url(url: String) -> Result<(), String> {
 pub async fn ssh_list() -> Result<Vec<SshTarget>, String> {
     // Parse ~/.ssh/config and return list of SSH targets
     // Deduplicate by hostname, keep shortest host alias
-    use observability_narration_core::n;
     use std::collections::HashMap;
 
-    n!("ssh_list", "Reading SSH config");
+    tracing::info!("Reading SSH config");
 
     // Use shared SSH config parser
     let ssh_config_path = ssh_config_parser::get_default_ssh_config_path();
@@ -496,7 +491,7 @@ pub async fn ssh_list() -> Result<Vec<SshTarget>, String> {
         },
     );
 
-    n!("ssh_list", "Found {} unique SSH targets (including localhost)", targets.len());
+    tracing::info!("Found {} unique SSH targets (including localhost)", targets.len());
 
     Ok(targets)
 }
@@ -506,9 +501,7 @@ pub async fn ssh_list() -> Result<Vec<SshTarget>, String> {
 #[tauri::command]
 #[specta::specta]
 pub async fn get_installed_hives() -> Result<Vec<String>, String> {
-    use observability_narration_core::n;
-
-    n!("get_installed_hives", "Checking which hives are installed");
+    tracing::info!("Checking which hives are installed");
 
     let mut installed = Vec::new();
 
@@ -517,11 +510,11 @@ pub async fn get_installed_hives() -> Result<Vec<String>, String> {
         Ok(status) => {
             if status.is_installed {
                 installed.push("localhost".to_string());
-                n!("get_installed_hives", "localhost is installed");
+                tracing::info!("localhost is installed");
             }
         }
         Err(e) => {
-            n!("get_installed_hives", "Failed to check localhost: {}", e);
+            tracing::warn!("Failed to check localhost: {}", e);
         }
     }
 
@@ -537,20 +530,20 @@ pub async fn get_installed_hives() -> Result<Vec<String>, String> {
                     Ok(status) => {
                         if status.is_installed {
                             installed.push(target.host.clone());
-                            n!("get_installed_hives", "{} is installed", target.host);
+                            tracing::info!("{} is installed", target.host);
                         }
                     }
                     Err(e) => {
-                        n!("get_installed_hives", "Failed to check {}: {}", target.host, e);
+                        tracing::warn!("Failed to check {}: {}", target.host, e);
                     }
                 }
             }
         }
         Err(e) => {
-            n!("get_installed_hives", "Failed to get SSH targets: {}", e);
+            tracing::warn!("Failed to get SSH targets: {}", e);
         }
     }
 
-    n!("get_installed_hives", "Found {} installed hives", installed.len());
+    tracing::info!("Found {} installed hives", installed.len());
     Ok(installed)
 }

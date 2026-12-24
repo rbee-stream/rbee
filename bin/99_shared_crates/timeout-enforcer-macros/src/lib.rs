@@ -87,19 +87,6 @@ use syn::{
 /// - Function must be `async`
 /// - Function must return `anyhow::Result<T>` (or compatible Result type)
 /// - `timeout-enforcer` must be in scope
-///
-/// # Context Propagation
-/// The macro works with `NarrationContext` - if you wrap the call site in
-/// `with_narration_context()`, the timeout narration will include job_id:
-///
-/// ```rust,ignore
-/// let ctx = NarrationContext::new().with_job_id(&job_id);
-/// with_narration_context(ctx, async {
-///     // Timeout narration automatically includes job_id!
-///     my_operation().await?;
-///     Ok(())
-/// }).await
-/// ```
 #[proc_macro_attribute]
 pub fn with_timeout(args: TokenStream, item: TokenStream) -> TokenStream {
     // Parse args: #[with_timeout(secs = 30, label = "Starting queen-rbee", countdown = true)]

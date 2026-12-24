@@ -6,7 +6,7 @@ use anyhow::Result;
 use clap::Subcommand;
 use rbee_contract::{Backend, HiveOperation, QueenRequest};
 
-use crate::job_client::{hive_job_url, submit_and_stream_job};
+use crate::job_client::{hive_operation_client, run_job};
 
 #[derive(Subcommand)]
 pub enum WorkerAction {
@@ -101,6 +101,6 @@ pub async fn handle_worker(hive_id: String, action: WorkerAction) -> Result<()> 
     };
 
     // Through the queen when it runs (it knows remote hives), else straight to the hive
-    let hive_url = hive_job_url(&hive_id).await;
-    submit_and_stream_job(&hive_url, QueenRequest::Hive { hive_id, operation }).await
+    let client = hive_operation_client(&hive_id).await;
+    run_job(&client, QueenRequest::Hive { hive_id, operation }).await
 }

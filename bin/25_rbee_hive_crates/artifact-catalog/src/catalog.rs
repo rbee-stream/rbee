@@ -1,7 +1,12 @@
 // Generic catalog implementation
 use crate::types::{Artifact, ArtifactMetadata};
 use anyhow::{anyhow, Result};
+use rbee_contract::{ErrorCode, JobError};
 use std::path::PathBuf;
+
+fn not_found(id: &str) -> JobError {
+    JobError::new(ErrorCode::NotFound, format!("Artifact '{id}' not found in catalog"))
+}
 
 /// Generic artifact catalog trait
 pub trait ArtifactCatalog<T: Artifact> {
@@ -73,7 +78,7 @@ impl<T: Artifact> FilesystemCatalog<T> {
         let path = self.metadata_path(id)?;
 
         if !path.exists() {
-            return Err(anyhow!("Artifact '{}' not found in catalog", id));
+            return Err(not_found(id).into());
         }
 
         let contents = std::fs::read_to_string(&path)?;
@@ -144,7 +149,7 @@ impl<T: Artifact> ArtifactCatalog<T> for FilesystemCatalog<T> {
         let dir = self.artifact_dir(id)?;
 
         if !dir.exists() {
-            return Err(anyhow!("Artifact '{}' not found in catalog", id));
+            return Err(not_found(id).into());
         }
 
         std::fs::remove_dir_all(&dir)?;

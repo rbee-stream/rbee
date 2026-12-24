@@ -32,14 +32,13 @@ members = [
 
     # What crosses a process
     "crates/contract",
+    # How a job runs and is followed
+    "crates/jobs",
 
     # Security
     "bin/98_security_crates/auth-min",
 
     # Shared utilities
-    "bin/99_shared_crates/narration-core",
-    "bin/99_shared_crates/job-server",
-    "bin/99_shared_crates/job-client",
     "bin/99_shared_crates/timeout-enforcer",
     "bin/99_shared_crates/timeout-enforcer-macros",
     "bin/99_shared_crates/ssh-config-parser",
@@ -55,28 +54,15 @@ exclude = [
 
 resolver = "2"
 
-[workspace.package]
-version = "0.1.0"  # TEAM-451: Updated from 0.0.0 to match actual project state
-edition = "2021"
-license = "GPL-3.0-or-later"
-authors = ["rbee contributors"]
-
-[workspace.metadata.cargo-machete]
-# n!() of narration-core expands to stdext::function_name!() in the calling crate.
-ignored = ["stdext"]
-
 [workspace.dependencies]
 anyhow = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 axum = { version = "0.8", features = ["macros", "json"] }
 tokio = { version = "1", features = ["full"] }
-tracing = "0.1"
-tracing-subscriber = { version = "0.3", features = ["fmt", "env-filter", "json"] }
 reqwest = { version = "0.12.23", default-features = false, features = ["json", "rustls-tls"] }
 uuid = { version = "1", features = ["serde", "v4"] }
 sha2 = "0.10"
-regex = "1"
 
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 # Workspace-wide Lints (TEAM-044)

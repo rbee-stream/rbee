@@ -12,9 +12,7 @@ tauri = ["dep:specta"]
 specta = { version = "2.0.0-rc", optional = true }
 anyhow = "1.0"
 tokio = { version = "1.0", features = ["full"] }
-observability-narration-core = { path = "../../99_shared_crates/narration-core" }
-# TEAM-385: narration-macros removed (context injected by job-server)
+tracing = "0.1"
 reqwest = { version = "0.11", features = ["rustls-tls"], default-features = false }
-stdext = "0.3" # Required for n!() macro (function_name!())
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"

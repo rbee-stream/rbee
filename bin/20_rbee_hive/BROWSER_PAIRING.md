@@ -98,6 +98,6 @@ Authorization: Bearer rbee_...
 `worker_spawn` now installs the worker first when this machine has none for the backend. It
 first looks for an already-built `llm-worker-rbee-<backend>` binary (`~/.local/bin`,
 `/usr/local/bin`, `PATH`, the cargo target dir next to rbee-hive), then falls back to the worker
-catalog (`WORKER_CATALOG_URL`, default `http://localhost:8787`). Progress arrives as normal
-narration on the job stream. The model must already be downloaded (`model_download`); the
+catalog (`WORKER_CATALOG_URL`, default `http://localhost:8787`). Progress arrives as
+`progress` events on the job stream. The model must already be downloaded (`model_download`); the
 worker is started with that file.

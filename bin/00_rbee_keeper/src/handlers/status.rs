@@ -5,8 +5,8 @@
 use anyhow::Result;
 use rbee_contract::QueenRequest;
 
-use crate::job_client::submit_and_stream_job;
+use crate::job_client::{queen_client, run_job};
 
 pub async fn handle_status(queen_url: &str) -> Result<()> {
-    submit_and_stream_job(queen_url, QueenRequest::Status).await
+    run_job(&queen_client(queen_url), QueenRequest::Status).await
 }

@@ -7,10 +7,10 @@ edition = "2021"
 anyhow = "1.0"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
-tokio-util = "0.7"
 chrono = { version = "0.4", features = ["serde"] }
 async-trait = "0.1"
 rbee-contract = { path = "../../../crates/contract" }
+rbee-jobs = { path = "../../../crates/jobs" }
 
 [dev-dependencies]
 tempfile = "3.8"

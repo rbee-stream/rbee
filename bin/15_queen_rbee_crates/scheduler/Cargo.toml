@@ -11,20 +11,13 @@ name = "queen_rbee_scheduler"
 path = "src/lib.rs"
 
 [dependencies]
-anyhow = "1.0"
 async-trait = "0.1"
-serde_json = "1.0"
-thiserror = "1.0"
-tokio = { workspace = true, features = ["full"] }
-reqwest = { version = "0.12", features = ["json", "stream"] }
-futures = "0.3"
-
-# Narration (TEAM-380: Added stdext for n!() macro function_name!() support)
-observability-narration-core = { path = "../../99_shared_crates/narration-core" }
-stdext = "0.3" # TEAM-380: Required by n!() macro
+reqwest = "0.12"
+tracing = "0.1"
 
 # TEAM-374: Telemetry registry for finding workers
 queen-rbee-telemetry-registry = { path = "../telemetry-registry" }
 rbee-contract = { path = "../../../crates/contract" }
+rbee-jobs = { path = "../../../crates/jobs" }
 url = "2.5"
 env-config = { path = "../../99_shared_crates/env-config" }

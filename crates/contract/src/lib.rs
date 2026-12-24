@@ -11,10 +11,11 @@ mod state;
 mod worker;
 
 pub use hive::{
-    CatalogWorker, HiveOperation, InstalledWorker, InstalledWorkers, ModelInfo, ModelList, ModelState, WorkerSpawned,
+    CatalogWorker, CatalogWorkers, HiveOperation, InstalledWorker, InstalledWorkers, ModelInfo, ModelList, ModelState,
+    WorkerProcess, WorkerProcesses, WorkerSpawned,
 };
 pub use infer::{ChatMessage, Finish, InferReport, InferRequest, Input, Sampling};
-pub use job::JobAccepted;
+pub use job::{ErrorCode, JobAccepted, JobError, JobEvent, PROTOCOL};
 pub use model_id::{resolve, InvalidModelId, ModelId, NoSingleModel};
 pub use queen::QueenRequest;
 pub use state::{

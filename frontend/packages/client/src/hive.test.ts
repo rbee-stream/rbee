@@ -93,11 +93,13 @@ describe('starting a worker', () => {
     const { devices } = fixture<{ devices: HiveDevice[] }>('v0.1.1/capabilities')
     expect(await spawnOn(devices)).toMatchObject({ worker: 'cuda', device: 0 })
     await hive.close()
-    expect(await spawnOn([{ id: 'GPU-2', name: 'x', device_type: 'gpu' }])).toMatchObject({ worker: 'cuda', device: 2 })
+    expect(await spawnOn([{ ...devices[0], id: 'GPU-2' } as HiveDevice])).toMatchObject({ worker: 'cuda', device: 2 })
   })
 
   it('asks a 0.1.1 hive without a GPU for cpu', async () => {
-    expect(await spawnOn([{ id: 'CPU-0', name: 'x', device_type: 'cpu' }])).toMatchObject({ worker: 'cpu', device: 0 })
+    const { devices } = fixture<{ devices: HiveDevice[] }>('v0.1.1/capabilities')
+    const cpu = devices.filter((device) => device.device_type === 'cpu')
+    expect(await spawnOn(cpu)).toMatchObject({ worker: 'cpu', device: 0 })
   })
 })
 

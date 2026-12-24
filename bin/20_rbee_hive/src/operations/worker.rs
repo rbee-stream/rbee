@@ -1,79 +1,22 @@
-//! Worker catalog and process operations
-//!
-//!
-//! Handles:
-//! - WorkerCatalogList: List available workers from Hono catalog
-//! - WorkerCatalogGet: Get worker details from Hono catalog
-//! - WorkerInstalledGet: Get installed worker details
-//! - WorkerInstall: Install worker from catalog
-//! - WorkerRemove: Remove installed worker
-//! - WorkerListInstalled: List installed workers
-//! - WorkerSpawn: Start a worker process
-//! - WorkerProcessList/Get/Delete: Manage running worker processes
+//! Worker operations: the catalog of workers, the installed workers and the running worker processes
 
 use anyhow::Result;
-use observability_narration_core::n;
-use operations_contract::Operation;
-use rbee_hive_artifact_catalog::{Artifact, ArtifactCatalog}; // Needed for trait methods
+use observability_narration_core::{n, sse_sink::emit_data};
+use rbee_contract::{Backend, CatalogWorker, InstalledWorker, InstalledWorkers, WorkerSpawned};
+use rbee_hive_artifact_catalog::ArtifactCatalog; // Needed for trait methods
 use rbee_hive_model_catalog::ModelCatalog;
-use rbee_hive_worker_catalog::{Platform, WorkerBinary, WorkerCatalog, WorkerType};
+use rbee_hive_worker_catalog::{Platform, WorkerBinary, WorkerCatalog};
 use std::path::PathBuf;
 use std::sync::Arc;
 use tokio_util::sync::CancellationToken;
-
-/// Handle worker-related operations
-///
-pub async fn handle_worker_operation(
-    operation: &Operation,
-    worker_catalog: Arc<WorkerCatalog>,
-    model_catalog: Arc<ModelCatalog>,
-    port_assigner: &port_assigner::PortAssigner,
-    job_id: &str,
-    get_cancel_token: impl FnOnce() -> Option<CancellationToken>,
-) -> Result<()> {
-    match operation {
-        Operation::WorkerCatalogList(request) => {
-            handle_worker_catalog_list(request).await
-        }
-        Operation::WorkerCatalogGet(request) => {
-            handle_worker_catalog_get(request).await
-        }
-        Operation::WorkerInstalledGet(request) => {
-            handle_worker_installed_get(request, worker_catalog).await
-        }
-        Operation::WorkerInstall(request) => {
-            handle_worker_install(request, worker_catalog, job_id, get_cancel_token).await
-        }
-        Operation::WorkerRemove(request) => {
-            handle_worker_remove(request, worker_catalog).await
-        }
-        Operation::WorkerListInstalled(request) => {
-            handle_worker_list_installed(request, worker_catalog).await
-        }
-        Operation::WorkerSpawn(request) => {
-            let cancel_token = get_cancel_token().unwrap_or_default();
-            handle_worker_spawn(request, worker_catalog, model_catalog, port_assigner, job_id, cancel_token).await
-        }
-        Operation::WorkerProcessList(request) => {
-            handle_worker_process_list(request).await
-        }
-        Operation::WorkerProcessGet(request) => {
-            handle_worker_process_get(request).await
-        }
-        Operation::WorkerProcessDelete(request) => {
-            handle_worker_process_delete(request).await
-        }
-        _ => Err(anyhow::anyhow!("Not a worker operation")),
-    }
-}
 
 // ============================================================================
 // WORKER CATALOG OPERATIONS
 // ============================================================================
 
-async fn handle_worker_catalog_list(request: &operations_contract::WorkerCatalogListRequest) -> Result<()> {
-    let hive_id = &request.hive_id;
-    n!("worker_catalog_list_start", "📋 Listing available workers from catalog (hive '{}')", hive_id);
+/// List the workers that the worker catalog offers
+pub async fn catalog_list() -> Result<()> {
+    n!("worker_catalog_list_start", "📋 Listing available workers from catalog");
     
     // Query the worker catalog (WORKER_CATALOG_URL, default https://gwc.rbee.stream)
     let catalog_url = format!("{}/workers", env_config::worker_catalog_url().trim_end_matches('/'));
@@ -91,21 +34,10 @@ async fn handle_worker_catalog_list(request: &operations_contract::WorkerCatalog
                     n!("worker_catalog_list_ok", "✅ Listed {} available workers from catalog", workers.len());
                     
                     // Create simplified, user-friendly table with only essential info
-                    let simplified: Vec<serde_json::Value> = workers.iter().map(|w| {
-                        serde_json::json!({
-                            "id": w["id"],
-                            "name": w["name"],
-                            "type": w["worker_type"],
-                            "platforms": w["platforms"]
-                                .as_array()
-                                .map(|arr| arr.iter()
-                                    .filter_map(|v| v.as_str())
-                                    .collect::<Vec<_>>()
-                                    .join(", "))
-                                .unwrap_or_else(|| "unknown".to_string()),
-                            "description": w["description"]
-                        })
-                    }).collect();
+                    let simplified = workers
+                        .iter()
+                        .map(|w| serde_json::to_value(catalog_worker(w)))
+                        .collect::<Result<Vec<_>, _>>()?;
                     
                     n!("worker_catalog_list_table", table: &simplified);
                     Ok(())
@@ -124,10 +56,20 @@ async fn handle_worker_catalog_list(request: &operations_contract::WorkerCatalog
     }
 }
 
-async fn handle_worker_catalog_get(request: &operations_contract::WorkerCatalogGetRequest) -> Result<()> {
-    let hive_id = &request.hive_id;
-    let worker_id = &request.worker_id;
-    n!("worker_catalog_get_start", "🔍 Getting worker '{}' from catalog (hive '{}')", worker_id, hive_id);
+fn catalog_worker(worker: &serde_json::Value) -> CatalogWorker {
+    let text = |key: &str| worker[key].as_str().unwrap_or_default().to_string();
+    let platforms = worker["platforms"].as_array().map(|p| p.iter().filter_map(|v| v.as_str()).collect::<Vec<_>>());
+    CatalogWorker {
+        id: text("id"),
+        name: text("name"),
+        platforms: platforms.map_or_else(|| "unknown".to_string(), |p| p.join(", ")),
+        description: text("description"),
+    }
+}
+
+/// Show one worker of the worker catalog
+pub async fn catalog_get(worker_id: &str) -> Result<()> {
+    n!("worker_catalog_get_start", "🔍 Getting worker '{}' from catalog", worker_id);
     
     // Query Hono catalog server for specific worker
     let catalog_url = format!("{}/workers/{}", env_config::worker_catalog_url().trim_end_matches('/'), worker_id);
@@ -163,161 +105,88 @@ async fn handle_worker_catalog_get(request: &operations_contract::WorkerCatalogG
     }
 }
 
-async fn handle_worker_installed_get(
-    request: &operations_contract::WorkerCatalogGetRequest,
-    worker_catalog: Arc<WorkerCatalog>,
-) -> Result<()> {
-    let hive_id = &request.hive_id;
-    let worker_id = &request.worker_id;
-    n!("worker_installed_get_start", "🔍 Getting installed worker '{}' (hive '{}')", worker_id, hive_id);
-    
-    // Find worker in catalog
-    let workers = worker_catalog.list();
-    let worker = workers.iter().find(|w| w.id() == worker_id)
+fn installed(worker: &WorkerBinary) -> InstalledWorker {
+    InstalledWorker {
+        id: worker.id.clone(),
+        name: worker.id.clone(),
+        worker_type: format!("{:?}", worker.backend),
+        platform: format!("{:?}", worker.platform),
+        version: worker.version.clone(),
+        size: worker.size,
+        path: worker.path.display().to_string(),
+        added_at: worker.added_at.to_rfc3339(),
+    }
+}
+
+/// Show one installed worker
+pub fn installed_get(worker_id: &str, catalog: &WorkerCatalog) -> Result<()> {
+    n!("worker_installed_get_start", "🔍 Getting installed worker '{}'", worker_id);
+
+    let workers = catalog.list();
+    let worker = workers.iter().find(|w| w.id == worker_id)
         .ok_or_else(|| anyhow::anyhow!("Worker '{}' not found in catalog", worker_id))?;
-    
-    let response = serde_json::json!({
-        "id": worker.id(),
-        "name": worker.name(),
-        "worker_type": format!("{:?}", worker.worker_type),
-        "platform": format!("{:?}", worker.platform),
-        "version": worker.version,
-        "size": worker.size(),
-        "path": worker.path().display().to_string(),
-        "added_at": worker.added_at.to_rfc3339(),
-    });
-    
+
     n!("worker_installed_get_ok", "✅ Found installed worker '{}'", worker_id);
-    n!("worker_installed_get_json", "{}", response.to_string());
+    n!("worker_installed_get_json", "{}", serde_json::to_string(&installed(worker))?);
     Ok(())
 }
 
-async fn handle_worker_install(
-    request: &operations_contract::WorkerInstallRequest,
-    worker_catalog: Arc<WorkerCatalog>,
-    _job_id: &str,
-    get_cancel_token: impl FnOnce() -> Option<CancellationToken>,
-) -> Result<()> {
-    n!(
-        "worker_install_start",
-        "📦 Installing worker '{}' on hive '{}'",
-        request.worker_id,
-        request.hive_id
-    );
-
-    // Get cancellation token from job registry
-    let cancel_token = get_cancel_token()
-        .ok_or_else(|| anyhow::anyhow!("Job not found in registry"))?;
-
-    crate::worker_install::handle_worker_install(
-        request.worker_id.clone(),
-        worker_catalog,
-        cancel_token,
-    )
-    .await?;
-
-    n!(
-        "worker_install_complete",
-        "✅ Worker '{}' installation complete",
-        request.worker_id
-    );
+/// Install a worker from the worker catalog
+pub async fn install(worker_id: String, catalog: Arc<WorkerCatalog>, cancel_token: CancellationToken) -> Result<()> {
+    n!("worker_install_start", "📦 Installing worker '{}'", worker_id);
+    crate::worker_install::handle_worker_install(worker_id.clone(), catalog, cancel_token).await?;
+    n!("worker_install_complete", "✅ Worker '{}' installation complete", worker_id);
     Ok(())
 }
 
-async fn handle_worker_remove(
-    request: &operations_contract::WorkerRemoveRequest,
-    worker_catalog: Arc<WorkerCatalog>,
-) -> Result<()> {
-    let hive_id = &request.hive_id;
-    let worker_id = &request.worker_id;
-    n!("worker_remove_start", "🗑️  Removing worker '{}' from hive '{}'", worker_id, hive_id);
-    
-    // Check if worker exists before attempting removal
-    if !worker_catalog.contains(worker_id) {
+/// Remove an installed worker
+pub fn remove(worker_id: &str, catalog: &WorkerCatalog) -> Result<()> {
+    n!("worker_remove_start", "🗑️  Removing worker '{}'", worker_id);
+
+    if !catalog.contains(worker_id) {
         n!("worker_remove_not_found", "❌ Worker '{}' not found in catalog", worker_id);
         return Err(anyhow::anyhow!("Worker '{}' not found in catalog", worker_id));
     }
-    
-    // Remove from catalog
-    worker_catalog.remove(worker_id)?;
-    
+    catalog.remove(worker_id)?;
+
     n!("worker_remove_ok", "✅ Worker '{}' removed from catalog", worker_id);
     Ok(())
 }
 
-async fn handle_worker_list_installed(
-    request: &operations_contract::WorkerListInstalledRequest,
-    worker_catalog: Arc<WorkerCatalog>,
-) -> Result<()> {
-    let hive_id = &request.hive_id;
-    n!("worker_list_installed_start", "📋 Listing installed workers on hive '{}'", hive_id);
-    
-    // List all installed workers from catalog
-    let workers = worker_catalog.list();
-    
-    n!("worker_list_installed_count", "Found {} installed workers", workers.len());
-    
-    // Convert to JSON response for frontend
-    let response = serde_json::json!({
-        "workers": workers.iter().map(|w| {
-            serde_json::json!({
-                "id": w.id(),
-                "name": w.name(),
-                "worker_type": format!("{:?}", w.worker_type),
-                "platform": format!("{:?}", w.platform),
-                "version": w.version,
-                "size": w.size(),
-                "path": w.path().display().to_string(),
-                "added_at": w.added_at.to_rfc3339(),
-            })
-        }).collect::<Vec<_>>()
-    });
-    
-    n!("worker_list_installed_ok", "✅ Listed {} installed workers", workers.len());
-    n!("worker_list_installed_json", "{}", response.to_string());
+/// List the installed workers
+pub fn list_installed(catalog: &WorkerCatalog) -> Result<()> {
+    n!("worker_list_installed_start", "📋 Listing installed workers");
+
+    let result = InstalledWorkers { workers: catalog.list().iter().map(installed).collect() };
+
+    n!("worker_list_installed_count", "Found {} installed workers", result.workers.len());
+    n!("worker_list_installed_ok", "✅ Listed {} installed workers", result.workers.len());
+    n!("worker_list_installed_json", "{}", serde_json::to_string(&result)?);
     Ok(())
 }
 
-async fn handle_worker_spawn(
-    request: &operations_contract::WorkerSpawnRequest,
+/// Start a worker that serves `model`, installing the worker first when this machine has none
+#[allow(clippy::too_many_arguments)]
+pub async fn spawn(
+    model: &str,
+    backend: Option<Backend>,
+    device: Option<u32>,
     worker_catalog: Arc<WorkerCatalog>,
-    model_catalog: Arc<ModelCatalog>,
+    model_catalog: &ModelCatalog,
     port_assigner: &port_assigner::PortAssigner,
     job_id: &str,
     cancel_token: CancellationToken,
 ) -> Result<()> {
     use lifecycle_local::{start_daemon, HttpDaemonConfig, StartConfig};
 
-    n!(
-        "worker_spawn_start",
-        "🚀 Spawning worker '{}' with model '{}' on device {}",
-        request.worker,
-        request.model,
-        request.device
-    );
-
-    // Determine worker type from worker string
-    let worker_type = match request.worker.as_str() {
-        "cuda" => WorkerType::Cuda,
-        "cpu" => WorkerType::Cpu,
-        "metal" => WorkerType::Metal,
-        _ => return Err(anyhow::anyhow!("Unsupported worker type: {}", request.worker)),
-    };
+    let (backend, device) = crate::devices::choose(backend, device, crate::devices::detect).await?;
+    n!("worker_spawn_start", "🚀 Spawning worker '{}' with model '{}' on device {}", backend, model, device);
 
     // The worker loads the model file the hive downloaded
-    let model_path = model_catalog
-        .get(&request.model)
-        .map(|m| m.path().to_path_buf())
-        .map_err(|_| {
-            anyhow::anyhow!(
-                "Model '{}' is not downloaded on this machine. Download it first (model_download).",
-                request.model
-            )
-        })?;
+    let model = super::model::find(model, model_catalog)?;
 
     // Install the worker binary first if this machine has none for this backend
-    let worker_binary = ensure_worker_binary(worker_type, &request.worker, worker_catalog, cancel_token).await?;
-    let binary_path = worker_binary.path().to_path_buf();
+    let binary_path = ensure_worker_binary(backend, worker_catalog, cancel_token).await?.path;
     n!("worker_spawn_binary", "🔧 Using worker binary {}", binary_path.display());
 
     // Allocate port dynamically using PortAssigner
@@ -326,8 +195,8 @@ async fn handle_worker_spawn(
     
     n!("worker_spawn_port", "📍 Assigned port {} to worker", port);
     
-    let worker_id = format!("worker-{}-{}", request.worker, port);
-    let args = worker_args(&binary_path, &worker_id, &model_path, &request.model, &request.worker, request.device, port);
+    let worker_id = format!("worker-{}-{}", backend, port);
+    let args = worker_args(&binary_path, &worker_id, &model.path, &model.id, backend, device, port);
 
     // Start worker with monitoring
     // Health-check the worker on the address it listens on (see RBEE_WORKER_BIND_ADDR)
@@ -354,23 +223,24 @@ async fn handle_worker_spawn(
         pid,
         port
     );
+    emit_data(job_id, "worker_spawn", serde_json::to_value(WorkerSpawned { worker_id })?);
     Ok(())
 }
 
 /// Catalog id of the LLM worker in the global worker catalog
 const LLM_WORKER_CATALOG_ID: &str = "llm-worker-rbee";
 
-/// Find the worker binary for `worker_type`, installing it if missing: first a binary
+/// Find the worker binary for `backend`, installing it if missing: first a binary
 /// already on this machine (e.g. built with cargo), else the worker catalog's build.
 async fn ensure_worker_binary(
-    worker_type: WorkerType,
-    backend: &str,
+    backend: Backend,
     worker_catalog: Arc<WorkerCatalog>,
     cancel_token: CancellationToken,
 ) -> Result<WorkerBinary> {
+    crate::worker_install::refuse_unsupported(backend)?;
     if let Some(binary) = worker_catalog
-        .find_by_type_and_platform(worker_type, Platform::current())
-        .filter(|b| b.path().exists())
+        .find_by_backend_and_platform(backend, Platform::current())
+        .filter(|b| b.path.exists())
     {
         return Ok(binary);
     }
@@ -381,7 +251,7 @@ async fn ensure_worker_binary(
         n!("worker_spawn_found_local", "✓ Found {} on this machine", path.display());
         let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
         let id = format!("{}-{}-local-{:?}", LLM_WORKER_CATALOG_ID, backend, Platform::current()).to_lowercase();
-        let binary = WorkerBinary::new(id, worker_type, Platform::current(), path, size, "local".to_string());
+        let binary = WorkerBinary::new(id, backend, Platform::current(), path, size, "local".to_string());
         worker_catalog.add(binary.clone())?;
         n!("worker_spawn_install_ok", "✅ {} worker registered", backend);
         return Ok(binary);
@@ -392,16 +262,16 @@ async fn ensure_worker_binary(
         .map_err(|e| anyhow::anyhow!("Could not install the {} worker: {}", backend, e))?;
 
     worker_catalog
-        .find_by_type_and_platform(worker_type, Platform::current())
+        .find_by_backend_and_platform(backend, Platform::current())
         .ok_or_else(|| anyhow::anyhow!("Worker install finished but no {} worker is in the catalog", backend))
 }
 
 /// Look for an already-built LLM worker binary for `backend`: `llm-worker-rbee-<backend>`
 /// (or `llm-worker-rbee` for cpu) in ~/.local/bin, /usr/local/bin, PATH, and the cargo
 /// target directory next to this hive binary.
-fn find_local_worker_binary(backend: &str) -> Option<PathBuf> {
+fn find_local_worker_binary(backend: Backend) -> Option<PathBuf> {
     let mut names = vec![format!("{}-{}", LLM_WORKER_CATALOG_ID, backend)];
-    if backend == "cpu" {
+    if backend == Backend::Cpu {
         names.push(LLM_WORKER_CATALOG_ID.to_string());
     }
 
@@ -435,7 +305,7 @@ fn worker_args(
     worker_id: &str,
     model_path: &std::path::Path,
     model_ref: &str,
-    backend: &str,
+    backend: Backend,
     device: u32,
     port: u16,
 ) -> Vec<String> {
@@ -477,21 +347,21 @@ mod tests {
     #[test]
     fn worker_args_match_each_binary() {
         let model = Path::new("/models/q.gguf");
-        let cpu = worker_args(Path::new("/bin/llm-worker-rbee-cpu"), "w", model, "Qwen/X", "cpu", 0, 8080);
+        let cpu = worker_args(Path::new("/bin/llm-worker-rbee-cpu"), "w", model, "Qwen/X", Backend::Cpu, 0, 8080);
         assert!(cpu.windows(2).any(|w| w == ["--model-ref", "hf:Qwen/X"]));
         assert!(cpu.windows(2).any(|w| w == ["--model", "/models/q.gguf"]));
         assert!(!cpu.contains(&"--queen-url".to_string()));
         assert!(cpu.contains(&"--hive-url".to_string()));
 
-        let cuda = worker_args(Path::new("/bin/llm-worker-rbee-cuda"), "w", model, "Qwen/X", "cuda", 1, 8080);
+        let cuda = worker_args(Path::new("/bin/llm-worker-rbee-cuda"), "w", model, "Qwen/X", Backend::Cuda, 1, 8080);
         assert!(cuda.windows(2).any(|w| w == ["--cuda-device", "1"]));
         assert!(cuda.windows(2).any(|w| w == ["--model-ref", "hf:Qwen/X"]));
 
-        let rocm = worker_args(Path::new("/bin/llm-worker-rbee-rocm"), "w", model, "Qwen/X", "rocm", 2, 8080);
+        let rocm = worker_args(Path::new("/bin/llm-worker-rbee-rocm"), "w", model, "Qwen/X", Backend::Rocm, 2, 8080);
         assert!(rocm.windows(2).any(|w| w == ["--rocm-device", "2"]));
         assert!(!rocm.contains(&"--backend".to_string()));
 
-        let generic = worker_args(Path::new("/bin/llm-worker-rbee"), "w", model, "Qwen/X", "cpu", 0, 8080);
+        let generic = worker_args(Path::new("/bin/llm-worker-rbee"), "w", model, "Qwen/X", Backend::Cpu, 0, 8080);
         assert!(generic.windows(2).any(|w| w == ["--backend", "cpu"]));
         assert!(generic.windows(2).any(|w| w == ["--device", "0"]));
     }
@@ -501,9 +371,9 @@ mod tests {
 // WORKER PROCESS OPERATIONS
 // ============================================================================
 
-async fn handle_worker_process_list(request: &operations_contract::WorkerProcessListRequest) -> Result<()> {
-    let hive_id = &request.hive_id;
-    n!("worker_proc_list_start", "📋 Listing worker processes on hive '{}'", hive_id);
+/// List the running worker processes
+pub async fn process_list() -> Result<()> {
+    n!("worker_proc_list_start", "📋 Listing worker processes");
 
     // Use ps to list worker processes
     let output = tokio::process::Command::new("ps")
@@ -530,16 +400,9 @@ async fn handle_worker_process_list(request: &operations_contract::WorkerProcess
     Ok(())
 }
 
-async fn handle_worker_process_get(request: &operations_contract::WorkerProcessGetRequest) -> Result<()> {
-    let hive_id = &request.hive_id;
-    let pid = request.pid;
-
-    n!(
-        "worker_proc_get_start",
-        "🔍 Getting worker process PID {} on hive '{}'",
-        pid,
-        hive_id
-    );
+/// Show one worker process
+pub async fn process_get(pid: u32) -> Result<()> {
+    n!("worker_proc_get_start", "🔍 Getting worker process PID {}", pid);
 
     // Use ps to get specific process
     let output = tokio::process::Command::new("ps")
@@ -570,16 +433,9 @@ async fn is_worker_process(pid: i32) -> bool {
     output.status.success() && String::from_utf8_lossy(&output.stdout).contains("worker-rbee")
 }
 
-async fn handle_worker_process_delete(request: &operations_contract::WorkerProcessDeleteRequest) -> Result<()> {
-    let hive_id = &request.hive_id;
-    let pid = request.pid;
-
-    n!(
-        "worker_proc_del_start",
-        "🗑️  Deleting worker process PID {} on hive '{}'",
-        pid,
-        hive_id
-    );
+/// Stop a worker process
+pub async fn process_delete(pid: u32) -> Result<()> {
+    n!("worker_proc_del_start", "🗑️  Deleting worker process PID {}", pid);
 
     // Kill process using SIGTERM
     #[cfg(unix)]

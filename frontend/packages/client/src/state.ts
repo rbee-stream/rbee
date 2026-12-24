@@ -1,14 +1,10 @@
 // Live state of a queen: its machines and their workers, from /v1/heartbeats/stream.
 // A hive serves the same address with only its own telemetry.
+import type { HiveEvent, ProcessStats, QueenEvent } from './generated'
 import { authHeaders, fetchWithTimeout, throwIfRefused } from './http'
 import { readEvents } from './sse'
 
-export interface MachineWorker {
-  pid: number
-  /** Port the worker listens on. */
-  instance: string
-  model: string | null
-}
+export type MachineWorker = Pick<ProcessStats, 'pid' | 'instance' | 'model'>
 
 export interface MachineState {
   id: string
@@ -19,9 +15,10 @@ export interface Snapshot {
   machines: MachineState[]
 }
 
+/** The parts of the events that are used here. */
 type StateEvent =
-  | { type: 'queen'; hive_ids: string[] }
-  | { type: 'hive_telemetry' | 'telemetry'; hive_id: string; workers: MachineWorker[] }
+  | Pick<Extract<QueenEvent, { type: 'queen' }>, 'type' | 'hive_ids'>
+  | { type: 'hive_telemetry' | HiveEvent['type']; hive_id: string; workers: MachineWorker[] }
 
 const byId = (a: { id: string }, b: { id: string }) => a.id.localeCompare(b.id)
 
@@ -81,7 +78,7 @@ export function subscribe(
         if (stop.signal.aborted) return
         onConnection(true)
         if (type === 'comment') continue
-        snapshot = applyStateEvent(snapshot, JSON.parse(data) as StateEvent)
+        snapshot = applyStateEvent(snapshot, JSON.parse(data) as QueenEvent | HiveEvent)
         onSnapshot(snapshot)
       }
     } finally {

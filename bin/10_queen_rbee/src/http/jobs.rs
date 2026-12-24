@@ -13,6 +13,7 @@ use axum::{
 use futures::stream::Stream;
 use job_server::JobRegistry;
 use observability_narration_core::sse_sink;
+use rbee_contract::JobAccepted;
 use std::{convert::Infallible, sync::Arc};
 
 /// State for HTTP job endpoints
@@ -39,13 +40,13 @@ impl From<SchedulerState> for crate::job_router::JobState {
 /// Thin HTTP wrapper that delegates to job_router::create_job().
 ///
 /// Example payloads:
-/// - {"operation": "hive_list"}
+/// - {"operation": "status"}
 /// - {"operation": "worker_spawn", "hive_id": "localhost", "model": "...", "worker": "cpu", "device": 0}
-/// - {"operation": "infer", "hive_id": "localhost", "model": "...", "prompt": "...", ...}
+/// - {"operation": "infer", "model": "...", "prompt": "...", ...}
 pub async fn handle_create_job(
     State(state): State<SchedulerState>,
     Json(payload): Json<serde_json::Value>,
-) -> Result<Json<crate::job_router::JobResponse>, (StatusCode, String)> {
+) -> Result<Json<JobAccepted>, (StatusCode, String)> {
     // Delegate to router
     crate::job_router::create_job(state.into(), payload)
         .await

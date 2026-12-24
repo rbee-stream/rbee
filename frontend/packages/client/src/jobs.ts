@@ -1,5 +1,6 @@
 // Every action on a hive is a job: POST /v1/jobs with {"operation": "...", ...fields}, then read the
 // job's server-sent event stream until its one end event.
+import type { HiveOperation, JobAccepted } from './generated'
 import { authHeaders, fetchWithTimeout, throwIfRefused } from './http'
 import { readLegacyEvent } from './legacy'
 import { LOST_CONNECTION, readEvents, type SseEvent } from './sse'
@@ -19,7 +20,8 @@ export type JobOutcome =
 
 export type OnProgress = (message: string, percent?: number) => void
 
-export type JobRequest = { operation: string } & Record<string, unknown>
+/** An operation of the hive that hive_id names. */
+export type JobRequest = HiveOperation & { hive_id: string }
 
 /** A hive that speaks the new protocol sends at least a comment every 10 s. */
 const SILENCE_MS = 30_000
@@ -53,7 +55,7 @@ export async function runJob(
     8000,
   )
   await throwIfRefused(hiveUrl, res, 'The machine rejected the request')
-  const { job_id } = (await res.json()) as { job_id: string }
+  const { job_id } = (await res.json()) as JobAccepted
   if (signal?.aborted) {
     await cancelJob(hiveUrl, job_id)
     return { end: 'cancelled' }

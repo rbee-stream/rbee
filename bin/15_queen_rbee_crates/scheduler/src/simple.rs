@@ -1,11 +1,12 @@
 //! Simple scheduler: least-busy worker that serves the requested model
 
-use crate::types::{JobRequest, ScheduleResult, SchedulerError, WorkerJobResponse};
+use crate::types::{JobRequest, ScheduleResult, SchedulerError};
 use crate::JobScheduler;
 use futures::StreamExt;
 use observability_narration_core::{n, with_narration_context, NarrationContext};
-use operations_contract::{InferRequest, Operation};
 use queen_rbee_telemetry_registry::TelemetryRegistry;
+use rbee_contract::{InferRequest, JobAccepted, NoSingleModel, WorkerRequest};
+use serde_json::{json, Value};
 use std::future::Future;
 use std::sync::Arc;
 use std::time::Duration;
@@ -55,24 +56,6 @@ impl SimpleScheduler {
 
             n!("infer_post_start", "📤 Sending inference request to worker at {}", worker_url);
 
-            // Workers parse the body as an Operation, so it must carry the "operation" tag.
-            let operation = Operation::Infer(InferRequest {
-                hive_id: result.hive_id.clone(),
-                model: request.model.clone(),
-                prompt: request.prompt.clone(),
-                max_tokens: request.max_tokens,
-                temperature: request.temperature,
-                top_p: request.top_p,
-                top_k: request.top_k,
-                device: None,
-                worker_id: Some(result.worker_id.clone()),
-                stream: true,
-                messages: request.messages.clone(),
-                stop: request.stop.clone(),
-                seed: request.seed,
-                repetition_penalty: request.repetition_penalty,
-            });
-
             // Workers spawned by a hive with RBEE_TOKEN require it
             let token = env_config::shared_token();
             let with_token = |request: reqwest::RequestBuilder| match &token {
@@ -80,14 +63,14 @@ impl SimpleScheduler {
                 None => request,
             };
 
-            let response =
-                with_token(client.post(format!("{}/v1/jobs", worker_url))).json(&operation).send().await?;
+            let body = worker_body(request.infer, &result.hive_id);
+            let response = with_token(client.post(format!("{}/v1/jobs", worker_url))).json(&body).send().await?;
             if !response.status().is_success() {
                 let status = response.status().as_u16();
                 let message = response.text().await.unwrap_or_default();
                 return Err(SchedulerError::WorkerError { status, message });
             }
-            let worker_job: WorkerJobResponse =
+            let worker_job: JobAccepted =
                 response.json().await.map_err(|e| SchedulerError::ParseError(e.to_string()))?;
 
             let stream_url = format!("{}{}", worker_url, worker_job.sse_url);
@@ -155,6 +138,20 @@ fn host_of(address: &str) -> Option<String> {
     (!host.is_empty()).then(|| host.to_string())
 }
 
+/// The request as a worker takes it. A worker of 0.1.1 refuses it without these four fields. A newer one ignores
+/// `hive_id`, takes messages over a prompt, and would choose the same two numbers itself.
+fn worker_body(request: InferRequest, hive_id: &str) -> Value {
+    let mut body = json!(WorkerRequest::Infer(request));
+    for (field, value) in
+        [("hive_id", json!(hive_id)), ("prompt", json!("")), ("max_tokens", json!(512)), ("temperature", json!(1.0))]
+    {
+        if body[field].is_null() {
+            body[field] = value;
+        }
+    }
+    body
+}
+
 #[derive(Debug, PartialEq)]
 enum WorkerLine {
     Token(String),
@@ -176,7 +173,7 @@ fn parse_worker_line(line: &str) -> WorkerLine {
     if data == "[DONE]" {
         return WorkerLine::Done;
     }
-    let Ok(event) = serde_json::from_str::<serde_json::Value>(data) else {
+    let Ok(event) = serde_json::from_str::<Value>(data) else {
         return WorkerLine::Other;
     };
     match event.get("type").and_then(|t| t.as_str()) {
@@ -192,15 +189,20 @@ fn parse_worker_line(line: &str) -> WorkerLine {
 impl JobScheduler for SimpleScheduler {
     async fn schedule(&self, request: JobRequest) -> Result<ScheduleResult, SchedulerError> {
         let ctx = NarrationContext::new().with_job_id(&request.job_id);
-        let model = &request.model;
+        let model = &request.infer.model;
 
         with_narration_context(ctx, async move {
             n!("infer_schedule", "🔍 Finding worker for model '{}'", model);
 
             let (hive_id, worker) =
-                self.worker_registry.find_best_worker_for_model(model).ok_or_else(|| {
+                self.worker_registry.find_best_worker_for_model(model).map_err(|e| {
                     n!("infer_no_worker", "❌ No available worker found for model '{}'", model);
-                    SchedulerError::NoWorkersAvailable { model: model.clone() }
+                    match e {
+                        NoSingleModel::NotFound => SchedulerError::NoWorkersAvailable { model: model.clone() },
+                        NoSingleModel::Several(files) => {
+                            SchedulerError::SeveralModels { model: model.clone(), files }
+                        }
+                    }
                 })?;
 
             // Hives report a worker's port as its "instance"
@@ -228,6 +230,22 @@ impl JobScheduler for SimpleScheduler {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_worker_of_0_1_1_gets_every_field_it_requires() {
+        let body = |request: Value| worker_body(serde_json::from_value(request).unwrap(), "pc");
+        let messages = json!([{"role": "user", "content": "Hi"}]);
+        assert_eq!(
+            body(json!({"model": "m", "messages": messages})),
+            json!({"operation": "infer", "hive_id": "pc", "model": "m", "prompt": "", "messages": messages,
+                "max_tokens": 512, "temperature": 1.0})
+        );
+        assert_eq!(
+            body(json!({"model": "m", "prompt": "Hi", "max_tokens": 3, "temperature": 0.0})),
+            json!({"operation": "infer", "hive_id": "pc", "model": "m", "prompt": "Hi", "max_tokens": 3,
+                "temperature": 0.0})
+        );
+    }
 
     #[test]
     fn parses_worker_events() {

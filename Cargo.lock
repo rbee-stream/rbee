@@ -113,16 +113,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "artifacts-contract"
-version = "0.1.0"
-dependencies = [
- "chrono",
- "serde",
- "serde_json",
- "specta",
-]
-
-[[package]]
 name = "assert-json-diff"
 version = "2.0.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2478,15 +2468,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "hive-contract"
-version = "0.1.0"
-dependencies = [
- "serde",
- "serde_json",
- "shared-contract",
-]
-
-[[package]]
 name = "html5ever"
 version = "0.40.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3142,9 +3123,9 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "futures",
- "jobs-contract",
- "operations-contract",
+ "rbee-contract",
  "reqwest 0.12.28",
+ "serde",
  "serde_json",
 ]
 
@@ -3156,22 +3137,12 @@ dependencies = [
  "base64 0.21.7",
  "chrono",
  "futures",
- "jobs-contract",
  "observability-narration-core",
  "serde_json",
  "stdext",
  "tokio",
  "tokio-util",
  "uuid",
-]
-
-[[package]]
-name = "jobs-contract"
-version = "0.1.0"
-dependencies = [
- "serde",
- "serde_json",
- "tokio",
 ]
 
 [[package]]
@@ -3215,15 +3186,6 @@ checksum = "72c22d99362c7aac7d77efab6b49c2181674b165d7e6e7c755b3432ded64bf51"
 dependencies = [
  "serde",
  "serde_json",
-]
-
-[[package]]
-name = "keeper-config-contract"
-version = "0.1.0"
-dependencies = [
- "serde",
- "thiserror 1.0.69",
- "toml 0.8.23",
 ]
 
 [[package]]
@@ -3439,7 +3401,7 @@ dependencies = [
  "minijinja",
  "minijinja-contrib",
  "observability-narration-core",
- "operations-contract",
+ "rbee-contract",
  "serde",
  "serde_json",
  "shadow-rs",
@@ -4297,14 +4259,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "operations-contract"
-version = "0.1.0"
-dependencies = [
- "serde",
- "serde_json",
-]
-
-[[package]]
 name = "option-ext"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4585,16 +4539,13 @@ dependencies = [
  "clap",
  "env-config",
  "futures",
- "hive-contract",
  "job-client",
  "job-server",
- "jobs-contract",
  "mime_guess",
  "observability-narration-core",
- "operations-contract",
  "queen-rbee-scheduler",
  "queen-rbee-telemetry-registry",
- "rbee-hive-monitor",
+ "rbee-contract",
  "reqwest 0.12.28",
  "reqwest-eventsource",
  "rust-embed",
@@ -4618,10 +4569,9 @@ dependencies = [
  "env-config",
  "futures",
  "observability-narration-core",
- "operations-contract",
  "queen-rbee-telemetry-registry",
+ "rbee-contract",
  "reqwest 0.12.28",
- "serde",
  "serde_json",
  "stdext",
  "thiserror 1.0.69",
@@ -4633,9 +4583,7 @@ dependencies = [
 name = "queen-rbee-telemetry-registry"
 version = "0.1.0"
 dependencies = [
- "hive-contract",
- "rbee-hive-monitor",
- "shared-contract",
+ "rbee-contract",
 ]
 
 [[package]]
@@ -4866,6 +4814,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "rbee-contract"
+version = "0.1.0"
+dependencies = [
+ "rbee-contract",
+ "serde",
+ "serde_json",
+ "specta",
+ "specta-typescript",
+]
+
+[[package]]
 name = "rbee-hive"
 version = "0.1.1"
 dependencies = [
@@ -4876,17 +4835,15 @@ dependencies = [
  "clap",
  "env-config",
  "futures",
- "hive-contract",
  "job-server",
- "jobs-contract",
  "libc",
  "lifecycle-local",
  "mime_guess",
  "nix 0.27.1",
  "observability-narration-core",
- "operations-contract",
  "port-assigner",
  "rand 0.8.8",
+ "rbee-contract",
  "rbee-hive-artifact-catalog",
  "rbee-hive-device-detection",
  "rbee-hive-model-catalog",
@@ -4914,9 +4871,9 @@ name = "rbee-hive-artifact-catalog"
 version = "0.1.0"
 dependencies = [
  "anyhow",
- "artifacts-contract",
  "async-trait",
  "chrono",
+ "rbee-contract",
  "serde",
  "serde_json",
  "tempfile",
@@ -4941,7 +4898,6 @@ name = "rbee-hive-model-catalog"
 version = "0.1.0"
 dependencies = [
  "anyhow",
- "artifacts-contract",
  "dirs 5.0.1",
  "rbee-hive-artifact-catalog",
  "tempfile",
@@ -4952,7 +4908,6 @@ name = "rbee-hive-model-provisioner"
 version = "0.1.0"
 dependencies = [
  "anyhow",
- "artifacts-contract",
  "async-trait",
  "dirs 5.0.1",
  "hf-hub 0.4.3",
@@ -4972,6 +4927,7 @@ dependencies = [
  "anyhow",
  "libc",
  "nix 0.29.0",
+ "rbee-contract",
  "rbee-hive-monitor",
  "serde",
  "tokio",
@@ -4983,8 +4939,8 @@ name = "rbee-hive-worker-catalog"
 version = "0.1.0"
 dependencies = [
  "anyhow",
- "artifacts-contract",
  "dirs 5.0.1",
+ "rbee-contract",
  "rbee-hive-artifact-catalog",
  "tempfile",
 ]
@@ -4998,12 +4954,11 @@ dependencies = [
  "clap",
  "dirs 5.0.1",
  "job-client",
- "keeper-config-contract",
  "lifecycle-local",
  "lifecycle-ssh",
  "local-ip-address",
  "observability-narration-core",
- "operations-contract",
+ "rbee-contract",
  "reqwest 0.11.27",
  "serde",
  "serde_json",
@@ -5017,6 +4972,7 @@ dependencies = [
  "tempfile",
  "timeout-enforcer",
  "tokio",
+ "toml 0.8.23",
  "tracing",
  "tracing-subscriber",
  "whoami",
@@ -5888,14 +5844,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f40ca3c46823713e0d4209592e8d6e826aa57e928f09752619fc696c499637f6"
 dependencies = [
  "lazy_static",
-]
-
-[[package]]
-name = "shared-contract"
-version = "0.1.0"
-dependencies = [
- "serde",
- "serde_json",
 ]
 
 [[package]]
@@ -8263,15 +8211,6 @@ name = "wit-bindgen"
 version = "0.57.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1ebf944e87a7c253233ad6766e082e3cd714b5d03812acc24c318f549614536e"
-
-[[package]]
-name = "worker-contract"
-version = "0.1.0"
-dependencies = [
- "serde",
- "serde_json",
- "shared-contract",
-]
 
 [[package]]
 name = "writeable"

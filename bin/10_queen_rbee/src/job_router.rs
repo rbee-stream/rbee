@@ -3,7 +3,7 @@
 //! Centralized job routing logic for all operations
 //!
 //! This module handles:
-//! - Parsing operation payloads into typed Operation enum
+//! - Parsing operation payloads into a typed QueenRequest
 //! - Routing operations to appropriate handlers
 //! - Job lifecycle management (create, register, execute)
 //!
@@ -14,7 +14,7 @@
 //!     ↓
 //! job_router::route_job()
 //!     ↓
-//! Parse into Operation enum
+//! Parse into QueenRequest
 //!     ↓
 //! Match and dispatch to handler
 //!     ↓
@@ -26,7 +26,8 @@
 use anyhow::Result;
 use job_server::JobRegistry;
 use observability_narration_core::n;
-use operations_contract::Operation;
+use rbee_contract::{JobAccepted, QueenRequest};
+use serde::Deserialize;
 use std::sync::Arc;
 
 use super::hive_forwarder;
@@ -40,16 +41,12 @@ pub struct JobState {
     pub hive_registry: Arc<queen_rbee_telemetry_registry::TelemetryRegistry>,
 }
 
-// Use JobResponse from contract (removed local definition)
-pub use jobs_contract::JobResponse;
-
 /// Create a new job and store its payload
 ///
 /// This is the clean public API for job creation.
 /// Called by HTTP layer to create jobs.
-pub async fn create_job(state: JobState, payload: serde_json::Value) -> Result<JobResponse> {
+pub async fn create_job(state: JobState, payload: serde_json::Value) -> Result<JobAccepted> {
     let job_id = state.registry.create_job();
-    let sse_url = format!("/v1/jobs/{}/stream", job_id);
 
     state.registry.set_payload(&job_id, payload);
 
@@ -58,7 +55,7 @@ pub async fn create_job(state: JobState, payload: serde_json::Value) -> Result<J
 
     n!("job_create", "Job {} created, waiting for client connection", job_id);
 
-    Ok(JobResponse { job_id, sse_url })
+    Ok(JobAccepted::new(job_id))
 }
 
 /// Execute a job by retrieving its payload and streaming results
@@ -91,20 +88,17 @@ async fn route_operation(
     hive_registry: Arc<queen_rbee_telemetry_registry::TelemetryRegistry>,
 ) -> Result<()> {
     let state = JobState { registry, hive_registry };
-    // Parse payload into typed Operation enum
-    let operation: Operation = serde_json::from_value(payload)
-        .map_err(|e| anyhow::anyhow!("Failed to parse operation: {}", e))?;
+    let request =
+        QueenRequest::deserialize(&payload).map_err(|e| anyhow::anyhow!("Failed to parse operation: {}", e))?;
 
-    let operation_name = operation.name();
+    n!("route_job", "Executing operation: {}", payload["operation"].as_str().unwrap_or_default());
 
-    n!("route_job", "Executing operation: {}", operation_name);
-
-    match operation {
+    match request {
         // ═══════════════════════════════════════════════════════════════════════
         // QUEEN OPERATIONS
         // ═══════════════════════════════════════════════════════════════════════
         
-        Operation::Status => {
+        QueenRequest::Status => {
             n!("status", "📊 Fetching live status from worker registry");
 
             // Get all online workers (workers with recent telemetry from their hive)
@@ -151,24 +145,12 @@ async fn route_operation(
         // - Hive only manages worker LIFECYCLE (spawn/stop/list)
         // - Queen → Worker is DIRECT HTTP (no job-server on worker side)
         // - This eliminates a hop and simplifies the inference hot path
-        Operation::Infer(req) => {
+        QueenRequest::Infer { request, .. } => {
             use queen_rbee_scheduler::{JobRequest, JobScheduler, SimpleScheduler};
 
-            n!("infer_start", "🤖 Starting inference: model={}, prompt={}", req.model, req.prompt);
+            n!("infer_start", "🤖 Starting inference: model={}", request.model);
 
-            let job_request = JobRequest {
-                job_id: job_id.clone(),
-                model: req.model.clone(),
-                prompt: req.prompt.clone(),
-                max_tokens: req.max_tokens,
-                temperature: req.temperature,
-                top_p: req.top_p,
-                top_k: req.top_k,
-                messages: req.messages.clone(),
-                stop: req.stop.clone(),
-                seed: req.seed,
-                repetition_penalty: req.repetition_penalty,
-            };
+            let job_request = JobRequest { job_id: job_id.clone(), infer: request };
 
             let scheduler = SimpleScheduler::new(state.hive_registry.clone());
 
@@ -203,12 +185,8 @@ async fn route_operation(
         // FORWARDING TO HIVE
         // ═══════════════════════════════════════════════════════════════════════
         // All worker/model operations are forwarded to rbee-hive
-        op if op.target_server() == operations_contract::TargetServer::Hive => {
-            hive_forwarder::forward_to_hive(&job_id, op, &state.hive_registry).await?;
-        }
-
-        op => {
-            return Err(anyhow::anyhow!("Unhandled operation: '{}'", op.name()));
+        QueenRequest::Hive { hive_id, operation } => {
+            hive_forwarder::forward_to_hive(hive_id, operation, &state.hive_registry).await?;
         }
     }
 

@@ -1,0 +1,95 @@
+use crate::InferRequest;
+use serde::{Deserialize, Serialize};
+use std::fmt;
+use std::str::FromStr;
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "operation", rename_all = "snake_case")]
+pub enum WorkerRequest {
+    Infer(InferRequest),
+}
+
+/// What a worker does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(specta::Type))]
+#[serde(rename_all = "snake_case")]
+pub enum WorkerKind {
+    Llm,
+}
+
+/// What a worker computes on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(specta::Type))]
+#[serde(rename_all = "snake_case")]
+pub enum Backend {
+    Cpu,
+    Cuda,
+    Metal,
+    Rocm,
+}
+
+impl Backend {
+    pub const ALL: [Self; 4] = [Self::Cpu, Self::Cuda, Self::Metal, Self::Rocm];
+
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Cpu => "cpu",
+            Self::Cuda => "cuda",
+            Self::Metal => "metal",
+            Self::Rocm => "rocm",
+        }
+    }
+}
+
+impl fmt::Display for Backend {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UnknownBackend(String);
+
+impl fmt::Display for UnknownBackend {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "unknown backend '{}', expected one of: {}", self.0, Backend::ALL.map(Backend::as_str).join(", "))
+    }
+}
+
+impl std::error::Error for UnknownBackend {}
+
+impl FromStr for Backend {
+    type Err = UnknownBackend;
+
+    fn from_str(s: &str) -> Result<Self, UnknownBackend> {
+        Self::ALL.into_iter().find(|b| b.as_str() == s).ok_or_else(|| UnknownBackend(s.to_string()))
+    }
+}
+
+/// A worker program of a release. `os` and `arch` are named as in `std::env::consts`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(specta::Type))]
+pub struct Build {
+    pub os: &'static str,
+    pub arch: &'static str,
+    pub kind: WorkerKind,
+    pub backend: Backend,
+    /// Lowest CUDA compute capability it runs on
+    pub min_compute: Option<(u8, u8)>,
+}
+
+const fn llm(os: &'static str, arch: &'static str, backend: Backend, min_compute: Option<(u8, u8)>) -> Build {
+    Build { os, arch, kind: WorkerKind::Llm, backend, min_compute }
+}
+
+/// What .github/workflows/release.yml builds.
+pub const RELEASED_BUILDS: &[Build] = &[
+    llm("linux", "x86_64", Backend::Cpu, None),
+    llm("linux", "x86_64", Backend::Cuda, Some((8, 0))),
+    llm("linux", "aarch64", Backend::Cpu, None),
+    llm("macos", "aarch64", Backend::Metal, None),
+    llm("macos", "x86_64", Backend::Cpu, None),
+];
+
+/// `general.architecture` of the GGUF files the text worker loads.
+pub const SUPPORTED_ARCHITECTURES: &[&str] = &["llama", "qwen2", "phi3", "gemma3"];

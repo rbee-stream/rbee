@@ -9,7 +9,7 @@
 //! - Stale worker cleanup
 
 use queen_rbee_telemetry_registry::HiveRegistry;
-use rbee_hive_monitor::ProcessStats;
+use rbee_contract::ProcessStats;
 use std::sync::Arc;
 use std::thread;
 

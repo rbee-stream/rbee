@@ -3,8 +3,9 @@
 //! This module provides high-level APIs for collecting worker telemetry
 //! to be included in Hive → Queen heartbeats.
 
-use crate::{ProcessMonitor, ProcessStats};
+use crate::ProcessMonitor;
 use anyhow::Result;
+use rbee_contract::ProcessStats;
 
 /// Collect telemetry for all monitored workers
 ///

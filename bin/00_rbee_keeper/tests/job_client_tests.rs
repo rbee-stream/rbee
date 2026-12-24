@@ -4,7 +4,7 @@
 // Prevents timeout hangs and silent failures in HTTP communication.
 
 use anyhow::Result;
-use operations_contract::{ModelListRequest, Operation};
+use rbee_contract::{HiveOperation, QueenRequest};
 use rbee_keeper::job_client::submit_and_stream_job;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -41,7 +41,7 @@ async fn test_submit_job_success() -> Result<()> {
         .mount(&mock_server)
         .await;
 
-    let operation = Operation::Status;
+    let operation = QueenRequest::Status;
     let result = submit_and_stream_job(&mock_server.uri(), operation).await;
 
     assert!(result.is_ok(), "Job submission should succeed");
@@ -52,7 +52,7 @@ async fn test_submit_job_success() -> Result<()> {
 #[tokio::test]
 async fn test_submit_job_with_connection_failure() {
     // Use invalid URL
-    let operation = Operation::Status;
+    let operation = QueenRequest::Status;
     let result = submit_and_stream_job("http://localhost:99999", operation).await;
 
     assert!(result.is_err(), "Should fail with connection error");
@@ -69,7 +69,7 @@ async fn test_submit_job_with_invalid_response() -> Result<()> {
         .mount(&mock_server)
         .await;
 
-    let operation = Operation::Status;
+    let operation = QueenRequest::Status;
     let result = submit_and_stream_job(&mock_server.uri(), operation).await;
 
     assert!(result.is_err(), "Should fail with invalid response");
@@ -87,7 +87,7 @@ async fn test_submit_job_with_500_error() -> Result<()> {
         .mount(&mock_server)
         .await;
 
-    let operation = Operation::Status;
+    let operation = QueenRequest::Status;
     let result = submit_and_stream_job(&mock_server.uri(), operation).await;
 
     assert!(result.is_err(), "Should fail with 500 error");
@@ -122,7 +122,7 @@ async fn test_stream_with_done_marker() -> Result<()> {
         .mount(&mock_server)
         .await;
 
-    let operation = Operation::Status;
+    let operation = QueenRequest::Status;
     let result = submit_and_stream_job(&mock_server.uri(), operation).await;
 
     assert!(result.is_ok(), "Should complete with [DONE] marker");
@@ -153,7 +153,7 @@ async fn test_stream_with_failure_detection() -> Result<()> {
         .mount(&mock_server)
         .await;
 
-    let operation = Operation::Status;
+    let operation = QueenRequest::Status;
     let result = submit_and_stream_job(&mock_server.uri(), operation).await;
 
     // Should complete (failure is detected in output, not error)
@@ -193,7 +193,7 @@ async fn test_stream_with_multiple_lines() -> Result<()> {
         .mount(&mock_server)
         .await;
 
-    let operation = Operation::Status;
+    let operation = QueenRequest::Status;
     let result = submit_and_stream_job(&mock_server.uri(), operation).await;
 
     assert!(result.is_ok(), "Should handle multiple lines");
@@ -226,7 +226,7 @@ async fn test_stream_without_done_marker_times_out() {
         .mount(&mock_server)
         .await;
 
-    let operation = Operation::Status;
+    let operation = QueenRequest::Status;
 
     // Wrap in timeout to prevent test hanging
     let result =
@@ -257,7 +257,7 @@ async fn test_timeout_enforcer_triggers() {
         .mount(&mock_server)
         .await;
 
-    let operation = Operation::Status;
+    let operation = QueenRequest::Status;
 
     // Wrap in shorter timeout to prevent test hanging
     let result =
@@ -289,7 +289,7 @@ async fn test_fast_response_does_not_timeout() -> Result<()> {
         .mount(&mock_server)
         .await;
 
-    let operation = Operation::Status;
+    let operation = QueenRequest::Status;
     let result = submit_and_stream_job(&mock_server.uri(), operation).await;
 
     assert!(result.is_ok(), "Fast response should not timeout");
@@ -304,7 +304,7 @@ async fn test_fast_response_does_not_timeout() -> Result<()> {
 #[tokio::test]
 async fn test_network_error_handling() {
     // Server that doesn't exist
-    let operation = Operation::Status;
+    let operation = QueenRequest::Status;
     let result = submit_and_stream_job("http://localhost:1", operation).await;
 
     assert!(result.is_err(), "Should handle network errors");
@@ -322,7 +322,7 @@ async fn test_network_error_handling() {
 
 #[tokio::test]
 async fn test_malformed_url_handling() {
-    let operation = Operation::Status;
+    let operation = QueenRequest::Status;
     let result = submit_and_stream_job("not-a-valid-url", operation).await;
 
     assert!(result.is_err(), "Should handle malformed URLs");
@@ -330,7 +330,7 @@ async fn test_malformed_url_handling() {
 
 #[tokio::test]
 async fn test_empty_url_handling() {
-    let operation = Operation::Status;
+    let operation = QueenRequest::Status;
     let result = submit_and_stream_job("", operation).await;
 
     assert!(result.is_err(), "Should handle empty URLs");
@@ -373,7 +373,7 @@ async fn test_concurrent_job_submissions() -> Result<()> {
     for _ in 0..5 {
         let url = mock_server.uri();
         let handle = tokio::spawn(async move {
-            let operation = Operation::Status;
+            let operation = QueenRequest::Status;
             submit_and_stream_job(&url, operation).await
         });
         handles.push(handle);
@@ -398,8 +398,8 @@ async fn test_different_operation_types() -> Result<()> {
 
     // Test with different operation types
     let operations = vec![
-        Operation::Status,
-        Operation::ModelList(ModelListRequest { hive_id: "localhost".to_string() }),
+        QueenRequest::Status,
+        QueenRequest::Hive { hive_id: "localhost".to_string(), operation: HiveOperation::ModelList },
     ];
 
     for (i, operation) in operations.into_iter().enumerate() {
@@ -463,7 +463,7 @@ async fn test_narration_emission_during_streaming() -> Result<()> {
         .mount(&mock_server)
         .await;
 
-    let operation = Operation::Status;
+    let operation = QueenRequest::Status;
     let result = submit_and_stream_job(&mock_server.uri(), operation).await;
 
     assert!(result.is_ok(), "Narration should not cause failures");

@@ -10,6 +10,7 @@ use super::chat_template;
 use super::generate::{self, Finish};
 use super::inference::CandleInferenceBackend;
 use super::request_queue::{GenerationRequest, TokenResponse};
+use rbee_contract::Input;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::{Arc, Mutex};
 use tokio::sync::mpsc;
@@ -49,14 +50,14 @@ impl GenerationEngine {
 
 /// Generate one request and report the outcome on its channel
 fn run_request(backend: &mut CandleInferenceBackend, request: GenerationRequest) {
-    let GenerationRequest { request_id, prompt, messages, config, response_tx } = request;
+    let GenerationRequest { request_id, input, config, response_tx } = request;
 
     let outcome = catch_unwind(AssertUnwindSafe(|| -> anyhow::Result<Finish> {
         // A rendered chat template already contains the BOS token
-        let (prompt, add_special_tokens) = match (&messages, &backend.chat_template) {
-            (Some(messages), Some(template)) => (template.render(messages)?, false),
-            (Some(messages), None) => (chat_template::plain_transcript(messages), true),
-            (None, _) => (prompt, true),
+        let (prompt, add_special_tokens) = match (input, &backend.chat_template) {
+            (Input::Messages { messages }, Some(template)) => (template.render(&messages)?, false),
+            (Input::Messages { messages }, None) => (chat_template::plain_transcript(&messages), true),
+            (Input::Prompt { prompt }, _) => (prompt, true),
         };
         tracing::info!(
             request_id = %request_id,

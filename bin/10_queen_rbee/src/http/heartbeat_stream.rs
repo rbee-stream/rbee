@@ -11,7 +11,8 @@ use std::convert::Infallible;
 use std::time::Duration;
 use tokio::time::interval;
 
-use super::heartbeat::{HeartbeatEvent, HeartbeatState};
+use super::heartbeat::HeartbeatState;
+use rbee_contract::QueenEvent;
 
 /// GET /v1/heartbeats/stream - SSE endpoint for live heartbeat updates
 ///
@@ -50,7 +51,7 @@ pub async fn handle_heartbeat_stream(
 }
 
 /// Create queen's own heartbeat with current system status
-fn create_queen_heartbeat(state: &HeartbeatState) -> HeartbeatEvent {
+fn create_queen_heartbeat(state: &HeartbeatState) -> QueenEvent {
     let workers_online = state.worker_registry.get_all_workers().len();
     let workers_available = workers_online; // All workers are considered available
     let hives_online = state.hive_registry.count_online();
@@ -67,7 +68,7 @@ fn create_queen_heartbeat(state: &HeartbeatState) -> HeartbeatEvent {
     let hive_ids: Vec<String> =
         state.hive_registry.list_online_hives().into_iter().map(|h| h.id).collect();
 
-    HeartbeatEvent::Queen {
+    QueenEvent::Queen {
         workers_online,
         workers_available,
         hives_online,
@@ -81,11 +82,9 @@ fn create_queen_heartbeat(state: &HeartbeatState) -> HeartbeatEvent {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use hive_contract::{HealthStatus, OperationalStatus};
-    use hive_contract::HiveInfo;
+    use rbee_contract::{HealthStatus, HiveInfo, OperationalStatus, ProcessStats};
     use queen_rbee_telemetry_registry::HiveRegistry;
     use queen_rbee_telemetry_registry::WorkerRegistry;
-    use rbee_hive_monitor::ProcessStats;
     use std::sync::Arc;
     use tokio::sync::broadcast;
 
@@ -101,7 +100,7 @@ mod tests {
         let event = create_queen_heartbeat(&state);
 
         match event {
-            HeartbeatEvent::Queen {
+            QueenEvent::Queen {
                 workers_online, hives_online, worker_ids, hive_ids, ..
             } => {
                 assert_eq!(workers_online, 0);
@@ -152,7 +151,7 @@ mod tests {
         let event = create_queen_heartbeat(&state);
 
         match event {
-            HeartbeatEvent::Queen {
+            QueenEvent::Queen {
                 workers_online, hives_online, worker_ids, hive_ids, ..
             } => {
                 assert_eq!(workers_online, 1);

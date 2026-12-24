@@ -12,10 +12,6 @@
 mod registry;
 pub use registry::{InFlightGuard, TelemetryRegistry};
 
-// Legacy types for backward compatibility
-mod types;
-pub use types::HiveInfo;
-
 // Backward compatibility type aliases
 /// Legacy type alias for TelemetryRegistry (hive operations)
 pub type HiveRegistry = TelemetryRegistry;

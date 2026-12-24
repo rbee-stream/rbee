@@ -84,7 +84,7 @@ The provisioner is automatically initialized in `rbee-hive` and used by the `Mod
 
 ```rust
 // In job_router.rs
-Operation::ModelDownload(request) => {
+HiveOperation::ModelDownload { model } => {
     // Check if model already exists
     if state.model_catalog.contains(&model) {
         return Err(anyhow::anyhow!("Model '{}' already exists", model));

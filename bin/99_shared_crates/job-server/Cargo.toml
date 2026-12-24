@@ -22,8 +22,6 @@ stdext = "0.3"  # TEAM-312: Required for n!() macro (function_name!())
 # TEAM-305: For job cancellation and timeout
 tokio-util = "0.7"  # CancellationToken (in default features)
 
-# TEAM-305/312: Contract to break circular dependency (moved to contracts/)
-jobs-contract = { path = "../../97_contracts/jobs-contract" }
 
 [dev-dependencies]
 tokio = { version = "1", features = ["rt", "macros"] }

@@ -74,7 +74,7 @@ function DownloadingModel({ model }: { model: HiveModel }) {
   return (
     <Row
       title={model.id}
-      detail={percent === undefined ? 'Downloading…' : `Downloading ${Math.round(percent)}%`}
+      detail={percent == null ? 'Downloading…' : `Downloading ${Math.round(percent)}%`}
       error={cancel.error}
     >
       {job_id && (

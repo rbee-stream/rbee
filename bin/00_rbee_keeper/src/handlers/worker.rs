@@ -4,11 +4,7 @@
 
 use anyhow::Result;
 use clap::Subcommand;
-use operations_contract::{
-    Operation, WorkerCatalogGetRequest, WorkerCatalogListRequest, WorkerInstallRequest,
-    WorkerListInstalledRequest, WorkerProcessDeleteRequest, WorkerProcessGetRequest,
-    WorkerProcessListRequest, WorkerRemoveRequest, WorkerSpawnRequest,
-};
+use rbee_contract::{Backend, HiveOperation, QueenRequest};
 
 use crate::job_client::{hive_job_url, submit_and_stream_job};
 
@@ -68,7 +64,7 @@ pub enum WorkerAction {
         model: String,
         /// Worker type (cpu, cuda, metal)
         #[arg(long)]
-        worker: String,
+        worker: Backend,
         /// Device index
         #[arg(long, default_value = "0")]
         device: u32,
@@ -90,63 +86,21 @@ pub enum WorkerProcessAction {
 }
 
 pub async fn handle_worker(hive_id: String, action: WorkerAction) -> Result<()> {
-    // Build operation
-    let operation = match &action {
-        WorkerAction::Available => Operation::WorkerCatalogList(WorkerCatalogListRequest {
-            hive_id: hive_id.clone(),
-        }),
-        WorkerAction::List => Operation::WorkerListInstalled(WorkerListInstalledRequest {
-            hive_id: hive_id.clone(),
-        }),
-        WorkerAction::Get { worker_id } => {
-            // Try installed first, fall back to catalog
-            Operation::WorkerInstalledGet(WorkerCatalogGetRequest {
-                hive_id: hive_id.clone(),
-                worker_id: worker_id.clone(),
-            })
+    let operation = match action {
+        WorkerAction::Available => HiveOperation::WorkerCatalogList,
+        WorkerAction::List => HiveOperation::WorkerListInstalled,
+        WorkerAction::Get { worker_id } => HiveOperation::WorkerInstalledGet { worker_id },
+        WorkerAction::Download { worker_id } => HiveOperation::WorkerInstall { worker_id },
+        WorkerAction::Remove { worker_id } => HiveOperation::WorkerRemove { worker_id },
+        WorkerAction::Spawn { model, worker, device } => {
+            HiveOperation::WorkerSpawn { model, worker: Some(worker), device: Some(device) }
         }
-        WorkerAction::Download { worker_id } => {
-            Operation::WorkerInstall(WorkerInstallRequest {
-                hive_id: hive_id.clone(),
-                worker_id: worker_id.clone(),
-            })
-        }
-        WorkerAction::Remove { worker_id } => Operation::WorkerRemove(WorkerRemoveRequest {
-            hive_id: hive_id.clone(),
-            worker_id: worker_id.clone(),
-        }),
-        WorkerAction::Spawn {
-            model,
-            worker,
-            device,
-        } => Operation::WorkerSpawn(WorkerSpawnRequest {
-            hive_id: hive_id.clone(),
-            model: model.clone(),
-            worker: worker.clone(),
-            device: *device,
-        }),
-        WorkerAction::Process(proc_action) => match proc_action {
-            WorkerProcessAction::List => {
-                Operation::WorkerProcessList(WorkerProcessListRequest {
-                    hive_id: hive_id.clone(),
-                })
-            }
-            WorkerProcessAction::Get { pid } => {
-                Operation::WorkerProcessGet(WorkerProcessGetRequest {
-                    hive_id: hive_id.clone(),
-                    pid: *pid,
-                })
-            }
-            WorkerProcessAction::Delete { pid } => {
-                Operation::WorkerProcessDelete(WorkerProcessDeleteRequest {
-                    hive_id: hive_id.clone(),
-                    pid: *pid,
-                })
-            }
-        },
+        WorkerAction::Process(WorkerProcessAction::List) => HiveOperation::WorkerProcessList,
+        WorkerAction::Process(WorkerProcessAction::Get { pid }) => HiveOperation::WorkerProcessGet { pid },
+        WorkerAction::Process(WorkerProcessAction::Delete { pid }) => HiveOperation::WorkerProcessDelete { pid },
     };
 
     // Through the queen when it runs (it knows remote hives), else straight to the hive
     let hive_url = hive_job_url(&hive_id).await;
-    submit_and_stream_job(&hive_url, operation).await
+    submit_and_stream_job(&hive_url, QueenRequest::Hive { hive_id, operation }).await
 }

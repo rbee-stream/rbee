@@ -4,7 +4,6 @@
 //! `chat.completion.chunk` events ending in `data: [DONE]`, like the OpenAI API.
 //!
 //! Messages are passed to the worker, which renders them with the model's chat template.
-//! The flattened "role: content" prompt is only used by workers without template support.
 
 use super::jobs::SchedulerState;
 use axum::{
@@ -17,20 +16,10 @@ use axum::{
     Json,
 };
 use queen_rbee_scheduler::{JobRequest, JobScheduler, SchedulerError, SimpleScheduler};
+use rbee_contract::{ChatMessage, InferRequest, Input, Sampling};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::collections::BTreeSet;
-
-const DEFAULT_MAX_TOKENS: u32 = 512;
-
-/// One chat message
-#[derive(Debug, Deserialize)]
-pub struct ChatMessage {
-    /// "system", "user" or "assistant"
-    pub role: String,
-    /// Message text
-    pub content: String,
-}
 
 /// Body of `POST /v1/chat/completions` (fields rbee doesn't support are ignored)
 #[derive(Debug, Deserialize)]
@@ -42,7 +31,7 @@ pub struct ChatCompletionRequest {
     /// Maximum tokens to generate
     #[serde(default, alias = "max_completion_tokens")]
     pub max_tokens: Option<u32>,
-    /// Sampling temperature (default 1.0)
+    /// Sampling temperature
     #[serde(default)]
     pub temperature: Option<f32>,
     /// Nucleus sampling
@@ -103,22 +92,18 @@ pub async fn handle_chat_completions(
     let id = format!("chatcmpl-{}", uuid::Uuid::new_v4().simple());
     let job = JobRequest {
         job_id: id.clone(),
-        model: req.model.clone(),
-        // Fallback for workers that ignore `messages`
-        prompt: flatten_messages(&req.messages),
-        max_tokens: req.max_tokens.unwrap_or(DEFAULT_MAX_TOKENS),
-        temperature: req.temperature.unwrap_or(1.0),
-        top_p: req.top_p,
-        top_k: None,
-        messages: Some(
-            req.messages
-                .iter()
-                .map(|m| operations_contract::ChatMessage { role: m.role.clone(), content: m.content.clone() })
-                .collect(),
-        ),
-        stop: req.stop.clone().map(Stop::into_vec).unwrap_or_default(),
-        seed: req.seed,
-        repetition_penalty: None,
+        infer: InferRequest {
+            model: req.model.clone(),
+            input: Input::Messages { messages: req.messages },
+            sampling: Sampling {
+                max_tokens: req.max_tokens,
+                temperature: req.temperature,
+                top_p: req.top_p,
+                stop: req.stop.map(Stop::into_vec).unwrap_or_default(),
+                seed: req.seed,
+                ..Default::default()
+            },
+        },
     };
 
     let scheduler = SimpleScheduler::new(state.hive_registry.clone());
@@ -126,6 +111,9 @@ pub async fn handle_chat_completions(
         Ok(s) => s,
         Err(e @ SchedulerError::NoWorkersAvailable { .. }) => {
             return error(StatusCode::NOT_FOUND, "model_not_found", &e.to_string())
+        }
+        Err(e @ SchedulerError::SeveralModels { .. }) => {
+            return error(StatusCode::BAD_REQUEST, "invalid_request_error", &e.to_string())
         }
         Err(e) => return error(StatusCode::SERVICE_UNAVAILABLE, "server_error", &e.to_string()),
     };
@@ -203,33 +191,6 @@ pub async fn handle_chat_completions(
     Sse::new(stream).into_response()
 }
 
-/// Turn chat messages into one prompt for workers that have no chat template
-fn flatten_messages(messages: &[ChatMessage]) -> String {
-    let mut prompt = String::new();
-    for m in messages {
-        prompt.push_str(&m.role);
-        prompt.push_str(": ");
-        prompt.push_str(m.content.trim());
-        prompt.push('\n');
-    }
-    prompt.push_str("assistant:");
-    prompt
-}
-
 fn error(status: StatusCode, kind: &str, message: &str) -> Response {
     (status, Json(json!({"error": {"message": message, "type": kind}}))).into_response()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn flattens_messages_into_a_transcript() {
-        let messages = vec![
-            ChatMessage { role: "system".into(), content: "Be brief.".into() },
-            ChatMessage { role: "user".into(), content: " Hi \n".into() },
-        ];
-        assert_eq!(flatten_messages(&messages), "system: Be brief.\nuser: Hi\nassistant:");
-    }
 }

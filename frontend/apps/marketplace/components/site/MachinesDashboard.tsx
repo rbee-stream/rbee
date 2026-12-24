@@ -45,7 +45,7 @@ function Download({
         </span>
       ) : (
         <span className="text-xs text-amber-300">
-          {model.percent === undefined ? 'Downloading…' : `Downloading ${Math.round(model.percent)}%`}
+          {model.percent == null ? 'Downloading…' : `Downloading ${Math.round(model.percent)}%`}
         </span>
       )}
       {job_id && (

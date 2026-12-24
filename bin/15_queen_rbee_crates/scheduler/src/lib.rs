@@ -46,6 +46,7 @@ pub use types::{JobRequest, ScheduleResult, SchedulerError};
 /// ```rust,no_run
 /// use queen_rbee_scheduler::{JobRequest, JobScheduler, SimpleScheduler};
 /// use queen_rbee_telemetry_registry::TelemetryRegistry;
+/// use rbee_contract::{InferRequest, Input, Sampling};
 /// use std::sync::Arc;
 ///
 /// # async fn example() -> anyhow::Result<()> {
@@ -54,16 +55,11 @@ pub use types::{JobRequest, ScheduleResult, SchedulerError};
 ///
 /// let request = JobRequest {
 ///     job_id: "job-123".to_string(),
-///     model: "meta-llama/Llama-3-8b".to_string(),
-///     prompt: "Hello!".to_string(),
-///     max_tokens: 20,
-///     temperature: 0.7,
-///     top_p: None,
-///     top_k: None,
-///     messages: None,
-///     stop: Vec::new(),
-///     seed: None,
-///     repetition_penalty: None,
+///     infer: InferRequest {
+///         model: "meta-llama/Llama-3-8b".to_string(),
+///         input: Input::Prompt { prompt: "Hello!".to_string() },
+///         sampling: Sampling { max_tokens: Some(20), ..Default::default() },
+///     },
 /// };
 ///
 /// let result = scheduler.schedule(request).await?;

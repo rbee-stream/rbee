@@ -117,7 +117,6 @@ export interface HFModelDetailData {
   // TEAM-464: Spaces using this model
   spaces?: string[] | undefined
 
-  // TEAM-463: ⚠️ TYPE CONTRACT - must match artifacts-contract::ModelFile
   siblings?: Array<{ filename: string; size?: number | null | undefined }> | undefined
   createdAt?: string | undefined
   lastModified?: string | undefined

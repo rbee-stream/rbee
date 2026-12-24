@@ -3,50 +3,12 @@
 //! Hive telemetry with worker details
 
 use axum::{extract::State, http::StatusCode, Json};
- // Hive heartbeat types
 use observability_narration_core::n; // Narration for hive ready callback
 use queen_rbee_telemetry_registry::TelemetryRegistry; // Telemetry registry
-use serde::{Deserialize, Serialize};
+use rbee_contract::{HiveReady, QueenEvent};
+use serde::Serialize;
 use std::sync::Arc;
 use tokio::sync::broadcast; // Broadcast channel for real-time events
- // Worker heartbeat types
-
-// Worker telemetry
-use rbee_hive_monitor::ProcessStats;
-
-// Clean HeartbeatEvent enum (RULE ZERO compliant)
-/// Heartbeat events broadcast to SSE clients
-#[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(tag = "type", rename_all = "snake_case")]
-pub enum HeartbeatEvent {
-    /// Hive telemetry with worker details
-    HiveTelemetry {
-        /// Hive identifier
-        hive_id: String,
-        /// Timestamp of telemetry
-        timestamp: String,
-        /// Worker process stats
-        workers: Vec<ProcessStats>,
-    },
-    
-    /// Queen's own heartbeat (sent every 2.5 seconds)
-    Queen {
-        /// Number of workers online
-        workers_online: usize,
-        /// Number of workers available for work
-        workers_available: usize,
-        /// Number of hives online
-        hives_online: usize,
-        /// Number of hives available
-        hives_available: usize,
-        /// List of worker IDs
-        worker_ids: Vec<String>,
-        /// List of hive IDs
-        hive_ids: Vec<String>,
-        /// Timestamp of heartbeat
-        timestamp: String,
-    },
-}
 
 /// State for the heartbeat endpoint
 ///
@@ -60,7 +22,7 @@ pub struct HeartbeatState {
     pub hive_registry: Arc<TelemetryRegistry>,
 
     /// Broadcast channel for real-time events
-    pub event_tx: broadcast::Sender<HeartbeatEvent>,
+    pub event_tx: broadcast::Sender<QueenEvent>,
 }
 
 /// HTTP response for heartbeat acknowledgement
@@ -75,16 +37,6 @@ pub struct HttpHeartbeatAcknowledgement {
 // Old POST-based continuous telemetry receiver is deprecated.
 // Queen now subscribes to hive SSE streams (hive_subscriber.rs)
 
-/// Hive ready callback payload
-/// Discovery callback from hive
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct HiveReadyCallback {
-    /// Hive identifier
-    pub hive_id: String,
-    /// Hive URL (e.g., "http://192.168.1.100:7835")
-    pub hive_url: String,
-}
-
 /// POST /v1/hive/ready - Discovery callback from hive
 ///
 /// When hive sends this, Queen subscribes to its SSE stream.
@@ -96,7 +48,7 @@ pub struct HiveReadyCallback {
 /// 4. Continuous telemetry flows via SSE
 pub async fn handle_hive_ready(
     State(state): State<HeartbeatState>,
-    Json(callback): Json<HiveReadyCallback>,
+    Json(callback): Json<HiveReady>,
 ) -> Result<Json<HttpHeartbeatAcknowledgement>, (StatusCode, String)> {
     eprintln!(
         "🐝 Hive ready callback: hive_id={}, url={}",

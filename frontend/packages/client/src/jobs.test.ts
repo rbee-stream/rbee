@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { runJob } from './jobs'
+import { type JobRequest, runJob } from './jobs'
 import { type Answer, type FakeHive, fakeHive, fixture, newStream, recorded } from './testing'
+
+const LIST: JobRequest = { operation: 'model_list', hive_id: 'localhost' }
 
 const JOB = fixture<{ job_id: string }>('v0.2/job_accepted').job_id
 const LOST = 'Lost the connection to the machine.'
@@ -14,7 +16,7 @@ afterEach(async () => {
 const run = async (stream: string | Answer) => {
   hive = await fakeHive(typeof stream === 'string' ? (res) => res.end(stream) : stream)
   const progress: [string, number | undefined][] = []
-  const outcome = runJob(hive.url, { operation: 'x' }, (message, percent) => progress.push([message, percent]))
+  const outcome = runJob(hive.url, LIST, (message, percent) => progress.push([message, percent]))
   return { outcome, progress }
 }
 
@@ -109,7 +111,9 @@ describe('a new hive', () => {
     hive = await fakeHive(() => {}, {
       'POST /v1/jobs': (res) => res.writeHead(status).end(JSON.stringify(body)),
     })
-    await expect(runJob(hive.url, { operation: 'model_dowload' })).rejects.toThrow("Unknown operation 'model_dowload'.")
+    await expect(runJob(hive.url, { operation: 'model_dowload' } as unknown as JobRequest)).rejects.toThrow(
+      "Unknown operation 'model_dowload'.",
+    )
   })
 })
 
@@ -164,7 +168,7 @@ describe('cancelling', () => {
       },
     )
     const abort = new AbortController()
-    const outcome = runJob(hive.url, { operation: 'x' }, () => abort.abort(), abort.signal)
+    const outcome = runJob(hive.url, LIST, () => abort.abort(), abort.signal)
     expect(await outcome).toEqual({ end: 'cancelled' })
     expect(hive.requests.filter((r) => r.startsWith('DELETE'))).toHaveLength(1)
   })
@@ -190,7 +194,7 @@ describe('cancelling', () => {
       },
     )
     const abort = new AbortController()
-    expect(await runJob(hive.url, { operation: 'x' }, () => abort.abort(), abort.signal)).toMatchObject({ end })
+    expect(await runJob(hive.url, LIST, () => abort.abort(), abort.signal)).toMatchObject({ end })
   })
 
   it('before the job id arrives still sends DELETE', async () => {
@@ -201,7 +205,7 @@ describe('cancelling', () => {
         setTimeout(() => res.end(JSON.stringify(fixture('v0.2/job_accepted'))), 20)
       },
     })
-    expect(await runJob(hive.url, { operation: 'x' }, undefined, abort.signal)).toEqual({ end: 'cancelled' })
+    expect(await runJob(hive.url, LIST, undefined, abort.signal)).toEqual({ end: 'cancelled' })
     expect(hive.requests).toEqual(['POST /v1/jobs', `DELETE /v1/jobs/${JOB}`])
   })
 
@@ -210,7 +214,7 @@ describe('cancelling', () => {
     hive = await fakeHive((res) => void res.write(newStream('progress')), {
       [`DELETE /v1/jobs/${JOB}`]: (res) => void res.writeHead(500).end('no'),
     })
-    const outcome = runJob(hive.url, { operation: 'x' }, () => abort.abort(), abort.signal)
+    const outcome = runJob(hive.url, LIST, () => abort.abort(), abort.signal)
     await expect(outcome).rejects.toThrow('The machine did not cancel the job (500): no')
   })
 })

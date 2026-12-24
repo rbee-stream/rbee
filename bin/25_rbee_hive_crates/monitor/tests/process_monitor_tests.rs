@@ -11,7 +11,8 @@
 //! - Uptime calculation
 //! - Error handling and graceful degradation
 
-use rbee_hive_monitor::{MonitorConfig, ProcessMonitor, ProcessStats};
+use rbee_contract::ProcessStats;
+use rbee_hive_monitor::{MonitorConfig, ProcessMonitor};
 use std::path::PathBuf;
 
 // Helper function to check if running as root

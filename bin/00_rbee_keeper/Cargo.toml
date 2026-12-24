@@ -75,11 +75,10 @@ chrono = { version = "0.4", features = ["serde"] }  # TEAM-336: Timestamps for G
 lifecycle-local = { path = "../96_lifecycle/lifecycle-local" }
 lifecycle-ssh = { path = "../96_lifecycle/lifecycle-ssh" }
 timeout-enforcer = { path = "../99_shared_crates/timeout-enforcer" }
-operations-contract = { path = "../97_contracts/operations-contract" }  # TEAM-186/284: Operations contract
+rbee-contract = { path = "../../crates/contract" }
 # TEAM-290: DELETED rbee-config dependency (file-based config deprecated)
 job-client = { path = "../99_shared_crates/job-client" }  # TEAM-259: Shared job submission client
-# TEAM-323: DELETED queen-lifecycle and hive-lifecycle - use daemon-lifecycle directly (RULE ZERO)
-keeper-config-contract = { path = "../97_contracts/keeper-config-contract" }  # TEAM-315: Keeper configuration contract
+toml = "0.8"
 ssh-config-parser = { path = "../99_shared_crates/ssh-config-parser" }  # TEAM-365: Shared SSH config parser
 
 # TEAM-293/294: Tauri v2 dependencies for GUI

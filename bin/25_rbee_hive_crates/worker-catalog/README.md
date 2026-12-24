@@ -4,7 +4,7 @@
 
 ## Purpose
 
-Manages worker binaries for different platforms and worker types.
+Manages worker binaries for different platforms and backends.
 Built on top of `artifact-catalog` for consistency with model-catalog.
 
 ## Storage
@@ -13,11 +13,9 @@ Workers are stored in:
 - **Linux/Mac:** `~/.cache/rbee/workers/`
 - **Windows:** `%LOCALAPPDATA%\rbee\workers\`
 
-## Worker Types
+## Backends
 
-- **CpuLlm** - `cpu-llm-worker-rbee` - CPU-based LLM inference
-- **CudaLlm** - `cuda-llm-worker-rbee` - CUDA-based LLM inference
-- **MetalLlm** - `metal-llm-worker-rbee` - Metal-based LLM inference (macOS)
+`rbee_contract::Backend`: `Cpu`, `Cuda`, `Metal` (macOS) and `Rocm`.
 
 ## Platforms
 
@@ -43,7 +41,8 @@ Workers are stored in:
 ## Usage
 
 ```rust
-use rbee_hive_worker_catalog::{WorkerCatalog, WorkerBinary, WorkerType, Platform};
+use rbee_hive_worker_catalog::{WorkerCatalog, WorkerBinary, Platform};
+use rbee_contract::Backend;
 use rbee_hive_artifact_catalog::ArtifactCatalog;
 
 // Create catalog
@@ -52,7 +51,7 @@ let catalog = WorkerCatalog::new()?;
 // Add a worker
 let worker = WorkerBinary::new(
     "cpu-llm-worker-rbee-v0.1.0-linux".to_string(),
-    WorkerType::CpuLlm,
+    Backend::Cpu,
     Platform::Linux,
     PathBuf::from("/path/to/cpu-llm-worker-rbee"),
     1_024_000, // 1 MB
@@ -60,9 +59,9 @@ let worker = WorkerBinary::new(
 );
 catalog.add(worker)?;
 
-// Find worker by type and platform
-let worker = catalog.find_by_type_and_platform(
-    WorkerType::CpuLlm,
+// Find worker by backend and platform
+let worker = catalog.find_by_backend_and_platform(
+    Backend::Cpu,
     Platform::current(),
 );
 

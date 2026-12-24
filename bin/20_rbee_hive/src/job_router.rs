@@ -3,17 +3,19 @@
 //! Mirrors queen-rbee pattern for consistency
 //!
 //! This module handles:
-//! - Parsing operation payloads into typed Operation enum
+//! - Parsing operation payloads into a typed HiveOperation
 //! - Routing operations to appropriate handlers (operations module)
 //! - Job lifecycle management (create, register, execute)
 
 use anyhow::Result;
 use job_server::JobRegistry;
 use observability_narration_core::n;
-use operations_contract::Operation;
+use rbee_contract::HiveOperation;
+use rbee_hive::operations::{model, worker};
 use rbee_hive_model_catalog::ModelCatalog;
 use rbee_hive_model_provisioner::ModelProvisioner;
 use rbee_hive_worker_catalog::WorkerCatalog;
+use serde::Deserialize;
 use std::sync::Arc;
 
 /// State required for job routing and execution
@@ -25,8 +27,6 @@ pub struct JobState {
     pub worker_catalog: Arc<WorkerCatalog>,
     pub port_assigner: port_assigner::PortAssigner, // Dynamic port allocation
 }
-
-pub use jobs_contract::JobResponse;
 
 /// Create a new job and store its payload
 ///
@@ -107,103 +107,33 @@ async fn route_operation(
     payload: serde_json::Value,
     state: JobState,
 ) -> Result<()> {
-    // Parse payload into typed Operation enum
-    let operation: Operation = serde_json::from_value(payload)
-        .map_err(|e| anyhow::anyhow!("Failed to parse operation: {}", e))?;
+    let operation =
+        HiveOperation::deserialize(&payload).map_err(|e| anyhow::anyhow!("Failed to parse operation: {}", e))?;
 
-    let operation_name = operation.name().to_string();
+    n!("route_job", "Executing operation: {}", payload["operation"].as_str().unwrap_or_default());
 
-    n!("route_job", "Executing operation: {}", operation_name);
-    
-    execute_operation(operation, operation_name, job_id, state).await
-}
+    let JobState { registry, model_catalog: models, model_provisioner: provisioner, worker_catalog: workers, port_assigner } =
+        state;
+    let cancel = || registry.get_cancellation_token(&job_id).unwrap_or_default();
 
-/// Execute the actual operation logic (delegates to operation modules)
-async fn execute_operation(
-    operation: Operation,
-    operation_name: String,
-    job_id: String,
-    state: JobState,
-) -> Result<()> {
-    // ============================================================================
-    // OPERATION ROUTING
-    // ============================================================================
-    //
-    // Operations are now handled by focused modules:
-    // - operations::worker - Worker catalog and process operations
-    // - operations::model - Model catalog and provisioning operations
-    //
-    match &operation {
-        // Worker catalog operations
-        Operation::WorkerCatalogList(_)
-        | Operation::WorkerCatalogGet(_)
-        | Operation::WorkerInstalledGet(_)
-        | Operation::WorkerInstall(_)
-        | Operation::WorkerRemove(_)
-        | Operation::WorkerListInstalled(_)
-        | Operation::WorkerSpawn(_)
-        | Operation::WorkerProcessList(_)
-        | Operation::WorkerProcessGet(_)
-        | Operation::WorkerProcessDelete(_) => {
-            rbee_hive::operations::handle_worker_operation(
-                &operation,
-                state.worker_catalog.clone(),
-                state.model_catalog.clone(),
-                &state.port_assigner, // Pass port assigner
-                &job_id,
-                || state.registry.get_cancellation_token(&job_id),
-            )
-            .await?;
+    match operation {
+        HiveOperation::ModelDownload { model } => {
+            model::download(&model, &models, &provisioner, &job_id, cancel()).await
         }
-
-        // Model operations
-        Operation::ModelDownload(_)
-        | Operation::ModelList(_)
-        | Operation::ModelGet(_)
-        | Operation::ModelDelete(_) => {
-            rbee_hive::operations::handle_model_operation(
-                &operation,
-                state.model_catalog.clone(),
-                state.model_provisioner.clone(),
-                &job_id,
-                || state.registry.get_cancellation_token(&job_id),
-            )
-            .await?;
+        HiveOperation::ModelList => model::list(&models, &job_id),
+        HiveOperation::ModelGet { id } => model::get(&id, &models, &job_id),
+        HiveOperation::ModelDelete { id } => model::delete(&id, &models),
+        HiveOperation::WorkerSpawn { model, worker, device } => {
+            worker::spawn(&model, worker, device, workers, &models, &port_assigner, &job_id, cancel()).await
         }
-
-        // ========================================================================
-        // INFERENCE REJECTION - CRITICAL ARCHITECTURE NOTE
-        // ========================================================================
-        //
-        // ⚠️  INFER SHOULD NOT BE IN HIVE!
-        //
-        // Why?
-        // - Hive only manages worker LIFECYCLE (spawn/stop/list)
-        // - Queen handles inference routing DIRECTLY to workers
-        // - Queen → Worker is DIRECT HTTP (circumvents hive)
-        // - This is INTENTIONAL for performance and simplicity
-        //
-        // If you see Infer here, something is wrong with the routing in queen-rbee!
-        //
-        // See: bin/.plan/TEAM_261_ARCHITECTURE_CLARITY.md
-        //
-        Operation::Infer { .. } => {
-            return Err(anyhow::anyhow!(
-                "Infer operation should NOT be routed to hive! \
-                 Queen should route inference directly to workers. \
-                 This indicates a routing bug in queen-rbee/src/job_router.rs. \
-                 See bin/.plan/TEAM_261_ARCHITECTURE_CLARITY.md for details."
-            ));
-        }
-
-        // Unsupported operations (handled by queen-rbee)
-        _ => {
-            return Err(anyhow::anyhow!(
-                "Operation '{}' is not supported by rbee-hive (should be handled by queen-rbee)",
-                operation_name
-            ));
-        }
+        HiveOperation::WorkerProcessList => worker::process_list().await,
+        HiveOperation::WorkerProcessGet { pid } => worker::process_get(pid).await,
+        HiveOperation::WorkerProcessDelete { pid } => worker::process_delete(pid).await,
+        HiveOperation::WorkerInstall { worker_id } => worker::install(worker_id, workers, cancel()).await,
+        HiveOperation::WorkerListInstalled => worker::list_installed(&workers),
+        HiveOperation::WorkerInstalledGet { worker_id } => worker::installed_get(&worker_id, &workers),
+        HiveOperation::WorkerRemove { worker_id } => worker::remove(&worker_id, &workers),
+        HiveOperation::WorkerCatalogList => worker::catalog_list().await,
+        HiveOperation::WorkerCatalogGet { worker_id } => worker::catalog_get(&worker_id).await,
     }
-
-    Ok(())
 }

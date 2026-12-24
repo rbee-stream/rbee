@@ -1,28 +1,10 @@
 // TEAM-405: Model files list component
-// TEAM-463: Type contract - must match artifacts-contract ModelFile type
 //! Reusable component for displaying model files/siblings
-//! 
-//! ⚠️ TYPE CONTRACT: This ModelFile interface MUST match the canonical Rust type:
-//! `bin/97_contracts/artifacts-contract/src/model/mod.rs::ModelFile`
-//! 
-//! The type flows as:
-//! artifacts-contract (source of truth)
-//!   ↓ re-exported by
-//! marketplace-sdk
-//!   ↓ generates TypeScript types for
-//! keeper GUI (auto-generated bindings.ts)
-//!   
-//! This manual definition is for Next.js marketplace which can't import Tauri types.
-//! If the contract type changes, this interface must be updated manually.
 
 import { Badge, Card, CardContent, CardHeader, CardTitle, ScrollArea } from '@rbee/ui/atoms'
 import { File, FileCode, FileJson, FileText } from 'lucide-react'
 
-/**
- * Model file information
- * 
- * ⚠️ MUST MATCH: artifacts-contract/src/model/mod.rs::ModelFile
- */
+/** Model file information */
 export interface ModelFile {
   /** File name (relative path in repo) */
   filename: string

@@ -1,6 +1,4 @@
 //! Model command handlers
-//!
-//! Match on &action to avoid cloning hive_id multiple times
 
 /// Default test model for development and testing
 /// 
@@ -12,9 +10,7 @@ const DEFAULT_TEST_MODEL: &str = "TheBloke/TinyLlama-1.1B-Chat-v1.0-GGUF:tinylla
 
 use anyhow::Result;
 use clap::Subcommand;
-use operations_contract::{
-    ModelDeleteRequest, ModelDownloadRequest, ModelGetRequest, ModelListRequest, Operation,
-};
+use rbee_contract::{HiveOperation, QueenRequest};
 
 use crate::job_client::{hive_job_url, submit_and_stream_job};
 
@@ -59,38 +55,15 @@ pub enum ModelAction {
 }
 
 pub async fn handle_model(hive_id: String, action: ModelAction) -> Result<()> {
-    // Build operation
-    let operation = match &action {
-        ModelAction::Download { model } => {
-            // Use default test model if none specified
-            let model_id = model.as_deref().unwrap_or(DEFAULT_TEST_MODEL);
-            Operation::ModelDownload(ModelDownloadRequest { 
-                hive_id: hive_id.clone(), 
-                model: model_id.to_string() 
-            })
-        }
-        ModelAction::List => {
-            Operation::ModelList(ModelListRequest { hive_id: hive_id.clone() })
-        }
-        ModelAction::Get { id } => {
-            // Use default test model if none specified
-            let model_id = id.as_deref().unwrap_or(DEFAULT_TEST_MODEL);
-            Operation::ModelGet(ModelGetRequest { 
-                hive_id: hive_id.clone(), 
-                id: model_id.to_string() 
-            })
-        }
-        ModelAction::Remove { id } => {
-            // Use default test model if none specified
-            let model_id = id.as_deref().unwrap_or(DEFAULT_TEST_MODEL);
-            Operation::ModelDelete(ModelDeleteRequest { 
-                hive_id: hive_id.clone(), 
-                id: model_id.to_string() 
-            })
-        }
+    let or_default = |id: Option<String>| id.unwrap_or_else(|| DEFAULT_TEST_MODEL.to_string());
+    let operation = match action {
+        ModelAction::Download { model } => HiveOperation::ModelDownload { model: or_default(model) },
+        ModelAction::List => HiveOperation::ModelList,
+        ModelAction::Get { id } => HiveOperation::ModelGet { id: or_default(id) },
+        ModelAction::Remove { id } => HiveOperation::ModelDelete { id: or_default(id) },
     };
-    
+
     // Through the queen when it runs (it knows remote hives), else straight to the hive
     let hive_url = hive_job_url(&hive_id).await;
-    submit_and_stream_job(&hive_url, operation).await
+    submit_and_stream_job(&hive_url, QueenRequest::Hive { hive_id, operation }).await
 }

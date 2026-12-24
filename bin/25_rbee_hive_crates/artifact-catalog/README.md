@@ -100,7 +100,7 @@ pub struct WorkerBinary {
     path: PathBuf,
     size: u64,
     status: ArtifactStatus,
-    worker_type: WorkerType, // cpu/cuda/metal
+    backend: Backend, // cpu/cuda/metal/rocm
 }
 
 impl Artifact for WorkerBinary {

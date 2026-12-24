@@ -10,8 +10,8 @@ anyhow = "1.0"
 futures = "0.3"
 reqwest = { version = "0.12", default-features = false, features = ["json", "stream", "rustls-tls"] }
 serde_json = "1.0"
-operations-contract = { path = "../../97_contracts/operations-contract" }
-jobs-contract = { path = "../../97_contracts/jobs-contract" } # TEAM-384: Shared API contract
+rbee-contract = { path = "../../../crates/contract" }
+serde = { workspace = true }
 
 [lints]
 workspace = true

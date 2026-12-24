@@ -8,27 +8,12 @@ use axum::{
     response::sse::{Event, KeepAlive, Sse},
 };
 use futures::stream::Stream;
-use hive_contract::HiveInfo;
-use rbee_hive_monitor::ProcessStats;
-use serde::Serialize;
+use rbee_contract::{HiveEvent, HiveInfo};
 use std::convert::Infallible;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::broadcast;
 use tokio::time::interval;
-
-/// Heartbeat event for SSE stream
-#[derive(Clone, Debug, Serialize)]
-#[serde(tag = "type", rename_all = "snake_case")]
-pub enum HiveHeartbeatEvent {
-    /// Worker telemetry (sent every 1s)
-    Telemetry {
-        hive_id: String,
-        hive_info: HiveInfo,
-        timestamp: String,
-        workers: Vec<ProcessStats>,
-    },
-}
 
 /// State for heartbeat stream
 #[derive(Clone)]
@@ -37,7 +22,7 @@ pub struct HeartbeatStreamState {
     #[allow(dead_code)]
     pub hive_info: HiveInfo,
     /// Broadcast channel for heartbeat events
-    pub event_tx: broadcast::Sender<HiveHeartbeatEvent>,
+    pub event_tx: broadcast::Sender<HiveEvent>,
 }
 
 /// GET /v1/heartbeats/stream - SSE endpoint for hive telemetry
@@ -76,7 +61,7 @@ pub async fn handle_heartbeat_stream(
 /// Collects worker telemetry every 1s and broadcasts to SSE subscribers.
 pub fn start_telemetry_broadcaster(
     hive_info: HiveInfo,
-    event_tx: broadcast::Sender<HiveHeartbeatEvent>,
+    event_tx: broadcast::Sender<HiveEvent>,
 ) -> tokio::task::JoinHandle<()> {
     tokio::spawn(async move {
         let mut interval = interval(Duration::from_secs(1));
@@ -98,7 +83,7 @@ pub fn start_telemetry_broadcaster(
             tracing::trace!("Collected telemetry for {} workers", workers.len());
             
             // Broadcast to SSE subscribers
-            let event = HiveHeartbeatEvent::Telemetry {
+            let event = HiveEvent::Telemetry {
                 hive_id: hive_info.id.clone(),
                 hive_info: hive_info.clone(),
                 timestamp: chrono::Utc::now().to_rfc3339(),

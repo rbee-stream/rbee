@@ -1,0 +1,19 @@
+[package]
+name = "rbee-contract"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+description = "Everything that crosses a process: requests, results, events and state"
+
+[features]
+# TypeScript types for frontend/packages/client/src/generated.ts, see tests/typescript.rs
+ts = ["dep:specta"]
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+specta = { version = "=2.0.0-rc.22", features = ["derive"], optional = true }
+
+[dev-dependencies]
+rbee-contract = { path = ".", features = ["ts"] }
+specta-typescript = "=0.0.9"

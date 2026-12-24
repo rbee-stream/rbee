@@ -23,11 +23,11 @@ use axum::{
 };
 use clap::Parser;
 use job_server::JobRegistry;
+use rbee_contract::{Capabilities, HealthStatus, HiveEvent, HiveInfo, OperationalStatus};
 use rbee_hive_artifact_catalog::ArtifactCatalog; // Trait for catalog methods
 use rbee_hive_model_catalog::ModelCatalog; // Model catalog
 use rbee_hive_model_provisioner::ModelProvisioner; // Model provisioner for downloads
 use rbee_hive_worker_catalog::WorkerCatalog; // Worker catalog
-use serde::Serialize;
 use std::sync::Arc;
 use tokio::sync::broadcast; // For SSE broadcast channel
 
@@ -98,12 +98,12 @@ async fn main() -> anyhow::Result<()> {
     n!("provisioner_init", "📥 Model provisioner initialized (HuggingFace)");
 
     // Create HiveInfo for heartbeat
-    let hive_info = hive_contract::HiveInfo {
+    let hive_info = HiveInfo {
         id: hive_id.clone(),
         hostname: "127.0.0.1".to_string(),
         port,
-        operational_status: hive_contract::OperationalStatus::Ready,
-        health_status: hive_contract::HealthStatus::Healthy,
+        operational_status: OperationalStatus::Ready,
+        health_status: HealthStatus::Healthy,
         version: env!("CARGO_PKG_VERSION").to_string(),
     };
 
@@ -119,7 +119,7 @@ async fn main() -> anyhow::Result<()> {
 
     // Create broadcast channel for SSE heartbeat stream
     // Capacity of 100 events - if clients are slow, old events are dropped
-    let (heartbeat_tx, _) = broadcast::channel::<http::heartbeat_stream::HiveHeartbeatEvent>(100);
+    let (heartbeat_tx, _) = broadcast::channel::<HiveEvent>(100);
 
     let heartbeat_stream_state = Arc::new(http::heartbeat_stream::HeartbeatStreamState {
         hive_info: hive_info.clone(),
@@ -271,75 +271,12 @@ async fn health_check() -> &'static str {
     "ok"
 }
 
-/// Device information for capabilities response
-#[derive(Debug, Serialize)]
-struct HiveDevice {
-    id: String,
-    name: String,
-    device_type: String,
-    vram_gb: Option<u32>,
-    compute_capability: Option<String>,
-}
-
-/// Capabilities response
-#[derive(Debug, Serialize)]
-struct CapabilitiesResponse {
-    devices: Vec<HiveDevice>,
-}
-
 /// Capabilities endpoint - returns detected GPU/CPU devices
-async fn get_capabilities() -> Json<CapabilitiesResponse> {
-    // Narrate incoming request
+async fn get_capabilities() -> Json<Capabilities> {
     n!("caps_request", "📡 Received capabilities request");
-
-    // Narrate GPU detection attempt
-    n!("caps_gpu_check", "🔍 Detecting GPUs via nvidia-smi...");
-
-    // Detect GPUs
-    let gpu_info = rbee_hive_device_detection::detect_gpus();
-
-    // Narrate GPU detection results
-    if gpu_info.count > 0 {
-        n!("caps_gpu_found", "✅ Found {} GPU(s)", gpu_info.count);
-    } else {
-        n!("caps_gpu_none", "ℹ️  No GPUs detected, using CPU only");
-    }
-
-    let mut devices: Vec<HiveDevice> = gpu_info
-        .devices
-        .iter()
-        .map(|gpu| HiveDevice {
-            id: format!("GPU-{}", gpu.index),
-            name: gpu.name.clone(),
-            device_type: "gpu".to_string(),
-            vram_gb: Some(gpu.vram_total_gb() as u32),
-            compute_capability: Some(format!(
-                "{}.{}",
-                gpu.compute_capability.0, gpu.compute_capability.1
-            )),
-        })
-        .collect();
-
-    // Get actual CPU system information
-    let cpu_cores = rbee_hive_device_detection::get_cpu_cores();
-    let system_ram_gb = rbee_hive_device_detection::get_system_ram_gb();
-
-    // Narrate CPU fallback
-    n!("caps_cpu_add", "🖥️  Adding CPU-0: {} cores, {} GB RAM", cpu_cores, system_ram_gb);
-
-    // Add CPU device (always available) with actual system info
-    devices.push(HiveDevice {
-        id: "CPU-0".to_string(),
-        name: format!("CPU ({} cores)", cpu_cores),
-        device_type: "cpu".to_string(),
-        vram_gb: Some(system_ram_gb), // System RAM for CPU device
-        compute_capability: None,
-    });
-
-    // Narrate response being sent
+    let devices = rbee_hive::devices::detect();
     n!("caps_response", "📤 Sending capabilities response ({} device(s))", devices.len());
-
-    Json(CapabilitiesResponse { devices })
+    Json(Capabilities { devices })
 }
 
 /// Settings that workers spawned by this hive inherit from its environment.

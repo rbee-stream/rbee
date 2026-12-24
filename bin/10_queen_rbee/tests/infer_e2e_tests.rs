@@ -1,7 +1,7 @@
 //! End-to-end inference through the queen: client → queen job API → scheduler → worker.
 //!
 //! The worker is a small fake HTTP server that speaks the real worker protocol
-//! (`POST /v1/jobs` with an `Operation`, then an SSE stream of token events).
+//! (`POST /v1/jobs` with a `WorkerRequest`, then an SSE stream of token events).
 
 use axum::{
     extract::{Path, State},
@@ -10,14 +10,15 @@ use axum::{
     Json, Router,
 };
 use futures::stream::{self, Stream};
-use hive_contract::{HealthStatus, HiveInfo, OperationalStatus};
 use job_server::JobRegistry;
-use operations_contract::{InferRequest, Operation};
 use queen_rbee::http::{
     handle_chat_completions, handle_create_job, handle_list_models, handle_stream_job, SchedulerState,
 };
 use queen_rbee_telemetry_registry::TelemetryRegistry;
-use rbee_hive_monitor::ProcessStats;
+use rbee_contract::{
+    ChatMessage, HealthStatus, HiveInfo, InferRequest, Input, OperationalStatus, ProcessStats, QueenRequest, Sampling,
+    WorkerRequest,
+};
 use std::convert::Infallible;
 use std::sync::{Arc, Mutex};
 use tokio::net::TcpListener;
@@ -26,8 +27,8 @@ const MODEL: &str = "test-model";
 
 #[derive(Clone)]
 struct FakeWorker {
-    /// Prompts received, to check the queen sent a well-formed Operation
-    prompts: Arc<Mutex<Vec<String>>>,
+    /// Requests received
+    requests: Arc<Mutex<Vec<InferRequest>>>,
     /// SSE `data:` payloads the stream sends, in order
     events: Vec<String>,
 }
@@ -36,13 +37,9 @@ async fn worker_create_job(
     State(worker): State<FakeWorker>,
     Json(payload): Json<serde_json::Value>,
 ) -> Result<Json<serde_json::Value>, (axum::http::StatusCode, String)> {
-    // Real workers reject anything that doesn't parse as an Operation.
-    let operation: Operation = serde_json::from_value(payload)
+    let WorkerRequest::Infer(request) = serde_json::from_value(payload)
         .map_err(|e| (axum::http::StatusCode::BAD_REQUEST, e.to_string()))?;
-    let Operation::Infer(req) = operation else {
-        return Err((axum::http::StatusCode::BAD_REQUEST, "expected infer".into()));
-    };
-    worker.prompts.lock().unwrap().push(req.prompt);
+    worker.requests.lock().unwrap().push(request);
     Ok(Json(serde_json::json!({"job_id": "w-1", "sse_url": "/v1/jobs/w-1/stream"})))
 }
 
@@ -63,7 +60,7 @@ async fn serve(router: Router) -> String {
 /// Start a fake worker and a queen whose registry knows about it
 async fn setup(events: Vec<&str>) -> (String, FakeWorker) {
     let worker = FakeWorker {
-        prompts: Arc::new(Mutex::new(Vec::new())),
+        requests: Arc::new(Mutex::new(Vec::new())),
         events: events.into_iter().map(String::from).collect(),
     };
     let worker_url = serve(
@@ -116,32 +113,25 @@ async fn setup(events: Vec<&str>) -> (String, FakeWorker) {
     (queen_url, worker)
 }
 
-fn infer(model: &str, prompt: &str) -> Operation {
-    Operation::Infer(InferRequest {
-        hive_id: "localhost".into(),
+fn infer_request(model: &str, prompt: &str) -> InferRequest {
+    InferRequest {
         model: model.into(),
-        prompt: prompt.into(),
-        max_tokens: 16,
-        temperature: 0.0,
-        top_p: None,
-        top_k: None,
-        device: None,
-        worker_id: None,
-        stream: true,
-        messages: None,
-        stop: Vec::new(),
-        seed: None,
-        repetition_penalty: None,
-    })
+        input: Input::Prompt { prompt: prompt.into() },
+        sampling: Sampling { max_tokens: Some(16), temperature: Some(0.0), ..Default::default() },
+    }
+}
+
+fn infer(model: &str, prompt: &str) -> QueenRequest {
+    QueenRequest::Infer { request: infer_request(model, prompt), hive_id: None, worker_id: None }
 }
 
 /// Run an operation through the queen; returns (token text, raw lines, result)
-async fn run(queen_url: &str, op: Operation) -> (String, Vec<String>, anyhow::Result<()>) {
+async fn run(queen_url: &str, request: QueenRequest) -> (String, Vec<String>, anyhow::Result<()>) {
     let lines = Arc::new(Mutex::new(Vec::<String>::new()));
     let sink = lines.clone();
     let client = job_client::JobClient::new(queen_url);
     let (_job_id, stream) = client
-        .submit_and_stream(op, move |line| {
+        .submit_and_stream(&request, move |line| {
             sink.lock().unwrap().push(line.to_string());
             Ok(())
         })
@@ -177,7 +167,7 @@ async fn tokens_stream_from_worker_to_client() {
     result.unwrap();
     assert_eq!(tokens, "Hello, world");
     assert_eq!(lines.last().map(String::as_str), Some("[DONE]"));
-    assert_eq!(*worker.prompts.lock().unwrap(), vec!["Say hello".to_string()]);
+    assert_eq!(*worker.requests.lock().unwrap(), vec![infer_request(MODEL, "Say hello")]);
 }
 
 #[tokio::test]
@@ -204,7 +194,7 @@ async fn unknown_model_fails_with_error_marker() {
 
     assert!(result.is_err());
     assert!(lines.last().unwrap().starts_with("[ERROR]"), "lines: {lines:?}");
-    assert!(worker.prompts.lock().unwrap().is_empty());
+    assert!(worker.requests.lock().unwrap().is_empty());
 }
 
 const HELLO_WORLD: [&str; 4] = [
@@ -248,7 +238,13 @@ async fn openai_chat_completion() {
 
     assert_eq!(body["object"], "chat.completion");
     assert_eq!(body["choices"][0]["message"]["content"], "Hello, world");
-    assert_eq!(*worker.prompts.lock().unwrap(), vec!["user: Say hello\nassistant:".to_string()]);
+    // A worker of 0.1.1 requires these two numbers, so the queen adds them.
+    let expected = InferRequest {
+        model: MODEL.into(),
+        input: Input::Messages { messages: vec![ChatMessage { role: "user".into(), content: "Say hello".into() }] },
+        sampling: Sampling { max_tokens: Some(512), temperature: Some(1.0), ..Default::default() },
+    };
+    assert_eq!(*worker.requests.lock().unwrap(), vec![expected]);
 }
 
 #[tokio::test]

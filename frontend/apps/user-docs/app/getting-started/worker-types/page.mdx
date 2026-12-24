@@ -192,108 +192,6 @@ The marketplace is currently in development. When launched, you'll be able to:
 
 <Separator />
 
-## Building Custom Workers
-
-Want to create your own worker? rbee stream makes it easy!
-
-### The Worker Contract
-
-All workers implement a simple HTTP contract defined in `/bin/97_contracts/worker-contract/`.
-
-**Required endpoints:**
-- `GET /health` - Health check
-- `GET /info` - Worker information  
-- `POST /v1/infer` - Execute inference/task
-
-**Required behavior:**
-- Report status (Starting → Ready → Busy → Ready)
-- Handle graceful shutdown
-
-### Implementation Checklist
-
-When building a custom worker:
-
-```bash
-# 1. Clone the worker-contract
-cd /bin/97_contracts/worker-contract/
-cat README.md  # Read the complete specification
-
-# 2. Implement required endpoints
-# - GET /health
-# - GET /info
-# - POST /v1/infer
-
-# 3. Test locally
-rbee-hive spawn-worker --worker your-worker --device 0
-
-# 4. Package and distribute
-# - Via marketplace (coming soon)
-# - Via GitHub releases
-# - Via custom distribution
-```
-
-### Example: Minimal Worker Structure
-
-```rust
-use worker_contract::{WorkerInfo, WorkerStatus, InferRequest, InferResponse};
-use axum::{routing::{get, post}, Router, Json};
-
-// Health check
-async fn health() -> &'static str {
-    "ok"
-}
-
-// Worker info
-async fn info() -> Json<WorkerInfo> {
-    Json(WorkerInfo {
-        id: "my-worker-123".to_string(),
-        model_id: "my-model".to_string(),
-        device: "GPU-0".to_string(),
-        port: 9301,
-        status: WorkerStatus::Ready,
-        implementation: "my-custom-worker".to_string(),
-        version: "1.0.0".to_string(),
-    })
-}
-
-// Inference
-async fn infer(Json(req): Json<InferRequest>) -> Json<InferResponse> {
-    // Your inference logic here
-    Json(InferResponse {
-        text: "Generated output".to_string(),
-        tokens_generated: 42,
-        duration_ms: 1500,
-    })
-}
-
-// HTTP server
-let app = Router::new()
-    .route("/health", get(health))
-    .route("/info", get(info))
-    .route("/v1/infer", post(infer));
-```
-
-### Contract Reference
-
-<Callout variant="info" title="Worker Contract Documentation">
-Complete API specification and examples available at:
-`/bin/97_contracts/worker-contract/README.md`
-</Callout>
-
-**Key types:**
-- `WorkerInfo` - Worker metadata and status
-- `WorkerStatus` - Current state (Starting, Ready, Busy, Stopped)
-- `InferRequest` - Inference parameters
-- `InferResponse` - Inference result
-
-**Extension points:**
-- Multi-model workers (vLLM, ComfyUI)
-- Dynamic VRAM reporting
-- Workflow progress tracking
-- Batch inference support
-
-<Separator />
-
 ## Device Selection
 
 ### Single GPU
@@ -330,7 +228,7 @@ Device indices start at 0. For GPUs, use `nvidia-smi` (CUDA) or check System Set
 
 ## Next Steps
 
-<CardGrid columns={3}>
+<CardGrid columns={2}>
   <LinkCard
     title="Remote Hives Setup"
     description="Connect multiple machines"
@@ -340,10 +238,5 @@ Device indices start at 0. For GPUs, use `nvidia-smi` (CUDA) or check System Set
     title="Job-Based Pattern"
     description="How operations work"
     href="/architecture/job-based-pattern"
-  />
-  <LinkCard
-    title="Worker Contract"
-    description="Build custom workers"
-    href="https://github.com/rbee-dev/rbee/tree/main/bin/97_contracts/worker-contract"
   />
 </CardGrid>

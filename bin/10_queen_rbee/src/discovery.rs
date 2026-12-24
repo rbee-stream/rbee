@@ -12,7 +12,7 @@ use tokio::sync::broadcast;
 /// Each subscription reconnects on its own if the hive goes away.
 pub fn connect_configured_hives(
     hive_registry: Arc<queen_rbee_telemetry_registry::TelemetryRegistry>,
-    event_tx: broadcast::Sender<queen_rbee::http::heartbeat::HeartbeatEvent>,
+    event_tx: broadcast::Sender<rbee_contract::QueenEvent>,
 ) {
     let hives = env_config::configured_hives();
     if hives.is_empty() {

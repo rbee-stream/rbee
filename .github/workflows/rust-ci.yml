@@ -45,6 +45,9 @@ jobs:
       - name: Test
         run: cargo test --workspace --no-fail-fast --features llm-worker-rbee/cpu,sd-worker-rbee/cpu
 
+      - name: Queen, hive and a fake worker together
+        run: tools/e2e.sh
+
       # What the release tarballs ship: the CLI without the desktop app.
       - name: Check the CLI-only rbee-keeper
         run: cargo check -p rbee-keeper --no-default-features

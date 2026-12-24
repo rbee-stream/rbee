@@ -30,14 +30,8 @@ members = [
     "bin/96_lifecycle/lifecycle-local",
     "bin/96_lifecycle/lifecycle-ssh",
 
-    # Contract types shared between components
-    "bin/97_contracts/artifacts-contract",
-    "bin/97_contracts/shared-contract",
-    "bin/97_contracts/worker-contract",
-    "bin/97_contracts/hive-contract",
-    "bin/97_contracts/keeper-config-contract",
-    "bin/97_contracts/operations-contract",
-    "bin/97_contracts/jobs-contract",
+    # What crosses a process
+    "crates/contract",
 
     # Security
     "bin/98_security_crates/auth-min",

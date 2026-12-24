@@ -40,7 +40,7 @@ libc = "0.2"  # TEAM-388: For process group killing (Unix signals)
 shadow-rs = { version = "0.35", default-features = false }
 
 # TEAM-284: Hive contract types (includes heartbeat)
-hive-contract = { path = "../97_contracts/hive-contract" }
+rbee-contract = { path = "../../crates/contract" }
 reqwest = { workspace = true }  # TEAM-285: For sending heartbeats to queen
 observability-narration-core = { path = "../99_shared_crates/narration-core" }
 # TEAM-385: narration-macros removed (context injected by job-server)
@@ -53,8 +53,6 @@ serde_json = "1.0"
 
 # TEAM-261: Job server pattern (mirrors queen-rbee)
 job-server = { path = "../99_shared_crates/job-server" }
-operations-contract = { path = "../97_contracts/operations-contract" }  # TEAM-284: Renamed from rbee-operations
-jobs-contract = { path = "../97_contracts/jobs-contract" }  # TEAM-384: Jobs HTTP API contract
 futures = "0.3"
 async-stream = "0.3"
 
@@ -101,5 +99,4 @@ shadow-rs = "0.35"
 tempfile = "3.8"
 # TEAM-364: Telemetry testing infrastructure
 tokio = { workspace = true, features = ["full", "test-util"] }
-hive-contract = { path = "../97_contracts/hive-contract" }
 serde_json = "1.0"

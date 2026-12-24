@@ -32,6 +32,7 @@ use rbee_keeper::{cli, handlers, Config};
 
 use anyhow::Result;
 use clap::Parser;
+use rbee_contract::{InferRequest, Input, Sampling};
 
 // Formatting belongs in narration-core/src/format.rs, not in main.rs
 // Use standard tracing compact formatter instead
@@ -148,7 +149,7 @@ async fn handle_command(cli: Cli) -> Result<()> {
     // Pattern:
     //   1. Extract CLI arguments
     //   2. Call handler::handle_xxx()
-    //   3. Handler constructs Operation and submits to queen
+    //   3. Handler constructs a QueenRequest and submits to queen
     // ============================================================================
 
     // Command is now Option, unwrap it here since we checked is_some earlier
@@ -168,24 +169,14 @@ async fn handle_command(cli: Cli) -> Result<()> {
             temperature,
             top_p,
             top_k,
-            device,
             worker_id,
-            stream,
         } => {
-            handle_infer(
-                hive_id,
+            let request = InferRequest {
                 model,
-                prompt,
-                max_tokens,
-                temperature,
-                top_p,
-                top_k,
-                device,
-                worker_id,
-                stream,
-                &queen_url,
-            )
-            .await
+                input: Input::Prompt { prompt },
+                sampling: Sampling { max_tokens, temperature, top_p, top_k, ..Default::default() },
+            };
+            handle_infer(request, hive_id, worker_id, &queen_url).await
         } // ========================================================================
           // ========================================================================
           // Sync, PackageStatus, Validate, Migrate removed (SSH/remote operations)

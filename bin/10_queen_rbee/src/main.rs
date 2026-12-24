@@ -95,7 +95,7 @@ async fn main() -> Result<()> {
 fn create_router(
     job_server: Arc<JobRegistry<String>>,
     telemetry: Arc<queen_rbee_telemetry_registry::TelemetryRegistry>,
-    event_tx: tokio::sync::broadcast::Sender<http::heartbeat::HeartbeatEvent>,
+    event_tx: tokio::sync::broadcast::Sender<rbee_contract::QueenEvent>,
 ) -> axum::Router {
     // Create states for HTTP endpoints
     let job_state = http::SchedulerState {

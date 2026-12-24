@@ -10,9 +10,7 @@ serde_json = "1.0"
 tokio-util = "0.7"
 chrono = { version = "0.4", features = ["serde"] }
 async-trait = "0.1"
-
-# TEAM-402: Artifact types contract
-artifacts-contract = { path = "../../97_contracts/artifacts-contract" }
+rbee-contract = { path = "../../../crates/contract" }
 
 [dev-dependencies]
 tempfile = "3.8"

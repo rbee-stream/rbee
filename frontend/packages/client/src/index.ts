@@ -1,5 +1,6 @@
+export type { InstalledWorker } from './generated'
 export * from './hive'
 export { HivePairingError, type HivePairingReason, needsPairing } from './http'
 export { cancelJob, followJob, type JobOutcome, type OnProgress, runJob } from './jobs'
-export type { HiveWorker, InstalledWorker } from './legacy'
+export type { HiveWorker } from './legacy'
 export { type MachineState, type MachineWorker, type Snapshot, subscribe } from './state'

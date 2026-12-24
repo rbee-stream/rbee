@@ -1,8 +1,8 @@
 //! Tells the queen that this hive is ready
 
 use anyhow::Result;
-use hive_contract::HiveInfo;
 use observability_narration_core::n; // Narration for discovery
+use rbee_contract::{HiveInfo, HiveReady};
 
 // Old POST-based continuous telemetry is deprecated.
 // Hive now broadcasts via SSE GET /v1/heartbeats/stream
@@ -18,13 +18,7 @@ async fn send_ready_callback_to_queen(
 ) -> Result<()> {
     tracing::debug!("Sending ready callback to queen at {}", queen_url);
 
-    #[derive(serde::Serialize)]
-    struct HiveReadyCallback {
-        hive_id: String,
-        hive_url: String,
-    }
-
-    let callback = HiveReadyCallback {
+    let callback = HiveReady {
         hive_id: hive_info.id.clone(),
         hive_url: format!("http://{}:{}", hive_info.hostname, hive_info.port),
     };

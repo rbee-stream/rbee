@@ -12,20 +12,11 @@
 //! Worker catalog is READ ONLY from hive's perspective.
 //! Hive discovers workers installed by queen-rbee via SSH.
 //! Hive never installs workers itself - only manages their processes.
-//!
-//! # Types from artifacts-contract
-//!
-//! WorkerBinary, WorkerType, Platform now come from artifacts-contract
-
-// Import types from artifacts-contract
-pub use artifacts_contract::{ArtifactStatus, Platform, WorkerBinary, WorkerType};
-
-// Alias for backwards compatibility
-/// Status of a worker binary in the catalog (Available, Downloading, Failed)
-pub type WorkerStatus = ArtifactStatus;
 
 use anyhow::Result;
+use rbee_contract::Backend;
 use rbee_hive_artifact_catalog::{ArtifactCatalog, FilesystemCatalog};
+pub use rbee_hive_artifact_catalog::{Platform, WorkerBinary};
 use std::path::PathBuf;
 
 /// Worker catalog for managing worker binaries
@@ -65,29 +56,13 @@ impl WorkerCatalog {
             .join(worker_id)
     }
 
-    /// Find worker binary by type and platform
-    pub fn find_by_type_and_platform(
+    /// Find worker binary by backend and platform
+    pub fn find_by_backend_and_platform(
         &self,
-        worker_type: WorkerType,
+        backend: Backend,
         platform: Platform,
     ) -> Option<WorkerBinary> {
-        self.list().into_iter().find(|w| w.worker_type == worker_type && w.platform == platform)
-    }
-
-    /// Get hardcoded worker definitions for the 3 worker binaries
-    ///
-    /// Hardcoded worker catalog entries for:
-    /// - llm-worker-rbee-cpu
-    /// - llm-worker-rbee-cuda  
-    /// - llm-worker-rbee-metal
-    ///
-    /// These are the binaries that can be built and installed by lifecycle-local.
-    pub fn hardcoded_workers() -> Vec<(WorkerType, &'static str, &'static str)> {
-        vec![
-            (WorkerType::Cpu, "llm-worker-rbee-cpu", "llm-worker-rbee"),
-            (WorkerType::Cuda, "llm-worker-rbee-cuda", "llm-worker-rbee"),
-            (WorkerType::Metal, "llm-worker-rbee-metal", "llm-worker-rbee"),
-        ]
+        self.list().into_iter().find(|w| w.backend == backend && w.platform == platform)
     }
 }
 
@@ -136,7 +111,7 @@ mod tests {
 
         let worker = WorkerBinary::new(
             "cpu-llm-worker-rbee-v0.1.0-linux".to_string(),
-            WorkerType::Cpu,
+            Backend::Cpu,
             Platform::Linux,
             temp_dir.path().join("cpu-llm-worker-rbee"),
             1024 * 1024, // 1 MB
@@ -149,14 +124,14 @@ mod tests {
 
         // Get
         let retrieved = catalog.get("cpu-llm-worker-rbee-v0.1.0-linux").unwrap();
-        assert_eq!(retrieved.worker_type, WorkerType::Cpu);
+        assert_eq!(retrieved.backend, Backend::Cpu);
 
         // List
         let workers = catalog.list();
         assert_eq!(workers.len(), 1);
 
-        // Find by type and platform
-        let found = catalog.find_by_type_and_platform(WorkerType::Cpu, Platform::Linux);
+        // Find by backend and platform
+        let found = catalog.find_by_backend_and_platform(Backend::Cpu, Platform::Linux);
         assert!(found.is_some());
 
         // Remove

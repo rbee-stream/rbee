@@ -8,6 +8,7 @@
 //!
 //! Core library code for rbee-hive daemon
 
+pub mod devices;
 pub mod heartbeat; // Hive heartbeat to queen
 
 /// Operation handlers (split from job_router.rs)

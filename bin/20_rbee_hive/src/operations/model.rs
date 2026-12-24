@@ -1,166 +1,155 @@
-//! Model catalog and provisioning operations
-//!
-//!
-//! Handles:
-//! - ModelDownload: Download model from HuggingFace
-//! - ModelList: List downloaded models
-//! - ModelGet: Get model details
-//! - ModelDelete: Remove downloaded model
+//! Model operations: download, list, get and delete
 
 use anyhow::Result;
-use observability_narration_core::n;
-use operations_contract::Operation;
-use rbee_hive_artifact_catalog::{Artifact, ArtifactCatalog, ArtifactProvisioner};
-use rbee_hive_model_catalog::ModelCatalog;
+use observability_narration_core::{n, sse_sink::emit_data};
+use rbee_contract::{resolve, ModelId, ModelInfo, ModelList, ModelState, NoSingleModel};
+use rbee_hive_artifact_catalog::{ArtifactCatalog, ArtifactProvisioner, ArtifactStatus};
+use rbee_hive_model_catalog::{ModelCatalog, ModelEntry};
 use rbee_hive_model_provisioner::ModelProvisioner;
-use std::sync::Arc;
 use tokio_util::sync::CancellationToken;
 
-/// Handle model-related operations
-///
-pub async fn handle_model_operation(
-    operation: &Operation,
-    model_catalog: Arc<ModelCatalog>,
-    model_provisioner: Arc<ModelProvisioner>,
-    job_id: &str,
-    get_cancel_token: impl FnOnce() -> Option<CancellationToken>,
-) -> Result<()> {
-    match operation {
-        Operation::ModelDownload(request) => {
-            handle_model_download(request, model_catalog, model_provisioner, job_id, get_cancel_token).await
-        }
-        Operation::ModelList(request) => {
-            handle_model_list(request, model_catalog, job_id).await
-        }
-        Operation::ModelGet(request) => {
-            handle_model_get(request, model_catalog).await
-        }
-        Operation::ModelDelete(request) => {
-            handle_model_delete(request, model_catalog).await
-        }
-        _ => Err(anyhow::anyhow!("Not a model operation")),
+fn info(model: &ModelEntry) -> ModelInfo {
+    ModelInfo {
+        id: model.id.clone(),
+        name: model.name.clone(),
+        size: model.size,
+        state: ModelState::Ready,
+        percent: None,
+        job_id: None,
     }
 }
 
-async fn handle_model_download(
-    request: &operations_contract::ModelDownloadRequest,
-    model_catalog: Arc<ModelCatalog>,
-    model_provisioner: Arc<ModelProvisioner>,
-    job_id: &str,
-    get_cancel_token: impl FnOnce() -> Option<CancellationToken>,
-) -> Result<()> {
-    let hive_id = &request.hive_id;
-    let model = &request.model;
-    n!("model_download_start", "📥 Downloading model '{}' on hive '{}'", model, hive_id);
+/// The id of the stored model that `query` means, if there is one
+fn stored_id(query: &str, catalog: &ModelCatalog) -> Result<Option<String>> {
+    let models = catalog.list();
+    match resolve(query, models.iter().map(|m| m.id.as_str())) {
+        Ok(id) => Ok(Some(id.to_string())),
+        Err(NoSingleModel::NotFound) => Ok(None),
+        Err(NoSingleModel::Several(files)) => {
+            anyhow::bail!("Several files of '{}' are on this machine. Ask for one of: {}", query, files.join(", "))
+        }
+    }
+}
 
-    // Check if model already exists
-    if model_catalog.contains(model) {
-        n!("model_download_exists", "⚠️  Model '{}' already exists in catalog", model);
-        return Err(anyhow::anyhow!("Model '{}' already exists", model));
+/// The stored model that `query` means
+pub(crate) fn find(query: &str, catalog: &ModelCatalog) -> Result<ModelEntry> {
+    let id = stored_id(query, catalog)?.ok_or_else(|| {
+        anyhow::anyhow!("Model '{}' is not downloaded on this machine. Download it first (model_download).", query)
+    })?;
+    catalog.get(&id)
+}
+
+/// Download a model from HuggingFace
+pub async fn download(
+    model: &str,
+    catalog: &ModelCatalog,
+    provisioner: &ModelProvisioner,
+    job_id: &str,
+    cancel_token: CancellationToken,
+) -> Result<()> {
+    let id = ModelId::parse(model)?.to_string();
+    n!("model_download_start", "📥 Downloading model '{}'", id);
+
+    if catalog.contains(&id) {
+        n!("model_download_exists", "⚠️  Model '{}' already exists in catalog", id);
+        return Err(anyhow::anyhow!("Model '{}' already exists", id));
     }
 
-    // Get cancellation token from job registry
-    let cancel_token = get_cancel_token()
-        .ok_or_else(|| anyhow::anyhow!("Job not found in registry"))?;
-    
-    let model_entry = model_provisioner.provision(model, job_id, cancel_token).await?;
+    let entry = provisioner.provision(&id, job_id, cancel_token).await?;
+    let result = info(&entry);
+    catalog.add(entry)?;
 
-    // Add to catalog
-    model_catalog.add(model_entry)?;
-
-    n!("model_download_complete", "✅ Model '{}' downloaded and added to catalog", model);
+    emit_data(job_id, "model_download", serde_json::to_value(result)?);
+    n!("model_download_complete", "✅ Model '{}' downloaded and added to catalog", id);
     Ok(())
 }
 
-async fn handle_model_list(
-    request: &operations_contract::ModelListRequest,
-    model_catalog: Arc<ModelCatalog>,
-    job_id: &str,
-) -> Result<()> {
-    let hive_id = &request.hive_id;
-    n!("model_list_start", "📋 Listing models on hive '{}'", hive_id);
+/// List the models on this machine
+pub fn list(catalog: &ModelCatalog, job_id: &str) -> Result<()> {
+    n!("model_list_start", "📋 Listing models");
 
-    let models = model_catalog.list();
+    let stored = catalog.list();
+    let models: Vec<ModelInfo> = stored.iter().filter(|m| m.status == ArtifactStatus::Available).map(info).collect();
 
     n!("model_list_result", "Found {} model(s)", models.len());
-
-    // Convert to JSON for both table display and UI consumption
-    let models_json: Vec<serde_json::Value> = models.iter().map(|m| {
-        serde_json::json!({
-            "id": m.id(),
-            "name": m.name(),
-            "size": m.size(),
-            "path": m.path().display().to_string(),
-            "loaded": false, // rbee.stream and 0.1.x clients read this field
-        })
-    }).collect();
-
-    if models.is_empty() {
+    let rows = models.iter().map(serde_json::to_value).collect::<Result<Vec<_>, _>>()?;
+    if rows.is_empty() {
         n!("model_list_empty", "No models found. Download a model with: ./rbee model download <model-id>");
     } else {
-        // Emit table for CLI users (human-readable)
-        n!("model_list_table", table: &models_json);
+        n!("model_list_table", table: &rows);
     }
-    
-    // Emit structured data for UI (separate channel from narration)
-    observability_narration_core::sse_sink::emit_data(
-        job_id,
-        "model_list",
-        serde_json::json!({"models": models_json})
-    );
-    
+
+    emit_data(job_id, "model_list", serde_json::to_value(ModelList { models })?);
     n!("model_list_complete", "✅ Model list operation complete");
     Ok(())
 }
 
-async fn handle_model_get(
-    request: &operations_contract::ModelGetRequest,
-    model_catalog: Arc<ModelCatalog>,
-) -> Result<()> {
-    let hive_id = &request.hive_id;
-    let id = &request.id;
-    n!("model_get_start", "🔍 Getting model '{}' on hive '{}'", id, hive_id);
+/// Show one model
+pub fn get(query: &str, catalog: &ModelCatalog, job_id: &str) -> Result<()> {
+    n!("model_get_start", "🔍 Getting model '{}'", query);
 
-    match model_catalog.get(id) {
-        Ok(model) => {
-            n!(
-                "model_get_found",
-                "✅ Model: {} | Name: {} | Path: {}",
-                model.id(),
-                model.name(),
-                model.path().display()
-            );
-
-            // Emit model details as JSON
-            let json = serde_json::to_string_pretty(&model)
-                .unwrap_or_else(|_| "Failed to serialize".to_string());
-
-            n!("model_get_details", "{}", json);
-            Ok(())
-        }
-        Err(e) => {
-            n!("model_get_error", "❌ Model '{}' not found: {}", id, e);
-            Err(e)
-        }
-    }
+    let model = find(query, catalog)?;
+    n!("model_get_found", "✅ Model: {} | Name: {} | Path: {}", model.id, model.name, model.path.display());
+    emit_data(job_id, "model_get", serde_json::to_value(info(&model))?);
+    Ok(())
 }
 
-async fn handle_model_delete(
-    request: &operations_contract::ModelDeleteRequest,
-    model_catalog: Arc<ModelCatalog>,
-) -> Result<()> {
-    let hive_id = &request.hive_id;
-    let id = &request.id;
-    n!("model_delete_start", "🗑️  Deleting model '{}' on hive '{}'", id, hive_id);
+/// Delete a model and its file
+pub fn delete(query: &str, catalog: &ModelCatalog) -> Result<()> {
+    n!("model_delete_start", "🗑️  Deleting model '{}'", query);
 
-    match model_catalog.remove(id) {
-        Ok(()) => {
-            n!("model_delete_complete", "✅ Model '{}' deleted successfully", id);
-            Ok(())
+    let id = match stored_id(query, catalog)? {
+        Some(id) => id,
+        // The catalog does not list a model with broken or missing metadata, but its folder can go.
+        None => ModelId::parse(query)?.to_string(),
+    };
+    catalog.remove(&id)?;
+    n!("model_delete_complete", "✅ Model '{}' deleted successfully", id);
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_repository_means_its_only_file_on_this_machine() {
+        let dir = tempfile::tempdir().unwrap();
+        let catalog = ModelCatalog::with_dir(dir.path().to_path_buf()).unwrap();
+        let add = |id: &str| {
+            let path = dir.path().join("model.gguf");
+            catalog.add(ModelEntry::new(id.to_string(), id.to_string(), path, 1)).unwrap();
+        };
+        let error = |query: &str| find(query, &catalog).unwrap_err().to_string();
+
+        assert!(error("org/repo").contains("is not downloaded on this machine"));
+        add("org/repo:a.gguf");
+        assert_eq!(find("hf:org/repo", &catalog).unwrap().id, "org/repo:a.gguf");
+        add("org/repo:b.gguf");
+        assert!(error("org/repo").contains("org/repo:a.gguf, org/repo:b.gguf"));
+        assert_eq!(find("org/repo:b.gguf", &catalog).unwrap().id, "org/repo:b.gguf");
+    }
+
+    #[test]
+    fn delete_takes_what_find_finds_and_models_without_usable_metadata() {
+        let dir = tempfile::tempdir().unwrap();
+        let catalog = ModelCatalog::with_dir(dir.path().to_path_buf()).unwrap();
+        let folder = |name: &str| dir.path().join(name);
+        for file in ["a", "b"] {
+            let id = format!("org/repo:{file}.gguf");
+            catalog.add(ModelEntry::new(id.clone(), id, folder("model.gguf"), 1)).unwrap();
         }
-        Err(e) => {
-            n!("model_delete_error", "❌ Failed to delete model '{}': {}", id, e);
-            Err(e)
+        std::fs::create_dir(folder("org-cut-a.gguf")).unwrap();
+        std::fs::write(folder("org-cut-a.gguf").join("metadata.json"), "{\"artifact\": {").unwrap();
+        std::fs::create_dir(folder("org-part-b.gguf")).unwrap();
+        std::fs::write(folder("org-part-b.gguf").join("model.gguf"), "x").unwrap();
+
+        assert!(delete("org/repo", &catalog).unwrap_err().to_string().contains("Several files"));
+        assert!(delete("org/none:x.gguf", &catalog).is_err());
+        assert!(delete("..", &catalog).is_err());
+        for id in ["org/repo:a.gguf", "hf:org/repo", "hf:org/cut:a.gguf", "org/part:b.gguf"] {
+            delete(id, &catalog).unwrap();
         }
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);
     }
 }

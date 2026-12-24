@@ -16,6 +16,7 @@
 
 use anyhow::{Context, Result};
 use observability_narration_core::n;
+use rbee_contract::Backend;
 use rbee_hive_worker_catalog::WorkerCatalog;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -62,28 +63,20 @@ struct WorkerVariant {
     binary_name: Option<String>,
 }
 
-/// Backends a worker id may end with (`llm-worker-rbee-cuda`)
-const BACKENDS: [&str; 4] = ["cpu", "cuda", "metal", "rocm"];
-
-/// Split `llm-worker-rbee-cuda` into (`llm-worker-rbee`, Some("cuda")).
-fn split_backend(worker_id: &str) -> (&str, Option<&'static str>) {
-    for backend in BACKENDS {
-        if let Some(base) = worker_id.strip_suffix(&format!("-{}", backend)) {
-            return (base, Some(backend));
-        }
+/// Split `llm-worker-rbee-cuda` into (`llm-worker-rbee`, Some(Cuda)).
+fn split_backend(worker_id: &str) -> (&str, Option<Backend>) {
+    match worker_id.rsplit_once('-') {
+        Some((base, suffix)) if suffix.parse::<Backend>().is_ok() => (base, suffix.parse().ok()),
+        _ => (worker_id, None),
     }
-    (worker_id, None)
 }
 
-/// Worker type for a backend name
-fn worker_type_for_backend(backend: &str) -> Result<rbee_hive_worker_catalog::WorkerType> {
-    use rbee_hive_worker_catalog::WorkerType;
-    match backend {
-        "cpu" => Ok(WorkerType::Cpu),
-        "cuda" => Ok(WorkerType::Cuda),
-        "metal" => Ok(WorkerType::Metal),
-        other => anyhow::bail!("Backend '{}' is not supported by this hive", other),
+/// No release has a ROCm worker.
+pub(crate) fn refuse_unsupported(backend: Backend) -> Result<()> {
+    if backend == Backend::Rocm {
+        anyhow::bail!("Backend '{}' is not supported by this hive", backend);
     }
+    Ok(())
 }
 
 /// Handle worker installation operation
@@ -98,19 +91,19 @@ pub async fn handle_worker_install(
     cancel_token: CancellationToken,
 ) -> Result<()> {
     let (catalog_id, backend) = split_backend(&worker_id);
-    install_worker(catalog_id, backend.unwrap_or("cpu"), worker_catalog, cancel_token).await
+    install_worker(catalog_id, backend.unwrap_or(Backend::Cpu), worker_catalog, cancel_token).await
 }
 
 /// Install the `backend` build of catalog worker `catalog_id` and register it in the
 /// worker catalog. Narrates every step.
 pub async fn install_worker(
     catalog_id: &str,
-    backend: &str,
+    backend: Backend,
     worker_catalog: Arc<WorkerCatalog>,
     cancel_token: CancellationToken,
 ) -> Result<()> {
     let worker_id = catalog_id.to_string();
-    let worker_type = worker_type_for_backend(backend)?;
+    refuse_unsupported(backend)?;
     // Check cancellation before starting
     if cancel_token.is_cancelled() {
         n!("install_cancelled", "❌ Installation cancelled before start");
@@ -240,7 +233,7 @@ pub async fn install_worker(
 
     // 10. Add to worker catalog
     n!("catalog_add", "📝 Adding to worker catalog...");
-    add_to_catalog(&format!("{}-{}", worker_id, backend), worker_type, &pkgbuild, &binary_path, &worker_catalog)?;
+    add_to_catalog(&format!("{}-{}", worker_id, backend), backend, &pkgbuild, &binary_path, &worker_catalog)?;
     n!("catalog_add_ok", "✓ Added to catalog");
 
     // 11. Update capabilities (placeholder - actual implementation depends on capabilities system)
@@ -298,14 +291,14 @@ async fn fetch_worker_metadata(worker_id: &str) -> Result<WorkerMetadata> {
 }
 
 /// Pick the variant for `backend`. `Ok(None)` for old catalog entries without variants.
-fn select_variant(worker: &WorkerMetadata, backend: &str) -> Result<Option<WorkerVariant>> {
+fn select_variant(worker: &WorkerMetadata, backend: Backend) -> Result<Option<WorkerVariant>> {
     if worker.variants.is_empty() {
         return Ok(None);
     }
     worker
         .variants
         .iter()
-        .find(|v| v.backend.eq_ignore_ascii_case(backend))
+        .find(|v| v.backend.eq_ignore_ascii_case(backend.as_str()))
         .cloned()
         .map(Some)
         .ok_or_else(|| {
@@ -522,7 +515,7 @@ fn install_binary(
 /// so it shows up in the "Installed Workers" view
 fn add_to_catalog(
     worker_id: &str, 
-    worker_type: rbee_hive_worker_catalog::WorkerType,
+    backend: Backend,
     pkgbuild: &crate::pkgbuild_parser::PkgBuild, 
     binary_path: &PathBuf,
     catalog: &WorkerCatalog,
@@ -530,7 +523,7 @@ fn add_to_catalog(
     use rbee_hive_worker_catalog::{WorkerBinary, Platform};
     use rbee_hive_artifact_catalog::catalog::ArtifactCatalog;
     
-    eprintln!("[add_to_catalog] worker_id={}, type={:?}, binary_path={}", worker_id, worker_type, binary_path.display());
+    eprintln!("[add_to_catalog] worker_id={}, type={:?}, binary_path={}", worker_id, backend, binary_path.display());
     
     // Get current platform
     let platform = Platform::current();
@@ -547,7 +540,7 @@ fn add_to_catalog(
     // Create WorkerBinary entry
     let worker_binary = WorkerBinary::new(
         id.clone(),
-        worker_type,
+        backend,
         platform,
         binary_path.clone(),
         size,
@@ -576,7 +569,7 @@ mod tests {
 
     #[test]
     fn splits_backend_suffix() {
-        assert_eq!(split_backend("llm-worker-rbee-cuda"), ("llm-worker-rbee", Some("cuda")));
+        assert_eq!(split_backend("llm-worker-rbee-cuda"), ("llm-worker-rbee", Some(Backend::Cuda)));
         assert_eq!(split_backend("llm-worker-rbee"), ("llm-worker-rbee", None));
     }
 
@@ -594,10 +587,10 @@ mod tests {
             ]
         });
         let worker: WorkerMetadata = serde_json::from_value(json).unwrap();
-        let cpu = select_variant(&worker, "cpu").unwrap().unwrap();
+        let cpu = select_variant(&worker, Backend::Cpu).unwrap().unwrap();
         assert_eq!(cpu.pkgbuild_url.as_deref(), Some("/pkgbuilds/arch/llm-worker-rbee-bin.PKGBUILD"));
         assert_eq!(cpu.binary_name.as_deref(), Some("llm-worker-rbee"));
-        assert!(select_variant(&worker, "rocm").is_err());
+        assert!(select_variant(&worker, Backend::Rocm).is_err());
     }
 
     #[test]
@@ -607,6 +600,6 @@ mod tests {
             "platforms": ["linux"], "architectures": ["x86_64"]
         });
         let worker: WorkerMetadata = serde_json::from_value(json).unwrap();
-        assert!(select_variant(&worker, "cpu").unwrap().is_none());
+        assert!(select_variant(&worker, Backend::Cpu).unwrap().is_none());
     }
 }

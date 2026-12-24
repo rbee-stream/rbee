@@ -1,5 +1,6 @@
 // What a 0.1.x hive sends: progress is text formatted for a terminal, results are `data` events of
 // {action, payload}, and the stream ends with [DONE], [ERROR] <message> or [CANCELLED].
+import type { InstalledWorker, InstalledWorkers } from './generated'
 import type { JobEvent } from './jobs'
 import type { SseEvent } from './sse'
 
@@ -42,13 +43,6 @@ export function readLegacyEvent({ type, data }: SseEvent): JobEvent | null {
   return message ? { type: 'progress', message } : null
 }
 
-export interface InstalledWorker {
-  id: string
-  name: string
-  version: string
-  size: number
-}
-
 export interface HiveWorker {
   id: string
   /** Process id, which is what a 0.1.x hive stops a worker by. */
@@ -60,7 +54,7 @@ export interface HiveWorker {
 export function installedWorkersIn(lines: string[]): InstalledWorker[] {
   const json = lines.find((line) => line.startsWith('{"workers":'))
   if (!json) throw new Error('The machine sent no list of installed workers.')
-  return (JSON.parse(json) as { workers: InstalledWorker[] }).workers
+  return (JSON.parse(json) as InstalledWorkers).workers
 }
 
 /** The running workers among the `ps aux` lines that worker_process_list prints. */

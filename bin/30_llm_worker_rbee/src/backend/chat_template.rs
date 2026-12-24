@@ -7,7 +7,7 @@
 
 use anyhow::{Context, Result};
 use minijinja::{Environment, Error, ErrorKind};
-use operations_contract::ChatMessage;
+use rbee_contract::ChatMessage;
 use std::path::Path;
 use tokenizers::Tokenizer;
 

@@ -7,9 +7,6 @@ edition = "2021"
 anyhow = "1.0"
 dirs = "5.0"
 
-# TEAM-402: Artifact types contract
-artifacts-contract = { path = "../../97_contracts/artifacts-contract" }
-
 # Shared catalog abstraction
 rbee-hive-artifact-catalog = { path = "../artifact-catalog" }
 

@@ -39,39 +39,6 @@ pub struct MonitorConfig {
     pub memory_limit: Option<String>,
 }
 
-/// Process statistics
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct ProcessStats {
-    /// Process ID
-    pub pid: u32,
-    /// Service group (e.g., "llm")
-    pub group: String,
-    /// Instance identifier (e.g., "8080")
-    pub instance: String,
-    /// CPU usage percentage
-    pub cpu_pct: f64,
-    /// Resident memory in MB
-    pub rss_mb: u64,
-    /// I/O read rate in MB/s
-    pub io_r_mb_s: f64,
-    /// I/O write rate in MB/s
-    pub io_w_mb_s: f64,
-    /// Process uptime in seconds
-    pub uptime_s: u64,
-    
-    // GPU telemetry
-    /// GPU utilization percentage (0.0 = idle, >0 = busy)
-    pub gpu_util_pct: f64,
-    /// GPU VRAM used in MB
-    pub vram_mb: u64,
-    /// Total GPU VRAM available in MB Critical Issue #5)
-    pub total_vram_mb: u64,
-    
-    // Model detection
-    /// Model name from command line args (e.g., "llama-3.2-1b")
-    pub model: Option<String>,
-}
-
 // Process monitoring implementation
 mod monitor;
 mod telemetry;

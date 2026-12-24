@@ -3,7 +3,6 @@
 // TEAM-484: Added marketplace compatibility matrix, cover images, README URLs
 // TEAM-485: Complete redesign - fixed contradictions, separated global vs per-variant
 // TEAM_503: Added worker availability stages (alpha, beta, release, coming-soon)
-// CANONICAL SOURCE: bin/97_contracts/artifacts-contract/src/worker.rs (via WASM)
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // ENUMS & PRIMITIVES

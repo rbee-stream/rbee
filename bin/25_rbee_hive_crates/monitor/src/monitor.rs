@@ -10,7 +10,8 @@
 //! Example:
 //! /sys/fs/cgroup/rbee.slice/llm/8080/
 
-use crate::{MonitorConfig, ProcessStats};
+use crate::MonitorConfig;
+use rbee_contract::ProcessStats;
 use anyhow::{Context, Result};
 use std::process::Stdio;
 

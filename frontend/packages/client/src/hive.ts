@@ -1,8 +1,9 @@
 // The operations of rbee-hive, the service that runs on each of the user's machines.
 // No rbee.stream server sits in between: the browser talks to the hive directly.
+import type { Backend, Device, HiveOperation, InstalledWorker, ModelInfo, ModelList } from './generated'
 import { authHeaders, fetchWithTimeout, forgetHiveToken, setHiveToken, throwIfRefused } from './http'
 import { type JobOutcome, type JobRequest, type OnProgress, runJob } from './jobs'
-import { type HiveWorker, type InstalledWorker, installedWorkersIn, runningWorkersIn } from './legacy'
+import { type HiveWorker, installedWorkersIn, runningWorkersIn } from './legacy'
 
 /** Port rbee-hive listens on (bin/99_shared_crates/env-config, default 7835). */
 const HIVE_PORT = 7835
@@ -11,26 +12,10 @@ export const DEFAULT_HIVE_URL = `http://localhost:${HIVE_PORT}`
 /** hive_id a hive uses for itself. A 0.1.x hive refuses an operation without it. */
 const SELF_HIVE_ID = 'localhost'
 
-export interface HiveDevice {
-  id: string
-  name: string
-  /** For "cpu", vram_gb is system RAM. */
-  device_type: string
-  /** The kind of worker the hive starts on it. A 0.1.x hive does not say. */
-  backend?: string
-  vram_gb?: number | null
-  compute_capability?: string | null
-}
+/** A 0.1.x hive does not say the backend and index. For a CPU, vram_gb is system RAM. */
+export type HiveDevice = Omit<Device, 'backend' | 'index'> & Partial<Pick<Device, 'backend' | 'index'>>
 
-export interface HiveModel {
-  id: string
-  name: string
-  size: number
-  state: 'ready' | 'downloading'
-  percent?: number
-  /** The job that downloads it. */
-  job_id?: string
-}
+export type HiveModel = ModelInfo
 
 /**
  * The address of a hive as the user typed it, or null when it is not an address. A bare host means the hive's own
@@ -122,7 +107,7 @@ export function usableMemoryGb(devices: HiveDevice[]): { gb: number; onGpu: bool
  * Worker and device to ask for on a machine with these devices, or null when the hive names the backend of its
  * devices: then it chooses itself. A 0.1.x hive must be told, and its GPUs are always NVIDIA.
  */
-export function workerBackendFor(devices: HiveDevice[]): { worker: string; device: number } | null {
+export function workerBackendFor(devices: HiveDevice[]): { worker: Backend; device: number } | null {
   if (devices.some((d) => d.backend)) return null
   const gpu = devices.find((d) => d.device_type === 'gpu')
   if (gpu) return { worker: 'cuda', device: Number(gpu.id.replace(/\D+/g, '')) || 0 }
@@ -133,11 +118,7 @@ export function workerBackendFor(devices: HiveDevice[]): { worker: string; devic
 // Operations
 // ---------------------------------------------------------------------------------------------
 
-const operation = (name: string, fields: Record<string, unknown> = {}): JobRequest => ({
-  operation: name,
-  hive_id: SELF_HIVE_ID,
-  ...fields,
-})
+const forHive = (operation: HiveOperation): JobRequest => ({ ...operation, hive_id: SELF_HIVE_ID })
 
 /** Run a job that is not cancelled from here; its value, or an error when it failed. */
 async function resultOf(hiveUrl: string, request: JobRequest, onProgress?: OnProgress): Promise<unknown> {
@@ -147,7 +128,7 @@ async function resultOf(hiveUrl: string, request: JobRequest, onProgress?: OnPro
 }
 
 export async function listModels(hiveUrl: string): Promise<HiveModel[]> {
-  const result = (await resultOf(hiveUrl, operation('model_list'))) as { models?: HiveModel[] } | undefined
+  const result = (await resultOf(hiveUrl, forHive({ operation: 'model_list' }))) as Partial<ModelList> | undefined
   // A 0.1.x hive lists only models it has, without a state.
   return (result?.models ?? []).map((model) => ({ ...model, state: model.state ?? 'ready' }))
 }
@@ -159,11 +140,11 @@ export function downloadModel(
   onProgress?: OnProgress,
   signal?: AbortSignal,
 ): Promise<JobOutcome> {
-  return runJob(hiveUrl, operation('model_download', { model }), onProgress, signal)
+  return runJob(hiveUrl, forHive({ operation: 'model_download', model }), onProgress, signal)
 }
 
 export async function deleteModel(hiveUrl: string, id: string): Promise<void> {
-  await resultOf(hiveUrl, operation('model_delete', { id }))
+  await resultOf(hiveUrl, forHive({ operation: 'model_delete', id }))
 }
 
 /** Start a worker that serves `model` on the best of the machine's `devices`. */
@@ -173,7 +154,7 @@ export function spawnWorker(
   devices: HiveDevice[],
   onProgress?: OnProgress,
 ): Promise<JobOutcome> {
-  return runJob(hiveUrl, operation('worker_spawn', { model, ...workerBackendFor(devices) }), onProgress)
+  return runJob(hiveUrl, forHive({ operation: 'worker_spawn', model, ...workerBackendFor(devices) }), onProgress)
 }
 
 async function linesOf(hiveUrl: string, request: JobRequest): Promise<string[]> {
@@ -183,13 +164,13 @@ async function linesOf(hiveUrl: string, request: JobRequest): Promise<string[]> 
 }
 
 export async function listWorkers(hiveUrl: string): Promise<HiveWorker[]> {
-  return runningWorkersIn(await linesOf(hiveUrl, operation('worker_process_list')))
+  return runningWorkersIn(await linesOf(hiveUrl, forHive({ operation: 'worker_process_list' })))
 }
 
 export async function stopWorker(hiveUrl: string, pid: number): Promise<void> {
-  await resultOf(hiveUrl, operation('worker_process_delete', { pid }))
+  await resultOf(hiveUrl, forHive({ operation: 'worker_process_delete', pid }))
 }
 
 export async function listInstalledWorkers(hiveUrl: string): Promise<InstalledWorker[]> {
-  return installedWorkersIn(await linesOf(hiveUrl, operation('worker_list_installed')))
+  return installedWorkersIn(await linesOf(hiveUrl, forHive({ operation: 'worker_list_installed' })))
 }

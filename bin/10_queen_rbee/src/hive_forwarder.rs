@@ -5,7 +5,7 @@
 use anyhow::Result;
 use job_client::JobClient; // Shared job submission and streaming
 use observability_narration_core::n; // Only n! macro needed, context from job-server
-use operations_contract::Operation;
+use rbee_contract::{HiveOperation, QueenRequest};
 
 /// Forward an operation to the appropriate hive
 ///
@@ -13,9 +13,9 @@ use operations_contract::Operation;
 ///
 /// # Arguments
 ///
-/// * `job_id` - Job ID for SSE routing
-/// * `operation` - Operation to forward (must have hive_id)
-/// * `config` - Configuration containing hive endpoints
+/// * `hive_id` - Hive to forward to
+/// * `operation` - Operation to forward
+/// * `hive_registry` - Knows where each hive is
 ///
 /// # Returns
 ///
@@ -23,28 +23,22 @@ use operations_contract::Operation;
 ///
 /// # Errors
 ///
-/// - Operation doesn't have hive_id
-/// - Hive is not localhost
+/// - No hive of that name is connected
 /// - HTTP communication failure
 ///
-/// Localhost-only mode (rbee-config removed)
 /// Context injected by job-server, no manual setup needed!
 pub async fn forward_to_hive(
-    job_id: &str,
-    operation: Operation,
+    hive_id: String,
+    operation: HiveOperation,
     hive_registry: &queen_rbee_telemetry_registry::TelemetryRegistry,
 ) -> Result<()> {
-    let operation_name = operation.name();
-    let hive_id = operation
-        .hive_id()
-        .ok_or_else(|| anyhow::anyhow!("Operation does not target a hive"))?
-        .to_string();
-
     let hive_url = hive_url_for(&hive_id, hive_registry)?;
 
-    n!("forward_start", "Forwarding {} to hive '{}' at {}", operation_name, hive_id, hive_url);
+    n!("forward_start", "Forwarding to hive '{}' at {}", hive_id, hive_url);
 
-    stream_from_hive(job_id, &hive_url, operation).await?;
+    // A 0.1.x hive refuses an operation without hive_id.
+    let request = QueenRequest::Hive { hive_id: hive_id.clone(), operation };
+    stream_from_hive(&hive_url, &request).await?;
 
     n!("forward_complete", "Operation completed on hive '{}'", hive_id);
 
@@ -72,14 +66,12 @@ fn hive_url_for(
 }
 
 /// Stream responses from hive back to client
-///
-/// Job_id unused but kept for API consistency
-async fn stream_from_hive(_job_id: &str, hive_url: &str, operation: Operation) -> Result<()> {
+async fn stream_from_hive(hive_url: &str, request: &QueenRequest) -> Result<()> {
     // Use shared JobClient for submission and streaming
     let client = JobClient::new(hive_url);
 
     let (_hive_job_id, stream) = client
-        .submit_and_stream(operation, |line| {
+        .submit_and_stream(request, |line| {
             // Completion markers are handled by JobClient; forward everything else.
             if line != "[DONE]" && line != "[CANCELLED]" && !line.starts_with("[ERROR]") {
                 n!("forward_data", "{}", line);

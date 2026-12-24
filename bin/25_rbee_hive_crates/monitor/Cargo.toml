@@ -11,6 +11,7 @@ name = "rbee_hive_monitor"
 path = "src/lib.rs"
 
 [dependencies]
+rbee-contract = { path = "../../../crates/contract" }
 serde = { version = "1.0", features = ["derive"] }
 anyhow = "1.0"
 tokio = { workspace = true, features = ["process", "fs"] }  # TEAM-359: For async process spawning

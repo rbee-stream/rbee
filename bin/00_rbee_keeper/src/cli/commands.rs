@@ -54,34 +54,28 @@ pub enum Commands {
     /// Run inference
     Infer {
         /// Hive alias to run inference on
-        #[arg(long = "hive", default_value = "localhost")]
-        hive_id: String,
+        #[arg(long = "hive")]
+        hive_id: Option<String>,
         /// Model identifier
         #[arg(long)]
         model: String,
         /// Input prompt
         prompt: String,
-        /// Maximum tokens to generate
-        #[arg(long, default_value = "20")]
-        max_tokens: u32,
-        /// Sampling temperature
-        #[arg(long, default_value = "0.7")]
-        temperature: f32,
+        /// Maximum tokens to generate (default: the worker's, 512)
+        #[arg(long)]
+        max_tokens: Option<u32>,
+        /// Sampling temperature (default: the worker's, 1.0)
+        #[arg(long)]
+        temperature: Option<f32>,
         /// Nucleus sampling (top_p)
         #[arg(long)]
         top_p: Option<f32>,
         /// Top-k sampling
         #[arg(long)]
         top_k: Option<u32>,
-        /// Device type: cpu, cuda, or metal (filters compatible workers)
-        #[arg(long)]
-        device: Option<String>,
         /// Specific worker ID to use
         #[arg(long)]
         worker_id: Option<String>,
-        /// Stream tokens as generated
-        #[arg(long, default_value = "true")]
-        stream: bool,
     },
     // ============================================================================
     // ============================================================================

@@ -14,9 +14,4 @@ name = "queen_rbee_telemetry_registry"
 path = "src/lib.rs"
 
 [dependencies]
-# Contract types
-hive-contract = { path = "../../97_contracts/hive-contract" }
-shared-contract = { path = "../../97_contracts/shared-contract" }
-
-# TEAM-362: Worker telemetry storage
-rbee-hive-monitor = { path = "../../25_rbee_hive_crates/monitor" }
+rbee-contract = { path = "../../../crates/contract" }

@@ -17,4 +17,4 @@ pub mod types;
 // Re-export main types
 pub use catalog::{ArtifactCatalog, FilesystemCatalog};
 pub use provisioner::{ArtifactProvisioner, VendorSource};
-pub use types::{Artifact, ArtifactStatus};
+pub use types::{Artifact, ArtifactStatus, ModelEntry, ModelSource, ModelType, Platform, WorkerBinary};

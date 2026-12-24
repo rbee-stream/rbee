@@ -13,7 +13,6 @@ path = "src/lib.rs"
 [dependencies]
 anyhow = "1.0"
 async-trait = "0.1"
-serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 thiserror = "1.0"
 tokio = { workspace = true, features = ["full"] }
@@ -26,6 +25,6 @@ stdext = "0.3" # TEAM-380: Required by n!() macro
 
 # TEAM-374: Telemetry registry for finding workers
 queen-rbee-telemetry-registry = { path = "../telemetry-registry" }
-operations-contract = { path = "../../97_contracts/operations-contract" }
+rbee-contract = { path = "../../../crates/contract" }
 url = "2.5"
 env-config = { path = "../../99_shared_crates/env-config" }

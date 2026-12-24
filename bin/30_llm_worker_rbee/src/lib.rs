@@ -18,6 +18,7 @@
 //! Modified by: (added comprehensive error narration)
 //! Modified by: (migrated `job_server` to shared crate)
 
+pub mod args;
 pub mod backend;
 pub mod common;
 pub mod device;

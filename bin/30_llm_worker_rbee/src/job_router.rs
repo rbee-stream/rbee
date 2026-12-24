@@ -1,13 +1,7 @@
-// Job router for worker - mirrors Hive/Queen pattern
-//
-// This module routes Operation enums from operations-contract to appropriate handlers.
-// Pattern: Same as Hive (bin/20_rbee_hive/src/job_router.rs)
-
 use anyhow::{anyhow, Result};
 use job_server::JobRegistry;
 use observability_narration_core::sse_sink;
-use operations_contract::Operation;
-use serde::Serialize;
+use rbee_contract::{InferRequest, JobAccepted, Sampling, WorkerRequest};
 use std::sync::Arc;
 
 use crate::backend::request_queue::{GenerationRequest, RequestQueue, TokenResponse};
@@ -20,36 +14,22 @@ pub struct JobState {
     pub queue: Arc<RequestQueue>,
 }
 
-/// Response from job creation
-#[derive(Debug, Serialize)]
-pub struct JobResponse {
-    pub job_id: String,
-    pub sse_url: String,
-}
-
 /// Create a new job and store its payload
 ///
 /// Mirrors Hive pattern
 /// Called by HTTP layer to create jobs.
-pub async fn create_job(state: JobState, payload: serde_json::Value) -> Result<JobResponse> {
+pub async fn create_job(state: JobState, payload: serde_json::Value) -> Result<JobAccepted> {
     // Parse operation from JSON
-    let operation: Operation = serde_json::from_value(payload)
-        .map_err(|e| anyhow!("Failed to parse operation: {}", e))?;
-
-    // Route to appropriate handler
-    match operation {
-        Operation::Infer(req) => execute_infer(state, req).await,
-        _ => Err(anyhow!("Unsupported operation for worker: {:?}", operation)),
-    }
+    let WorkerRequest::Infer(request) =
+        serde_json::from_value(payload).map_err(|e| anyhow!("Failed to parse operation: {}", e))?;
+    execute_infer(state, request).await
 }
 
 /// Execute inference operation
-///
-/// Handles Operation::Infer
 async fn execute_infer(
     state: JobState,
-    req: operations_contract::InferRequest,
-) -> Result<JobResponse> {
+    request: InferRequest,
+) -> Result<JobAccepted> {
     // Create job in registry
     let job_id = state.registry.create_job();
 
@@ -60,26 +40,11 @@ async fn execute_infer(
     let (response_tx, response_rx) = tokio::sync::mpsc::unbounded_channel();
     state.registry.set_token_receiver(&job_id, response_rx);
 
-    // Convert to sampling config
-    let config = SamplingConfig {
-        temperature: req.temperature,
-        top_p: req.top_p.unwrap_or(0.9),
-        top_k: req.top_k.unwrap_or(50),
-        repetition_penalty: req.repetition_penalty.unwrap_or(1.0),
-        repeat_last_n: 64,
-        min_p: 0.0,
-        stop_sequences: vec![],
-        stop_strings: req.stop,
-        seed: req.seed.unwrap_or_else(random_seed),
-        max_tokens: req.max_tokens,
-    };
-
     // Create generation request
     let generation_request = GenerationRequest {
         request_id: job_id.clone(),
-        prompt: req.prompt,
-        messages: req.messages,
-        config,
+        input: request.input,
+        config: sampling_config(request.sampling),
         response_tx,
     };
 
@@ -89,15 +54,43 @@ async fn execute_infer(
         .add_request(generation_request)
         .map_err(|e| anyhow!("Failed to queue request: {}", e))?;
 
-    // Return job response
-    Ok(JobResponse {
-        job_id: job_id.clone(),
-        sse_url: format!("/v1/jobs/{}/stream", job_id),
-    })
+    Ok(JobAccepted::new(job_id))
+}
+
+/// The only place that gives a default to what a request leaves out
+fn sampling_config(sampling: Sampling) -> SamplingConfig {
+    SamplingConfig {
+        temperature: sampling.temperature.unwrap_or(1.0),
+        top_p: sampling.top_p.unwrap_or(0.9),
+        top_k: sampling.top_k.unwrap_or(50),
+        repetition_penalty: sampling.repetition_penalty.unwrap_or(1.0),
+        repeat_last_n: 64,
+        min_p: 0.0,
+        stop_sequences: vec![],
+        stop_strings: sampling.stop,
+        seed: sampling.seed.unwrap_or_else(random_seed),
+        max_tokens: sampling.max_tokens.unwrap_or(512),
+    }
 }
 
 /// A fresh random seed (std's hasher keys are randomly initialised per instance)
 fn random_seed() -> u64 {
     use std::hash::{BuildHasher, Hasher};
     std::collections::hash_map::RandomState::new().build_hasher().finish()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn defaults_fill_only_what_was_left_out() {
+        let config = sampling_config(Sampling::default());
+        assert_eq!((config.max_tokens, config.temperature), (512, 1.0));
+        assert_eq!((config.top_p, config.top_k, config.repetition_penalty), (0.9, 50, 1.0));
+
+        let asked = Sampling { max_tokens: Some(3), temperature: Some(0.0), seed: Some(7), ..Default::default() };
+        let config = sampling_config(asked);
+        assert_eq!((config.max_tokens, config.temperature, config.seed), (3, 0.0, 7));
+    }
 }

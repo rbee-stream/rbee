@@ -6,18 +6,10 @@
 //!
 //! Model catalog for managing LLM model files.
 //! Built on top of artifact-catalog for consistency.
-//!
-//! Types now come from artifacts-contract
-
-// Import types from artifacts-contract
-pub use artifacts_contract::{ArtifactStatus, ModelEntry};
-
-// Alias for backwards compatibility
-/// Status of a model in the catalog (Available, Downloading, Failed)
-pub type ModelStatus = ArtifactStatus;
 
 use anyhow::Result;
 use rbee_hive_artifact_catalog::{ArtifactCatalog, FilesystemCatalog};
+pub use rbee_hive_artifact_catalog::ModelEntry;
 use std::path::PathBuf;
 
 /// Model catalog for managing model files

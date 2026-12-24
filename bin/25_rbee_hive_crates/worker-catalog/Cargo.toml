@@ -14,8 +14,7 @@ path = "src/lib.rs"
 anyhow = "1.0"
 dirs = "5.0"
 
-# TEAM-402: Artifact types contract
-artifacts-contract = { path = "../../97_contracts/artifacts-contract" }
+rbee-contract = { path = "../../../crates/contract" }
 
 # Shared catalog abstraction
 rbee-hive-artifact-catalog = { path = "../artifact-catalog" }

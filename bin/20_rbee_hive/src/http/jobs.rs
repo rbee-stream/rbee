@@ -4,7 +4,6 @@
 //!
 //! This module is a thin HTTP wrapper that delegates to job_router for business logic.
 
-use crate::job_router::JobResponse;
 use axum::{
     extract::{Path, State},
     http::StatusCode,
@@ -14,6 +13,7 @@ use axum::{
 use futures::stream::Stream;
 use job_server::JobRegistry;
 use observability_narration_core::sse_sink;
+use rbee_contract::JobAccepted;
 use rbee_hive_model_catalog::ModelCatalog; // Model catalog
 use rbee_hive_model_provisioner::ModelProvisioner; // Model provisioner for downloads
 use rbee_hive_worker_catalog::WorkerCatalog; // Worker catalog
@@ -54,15 +54,13 @@ impl From<HiveState> for crate::job_router::JobState {
 /// Example payloads (from queen-rbee):
 /// - {"operation": "worker_spawn", "hive_id": "localhost", "model": "...", "worker": "cpu", "device": 0}
 /// - {"operation": "model_download", "hive_id": "localhost", "model": "..."}
-/// - {"operation": "infer", "hive_id": "localhost", "model": "...", "prompt": "...", ...}
 pub async fn handle_create_job(
     State(state): State<HiveState>,
     Json(payload): Json<serde_json::Value>,
-) -> Result<Json<crate::job_router::JobResponse>, (StatusCode, String)> {
+) -> Result<Json<JobAccepted>, (StatusCode, String)> {
     // Delegate to router
     let job_id = crate::job_router::create_job(state.registry.clone(), payload);
-    let sse_url = format!("/v1/jobs/{}/stream", job_id);
-    Ok(Json(JobResponse { job_id, sse_url }))
+    Ok(Json(JobAccepted::new(job_id)))
 }
 
 /// DELETE /v1/jobs/{job_id} - Cancel a job

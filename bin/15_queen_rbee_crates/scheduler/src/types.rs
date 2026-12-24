@@ -1,37 +1,13 @@
 // Scheduler types
-use serde::Deserialize;
+use rbee_contract::InferRequest;
 
-/// Job request for scheduling
-///
-/// General-purpose request that supports multiple job types:
-/// - LLM inference (text generation)
-/// - Image generation (Stable Diffusion, ComfyUI)
-/// - Batch processing (vLLM)
-/// - Distributed inference (multi-GPU)
+/// An inference to schedule
 #[derive(Debug, Clone)]
 pub struct JobRequest {
     /// Job ID for tracking
     pub job_id: String,
-    /// Model to use for inference
-    pub model: String,
-    /// Prompt text
-    pub prompt: String,
-    /// Maximum tokens to generate
-    pub max_tokens: u32,
-    /// Temperature for sampling
-    pub temperature: f32,
-    /// Top-p for nucleus sampling
-    pub top_p: Option<f32>,
-    /// Top-k for top-k sampling
-    pub top_k: Option<u32>,
-    /// Chat messages; the worker applies the model's chat template (overrides `prompt`)
-    pub messages: Option<Vec<operations_contract::ChatMessage>>,
-    /// Stop strings
-    pub stop: Vec<String>,
-    /// Sampling seed (random if not set)
-    pub seed: Option<u64>,
-    /// Repetition penalty (1.0 = off)
-    pub repetition_penalty: Option<f32>,
+    /// What the worker gets
+    pub infer: InferRequest,
 }
 
 /// Result of scheduling decision
@@ -51,15 +27,6 @@ pub struct ScheduleResult {
     pub device: String,
 }
 
-/// Worker inference request payload (sent to worker)
-#[derive(Debug, Deserialize)]
-pub struct WorkerJobResponse {
-    /// Job ID created by worker
-    pub job_id: String,
-    /// SSE stream URL
-    pub sse_url: String,
-}
-
 /// Scheduler error types
 #[derive(Debug, thiserror::Error)]
 pub enum SchedulerError {
@@ -68,6 +35,15 @@ pub enum SchedulerError {
     NoWorkersAvailable {
         /// Model that was requested
         model: String,
+    },
+
+    /// The model is a repository of which several files are running
+    #[error("Workers serve several files of '{model}'. Ask for one of: {}", .files.join(", "))]
+    SeveralModels {
+        /// Repository that was requested
+        model: String,
+        /// Ids of the files that are running
+        files: Vec<String>,
     },
 
     /// Worker communication failed

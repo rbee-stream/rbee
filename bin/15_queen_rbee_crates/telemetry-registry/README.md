@@ -4,7 +4,7 @@
 
 ## Purpose
 
-Tracks hive state in RAM while its telemetry stream is connected. Mirrors `worker-registry` but for hives.
+Tracks hive state in RAM while its telemetry stream is connected. It also holds the workers that the hives report.
 
 ## Architecture
 
@@ -16,8 +16,7 @@ Queen → GET /v1/heartbeats/stream on the hive → HiveRegistry
 
 ```rust
 use queen_rbee_hive_registry::HiveRegistry;
-use hive_contract::HiveInfo;
-use shared_contract::{OperationalStatus, HealthStatus};
+use rbee_contract::{HealthStatus, HiveInfo, OperationalStatus};
 
 let registry = HiveRegistry::new();
 
@@ -66,13 +65,3 @@ Uses `RwLock` for concurrent access:
 - Multiple readers can access simultaneously
 - Writers get exclusive access
 - No deadlocks or race conditions
-
-## Relationship to worker-registry
-
-| Aspect | worker-registry | hive-registry |
-|--------|----------------|---------------|
-| **Component** | Worker | Hive |
-| **Contract** | worker-contract | hive-contract |
-| **Info Type** | WorkerInfo | HiveInfo |
-
-Both use identical patterns and `shared-contract` types.

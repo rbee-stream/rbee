@@ -32,6 +32,7 @@
       "!**/dev-server.log",
       "!**/wrangler.jsonc",
       "!**/components.json",
+      "!**/generated.ts",
       "!reference/**"
     ]
   },
@@ -61,6 +62,7 @@
       "!**/dev-server.log",
       "!**/wrangler.jsonc",
       "!**/components.json",
+      "!**/generated.ts",
       "!**/globals.css",
       "!**/test-results/",
       "!**/playwright-report/",

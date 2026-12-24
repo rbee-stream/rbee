@@ -11,14 +11,12 @@
 //!
 //! ```rust,no_run
 //! use job_client::JobClient;
-//! use operations_contract::Operation;
+//! use rbee_contract::QueenRequest;
 //!
 //! # async fn example() -> anyhow::Result<()> {
 //! let client = JobClient::new("http://localhost:7833");
 //!
-//! let operation = Operation::Status;
-//!
-//! let (_job_id, stream) = client.submit_and_stream(operation, |line| {
+//! let (_job_id, stream) = client.submit_and_stream(&QueenRequest::Status, |line| {
 //!     println!("{}", line);
 //!     Ok(())
 //! }).await?;
@@ -29,8 +27,12 @@
 
 use anyhow::Result;
 use futures::stream::StreamExt;
-use jobs_contract::{JobResponse, completion_markers}; // Use shared contract
-use operations_contract::Operation;
+use rbee_contract::JobAccepted;
+use serde::Serialize;
+
+const DONE: &str = "[DONE]";
+const CANCELLED: &str = "[CANCELLED]";
+const ERROR_PREFIX: &str = "[ERROR]";
 
 // Helper for user-friendly error messages
 fn make_connection_error(base_url: &str, operation_name: &str, err: reqwest::Error) -> anyhow::Error {
@@ -146,7 +148,7 @@ impl JobClient {
     /// 3. Cancel via DELETE /v1/jobs/{job_id} before streaming completes
     ///
     /// # Arguments
-    /// * `operation` - The operation to submit
+    /// * `request` - The request to submit: a type of rbee-contract, tagged with `operation`
     /// * `line_handler` - Callback for each SSE line (without "data: " prefix)
     ///
     /// # Returns
@@ -159,11 +161,10 @@ impl JobClient {
     /// # Example
     /// ```rust,no_run
     /// # use job_client::JobClient;
-    /// # use operations_contract::Operation;
+    /// # use rbee_contract::QueenRequest;
     /// # async fn example() -> anyhow::Result<()> {
     /// # let client = JobClient::new("http://localhost:7833");
-    /// # let operation = Operation::Status;
-    /// let (job_id, stream_fut) = client.submit_and_stream(operation, |line| {
+    /// let (job_id, stream_fut) = client.submit_and_stream(&QueenRequest::Status, |line| {
     ///     println!("{}", line);
     ///     Ok(())
     /// }).await?;
@@ -173,35 +174,35 @@ impl JobClient {
     /// # Ok(())
     /// # }
     /// ```
-    pub async fn submit_and_stream<F>(
+    pub async fn submit_and_stream<R, F>(
         &self,
-        operation: Operation,
+        request: &R,
         line_handler: F,
-    ) -> Result<(String, impl std::future::Future<Output = Result<()>> + use<'_, F>)>
+    ) -> Result<(String, impl std::future::Future<Output = Result<()>> + use<'_, R, F>)>
     where
+        R: Serialize,
         F: FnMut(&str) -> Result<()> + 'static + Send,
     {
-        // 1. Serialize operation to JSON
-        let payload = serde_json::to_value(&operation)
+        // 1. Serialize request to JSON
+        let payload = serde_json::to_value(request)
             .map_err(|e| anyhow::anyhow!("Failed to serialize operation: {}", e))?;
 
         // 2. POST to /v1/jobs endpoint
         // Better error messages for connection failures
-        let operation_name = operation.name();
-        let job_response: JobResponse = self.authed(
+        let operation_name = payload["operation"].as_str().unwrap_or_default().to_string();
+        let job_response: JobAccepted = self.authed(
             self.client
                 .post(format!("{}/v1/jobs", self.base_url)),
             )
             .json(&payload)
             .send()
             .await
-            .map_err(|e| make_connection_error(&self.base_url, operation_name, e))?
+            .map_err(|e| make_connection_error(&self.base_url, &operation_name, e))?
             .json()
             .await
             .map_err(|e| anyhow::anyhow!("Failed to parse job response: {}", e))?;
 
-        // 3. Extract job_id from response (contract guarantees field exists)
-        let job_id = job_response.job_id.clone();
+        let job_id = job_response.job_id;
 
         // Return job_id immediately, stream in separate future
         // This allows caller to cancel before streaming completes
@@ -215,7 +216,7 @@ impl JobClient {
     async fn stream_job_results<F>(
         &self,
         job_id: String,
-        operation_name: &'static str,
+        operation_name: String,
         mut line_handler: F,
     ) -> Result<()>
     where
@@ -230,7 +231,7 @@ impl JobClient {
             )
             .send()
             .await
-            .map_err(|e| make_connection_error(&self.base_url, operation_name, e))?;
+            .map_err(|e| make_connection_error(&self.base_url, &operation_name, e))?;
 
         if !response.status().is_success() {
             let error = response.text().await.unwrap_or_default();
@@ -271,21 +272,12 @@ impl JobClient {
                     // Call handler for each line
                     line_handler(data)?;
 
-                    // Check for completion markers using contract
-                    // Stream_job_results() returns Result<()>, not Result<String>
-                    if completion_markers::is_completion_marker(data) {
-                        if data == completion_markers::DONE {
-                            return Ok(());
-                        } else if data == completion_markers::CANCELLED {
-                            return Err(anyhow::anyhow!("Job was cancelled"));
-                        } else if data.starts_with(completion_markers::ERROR_PREFIX) {
-                            // Extract error message
-                            let error_msg = data
-                                .strip_prefix(completion_markers::ERROR_PREFIX)
-                                .and_then(|s| s.strip_prefix(" "))
-                                .unwrap_or(data);
-                            return Err(anyhow::anyhow!("Job failed: {}", error_msg));
-                        }
+                    if data == DONE {
+                        return Ok(());
+                    } else if data == CANCELLED {
+                        return Err(anyhow::anyhow!("Job was cancelled"));
+                    } else if let Some(error) = data.strip_prefix(ERROR_PREFIX) {
+                        return Err(anyhow::anyhow!("Job failed: {}", error.trim_start()));
                     }
                 }
             }
@@ -304,40 +296,6 @@ impl JobClient {
 
         // Return () not job_id (job_id already returned from submit_and_stream)
         Ok(())
-    }
-
-    /// Submit a job without streaming (fire and forget)
-    ///
-    /// Returns the job_id immediately without waiting for completion.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if submission fails
-    pub async fn submit(&self, operation: Operation) -> Result<String> {
-        let payload = serde_json::to_value(&operation)
-            .map_err(|e| anyhow::anyhow!("Failed to serialize operation: {}", e))?;
-
-        // Better error messages for connection failures
-        let operation_name = operation.name();
-        let job_response: serde_json::Value = self.authed(
-            self.client
-                .post(format!("{}/v1/jobs", self.base_url)),
-            )
-            .json(&payload)
-            .send()
-            .await
-            .map_err(|e| make_connection_error(&self.base_url, operation_name, e))?
-            .json()
-            .await
-            .map_err(|e| anyhow::anyhow!("Failed to parse job response: {}", e))?;
-
-        let job_id = job_response
-            .get("job_id")
-            .and_then(|v| v.as_str())
-            .ok_or_else(|| anyhow::anyhow!("Server did not return job_id"))?
-            .to_string();
-
-        Ok(job_id)
     }
 
     /// Get the base URL

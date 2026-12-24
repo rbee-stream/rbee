@@ -99,7 +99,7 @@ export function MarketplaceRbeeWorkers() {
 
       // Platform filter (check variants for platform support)
       if (filters.platform !== 'all') {
-        const hasPlatform = worker.variants.some((variant) => variant.platform === filters.platform)
+        const hasPlatform = worker.variants.some((variant) => variant.platforms.some((p) => p === filters.platform))
         if (!hasPlatform) return false
       }
 
@@ -127,8 +127,8 @@ export function MarketplaceRbeeWorkers() {
   // TEAM_529: Transform GWC workers to WorkerCard format
   const workers = filteredWorkers.map((worker) => {
     // Get unique platforms and architectures from all variants
-    const platforms = [...new Set(worker.variants.map((v) => v.platform))]
-    const architectures = [...new Set(worker.variants.map((v) => v.architecture))]
+    const platforms = [...new Set(worker.variants.flatMap((v) => v.platforms))]
+    const architectures = [...new Set(worker.variants.flatMap((v) => v.architectures))]
     // Get primary backend (first variant's backend)
     const primaryBackend = worker.variants[0]?.backend || 'cpu'
 

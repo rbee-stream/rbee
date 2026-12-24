@@ -224,7 +224,7 @@ pub fn shared_token() -> Option<String> {
 
 /// Remote hives the queen should use, from `RBEE_HIVES`.
 ///
-/// Format: comma-separated `name=url`, e.g. `gpu=http://100.95.170.19:7835`.
+/// Format: comma-separated `name=url`, e.g. `gpu=http://100.64.0.19:7835`.
 /// Malformed entries are skipped with a warning on stderr.
 pub fn configured_hives() -> Vec<(String, String)> {
     parse_hives(&env::var("RBEE_HIVES").unwrap_or_default())
@@ -276,9 +276,9 @@ mod tests {
     #[test]
     fn test_parse_hives() {
         assert_eq!(
-            parse_hives(" gpu=http://100.95.170.19:7835/ , bad, mac=http://mac:7835"),
+            parse_hives(" gpu=http://100.64.0.19:7835/ , bad, mac=http://mac:7835"),
             vec![
-                ("gpu".to_string(), "http://100.95.170.19:7835".to_string()),
+                ("gpu".to_string(), "http://100.64.0.19:7835".to_string()),
                 ("mac".to_string(), "http://mac:7835".to_string()),
             ]
         );

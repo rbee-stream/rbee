@@ -463,10 +463,10 @@ head -c 32 /dev/urandom | base64 > ~/.config/rbee/token
 
 # GPU machine: listen on its Tailscale address, require the token.
 # Workers it spawns listen on the same address and require the same token.
-RBEE_BIND_ADDR=100.95.170.19 RBEE_TOKEN=$(cat ~/.config/rbee/token) rbee-hive
+RBEE_BIND_ADDR=100.64.0.19 RBEE_TOKEN=$(cat ~/.config/rbee/token) rbee-hive
 
 # Queen machine: connect to that hive under the name "gpu"
-RBEE_HIVES=gpu=http://100.95.170.19:7835 RBEE_TOKEN=$(cat ~/.config/rbee/token) queen-rbee
+RBEE_HIVES=gpu=http://100.64.0.19:7835 RBEE_TOKEN=$(cat ~/.config/rbee/token) queen-rbee
 
 # Anywhere the CLI runs: worker/model commands go through the queen
 export RBEE_TOKEN=$(cat ~/.config/rbee/token)

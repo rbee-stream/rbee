@@ -43,3 +43,40 @@ describe('MarkdownContent', () => {
     expect(images.map((img) => img.getAttribute('alt'))).toEqual(['plot', 'logo'])
   })
 })
+
+describe('MarkdownContent with hostile content', () => {
+  const HOSTILE = [
+    '<script>window.pwned = 1</script>',
+    '<img src="https://example.com/x.png" onerror="window.pwned = 1">',
+    '<a href="javascript:window.pwned = 1">raw link</a>',
+    '[markdown link](javascript:window.pwned=1)',
+    '<iframe src="https://example.com" srcdoc="<script>window.pwned = 1</script>"></iframe>',
+    '<svg onload="window.pwned = 1"><script>window.pwned = 1</script><circle r="1" /></svg>',
+    '<style>body { display: none }</style>',
+    '<p style="position: fixed" onclick="window.pwned = 1">text</p>',
+    '<form action="https://example.com"><button formaction="javascript:window.pwned = 1">send</button></form>',
+    '<object data="https://example.com"></object><embed src="https://example.com"><base href="https://example.com">',
+  ].join('\n\n')
+
+  it.each(['markdown', 'html'] as const)('renders none of it from `%s`', (prop) => {
+    const { container } = render(<MarkdownContent asCard={false} {...{ [prop]: HOSTILE }} />)
+    expect(container.querySelector('script, iframe, svg, style, form, button, object, embed, base')).toBeNull()
+    const attributes = [...container.querySelectorAll('*')].flatMap((el) => [...el.attributes])
+    expect(attributes.filter((a) => /^on|^style$|^srcdoc$/i.test(a.name) || /javascript:/i.test(a.value))).toEqual([])
+    expect(container.textContent).not.toMatch(/pwned|display: none/)
+    expect(container.querySelector('img')?.getAttribute('src')).toBe('https://example.com/x.png')
+  })
+
+  it('keeps links within the page working', () => {
+    const { container } = render(
+      <MarkdownContent
+        asCard={false}
+        markdown={'[one](#files)\n\n[two](#how-to-run)\n\n<div id="files">Files</div>\n\n<a id="how-to-run"></a>\n\n## How to run'}
+      />,
+    )
+    const targets = [...container.querySelectorAll('p > a[href]')].map((a) =>
+      container.querySelector(a.getAttribute('href') ?? '')?.firstChild?.textContent,
+    )
+    expect(targets).toEqual(['Files', 'How to run'])
+  })
+})

@@ -2,7 +2,8 @@
 // Used by both ModelDetailPageTemplate and WorkerDetailPageTemplate for consistency
 //! Generic presentation layer for marketplace artifacts (models, workers, etc.)
 
-import { Badge, Button, Card, CardContent, CardHeader, CardTitle } from '@rbee/ui/atoms'
+import { Badge, Button } from '@rbee/ui/atoms'
+import { MarkdownContent } from '@rbee/ui/molecules'
 import { ArrowLeft } from 'lucide-react'
 import type { ReactNode } from 'react'
 
@@ -209,20 +210,9 @@ export function ArtifactDetailPageTemplate({
         {/* Right column - Main content */}
         <article className={leftSidebar ? 'lg:col-span-2 space-y-6' : 'lg:col-span-3 space-y-6'}>
           {/* Description card - only show if description has content */}
-          {description && description.trim() && (
+          {description?.trim() && (
             <section>
-              <Card>
-                <CardHeader>
-                  <CardTitle>About</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div 
-                    className="text-muted-foreground leading-relaxed prose prose-sm dark:prose-invert max-w-none"
-                    // biome-ignore lint/security/noDangerouslySetInnerHtml: Description is sanitized
-                    dangerouslySetInnerHTML={{ __html: description }}
-                  />
-                </CardContent>
-              </Card>
+              <MarkdownContent html={description} title="About" />
             </section>
           )}
 

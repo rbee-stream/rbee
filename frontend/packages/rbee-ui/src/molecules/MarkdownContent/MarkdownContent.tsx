@@ -6,10 +6,13 @@
 
 import { Card, CardContent, CardHeader, CardTitle } from '@rbee/ui/atoms'
 import { cn } from '@rbee/ui/utils'
+import type { Root } from 'hast'
 import type { Components, UrlTransform } from 'react-markdown'
 import ReactMarkdown, { defaultUrlTransform } from 'react-markdown'
 import rehypeRaw from 'rehype-raw'
+import rehypeSanitize, { defaultSchema } from 'rehype-sanitize'
 import remarkGfm from 'remark-gfm'
+import { visit } from 'unist-util-visit'
 import { BlogHeading } from '../BlogHeading'
 import { CodeBlock } from '../CodeBlock'
 
@@ -45,6 +48,28 @@ export function resolveContentUrl(url: string, base: string | undefined): string
     return new URL(value, base).href
   } catch {
     return value
+  }
+}
+
+/** GitHub's rules, but a dropped <style> takes its CSS along instead of leaving it as page text. */
+const SANITIZE_SCHEMA = { ...defaultSchema, strip: [...(defaultSchema.strip ?? []), 'style'] }
+
+/**
+ * The sanitizer prefixes ids, so links to them get the prefix too. `replaced` are the tags our own
+ * components render: those drop the author's id, and headings get an unprefixed one from their text.
+ */
+function rehypeFollowIds(replaced: string[]) {
+  return (tree: Root) => {
+    const ids = new Set<unknown>()
+    visit(tree, 'element', (el) => {
+      if (!replaced.includes(el.tagName)) ids.add(el.properties.id)
+    })
+    visit(tree, 'element', (el) => {
+      const { href } = el.properties
+      if (typeof href !== 'string' || !href.startsWith('#')) return
+      const id = `user-content-${href.slice(1)}`
+      if (ids.has(id)) el.properties.href = `#${id}`
+    })
   }
 }
 
@@ -257,7 +282,7 @@ export function MarkdownContent({
     <div className={cn('markdown-content overflow-hidden', className)}>
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
-        rehypePlugins={[rehypeRaw]}
+        rehypePlugins={[rehypeRaw, [rehypeSanitize, SANITIZE_SCHEMA], [rehypeFollowIds, Object.keys(components)]]}
         components={components}
         urlTransform={urlTransform}
       >

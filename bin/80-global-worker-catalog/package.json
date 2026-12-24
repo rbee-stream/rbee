@@ -12,13 +12,9 @@
     "lint": "oxlint .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:coverage": "vitest run --coverage",
-    "test:unit": "vitest run tests/unit",
-    "test:integration": "vitest run tests/integration",
-    "test:e2e": "vitest run tests/e2e"
+    "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
-    "@rbee/marketplace-core": "workspace:*",
     "hono": "^4.10.5"
   },
   "devDependencies": {

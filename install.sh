@@ -52,18 +52,17 @@ curl -fsSL "$BASE/$TARBALL" -o "$TMP/$TARBALL" ||
   fail "download failed: $BASE/$TARBALL
   Releases: https://github.com/$REPO/releases"
 
-# Verify the download against the release's checksums.
-if curl -fsSL "$BASE/SHA256SUMS" -o "$TMP/SHA256SUMS" 2>/dev/null; then
-  expected="$(grep " $TARBALL\$" "$TMP/SHA256SUMS" | cut -d' ' -f1)"
-  if command -v sha256sum >/dev/null 2>&1; then
-    actual="$(sha256sum "$TMP/$TARBALL" | cut -d' ' -f1)"
-  else
-    actual="$(shasum -a 256 "$TMP/$TARBALL" | cut -d' ' -f1)"
-  fi
-  [ -n "$expected" ] && [ "$expected" = "$actual" ] || fail "checksum mismatch for $TARBALL"
+# Verify the download against the release's checksums. Without them nothing is installed.
+curl -fsSL "$BASE/SHA256SUMS" -o "$TMP/SHA256SUMS" ||
+  fail "could not download the checksums: $BASE/SHA256SUMS"
+expected="$(grep " $TARBALL\$" "$TMP/SHA256SUMS" | cut -d' ' -f1)"
+[ -n "$expected" ] || fail "SHA256SUMS does not list $TARBALL"
+if command -v sha256sum >/dev/null 2>&1; then
+  actual="$(sha256sum "$TMP/$TARBALL" | cut -d' ' -f1)"
 else
-  say "warning: this release has no SHA256SUMS; skipping the checksum check"
+  actual="$(shasum -a 256 "$TMP/$TARBALL" | cut -d' ' -f1)"
 fi
+[ "$expected" = "$actual" ] || fail "checksum mismatch for $TARBALL"
 
 tar -xzf "$TMP/$TARBALL" -C "$TMP"
 mkdir -p "$INSTALL_DIR"

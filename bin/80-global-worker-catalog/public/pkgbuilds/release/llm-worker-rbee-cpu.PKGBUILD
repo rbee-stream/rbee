@@ -1,4 +1,4 @@
-# llm-worker-rbee for CPU, from the latest rbee stream GitHub release.
+# llm-worker-rbee for CPU, from the rbee stream v0.1.1 GitHub release.
 # rbee-hive runs build() and package() when it installs this worker; build() downloads
 # llm-worker-rbee-<os>-<arch>-cpu.tar.gz and checks it against the release's SHA256SUMS.
 
@@ -24,8 +24,12 @@ build() {
         aarch64 | arm64) cpu=aarch64 ;;
         *) echo "Unsupported CPU: $(uname -m)" >&2; exit 1 ;;
     esac
+    if [ "$os-$cpu" = macos-aarch64 ]; then
+        echo "There is no prebuilt CPU worker for Apple Silicon; install llm-worker-rbee-metal" >&2
+        exit 1
+    fi
 
-    base="https://github.com/rbee-stream/rbee/releases/latest/download"
+    base="https://github.com/rbee-stream/rbee/releases/download/v0.1.1"
     tarball="llm-worker-rbee-$os-$cpu-cpu.tar.gz"
     mkdir -p "$srcdir"
     cd "$srcdir"

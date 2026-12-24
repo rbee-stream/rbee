@@ -4,11 +4,12 @@
 
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
+import { version } from '../package.json'
 import { errorHandler, requestLogger, securityHeaders } from './middleware/security'
 import { validateMethod } from './middleware/validation'
 import { routes } from './routes'
 
-const app = new Hono<{ Bindings: Env }>()
+const app = new Hono()
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // SECURITY MIDDLEWARE
@@ -81,7 +82,7 @@ app.get('/health', (c) => {
   return c.json({
     status: 'ok',
     service: 'worker-catalog',
-    version: '0.1.0',
+    version,
   })
 })
 

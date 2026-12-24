@@ -10,7 +10,6 @@
 	// Served at https://gwc.rbee.stream; Cloudflare creates the DNS record and certificate.
 	"routes": [{ "pattern": "gwc.rbee.stream", "custom_domain": true }],
 	"assets": {
-		"binding": "ASSETS",
 		"directory": "./public"
 	},
 	"observability": {
@@ -18,30 +17,6 @@
 	},
 	"dev": {
 		"port": 7811
-	},
-	/**
-	 * TEAM-457: Environment Variables for Production
-	 */
-	"vars": {
-		"ENVIRONMENT": "production",
-		"CORS_ORIGIN": "https://rbee.stream"
-	},
-	/**
-	 * Environment-specific overrides
-	 */
-	"env": {
-		"preview": {
-			"vars": {
-				"ENVIRONMENT": "preview",
-				"CORS_ORIGIN": "https://marketplace-preview.rbee.dev"
-			}
-		},
-		"development": {
-			"vars": {
-				"ENVIRONMENT": "development",
-				"CORS_ORIGIN": "http://localhost:7823"
-			}
-		}
 	}
 	/**
 	 * Smart Placement

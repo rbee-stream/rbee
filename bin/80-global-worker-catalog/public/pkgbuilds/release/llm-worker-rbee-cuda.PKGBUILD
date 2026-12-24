@@ -1,4 +1,4 @@
-# llm-worker-rbee for NVIDIA GPUs (CUDA 13), from the latest rbee stream GitHub release.
+# llm-worker-rbee for NVIDIA GPUs (CUDA 13), from the rbee stream v0.1.1 GitHub release.
 # rbee-hive runs build() and package() when it installs this worker; build() downloads
 # llm-worker-rbee-<os>-<arch>-cuda.tar.gz and checks it against the release's SHA256SUMS.
 
@@ -25,7 +25,7 @@ build() {
         *) echo "Unsupported CPU: $(uname -m)" >&2; exit 1 ;;
     esac
 
-    base="https://github.com/rbee-stream/rbee/releases/latest/download"
+    base="https://github.com/rbee-stream/rbee/releases/download/v0.1.1"
     tarball="llm-worker-rbee-$os-$cpu-cuda.tar.gz"
     mkdir -p "$srcdir"
     cd "$srcdir"

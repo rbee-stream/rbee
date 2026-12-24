@@ -1,5 +1,5 @@
 # llm-worker-rbee for Apple Silicon (Metal), built from source by rbee-hive.
-# build() clones the latest rbee stream release tag (or RBEE_WORKER_REF, e.g. a branch) into
+# build() clones rbee stream v0.1.1 (or RBEE_WORKER_REF, e.g. a branch) into
 # ~/.cache/rbee/worker-build and builds there, so the build doesn't fill /tmp and later
 # builds reuse it. Needs git, Rust (https://rustup.rs) and a C compiler.
 
@@ -24,11 +24,7 @@ build() {
     done
 
     repo_url="https://github.com/rbee-stream/rbee.git"
-    ref="${RBEE_WORKER_REF:-}"
-    if [ -z "$ref" ]; then
-        ref="$(git ls-remote --tags --refs "$repo_url" 'v*' | sed 's#.*refs/tags/##' | sort -V | tail -1)"
-    fi
-    [ -n "$ref" ] || { echo "Could not find a release tag" >&2; exit 1; }
+    ref="${RBEE_WORKER_REF:-v0.1.1}"
 
     cache="${XDG_CACHE_HOME:-$HOME/.cache}/rbee/worker-build"
     repo="$cache/src-$ref"

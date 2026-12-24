@@ -1,5 +1,5 @@
-import capabilities from '@rbee/client/fixtures/v0.2/capabilities.json'
 import heartbeats from '@rbee/client/fixtures/v0.1.1/heartbeats.json'
+import capabilities from '@rbee/client/fixtures/v0.2/capabilities.json'
 import modelList from '@rbee/client/fixtures/v0.2/model_list.json'
 import installed from '@rbee/client/fixtures/v0.2/worker_list_installed.json'
 import processes from '@rbee/client/fixtures/v0.2/worker_process_list.json'
@@ -20,6 +20,8 @@ let answers: Record<string, string | Promise<string>>
 let operations: Record<string, unknown>[]
 let dropHeartbeats: () => void
 let reachable: boolean
+/** The token that the hive asks for, when it does */
+let token: string | null
 
 const sent = (name: string) => operations.filter((o) => o.operation === name)
 const region = (name: string) => within(screen.getByRole('region', { name }))
@@ -28,6 +30,12 @@ const button = (name: RegExp) => screen.getByRole<HTMLButtonElement>('button', {
 beforeEach(() => {
   operations = []
   reachable = true
+  token = null
+  const stored = new Map<string, string>()
+  vi.stubGlobal('localStorage', {
+    getItem: (key: string) => stored.get(key) ?? null,
+    setItem: (key: string, value: string) => stored.set(key, value),
+  })
   answers = {
     model_list: result({ models: [READY] }),
     worker_process_list: result(processes),
@@ -37,6 +45,16 @@ beforeEach(() => {
     if (!reachable) throw new TypeError('Failed to fetch')
     const { pathname, origin } = new URL(url)
     expect(origin).toBe(window.location.origin)
+    if (pathname === '/v1/pair') {
+      if (JSON.parse(String(init.body)).code !== 'JX6H-3KY4') {
+        return Response.json({ error: 'invalid_code' }, { status: 401 })
+      }
+      token = 'rbee_1'
+      return Response.json({ token })
+    }
+    if (token && new Headers(init.headers).get('authorization') !== `Bearer ${token}`) {
+      return Response.json({ error: 'token_required', message: '' }, { status: 401 })
+    }
     if (pathname === '/v1/capabilities') return Response.json(capabilities)
     if (pathname === '/v1/heartbeats/stream') {
       return new Response(
@@ -143,4 +161,23 @@ it('says that the connection is lost and keeps the lists', async () => {
   dropHeartbeats()
   expect((await screen.findByRole('alert')).textContent).toContain('Lost the connection to this hive')
   expect(region('Models').getByText(MODEL)).toBeTruthy()
+})
+
+it('pairs with a hive that asks for a token, and then shows it', async () => {
+  token = 'not known here'
+  window.localStorage.setItem('rbee.hiveTokens.v1', JSON.stringify({ [window.location.origin]: 'revoked' }))
+  render(<App />)
+  const type = (code: string) => {
+    fireEvent.change(screen.getByLabelText('Pairing code'), { target: { value: code } })
+    fireEvent.click(button(/^Pair$/))
+  }
+  await screen.findByLabelText('Pairing code')
+  expect(screen.queryByRole('region', { name: 'Models' })).toBeNull()
+  type('AAAA-AAAA')
+  expect((await screen.findByRole('alert')).textContent).toContain('pairing code is wrong')
+  await vi.waitFor(() => expect(button(/^Pair$/).disabled).toBe(false))
+  type('JX6H-3KY4')
+  expect(await screen.findByText('Connected', undefined, { timeout: 4000 })).toBeTruthy()
+  expect(await region('Models').findByText(MODEL)).toBeTruthy()
+  expect(screen.queryByLabelText('Pairing code')).toBeNull()
 })

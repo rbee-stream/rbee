@@ -20,4 +20,4 @@ queen-rbee-telemetry-registry = { path = "../telemetry-registry" }
 rbee-contract = { path = "../../../crates/contract" }
 rbee-jobs = { path = "../../../crates/jobs" }
 url = "2.5"
-env-config = { path = "../../99_shared_crates/env-config" }
+rbee-daemon = { path = "../../../crates/daemon" }

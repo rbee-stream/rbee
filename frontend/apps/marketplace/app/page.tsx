@@ -128,8 +128,8 @@ const STEPS = [
   },
   {
     title: 'Start a hive on each GPU machine, and the queen',
-    body: 'On a single machine they run side by side. Across machines, give every part the same token.',
-    code: '# on the GPU machine\nRBEE_BIND_ADDR=0.0.0.0 RBEE_TOKEN=$TOKEN rbee-hive\n\n# on the queen machine\nRBEE_HIVES=gpu=http://gpu-box:7835 RBEE_TOKEN=$TOKEN queen-rbee',
+    body: 'On a single machine they run side by side. Across machines, the hive needs a token, and the queen a key for your tools.',
+    code: '# on the GPU machine\nRBEE_BIND_ADDR=0.0.0.0 RBEE_TOKEN=$TOKEN rbee-hive\n\n# on the queen machine\nRBEE_HIVES=gpu=http://gpu-box:7835 RBEE_TOKEN=$TOKEN \\\n  RBEE_BIND_ADDR=0.0.0.0 RBEE_API_KEY=$KEY queen-rbee',
   },
   {
     title: 'Download a model and start it',
@@ -139,7 +139,7 @@ const STEPS = [
   {
     title: 'Point your tools at the queen',
     body: 'Anything that accepts an OpenAI base URL works: editors, coding agents, chat apps, scripts.',
-    code: 'export OPENAI_BASE_URL=http://queen-box:7833/v1',
+    code: 'export OPENAI_BASE_URL=http://queen-box:7833/v1\nexport OPENAI_API_KEY=$KEY',
   },
 ]
 

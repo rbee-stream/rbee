@@ -21,21 +21,6 @@ rbee-hive --port 7835
   rbee-hive --port 8080
   ```
 
-### Queen URL
-
-```bash
-rbee-hive --queen-url http://localhost:7833
-```
-
-**`--queen-url`**
-- **Type:** `String`
-- **Default:** `http://localhost:7833` (from `HIVE_QUEEN_URL` env var)
-- **Description:** Queen URL for heartbeat reporting and service discovery
-- **Example:**
-  ```bash
-  rbee-hive --queen-url http://queen.example.com:7833
-  ```
-
 ### Hive ID
 
 ```bash
@@ -69,56 +54,29 @@ rbee-hive --build-info
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `HIVE_PORT` | `7835` | Hive HTTP server port |
-| `HIVE_URL` | `http://localhost:7835` | Hive base URL |
-| `HIVE_ID` | `localhost` | Hive identifier/alias |
-| `HIVE_QUEEN_URL` | `http://localhost:7833` | Queen URL for heartbeat |
+| `HIVE_PORT` | `7835` | Port |
+| `HIVE_ID` | `localhost` | Name of this hive |
+| `RBEE_BIND_ADDR` | `127.0.0.1` | IP address to listen on. Any other than loopback needs a secret: without one the hive does not start |
+| `RBEE_TOKEN` | the text of `~/.config/rbee/token` | The secret that callers must show |
+| `RBEE_WORKER_BIND_ADDR` | that of the hive | IP address that the workers listen on. They ask for the same secret |
+| `RBEE_ALLOWED_ORIGINS` | | Websites that may use the hive with a token, besides rbee.stream: `https://a.example,https://b.example` |
+| `RBEE_TRUSTED_HOSTS` | | Extra names under which programs may reach a hive without a secret |
 
-### Example Configuration
-
-```bash
-# Set custom port
-export HIVE_PORT=8081
-
-# Set hive ID
-export HIVE_ID=gpu-server-01
-
-# Set Queen URL
-export HIVE_QUEEN_URL=http://queen.example.com:7833
-
-# Start Hive
-rbee-hive
-```
-
-<Callout variant="info">
-CLI flags take precedence over environment variables. If both are set, the CLI flag value is used.
-</Callout>
+A command-line flag goes before the environment, and that before `~/.config/rbee/hive.env`, a file with `NAME=value`
+lines. A value that is not valid stops the start with a message that names it.
 
 <Separator />
 
 ## Network Configuration
 
-### Bind Address
+The hive listens on `127.0.0.1`: only programs on the same machine reach it. To open it to other machines, set its
+address and a secret:
 
-**Hive binds to `0.0.0.0` (all interfaces) by default:**
-
-```rust
-// From bin/20_rbee_hive/src/main.rs:267
-// TEAM-335: Bind to 0.0.0.0 to allow remote access (needed for remote hives)
-let addr = SocketAddr::from(([0, 0, 0, 0], port));
+```bash
+RBEE_BIND_ADDR=192.168.1.101 RBEE_TOKEN=$SECRET rbee-hive
 ```
 
-**This means Hive accepts connections from ANY network interface**, not just localhost.
-
-<Callout variant="warning" title="Security Warning">
-Hive binds to all interfaces (`0.0.0.0`) by default to support remote hive deployments. This requires proper security:
-- **Use a firewall** to restrict access to trusted IPs (especially Queen's IP)
-- **Set up TLS/SSL** termination via reverse proxy for production
-- **Configure `LLORCH_API_TOKEN`** for authentication
-- **Network isolation:** Keep hives on private network, only expose Queen publicly
-</Callout>
-
-**Why `0.0.0.0`?** Remote hives need to accept health checks and API calls from Queen running on a different machine. Localhost-only binding (`127.0.0.1`) would prevent this.
+Who may call it is told in [Security](/configuration/security).
 
 ### Port Range
 
@@ -250,28 +208,13 @@ curl -N http://localhost:7835/v1/heartbeats/stream
 
 <Separator />
 
-## CORS Configuration
-
-Hive includes CORS middleware for web UI access:
-
-```rust
-let cors = CorsLayer::new()
-    .allow_origin(Any)
-    .allow_methods(Any)
-    .allow_headers(Any);
-```
-
-**Production:** Configure a reverse proxy with proper CORS policies.
-
-<Separator />
-
 ## Development vs Production
 
 ### Development Mode
 
 ```bash
 # Start Hive in development
-rbee-hive --port 7835 --queen-url http://localhost:7833
+rbee-hive
 ```
 
 **Features:**
@@ -284,7 +227,7 @@ rbee-hive --port 7835 --queen-url http://localhost:7833
 cargo build --release --bin rbee-hive
 
 # Run production binary
-./target/release/rbee-hive --port 7835 --queen-url http://queen:7833 --hive-id gpu-01
+./target/release/rbee-hive
 ```
 
 **Features:**
@@ -296,18 +239,10 @@ cargo build --release --bin rbee-hive
 
 ## Standalone Mode
 
-Hive can run without a Queen (standalone mode):
+A hive works without a queen: the hive page, rbee.stream and `rbee` then talk to it directly.
 
-```bash
-# Start Hive without Queen URL
-rbee-hive --port 7835
-```
-
-**Behavior:**
-- No heartbeat reporting
-- No service discovery
-- Local job management only
-- Useful for testing and development
+A hive finds the queen of the same account on its machine by itself, for 30 seconds after its start. A queen on another
+machine connects to the hive: list the hive in its `RBEE_HIVES`.
 
 <Separator />
 
@@ -354,11 +289,7 @@ kill $(lsof -t -i:7835)
 curl http://localhost:7833/health
 ```
 
-**Check Queen URL configuration:**
-```bash
-# Ensure Queen URL is correct
-rbee-hive --queen-url http://localhost:7833 --hive-id localhost
-```
+**Restart the hive** when the queen started more than 30 seconds after it.
 
 ### Catalog Initialization Failed
 
@@ -378,4 +309,4 @@ rbee-hive  # Will recreate empty catalog directories
 ---
 
 **Completed by:** TEAM-427  
-**Based on:** `bin/20_rbee_hive/src/main.rs`, `bin/99_shared_crates/env-config/src/lib.rs`
+**Based on:** `bin/20_rbee_hive/src/main.rs`, `crates/daemon/src/settings.rs`

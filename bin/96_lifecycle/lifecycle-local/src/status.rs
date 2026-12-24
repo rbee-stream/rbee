@@ -26,7 +26,7 @@
 //! use lifecycle_local::check_daemon_health;
 //!
 //! # async fn example() {
-//! let status = check_daemon_health("http://localhost:7835/health", "rbee-hive").await;
+//! let status = check_daemon_health(Some("http://localhost:7835/health"), "rbee-hive").await;
 //! if status.is_running {
 //!     println!("Daemon is running");
 //! } else {
@@ -47,7 +47,7 @@ pub use lifecycle_shared::{check_health_http, DaemonStatus};
 /// BREAKING CHANGE: Callers must now handle DaemonStatus struct
 ///
 /// # Arguments
-/// - `health_url`: Health endpoint URL (e.g., "http://localhost:7833/health")
+/// - `health_url`: Health endpoint URL (e.g., "http://localhost:7833/health"), `None` when it does not run
 /// - `daemon_name`: Name of daemon binary (e.g., "queen-rbee")
 ///
 /// # Implementation
@@ -57,11 +57,14 @@ pub use lifecycle_shared::{check_health_http, DaemonStatus};
 /// # Optimization
 /// If daemon is running, skip installation check (must be installed to run)
 pub async fn check_daemon_health(
-    health_url: &str,
+    health_url: Option<&str>,
     daemon_name: &str,
 ) -> DaemonStatus {
     // Step 1: Check if running via HTTP Use shared function)
-    let is_running = check_health_http(health_url).await;
+    let is_running = match health_url {
+        Some(health_url) => check_health_http(health_url).await,
+        None => false,
+    };
 
     // Step 2: Check if installed (only if not running - optimization)
     // This determines if "Uninstall" button should be enabled

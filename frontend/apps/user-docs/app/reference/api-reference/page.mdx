@@ -331,12 +331,10 @@ curl -X POST http://localhost:8080/v1/chat/completions \
 
 ### API Token
 
-For non-loopback deployments, use bearer token authentication:
+A queen that has an `RBEE_API_KEY` asks for it as a bearer token. One that other machines can reach always has one:
 
 ```bash
-export LLORCH_API_TOKEN="your-secure-token"
-
-curl -H "Authorization: Bearer $LLORCH_API_TOKEN" \
+curl -H "Authorization: Bearer $RBEE_API_KEY" \
   http://queen.example.com:7833/v1/models
 ```
 

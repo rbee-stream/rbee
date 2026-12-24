@@ -51,12 +51,9 @@ This document is the **single source of truth** for all port assignments in the 
 
 ### Known drift (not yet reconciled)
 
-The hive listens on **7835** (`bin/99_shared_crates/env-config`, `HIVE_PORT`). These still disagree
-with this file and should be fixed separately:
+The queen listens on `QUEEN_PORT` (7833) and the hive on `HIVE_PORT` (7835), see `crates/daemon`. This still
+disagrees with this file and should be fixed separately:
 
-- `bin/10_queen_rbee/src/hive_forwarder.rs` forwards to a hard-coded `http://localhost:9000`.
-- `bin/99_shared_crates/env-config` dev-port defaults: keeper 5173, queen UI 7834, hive UI 7836
-  (this file: 7843 / 7844 / 7845).
 - `port-assigner` hands workers 8080-9999, not 7855-7899.
 
 ---

@@ -1,16 +1,28 @@
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import App from './App'
 
 let send: (event: unknown) => void
 let drop: () => void
 let reachable: boolean
+/** The key that the queen asks for, when it does */
+let key: string | null
 
 beforeEach(() => {
   reachable = true
-  vi.stubGlobal('fetch', async (url: string) => {
-    expect(url).toBe(`${window.location.origin}/v1/heartbeats/stream`)
+  key = null
+  const stored = new Map<string, string>()
+  vi.stubGlobal('localStorage', {
+    getItem: (key: string) => stored.get(key) ?? null,
+    setItem: (key: string, value: string) => stored.set(key, value),
+  })
+  vi.stubGlobal('fetch', async (url: string, init: RequestInit = {}) => {
     if (!reachable) throw new TypeError('Failed to fetch')
+    if (key && new Headers(init.headers).get('authorization') !== `Bearer ${key}`) {
+      return Response.json({ error: 'token_required', message: '' }, { status: 401 })
+    }
+    if (url === `${window.location.origin}/v1/models`) return Response.json({ data: [] })
+    expect(url).toBe(`${window.location.origin}/v1/heartbeats/stream`)
     return new Response(
       new ReadableStream({
         start(controller) {
@@ -57,4 +69,19 @@ it('says that a queen does not answer', async () => {
   reachable = false
   render(<App />)
   expect((await screen.findByRole('alert')).textContent).toContain('does not answer')
+})
+
+it('asks for the key of a queen that has one, and then shows its state', async () => {
+  key = 'secret'
+  render(<App />)
+  const type = (text: string) => {
+    fireEvent.change(screen.getByLabelText('Key of the queen'), { target: { value: text } })
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }))
+  }
+  await screen.findByLabelText('Key of the queen')
+  type('wrong')
+  expect((await screen.findByRole('alert')).textContent).toBe('That is not the key of this queen.')
+  type('secret')
+  expect(await screen.findByText('org/repo', undefined, { timeout: 4000 })).toBeTruthy()
+  expect(screen.queryByLabelText('Key of the queen')).toBeNull()
 })

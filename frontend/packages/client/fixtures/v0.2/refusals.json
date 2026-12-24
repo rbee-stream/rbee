@@ -19,7 +19,7 @@
     "status": 403,
     "body": {
       "error": "origin_not_allowed",
-      "message": "Origin https://evil.example may not use this hive. Add it to RBEE_HIVE_ALLOWED_ORIGINS to allow it."
+      "message": "Origin https://evil.example may not use this hive. Add it to RBEE_ALLOWED_ORIGINS to allow it."
     }
   }
 }

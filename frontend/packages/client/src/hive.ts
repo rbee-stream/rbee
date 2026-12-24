@@ -5,7 +5,7 @@ import { authHeaders, fetchWithTimeout, forgetHiveToken, setHiveToken, throwIfRe
 import { type JobOutcome, type JobRequest, type OnProgress, runJob } from './jobs'
 import { installedWorkersIn, runningWorkersIn } from './legacy'
 
-/** Port rbee-hive listens on (bin/99_shared_crates/env-config, default 7835). */
+/** Port rbee-hive listens on (crates/daemon, default 7835). */
 const HIVE_PORT = 7835
 export const DEFAULT_HIVE_URL = `http://localhost:${HIVE_PORT}`
 

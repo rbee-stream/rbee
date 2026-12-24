@@ -128,6 +128,11 @@ impl JobCtx {
         self.forward(JobEvent::Token { text: text.into() });
     }
 
+    /// Whether the daemon stops and nobody asked for a cancel before
+    pub(crate) fn is_stopping(&self) -> bool {
+        self.job.log.borrow().stopping
+    }
+
     pub(crate) fn forward(&self, event: JobEvent) {
         self.job.log.send_modify(|log| log.push(event));
     }
@@ -252,7 +257,8 @@ impl Jobs {
         Some(end.map_or(Cancel::Cancelling, Cancel::Ended))
     }
 
-    /// Refuse new jobs, stop the running ones and wait up to 10 s for them.
+    /// Refuse new jobs, stop the running ones and wait up to 10 s for them. Work that goes on after that ends with the
+    /// process, so its readers are told that it failed.
     pub async fn shutdown(&self) {
         let jobs: Vec<Arc<Job>> = {
             let mut table = self.table();
@@ -264,6 +270,9 @@ impl Jobs {
             job.cancel.cancel();
         }
         let _ = timeout(STOP_LIMIT, join_all(jobs.iter().map(|job| job.end()))).await;
+        for job in &jobs {
+            job.log.send_modify(|log| log.push(JobEvent::Failed(stopped_before_done())));
+        }
     }
 }
 
@@ -299,6 +308,10 @@ where
     });
 }
 
+fn stopped_before_done() -> JobError {
+    JobError::new(ErrorCode::Unavailable, "The program that ran this job stopped before it was done.")
+}
+
 /// The last events of a job whose work returned or panicked
 fn end_of(
     outcome: Result<anyhow::Result<Value>, Box<dyn Any + Send>>,
@@ -307,10 +320,7 @@ fn end_of(
 ) -> Vec<JobEvent> {
     let error = match outcome {
         Ok(Ok(value)) => return vec![JobEvent::Result { value }, JobEvent::Done],
-        Ok(Err(_)) if stopping => JobError::new(
-            ErrorCode::Unavailable,
-            "The program that ran this job stopped before it was done.",
-        ),
+        Ok(Err(error)) if stopping && !left_running(&error) => stopped_before_done(),
         Ok(Err(error)) if cancelled && !ended_elsewhere(&error) => {
             return vec![JobEvent::Cancelled]
         }
@@ -333,6 +343,10 @@ fn end_of(
 /// work was cancelled.
 fn ended_elsewhere(error: &anyhow::Error) -> bool {
     error.downcast_ref::<ClientError>().is_some_and(|error| *error != ClientError::Cancelled)
+}
+
+fn left_running(error: &anyhow::Error) -> bool {
+    matches!(error.downcast_ref(), Some(ClientError::LeftRunning { .. }))
 }
 
 /// The error with its whole chain, and the code of the [`JobError`] or [`ClientError`] in it

@@ -8,7 +8,6 @@
 //!
 //! ## Input
 //! - `daemon_name`: Name of daemon to shutdown
-//! - `shutdown_url`: HTTP shutdown endpoint URL (e.g., "http://192.168.1.100:7835/v1/shutdown")
 //! - `ssh_config`: SSH connection details (for fallback)
 //!
 //! ## Process
@@ -45,7 +44,6 @@
 //! # async fn example() -> anyhow::Result<()> {
 //! let config = ShutdownConfig {
 //!     daemon_name: "rbee-hive".to_string(),
-//!     shutdown_url: "http://localhost:7835/v1/shutdown".to_string(),
 //!     health_url: "http://localhost:7835/health".to_string(),
 //! };
 //! shutdown_daemon(config).await?;
@@ -66,9 +64,6 @@ use tokio::time::sleep;
 pub struct ShutdownConfig {
     /// Name of daemon to shutdown
     pub daemon_name: String,
-
-    /// HTTP shutdown endpoint URL
-    pub shutdown_url: String,
 
     /// Health endpoint URL (for polling)
     pub health_url: String,

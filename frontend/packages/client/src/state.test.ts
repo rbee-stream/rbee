@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { applyStateEvent, type Snapshot, subscribe } from './state'
+import { applyStateEvent, type Snapshot, signInToQueen, subscribe } from './state'
 import { type FakeHive, fakeHive, recorded } from './testing'
 
 let server: FakeHive | undefined
@@ -64,6 +64,34 @@ describe('subscribe', () => {
     await vi.advanceTimersByTimeAsync(30_000)
     await vi.waitFor(() => expect(connected.at(-1)).toBe(false))
     stop()
+  })
+
+  it('tells that a token is needed, and connects once there is one', async () => {
+    const stored: Record<string, string> = {}
+    vi.stubGlobal('window', {
+      localStorage: {
+        getItem: (key: string) => stored[key] ?? null,
+        setItem: (key: string, value: string) => Object.assign(stored, { [key]: value }),
+      },
+    })
+    server = await fakeHive((res, req) => {
+      if (req.headers.authorization !== 'Bearer key') return void res.writeHead(401).end('{"error":"token_required"}')
+      if (req.url === '/v1/models') return void res.end('{"data":[]}')
+      res.write(recorded('heartbeats'))
+    })
+    const seen: string[] = []
+    const stop = subscribe(
+      server.url,
+      () => {},
+      (now, refused) => seen.at(-1) !== `${now} ${refused}` && seen.push(`${now} ${refused}`),
+    )
+    await vi.waitFor(() => expect(seen).toEqual(['false true']))
+    await expect(signInToQueen(server.url, 'wrong')).rejects.toThrow('not the key')
+    expect(stored).toEqual({})
+    await signInToQueen(server.url, 'key')
+    await vi.waitFor(() => expect(seen).toEqual(['false true', 'true false']), 4000)
+    stop()
+    vi.unstubAllGlobals()
   })
 
   it('stops for good', async () => {

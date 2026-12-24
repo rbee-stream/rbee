@@ -4,6 +4,7 @@ use crate::types::ScheduleResult;
 use crate::JobScheduler;
 use queen_rbee_telemetry_registry::{InFlightGuard, TelemetryRegistry};
 use rbee_contract::{ErrorCode, InferRequest, JobError, NoSingleModel, WorkerRequest};
+use rbee_daemon::Peers;
 use rbee_jobs::{ClientError, JobClient, RemoteJob};
 use std::sync::Arc;
 use std::time::Duration;
@@ -16,12 +17,13 @@ const IDLE_LIMIT: Duration = Duration::from_secs(120);
 pub struct SimpleScheduler {
     worker_registry: Arc<TelemetryRegistry>,
     http: reqwest::Client,
+    hives: Peers,
 }
 
 impl SimpleScheduler {
-    /// Create a new simple scheduler. `http` comes from [`JobClient::http`].
-    pub fn new(worker_registry: Arc<TelemetryRegistry>, http: reqwest::Client) -> Self {
-        Self { worker_registry, http }
+    /// Create a new simple scheduler. `http` comes from [`JobClient::http`], `hives` has the secrets of the hives.
+    pub fn new(worker_registry: Arc<TelemetryRegistry>, http: reqwest::Client, hives: Peers) -> Self {
+        Self { worker_registry, http, hives }
     }
 
     /// Start the request on the scheduled worker. The worker counts as busy while the guard lives.
@@ -32,11 +34,12 @@ impl SimpleScheduler {
     ) -> Result<(RemoteJob, InFlightGuard), ClientError> {
         let ScheduleResult { hive_id, worker_id, worker_url, worker_port, .. } = scheduled;
         let in_flight = self.worker_registry.begin_request(&hive_id, &worker_port.to_string());
+        let hive = self.worker_registry.get_hive(&hive_id);
         let worker = JobClient {
             http: self.http.clone(),
             base_url: worker_url,
-            // Workers spawned by a hive with RBEE_TOKEN require it
-            token: env_config::shared_token(),
+            // A worker asks for the secret of its hive
+            token: hive.and_then(|hive| self.hives.token_for(&hive.hostname)),
             name: format!("worker '{worker_id}' on hive '{hive_id}'"),
             update: format!("rbee worker --hive {hive_id} download llm-worker-rbee-<cpu|cuda|metal>, and start it again"),
             version: env!("CARGO_PKG_VERSION"),

@@ -84,31 +84,15 @@ sudo systemctl status rbee-hive
 
 **Solutions:**
 
-1. **Verify Queen is reachable**
-   ```bash
-   # From hive machine
-   curl http://localhost:7833/health
-   
-   # If remote
-   curl http://queen-host:7833/health
-   ```
+1. **Hive on the same machine**: it finds the queen of the same account by itself, when the queen starts at most
+   30 seconds after it. Start the queen first, or restart the hive.
 
-2. **Check Queen URL configuration**
-   ```bash
-   # Ensure correct Queen URL
-   rbee-hive --queen-url http://localhost:7833 --hive-id my-hive
-   
-   # For remote Queen
-   rbee-hive --queen-url http://queen-host:7833 --hive-id my-hive
-   ```
+2. **Hive on another machine**: the queen connects to it. List it in the queen's `RBEE_HIVES`, see
+   [Remote Hives Setup](/getting-started/remote-hives).
 
-3. **Check firewall rules**
+3. **Check that the queen machine reaches the hive**
    ```bash
-   # On Queen machine, allow port 7833
-   sudo ufw allow 7833/tcp
-   
-   # Test connectivity
-   telnet queen-host 7833
+   curl http://hive-host:7835/health
    ```
 
 4. **Check hive discovery logs**

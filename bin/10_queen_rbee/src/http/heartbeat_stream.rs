@@ -10,17 +10,17 @@ use std::convert::Infallible;
 use std::time::Duration;
 use tokio::time::interval;
 
-use super::heartbeat::HeartbeatState;
+use crate::QueenState;
 use rbee_contract::QueenEvent;
 
 /// GET /v1/heartbeats/stream - SSE endpoint for live heartbeat updates
 ///
-/// Streams Queen heartbeats (2.5s) and Hive telemetry (1s)
-pub async fn handle_heartbeat_stream(
-    State(state): State<HeartbeatState>,
+/// Streams Queen heartbeats (2.5s) and Hive telemetry (1s) until the queen stops
+pub(crate) async fn handle_heartbeat_stream(
+    State(state): State<QueenState>,
 ) -> impl IntoResponse {
     // Subscribe to broadcast channel for real-time events
-    let mut event_rx = state.event_tx.subscribe();
+    let mut event_rx = state.events.subscribe();
 
     // Create interval for queen's own heartbeat (every 2.5 seconds)
     let mut queen_interval = interval(Duration::from_millis(2500));
@@ -30,6 +30,8 @@ pub async fn handle_heartbeat_stream(
     let stream = async_stream::stream! {
         loop {
             tokio::select! {
+                _ = state.stopping.cancelled() => break,
+
                 // Queen's own heartbeat every 2.5 seconds
                 _ = queen_interval.tick() => {
                     let event = create_queen_heartbeat(&state);
@@ -50,15 +52,15 @@ pub async fn handle_heartbeat_stream(
 }
 
 /// Create queen's own heartbeat with current system status
-fn create_queen_heartbeat(state: &HeartbeatState) -> QueenEvent {
-    let workers_online = state.worker_registry.get_all_workers().len();
+fn create_queen_heartbeat(state: &QueenState) -> QueenEvent {
+    let workers_online = state.hive_registry.get_all_workers().len();
     let workers_available = workers_online; // All workers are considered available
     let hives_online = state.hive_registry.count_online();
     let hives_available = state.hive_registry.count_available();
 
     // ProcessStats doesn't have id field, use group-instance format
     let worker_ids: Vec<String> = state
-        .worker_registry
+        .hive_registry
         .list_online_workers()
         .into_iter()
         .map(|w| format!("{}-{}", w.group, w.instance))
@@ -82,22 +84,15 @@ fn create_queen_heartbeat(state: &HeartbeatState) -> QueenEvent {
 mod tests {
     use super::*;
     use rbee_contract::{HealthStatus, HiveInfo, OperationalStatus, ProcessStats};
-    use queen_rbee_telemetry_registry::HiveRegistry;
-    use queen_rbee_telemetry_registry::WorkerRegistry;
-    use std::sync::Arc;
-    use tokio::sync::broadcast;
+
+    fn queen() -> QueenState {
+        let hives = rbee_daemon::Peers { state_dir: "/nowhere".into(), daemon: &rbee_daemon::HIVE, remote: None };
+        QueenState::new(Default::default(), hives, Default::default())
+    }
 
     #[test]
     fn test_create_queen_heartbeat_empty() {
-        let (event_tx, _) = broadcast::channel(100);
-        let state = HeartbeatState {
-            worker_registry: Arc::new(WorkerRegistry::new()),
-            hive_registry: Arc::new(HiveRegistry::new()),
-            event_tx,
-            http: Default::default(),
-        };
-
-        let event = create_queen_heartbeat(&state);
+        let event = create_queen_heartbeat(&queen());
 
         match event {
             QueenEvent::Queen {
@@ -114,8 +109,7 @@ mod tests {
 
     #[test]
     fn test_create_queen_heartbeat_with_data() {
-        let worker_registry = Arc::new(WorkerRegistry::new());
-        let hive_registry = Arc::new(HiveRegistry::new());
+        let state = queen();
 
         // Add worker
         let worker = ProcessStats {
@@ -132,7 +126,7 @@ mod tests {
             total_vram_mb: 24576,
             model: Some("test-model".to_string()),
         };
-        worker_registry.update_workers("hive-1", vec![worker]);
+        state.hive_registry.update_workers("hive-1", vec![worker]);
 
         // Add hive
         let hive = HiveInfo {
@@ -143,10 +137,7 @@ mod tests {
             health_status: HealthStatus::Healthy,
             version: "0.1.0".to_string(),
         };
-        hive_registry.update_hive(hive);
-
-        let (event_tx, _) = broadcast::channel(100);
-        let state = HeartbeatState { worker_registry, hive_registry, event_tx, http: Default::default() };
+        state.hive_registry.update_hive(hive);
 
         let event = create_queen_heartbeat(&state);
 

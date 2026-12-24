@@ -1,13 +1,17 @@
 #!/usr/bin/env bash
 # Runs the real queen and hive with a worker that has a fake engine: spawn it, ask it something through the
-# queen's OpenAI API, stop it. Needs no model, GPU or internet, and leaves the user's own rbee alone.
+# queen's OpenAI API, stop it, and stop the daemons with the keeper. Once without secrets, once with only the token
+# file, and once with the hive's token in only its environment and a key for the queen. Needs no model, GPU or
+# internet, and leaves the user's own rbee alone.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 cargo build --locked -p queen-rbee -p rbee-hive
 cargo build --locked -p llm-worker-rbee --example fake_worker
+cargo build --locked -p rbee-keeper --no-default-features
 target="${CARGO_TARGET_DIR:-target}/debug"
 
+run() ( # none, file or env: where the secrets are
 # In its own HOME, so that catalogs, config and pairing data are its own too.
 home="$(mktemp -d)"
 worker="$home/.local/bin/llm-worker-rbee-cpu"
@@ -48,9 +52,29 @@ print(*(s.getsockname()[1] for s in sockets))')
 queen="http://127.0.0.1:$queen_port"
 hive="http://127.0.0.1:$hive_port"
 
+hive_env=()
+queen_env=()
+queen_key=()
+case "$1" in
+  file) mkdir -p "$home/.config/rbee" && echo "made-up-token" > "$home/.config/rbee/token" ;;
+  env)
+    hive_env=(RBEE_TOKEN=made-up-token)
+    queen_env=(RBEE_API_KEY=made-up-key)
+    queen_key=(-H "Authorization: Bearer made-up-key")
+    ;;
+esac
+
 daemon() { # with exec, so that $! is the daemon and not a shell around it
-  exec env -i PATH="$PATH" HOME="$home" QUEEN_PORT="$queen_port" QUEEN_URL="$queen" HIVE_PORT="$hive_port" \
-    HIVE_URL="$hive" HIVE_QUEEN_URL="$queen" WORKER_CATALOG_URL="http://127.0.0.1:1" "$target/$1"
+  exec env -i PATH="$PATH" HOME="$home" QUEEN_PORT="$queen_port" HIVE_PORT="$hive_port" \
+    WORKER_CATALOG_URL="http://127.0.0.1:1" "${@:2}" "$target/$1"
+}
+keeper() { env -i PATH="$PATH" HOME="$home" "$target/rbee-keeper" "$@"; }
+status_of() { curl -sS -o /dev/null -w '%{http_code}' "$@"; }
+expect() { # what, expected, found
+  if [ "$2" != "$3" ]; then
+    echo "$1: expected $2, got $3" >&2
+    exit 1
+  fi
 }
 wait_for() { # what, command...
   local what="$1"
@@ -65,35 +89,49 @@ wait_for() { # what, command...
 # Runs an operation as the keeper does: through the queen. Fails unless the job ends well.
 operation() {
   local job
-  job="$(curl -fsS "$queen/v1/jobs" --json "$1" | python3 -c 'import json, sys; print(json.load(sys.stdin)["sse_url"])')"
-  curl -fsSN --max-time 60 "$queen$job" > "$home/job.log"
+  job="$(curl -fsS "${queen_key[@]}" "$queen/v1/jobs" --json "$1" | python3 -c 'import json, sys; print(json.load(sys.stdin)["sse_url"])')"
+  curl -fsSN "${queen_key[@]}" --max-time 60 "$queen$job" > "$home/job.log"
   grep -q '^data: {"type":"done"}' "$home/job.log"
 }
-serves_model() { curl -fsS "$queen/v1/models" | grep -F "\"$model\""; }
+serves_model() { curl -fsS "${queen_key[@]}" "$queen/v1/models" | grep -F "\"$model\""; }
 
-daemon queen-rbee > "$home/queen.log" 2>&1 &
+daemon queen-rbee "${queen_env[@]}" > "$home/queen.log" 2>&1 &
 pids+=($!)
 wait_for "the queen" curl -fsS "$queen/health"
-daemon rbee-hive > "$home/hive.log" 2>&1 &
+daemon rbee-hive "${hive_env[@]}" > "$home/hive.log" 2>&1 &
 pids+=($!)
 wait_for "the hive" curl -fsS "$hive/health"
+
+expect "the hive without its token" "$([ "$1" = none ] && echo 200 || echo 401)" "$(status_of "$hive/v1/capabilities")"
+expect "the queen without its key" "$([ "$1" = env ] && echo 401 || echo 200)" "$(status_of "$queen/v1/models")"
 
 operation '{"operation": "worker_spawn", "hive_id": "localhost", "model": "hf:e2e/fake-model", "worker": "cpu"}'
 grep -q 'worker_id' "$home/job.log"
 wait_for "the worker in the queen's list" serves_model
 
-answer="$(curl -fsS --max-time 30 "$queen/v1/chat/completions" \
+answer="$(curl -fsS --max-time 30 "${queen_key[@]}" "$queen/v1/chat/completions" \
   --json '{"model": "e2e/fake-model", "messages": [{"role": "user", "content": "Hello, rbee"}]}' |
   python3 -c 'import json, sys; print(json.load(sys.stdin)["choices"][0]["message"]["content"])')"
-if [ "$answer" != "You said: Hello, rbee" ]; then
-  echo "wrong answer: $answer" >&2
-  exit 1
-fi
+expect "the answer" "You said: Hello, rbee" "$answer"
 
 pid="$(pgrep -f "$worker")"
+port="$(tr '\0' '\n' < "/proc/$pid/cmdline" | grep -A 1 -x -e --port | tail -n 1)"
+job='{"operation": "infer", "model": "e2e/fake-model", "prompt": "Hello"}'
+expect "the worker without its token" "$([ "$1" = none ] && echo 200 || echo 401)" \
+  "$(status_of "http://127.0.0.1:$port/v1/jobs" --json "$job")"
 operation "{\"operation\": \"worker_process_delete\", \"hive_id\": \"localhost\", \"pid\": $pid}"
 if pgrep -f "$worker" > /dev/null; then
   echo "the worker still runs" >&2
   exit 1
 fi
+keeper model list | grep -qF "$model" # through the queen
+keeper queen stop
+keeper model list | grep -qF "$model" # from the hive itself
+keeper hive stop
+wait "${pids[@]}"
+pids=()
+echo "e2e with secrets in $1: passed"
+)
+
+for secrets in none file env; do run "$secrets"; done
 echo "e2e passed"

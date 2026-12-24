@@ -110,4 +110,6 @@ async fn a_wrong_request_or_token_is_refused_with_its_reason() {
         assert_eq!(status, 401);
         assert!(message.contains(reason), "{message}");
     }
+    let other_scheme = client.http.post(format!("{}/v1/jobs", client.base_url)).basic_auth("secret", Some("secret"));
+    assert_eq!(other_scheme.json(&infer("hello")).send().await.unwrap().status(), 401);
 }

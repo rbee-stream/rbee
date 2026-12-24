@@ -22,6 +22,7 @@ pub mod common;
 pub mod device;
 pub mod http;
 pub mod job_router; // Job-based architecture
+pub mod settings;
 pub mod token_output_stream;
 
 // Re-export commonly used types

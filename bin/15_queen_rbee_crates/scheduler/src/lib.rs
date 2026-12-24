@@ -49,11 +49,13 @@ use rbee_contract::{InferRequest, JobError};
 /// use queen_rbee_scheduler::{JobScheduler, SimpleScheduler};
 /// use queen_rbee_telemetry_registry::TelemetryRegistry;
 /// use rbee_contract::{InferRequest, Input, Sampling};
+/// use rbee_daemon::{Peers, HIVE};
 /// use std::sync::Arc;
 ///
 /// # async fn example() -> Result<(), rbee_contract::JobError> {
 /// let registry = Arc::new(TelemetryRegistry::new());
-/// let scheduler = SimpleScheduler::new(registry, rbee_jobs::JobClient::http());
+/// let hives = Peers { state_dir: "/home/me/.local/state/rbee".into(), daemon: &HIVE, remote: None };
+/// let scheduler = SimpleScheduler::new(registry, rbee_jobs::JobClient::http(), hives);
 ///
 /// let request = InferRequest {
 ///     model: "meta-llama/Llama-3-8b".to_string(),

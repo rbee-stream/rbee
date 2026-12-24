@@ -15,6 +15,7 @@
 //! 10. Cleanup temp files
 
 use anyhow::{Context, Result};
+use crate::operations::worker::WorkerSettings;
 use crate::pkgbuild_executor::PkgBuildExecutor;
 use crate::pkgbuild_parser::PkgBuild;
 use rbee_contract::{Backend, ErrorCode, JobError};
@@ -88,23 +89,29 @@ pub(crate) fn refuse_unsupported(backend: Backend) -> Result<()> {
 ///
 /// `worker_id` is a catalog id, optionally with a backend suffix
 /// (`llm-worker-rbee`, `llm-worker-rbee-cuda`). Without a suffix the CPU build is installed.
-pub async fn handle_worker_install(worker_id: &str, worker_catalog: Arc<WorkerCatalog>, job: &JobCtx) -> Result<()> {
+pub(crate) async fn handle_worker_install(
+    worker_id: &str,
+    settings: &WorkerSettings,
+    worker_catalog: Arc<WorkerCatalog>,
+    job: &JobCtx,
+) -> Result<()> {
     let (catalog_id, backend) = split_backend(worker_id);
-    install_worker(catalog_id, backend.unwrap_or(Backend::Cpu), worker_catalog, job).await
+    install_worker(catalog_id, backend.unwrap_or(Backend::Cpu), settings, worker_catalog, job).await
 }
 
 /// Install the `backend` build of catalog worker `worker_id` and register it in the
 /// worker catalog.
-pub async fn install_worker(
+pub(crate) async fn install_worker(
     worker_id: &str,
     backend: Backend,
+    settings: &WorkerSettings,
     worker_catalog: Arc<WorkerCatalog>,
     job: &JobCtx,
 ) -> Result<()> {
     refuse_unsupported(backend)?;
     // 1. Fetch worker metadata from catalog
     job.progress("📦 Fetching worker metadata from catalog...");
-    let worker = fetch_worker_metadata(worker_id).await?;
+    let worker = fetch_worker_metadata(worker_id, settings).await?;
 
     // 1.5 Pick the build variant for the requested backend
     let variant = select_variant(&worker, backend)?;
@@ -113,7 +120,7 @@ pub async fn install_worker(
     check_platform_compatibility(&worker, variant.as_ref())?;
 
     // 3. Download PKGBUILD: the prebuilt binary's, or the from-source one
-    let from_source = build_from_source(variant.as_ref());
+    let from_source = build_from_source(variant.as_ref(), settings.from_source);
     job.progress(format!(
         "📄 Downloading PKGBUILD of {} v{} ({})...",
         worker.name,
@@ -123,7 +130,7 @@ pub async fn install_worker(
     let pkgbuild_path = variant.as_ref().and_then(|v| {
         if from_source { v.pkgbuild_url_git.as_deref() } else { v.pkgbuild_url.as_deref() }
     });
-    let pkgbuild_content = download_pkgbuild(worker_id, pkgbuild_path).await?;
+    let pkgbuild_content = download_pkgbuild(worker_id, pkgbuild_path, settings).await?;
 
     // 4. Parse PKGBUILD
     let pkgbuild = crate::pkgbuild_parser::PkgBuild::parse(&pkgbuild_content)?;
@@ -169,7 +176,7 @@ async fn build(pkgbuild: &PkgBuild, temp_dir: &Path, job: &JobCtx) -> Result<()>
     let executor = PkgBuildExecutor::new(srcdir, temp_dir.join("pkg"), temp_dir.to_path_buf());
     let mut output = LastLines::default();
     executor
-        .build_with_cancellation(pkgbuild, job.cancel.clone(), |line| {
+        .build(pkgbuild, job.cancel.clone(), |line| {
             output.add(line);
             job.progress(line);
         })
@@ -207,10 +214,9 @@ impl LastLines {
 }
 
 /// Fetch worker metadata from catalog
-async fn fetch_worker_metadata(worker_id: &str) -> Result<WorkerMetadata> {
-    let catalog_url = env_config::worker_catalog_url();
-
-    let url = format!("{}/workers/{}", catalog_url.trim_end_matches('/'), worker_id);
+async fn fetch_worker_metadata(worker_id: &str, settings: &WorkerSettings) -> Result<WorkerMetadata> {
+    let catalog_url = &settings.catalog_url;
+    let url = format!("{}/workers/{}", catalog_url, worker_id);
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(10))
         .build()
@@ -257,10 +263,9 @@ fn select_variant(worker: &WorkerMetadata, backend: Backend) -> Result<Option<Wo
 }
 
 /// Whether to build the worker from source instead of downloading the prebuilt binary:
-/// when `RBEE_WORKER_BUILD=source` is set, or when the variant has no prebuilt binary.
-fn build_from_source(variant: Option<&WorkerVariant>) -> bool {
+/// when that is `wanted` (`RBEE_WORKER_BUILD=source`), or when the variant has no prebuilt binary.
+fn build_from_source(variant: Option<&WorkerVariant>, wanted: bool) -> bool {
     let Some(v) = variant else { return false };
-    let wanted = std::env::var("RBEE_WORKER_BUILD").is_ok_and(|s| s.eq_ignore_ascii_case("source"));
     v.pkgbuild_url_git.is_some() && (wanted || v.pkgbuild_url.is_none())
 }
 
@@ -297,12 +302,15 @@ fn check_platform_compatibility(worker: &WorkerMetadata, variant: Option<&Worker
 
 /// Download PKGBUILD from catalog: the variant's PKGBUILD if it names one, else
 /// `/workers/{id}/PKGBUILD`.
-async fn download_pkgbuild(worker_id: &str, variant_path: Option<&str>) -> Result<String> {
-    let catalog_url = env_config::worker_catalog_url();
-
+async fn download_pkgbuild(
+    worker_id: &str,
+    variant_path: Option<&str>,
+    settings: &WorkerSettings,
+) -> Result<String> {
+    let catalog_url = &settings.catalog_url;
     let url = match variant_path {
-        Some(path) => format!("{}/{}", catalog_url.trim_end_matches('/'), path.trim_start_matches('/')),
-        None => format!("{}/workers/{}/PKGBUILD", catalog_url.trim_end_matches('/'), worker_id),
+        Some(path) => format!("{}/{}", catalog_url, path.trim_start_matches('/')),
+        None => format!("{}/workers/{}/PKGBUILD", catalog_url, worker_id),
     };
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(10))
@@ -358,11 +366,8 @@ fn determine_install_directory() -> Result<PathBuf> {
     }
     
     // Fall back to user-local directory
-    let home = std::env::var("HOME")
-        .or_else(|_| std::env::var("USERPROFILE"))
-        .context("Could not determine home directory")?;
-    
-    let user_dir = PathBuf::from(home).join(".local").join("bin");
+    let home = std::env::home_dir().context("Could not determine home directory")?;
+    let user_dir = home.join(".local/bin");
     
     // Create if it doesn't exist
     if !user_dir.exists() {

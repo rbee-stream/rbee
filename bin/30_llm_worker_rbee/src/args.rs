@@ -22,8 +22,4 @@ pub struct CpuArgs {
     /// HTTP server port - assigned by pool-managerd
     #[arg(long)]
     pub port: u16,
-
-    /// Accepted but not used: a hive of 0.1.x passes it
-    #[arg(long, hide = true)]
-    pub hive_url: Option<String>,
 }

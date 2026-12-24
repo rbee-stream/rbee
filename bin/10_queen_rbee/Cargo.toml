@@ -16,10 +16,9 @@ path = "src/main.rs"
 # HTTP framework
 axum = { workspace = true }
 tokio = { workspace = true, features = ["full"] }
-tower-http = { version = "0.6", features = ["cors", "fs"] } # TEAM-288: CORS support for web UI, TEAM-293: Static file serving
+tokio-util = "0.7"
 reqwest = "0.12"
-rust-embed = "8.5" # TEAM-293: Embed static files in binary for distribution
-mime_guess = "2.0" # TEAM-293: MIME type detection for embedded assets
+rust-embed = "8.5" # The web page
 
 # CLI
 clap = { version = "4", features = ["derive"] }
@@ -44,6 +43,7 @@ tracing = "0.1"  # TEAM-364: For logging in cleanup task
 # Internal dependencies
 # TEAM-XXX: DELETED lifecycle-ssh - Queen doesn't manage daemons (Keeper does that)
 rbee-jobs = { path = "../../crates/jobs" }
+rbee-daemon = { path = "../../crates/daemon" }
 # TEAM-290: DELETED rbee-config dependency (file-based config deprecated)
 queen-rbee-telemetry-registry = { path = "../15_queen_rbee_crates/telemetry-registry" }  # TEAM-374: Telemetry registry (hives + workers)
 # TEAM-290: DELETED hive-lifecycle dependency (queen no longer manages hives, rbee-keeper does via SSH)
@@ -51,13 +51,12 @@ rbee-contract = { path = "../../crates/contract" }
 queen-rbee-scheduler = { path = "../15_queen_rbee_crates/scheduler" }  # TEAM-275: Job scheduler
 # TEAM-284: DELETED daemon-sync, ssh-client, and rbee-heartbeat (replaced by contracts)
 url = "2.5"  # TEAM-366: URL validation for discovery edge cases
-env-config = { path = "../99_shared_crates/env-config" }  # TEAM-XXX: Environment variable configuration
 
 [build-dependencies]
 shadow-rs = "0.35"
 
 [dev-dependencies]
+tower = { version = "0.5", features = ["util"] }
 # TEAM-364: Telemetry testing infrastructure
 tokio = { workspace = true, features = ["full", "test-util"] }
 serde_json = "1.0"
-tokio-util = "0.7"

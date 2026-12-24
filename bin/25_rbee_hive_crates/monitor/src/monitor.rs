@@ -156,7 +156,7 @@ impl ProcessMonitor {
 
         // Step 3: Spawn process
         let mut cmd = Command::new(binary_path);
-        cmd.args(&args);
+        cmd.args(&args).envs(config.env.iter().cloned());
         let (stdout, stderr) = Self::log_stdio(&config);
         cmd.stdout(stdout);
         cmd.stderr(stderr);
@@ -401,7 +401,7 @@ impl ProcessMonitor {
 
         // Plain nohup spawn (no cgroups on macOS/Windows)
         let mut cmd = Command::new(binary_path);
-        cmd.args(&args);
+        cmd.args(&args).envs(config.env.iter().cloned());
         let (stdout, stderr) = Self::log_stdio(&config);
         cmd.stdout(stdout);
         cmd.stderr(stderr);

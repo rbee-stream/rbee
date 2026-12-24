@@ -10,8 +10,6 @@
 # A running worker holds its model in VRAM even when idle. Start it when you need it
 # rather than enabling it at boot; usually spawning workers through the hive is enough.
 #
-# --hive-url: a worker of 0.1.1 does not start without it; newer ones ignore it.
-#
 # Use ports 8090-8099 here: the hive hands out 8080 upwards to workers it spawns.
 
 [Unit]
@@ -28,8 +26,7 @@ ExecStart=%h/.local/bin/llm-worker-rbee-cuda \
     --model ${MODEL_PATH} \
     --model-ref hf:${MODEL_ID} \
     --port ${PORT} \
-    --cuda-device ${CUDA_DEVICE} \
-    --hive-url http://${RBEE_BIND_ADDR}:7835
+    --cuda-device ${CUDA_DEVICE}
 Restart=always
 RestartSec=5
 

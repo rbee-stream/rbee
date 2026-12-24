@@ -21,7 +21,7 @@ use tokio::process::Command;
 /// URLs are used as given: public repositories clone over HTTPS without a GitHub SSH key.
 /// A PKGBUILD without sources is fine: its build() may download what it needs itself
 /// (the worker catalog's release PKGBUILDs do).
-pub async fn fetch_sources(sources: &[String], srcdir: &Path, job: &JobCtx) -> Result<()> {
+pub(crate) async fn fetch_sources(sources: &[String], srcdir: &Path, job: &JobCtx) -> Result<()> {
     for (idx, source) in sources.iter().enumerate() {
         job.progress(format!("📥 Fetching source {}/{}: {}", idx + 1, sources.len(), source));
 

@@ -26,6 +26,7 @@ async fn test_collect_all_workers_returns_all() {
             instance: instance.to_string(),
             cpu_limit: None,
             memory_limit: None,
+            env: vec![],
         };
 
         let pid = ProcessMonitor::spawn_monitored(config, "/bin/sleep", vec!["300".to_string()])
@@ -74,6 +75,7 @@ async fn test_collect_group_filters_by_group() {
             instance: instance.to_string(),
             cpu_limit: None,
             memory_limit: None,
+            env: vec![],
         };
         let pid = ProcessMonitor::spawn_monitored(config, "/bin/sleep", vec!["300".to_string()])
             .await
@@ -88,6 +90,7 @@ async fn test_collect_group_filters_by_group() {
             instance: instance.to_string(),
             cpu_limit: None,
             memory_limit: None,
+            env: vec![],
         };
         let pid = ProcessMonitor::spawn_monitored(config, "/bin/sleep", vec!["300".to_string()])
             .await
@@ -133,6 +136,7 @@ async fn test_collect_instance_single_worker() {
         instance: "8080".to_string(),
         cpu_limit: None,
         memory_limit: None,
+        env: vec![],
     };
 
     let pid = ProcessMonitor::spawn_monitored(config, "/bin/sleep", vec!["300".to_string()])
@@ -207,6 +211,7 @@ async fn test_collect_all_workers_partial_failure() {
         instance: "1111".to_string(),
         cpu_limit: None,
         memory_limit: None,
+        env: vec![],
     };
 
     let config2 = MonitorConfig {
@@ -214,6 +219,7 @@ async fn test_collect_all_workers_partial_failure() {
         instance: "2222".to_string(),
         cpu_limit: None,
         memory_limit: None,
+        env: vec![],
     };
 
     // Spawn two workers

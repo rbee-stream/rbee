@@ -1,143 +1,69 @@
-//! Stop daemon on remote machine via HTTP
-//!
-//! # Types/Utils Used (from daemon-lifecycle)
-//! - reqwest for HTTP shutdown endpoint
-//! - Falls back to shutdown_daemon() for SSH-based shutdown
-//!
-//! # Requirements
-//!
-//! ## Input
-//! - `daemon_name`: Name of daemon to stop
-//! - `ssh_config`: SSH connection details
-//! - `shutdown_url`: HTTP shutdown endpoint URL (e.g., "http://192.168.1.100:7835/v1/shutdown")
-//!
-//! ## Process
-//! 1. Try graceful shutdown via HTTP shutdown endpoint (NO SSH)
-//!    - POST to: `{shutdown_url}`
-//!    - Timeout: 5 seconds
-//!    - If succeeds: return Ok
-//!    - If fails: continue to step 2
-//!
-//! 2. Force kill via SSH (ONE ssh call)
-//!    - Use: `pkill -f {daemon_name}`
-//!    - Return Ok if successful
-//!
-//! ## SSH Calls
-//! - Best case: 0 SSH calls (HTTP shutdown succeeds)
-//! - Worst case: 1 SSH call (force kill)
-//!
-//! ## Error Handling
-//! - SSH connection failed
-//! - Process not found (not an error - daemon already stopped)
-//! - Kill command failed
-//!
-//! ## Example
-//! ```rust,no_run
-//! use lifecycle_local::{stop_daemon, StopConfig};
-//!
-//! # async fn example() -> anyhow::Result<()> {
-//! let config = StopConfig {
-//!     daemon_name: "rbee-hive".to_string(),
-//!     shutdown_url: "http://localhost:7835/v1/shutdown".to_string(),
-//!     health_url: "http://localhost:7835/health".to_string(),
-//! };
-//! stop_daemon(config).await?;
-//! # Ok(())
-//! # }
-//! ```
+//! Stop a daemon on this machine: ask it over HTTP, and signal it when that does not work
 
 use crate::shutdown::{shutdown_daemon, ShutdownConfig};
 use anyhow::{Context, Result};
 use lifecycle_shared::n;
+use rbee_daemon::{read, Daemon, State};
 use timeout_enforcer::with_timeout;
 
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-/// Configuration for stopping daemon LOCALLY
-///
+/// A daemon lets its jobs end (10 s) and its callers read that (5 s) before it exits.
+const STOP_LIMIT: Duration = Duration::from_secs(18);
+
+/// Configuration for stopping a daemon on this machine
 #[derive(Debug, Clone)]
 pub struct StopConfig {
-    /// Name of daemon to stop
-    pub daemon_name: String,
+    /// The daemon to stop
+    pub daemon: &'static Daemon,
 
-    /// HTTP shutdown endpoint URL
-    pub shutdown_url: String,
-
-    /// Health endpoint URL (for polling)
-    pub health_url: String,
+    /// Folder of the record that says where it runs
+    pub state_dir: PathBuf,
 }
 
-/// Stop daemon LOCALLY via HTTP
-///
-///
-/// # Implementation
-/// 1. Try HTTP shutdown endpoint (10s timeout)
-/// 2. Poll health endpoint to verify shutdown (5s max)
-/// 3. If HTTP fails, use local process termination
-///
-/// # Timeout Strategy
-/// - Total timeout: 20 seconds
-/// - HTTP shutdown: 10 seconds
-/// - Health polling: 5 seconds
-/// - SSH fallback: handled by shutdown_daemon (30s)
-#[with_timeout(secs = 20, label = "Stop daemon")]
+/// Stop the daemon. Returns when its process has ended, also when it did not run.
+#[with_timeout(secs = 40, label = "Stop daemon")]
 pub async fn stop_daemon(stop_config: StopConfig) -> Result<()> {
-    let daemon_name = &stop_config.daemon_name;
-    let shutdown_url = &stop_config.shutdown_url;
-    let health_url = &stop_config.health_url;
-
-    n!("stop_start", "🛑 Stopping {} locally", daemon_name);
-
-    // Step 1: Try HTTP shutdown endpoint
-    n!("http_shutdown", "📡 Attempting HTTP shutdown: {}", shutdown_url);
+    let StopConfig { daemon, state_dir } = stop_config;
+    let program = daemon.program;
+    let State::Running { record, .. } = read(&state_dir, daemon)? else {
+        n!("stop_complete", "{} does not run", program);
+        return Ok(());
+    };
+    let url = record.url();
+    n!("stop_start", "🛑 Stopping {} at {}", program, url);
 
     let client = reqwest::Client::builder().timeout(Duration::from_secs(10)).build()?;
-
-    match client.post(shutdown_url).send().await {
-        Ok(response) if response.status().is_success() => {
-            n!("http_success", "✅ HTTP shutdown accepted, waiting for process to exit...");
-            
-            // Wait for the process to actually exit (500ms delay + buffer)
-            // The shutdown endpoint spawns a task that waits 500ms before exit
-            tokio::time::sleep(Duration::from_millis(1000)).await;
-            
-            // Verify it's actually down
-            match client.get(health_url).send().await {
-                Err(_) => {
-                    // Connection refused = process is dead (expected)
-                    n!("stop_complete", "🎉 {} stopped successfully", daemon_name);
-                    return Ok(());
-                }
-                Ok(_) => {
-                    // Still responding = process didn't exit
-                    n!("http_timeout", "⚠️  Process still alive after shutdown, falling back to SIGKILL");
-                }
-            }
-        }
-        Ok(response) => {
-            n!(
-                "http_failed",
-                "⚠️  HTTP shutdown failed: {}, falling back to SSH",
-                response.status()
-            );
-        }
-        Err(e) => {
-            n!("http_error", "⚠️  HTTP shutdown error: {}, falling back to SSH", e);
-        }
+    let mut request = client.post(format!("{url}/v1/shutdown"));
+    if let Some(token) = record.token {
+        request = request.bearer_auth(token);
     }
-
-    // Step 3: Fallback to SSH-based shutdown
-    n!("ssh_fallback", "🔄 Falling back to SSH-based shutdown...");
-
-    let shutdown_config = ShutdownConfig {
-        daemon_name: daemon_name.to_string(),
-        shutdown_url: shutdown_url.to_string(),
-        health_url: health_url.to_string(),
+    let problem = match request.send().await.and_then(|answer| answer.error_for_status()) {
+        Ok(_) if wait_until_stopped(&state_dir, daemon).await? => {
+            n!("stop_complete", "🎉 {} stopped successfully", program);
+            return Ok(());
+        }
+        Ok(_) => "It still runs".to_string(),
+        Err(error) => error.to_string(),
     };
 
-    shutdown_daemon(shutdown_config).await.context("Local shutdown failed")?;
-
-    n!("stop_complete", "🎉 {} stopped successfully", daemon_name);
-
+    n!("stop_fallback", "⚠️  {}. Sending a signal instead", problem);
+    let config = ShutdownConfig { daemon_name: program.to_string(), health_url: format!("{url}/health") };
+    shutdown_daemon(config).await.context("Local shutdown failed")?;
+    n!("stop_complete", "🎉 {} stopped successfully", program);
     Ok(())
+}
+
+async fn wait_until_stopped(state_dir: &Path, daemon: &Daemon) -> Result<bool> {
+    let stopped = async {
+        while !matches!(read(state_dir, daemon)?, State::Stopped) {
+            tokio::time::sleep(Duration::from_millis(200)).await;
+        }
+        anyhow::Ok(())
+    };
+    match tokio::time::timeout(STOP_LIMIT, stopped).await {
+        Ok(result) => result.map(|()| true),
+        Err(_) => Ok(false),
+    }
 }

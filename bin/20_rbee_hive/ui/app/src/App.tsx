@@ -2,6 +2,7 @@ import { Badge } from '@rbee/ui/atoms'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Models } from './components/Models'
+import { PairForm } from './components/PairForm'
 import { Row, Section } from './components/Section'
 import { InstalledWorkers, Workers } from './components/Workers'
 import { useConnection, useDevices } from './useHive'
@@ -25,7 +26,7 @@ export default function App() {
 }
 
 function HivePage() {
-  const { name, connected } = useConnection()
+  const { name, connected, unpaired } = useConnection()
   return (
     <div className="min-h-screen bg-background text-foreground font-sans p-6 space-y-6">
       <div className="flex items-center gap-4">
@@ -34,17 +35,21 @@ function HivePage() {
           {connected === false ? 'Disconnected' : connected ? 'Connected' : 'Connecting…'}
         </Badge>
       </div>
-      {connected === false && (
+      {connected === false && !unpaired && (
         <p role="alert" className="text-sm text-destructive">
           Lost the connection to this hive. What you see may be old. Trying again…
         </p>
       )}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-        <Models />
-        <Workers />
-        <Devices />
-        <InstalledWorkers />
-      </div>
+      {unpaired ? (
+        <PairForm />
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+          <Models />
+          <Workers />
+          <Devices />
+          <InstalledWorkers />
+        </div>
+      )}
     </div>
   )
 }

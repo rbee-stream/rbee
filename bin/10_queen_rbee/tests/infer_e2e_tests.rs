@@ -2,17 +2,14 @@
 //!
 //! The worker and the hive are small HTTP servers with the job API of the real ones.
 
-use axum::{
-    routing::{get, post},
-    Router,
-};
-use queen_rbee::http::{handle_chat_completions, handle_list_models};
-use queen_rbee::job_router::{accept, QueenState};
+use axum::{routing::post, Router};
+use queen_rbee::{app, QueenState};
 use queen_rbee_telemetry_registry::TelemetryRegistry;
 use rbee_contract::{
     ChatMessage, ErrorCode, HealthStatus, HiveInfo, HiveOperation, InferRequest, Input, JobError, JobEvent,
     OperationalStatus, ProcessStats, QueenRequest, Sampling, WorkerRequest,
 };
+use rbee_daemon::{Peers, Settings, HIVE};
 use rbee_jobs::{protocol_layer, routes, Cancel, ClientError, JobClient, JobCtx, Jobs, Policy};
 use serde_json::{json, Value};
 use std::sync::{Arc, Mutex};
@@ -82,6 +79,10 @@ async fn serve(router: Router) -> String {
 
 /// A queen that knows the hive "localhost" at `hive_url`, with one worker on `worker_url`
 async fn queen(hive_url: &str, worker_url: &str) -> JobClient {
+    queen_with(Jobs::default(), hive_url, worker_url).await
+}
+
+async fn queen_with(jobs: Jobs, hive_url: &str, worker_url: &str) -> JobClient {
     let telemetry = Arc::new(TelemetryRegistry::new());
     telemetry.register_hive(HiveInfo {
         id: "localhost".into(),
@@ -109,16 +110,18 @@ async fn queen(hive_url: &str, worker_url: &str) -> JobClient {
         }],
     );
 
-    let (state, jobs) = (QueenState::new(telemetry), Jobs::default());
-    let (job_state, job_starter) = (state.clone(), jobs.clone());
-    let router = Router::new()
-        .route("/v1/models", get(handle_list_models))
-        .route("/v1/chat/completions", post(handle_chat_completions))
-        .with_state(state)
-        .merge(routes(jobs, move |request| accept(&job_starter, &job_state, request)));
+    let hives = Peers { state_dir: "/nowhere".into(), daemon: &HIVE, remote: None };
+    let settings = Settings {
+        port: 0,
+        bind: "127.0.0.1".parse().unwrap(),
+        token: None,
+        allowed_origins: vec![],
+        trusted_hosts: vec![],
+    };
+    let queen = app(&settings, QueenState::new(telemetry, hives, CancellationToken::new()), jobs);
     JobClient {
         http: JobClient::http(),
-        base_url: serve(router.layer(protocol_layer("test"))).await,
+        base_url: serve(queen).await,
         token: None,
         name: "queen".into(),
         update: "rbee queen install".into(),
@@ -256,6 +259,46 @@ async fn a_hive_operation_gives_what_the_hive_gave() {
 }
 
 #[tokio::test]
+async fn a_stop_of_the_queen_cancels_an_inference_but_not_the_work_of_a_hive() {
+    let answer = Answer::Waits;
+    let worker = FakeWorker { requests: Default::default(), cancelled: CancellationToken::new(), answer };
+    let worker_url = serve(worker.router().layer(protocol_layer("test"))).await;
+    let (hive_jobs, hive_cancelled) = (Jobs::default(), CancellationToken::new());
+    let (starter, cancelled) = (hive_jobs.clone(), hive_cancelled.clone());
+    let hive = routes(hive_jobs, move |_: HiveOperation| {
+        let cancelled = cancelled.clone();
+        starter.start(Policy::ToEnd, |ctx| async move {
+            ctx.progress("Downloading");
+            ctx.cancel.cancelled().await;
+            cancelled.cancel();
+            anyhow::bail!("cancelled");
+            #[allow(unreachable_code)]
+            Ok(())
+        })
+    });
+    let hive_url = serve(hive.layer(protocol_layer("test"))).await;
+    let jobs = Jobs::default();
+    let queen = queen_with(jobs.clone(), &hive_url, &worker_url).await;
+
+    let download = QueenRequest::Hive {
+        hive_id: "localhost".into(),
+        operation: HiveOperation::ModelDownload { model: "org/repo:a.gguf".into() },
+    };
+    let mut download = queen.start(&download).await.unwrap();
+    let mut inference = queen.start(&infer(MODEL, "hi")).await.unwrap();
+    download.next().await.unwrap().unwrap();
+    inference.next().await.unwrap().unwrap();
+    jobs.shutdown().await;
+
+    let error = failure(download.finish(|_| {}).await);
+    assert_eq!(error.code, ErrorCode::Unavailable);
+    assert!(error.message.contains("goes on at hive 'localhost'"), "{}", error.message);
+    assert_eq!(failure(inference.finish(|_| {}).await).code, ErrorCode::Unavailable);
+    assert!(worker.cancelled.is_cancelled());
+    timeout(Duration::from_millis(500), hive_cancelled.cancelled()).await.expect_err("the hive was told to cancel");
+}
+
+#[tokio::test]
 async fn status_lists_the_workers() {
     let (queen, _worker) = setup(HELLO_WORLD).await;
     let (_, result) = run(&queen, QueenRequest::Status).await;
@@ -359,4 +402,20 @@ async fn removed_operation_is_refused() {
     let error = queen.start(&json!({"operation": "rhai_script_list"})).await.err().unwrap();
 
     assert!(matches!(error, ClientError::Refused { status: 400, .. }), "{error:?}");
+}
+
+#[tokio::test]
+async fn a_stop_ends_the_streams_that_are_not_of_a_job() {
+    let (queen, worker) = setup(Answer::Waits).await;
+    let body = json!({"model": MODEL, "messages": [{"role": "user", "content": "hi"}], "stream": true});
+    let chat = chat(&queen, body).await;
+    let state = reqwest::get(format!("{}/v1/heartbeats/stream", queen.base_url)).await.unwrap();
+
+    let shutdown = format!("{}/v1/shutdown", queen.base_url);
+    queen.http.post(shutdown).send().await.unwrap().error_for_status().unwrap();
+
+    let ends = async { (chat.text().await.unwrap(), state.text().await.unwrap()) };
+    let (chat, _) = timeout(Duration::from_secs(5), ends).await.expect("a stream is still open");
+    assert!(chat.contains(r#""error":{"message":"The queen is stopping""#), "{chat}");
+    timeout(Duration::from_secs(5), worker.cancelled.cancelled()).await.expect("the worker still answers");
 }

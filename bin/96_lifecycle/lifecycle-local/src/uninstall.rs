@@ -104,7 +104,7 @@ pub async fn uninstall_daemon(uninstall_config: UninstallConfig) -> Result<()> {
         n!("health_url", "📡 Checking health at: {}", full_health_url);
 
         let status =
-            crate::status::check_daemon_health(&full_health_url, daemon_name).await;
+            crate::status::check_daemon_health(Some(&full_health_url), daemon_name).await;
 
         if status.is_running {
             n!(

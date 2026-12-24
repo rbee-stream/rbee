@@ -184,12 +184,6 @@ serde_json = "1.0"
 chrono = "0.4"
 # TEAM-014: Removed rand = "0.8" (no longer needed, using Candle's LogitsProcessor)
 
-# TEAM-102: Security shared crates
-# TEAM-270: Moved to 98_security_crates
-auth-min = { path = "../98_security_crates/auth-min" }
-
-env-config = { path = "../99_shared_crates/env-config" }
-
 rbee-contract = { path = "../../crates/contract" }
 rbee-jobs = { path = "../../crates/jobs" }
 minijinja = { version = "2", features = ["json", "loop_controls"] }

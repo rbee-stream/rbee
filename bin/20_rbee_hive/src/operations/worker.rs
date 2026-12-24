@@ -5,17 +5,55 @@ use rbee_contract::{
     Backend, CatalogWorker, CatalogWorkers, ErrorCode, InstalledWorker, InstalledWorkers, JobError, WorkerProcess,
     WorkerProcesses, WorkerSpawned,
 };
+use rbee_daemon::{check_bind, local_url, Settings, Source, HIVE};
 use rbee_hive_artifact_catalog::ArtifactCatalog; // Needed for trait methods
 use rbee_hive_model_catalog::ModelCatalog;
 use rbee_hive_monitor::{MonitorConfig, ProcessMonitor};
 use rbee_hive_worker_catalog::{Platform, WorkerBinary, WorkerCatalog};
 use rbee_jobs::JobCtx;
 use serde_json::Value;
+use std::net::IpAddr;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::process::Child;
 use tokio::time::timeout;
+
+/// The settings of the hive that are for its workers
+pub(crate) struct WorkerSettings {
+    /// Address that they listen on
+    pub(crate) bind: IpAddr,
+    /// The secret that they ask for: that of the hive
+    pub(crate) token: Option<String>,
+    /// Address of the worker catalog, without a slash at the end
+    pub(crate) catalog_url: String,
+    /// Build a worker from source also when the catalog has the program
+    pub(crate) from_source: bool,
+    /// The hive's PATH, where a worker program can be too
+    pub(crate) path: String,
+}
+
+impl WorkerSettings {
+    pub(crate) fn read(source: &Source, hive: &Settings) -> Result<Self> {
+        let bind = source.parse("RBEE_WORKER_BIND_ADDR")?.unwrap_or(hive.bind);
+        check_bind(&HIVE, source, "RBEE_WORKER_BIND_ADDR", bind, hive.token.is_some())?;
+        let catalog_url = source.get("WORKER_CATALOG_URL").unwrap_or("https://gwc.rbee.stream");
+        Ok(Self {
+            bind,
+            token: hive.token.clone(),
+            catalog_url: catalog_url.trim_end_matches('/').to_string(),
+            from_source: source.get("RBEE_WORKER_BUILD").is_some_and(|build| build.eq_ignore_ascii_case("source")),
+            path: source.get("PATH").unwrap_or_default().to_string(),
+        })
+    }
+
+    /// What a worker finds in its environment
+    fn env(&self) -> Vec<(String, String)> {
+        let mut env = vec![("RBEE_WORKER_BIND_ADDR".to_string(), self.bind.to_string())];
+        env.extend(self.token.clone().map(|token| ("RBEE_TOKEN".to_string(), token)));
+        env
+    }
+}
 
 fn not_found(message: String) -> anyhow::Error {
     JobError::new(ErrorCode::NotFound, message).into()
@@ -25,9 +63,9 @@ fn not_found(message: String) -> anyhow::Error {
 // WORKER CATALOG OPERATIONS
 // ============================================================================
 
-/// The worker catalog's answer for `path` (WORKER_CATALOG_URL, default https://gwc.rbee.stream)
-async fn ask_catalog(path: &str) -> Result<reqwest::Response> {
-    let url = format!("{}{path}", env_config::worker_catalog_url().trim_end_matches('/'));
+/// The worker catalog's answer for `path`
+async fn ask_catalog(path: &str, settings: &WorkerSettings) -> Result<reqwest::Response> {
+    let url = format!("{}{path}", settings.catalog_url);
     let client = reqwest::Client::builder().timeout(std::time::Duration::from_secs(30)).build()?;
     client.get(&url).send().await.with_context(|| format!("Failed to query the worker catalog at {url}"))
 }
@@ -38,8 +76,8 @@ async fn catalog_json(response: reqwest::Response) -> Result<Value> {
 }
 
 /// List the workers that the worker catalog offers
-pub async fn catalog_list() -> Result<CatalogWorkers> {
-    let catalog = catalog_json(ask_catalog("/workers").await?).await?;
+pub(crate) async fn catalog_list(settings: &WorkerSettings) -> Result<CatalogWorkers> {
+    let catalog = catalog_json(ask_catalog("/workers", settings).await?).await?;
     let workers = catalog["workers"].as_array().map(|workers| workers.iter().map(catalog_worker).collect());
     Ok(CatalogWorkers { workers: workers.unwrap_or_default() })
 }
@@ -56,8 +94,8 @@ fn catalog_worker(worker: &serde_json::Value) -> CatalogWorker {
 }
 
 /// Show one worker of the worker catalog, as the catalog describes it
-pub async fn catalog_get(worker_id: &str) -> Result<Value> {
-    let response = ask_catalog(&format!("/workers/{worker_id}")).await?;
+pub(crate) async fn catalog_get(worker_id: &str, settings: &WorkerSettings) -> Result<Value> {
+    let response = ask_catalog(&format!("/workers/{worker_id}"), settings).await?;
     if response.status() == reqwest::StatusCode::NOT_FOUND {
         return Err(not_found(format!("Worker '{worker_id}' not found in catalog")));
     }
@@ -78,19 +116,24 @@ fn installed(worker: &WorkerBinary) -> InstalledWorker {
 }
 
 /// Show one installed worker
-pub fn installed_get(worker_id: &str, catalog: &WorkerCatalog) -> Result<InstalledWorker> {
+pub(crate) fn installed_get(worker_id: &str, catalog: &WorkerCatalog) -> Result<InstalledWorker> {
     let workers = catalog.list();
     let worker = workers.iter().find(|w| w.id == worker_id);
     worker.map(installed).ok_or_else(|| not_found(format!("Worker '{worker_id}' is not installed")))
 }
 
 /// Install a worker from the worker catalog
-pub async fn install(worker_id: &str, catalog: Arc<WorkerCatalog>, job: &JobCtx) -> Result<()> {
-    crate::worker_install::handle_worker_install(worker_id, catalog, job).await
+pub(crate) async fn install(
+    worker_id: &str,
+    settings: &WorkerSettings,
+    catalog: Arc<WorkerCatalog>,
+    job: &JobCtx,
+) -> Result<()> {
+    crate::worker_install::handle_worker_install(worker_id, settings, catalog, job).await
 }
 
 /// Remove an installed worker
-pub fn remove(worker_id: &str, catalog: &WorkerCatalog) -> Result<()> {
+pub(crate) fn remove(worker_id: &str, catalog: &WorkerCatalog) -> Result<()> {
     if !catalog.contains(worker_id) {
         return Err(not_found(format!("Worker '{worker_id}' is not installed")));
     }
@@ -98,15 +141,16 @@ pub fn remove(worker_id: &str, catalog: &WorkerCatalog) -> Result<()> {
 }
 
 /// List the installed workers
-pub fn list_installed(catalog: &WorkerCatalog) -> InstalledWorkers {
+pub(crate) fn list_installed(catalog: &WorkerCatalog) -> InstalledWorkers {
     InstalledWorkers { workers: catalog.list().iter().map(installed).collect() }
 }
 
 /// Start a worker that serves `model`, installing the worker first when this machine has none
-pub async fn spawn(
+pub(crate) async fn spawn(
     model: &str,
     backend: Option<Backend>,
     device: Option<u32>,
+    settings: &WorkerSettings,
     worker_catalog: Arc<WorkerCatalog>,
     model_catalog: &ModelCatalog,
     port_assigner: &port_assigner::PortAssigner,
@@ -119,7 +163,7 @@ pub async fn spawn(
     job.progress(format!("🚀 Starting a {backend} worker with model '{}' on device {device}", model.id));
 
     // Install the worker binary first if this machine has none for this backend
-    let binary_path = ensure_worker_binary(backend, worker_catalog, job).await?.path;
+    let binary_path = ensure_worker_binary(backend, settings, worker_catalog, job).await?.path;
     anyhow::ensure!(!job.cancel.is_cancelled(), "Cancelled before the worker started");
 
     // Allocate port dynamically using PortAssigner
@@ -129,13 +173,10 @@ pub async fn spawn(
     let worker_id = format!("worker-{}-{}", backend, port);
     let args = worker_args(&binary_path, &worker_id, &model.path, &model.id, backend, device, port);
 
-    // Health-check the worker on the address it listens on (see RBEE_WORKER_BIND_ADDR)
-    let worker_ip = env_config::worker_bind_addr(port).ip();
-    let worker_host = if worker_ip.is_unspecified() { "127.0.0.1".to_string() } else { worker_ip.to_string() };
-    let health_url = format!("http://{worker_host}:{port}/health");
+    let health_url = format!("{}/health", local_url(settings.bind, port));
 
     job.progress(format!("⏳ Waiting for worker '{worker_id}' to load the model"));
-    let config = MonitorConfig { group: "llm".into(), instance: port.to_string(), cpu_limit: None, memory_limit: None };
+    let config = MonitorConfig { group: "llm".into(), instance: port.to_string(), cpu_limit: None, memory_limit: None, env: settings.env() };
     let program = binary_path.to_str().context("Binary path contains invalid UTF-8")?;
     let worker = ProcessMonitor::spawn_monitored(config, program, args).await?;
     wait_until_ready(worker, &health_url, job).await.with_context(|| format!("Worker '{worker_id}' did not start"))?;
@@ -168,6 +209,7 @@ const LLM_WORKER_CATALOG_ID: &str = "llm-worker-rbee";
 /// already on this machine (e.g. built with cargo), else the worker catalog's build.
 async fn ensure_worker_binary(
     backend: Backend,
+    settings: &WorkerSettings,
     worker_catalog: Arc<WorkerCatalog>,
     job: &JobCtx,
 ) -> Result<WorkerBinary> {
@@ -181,7 +223,7 @@ async fn ensure_worker_binary(
 
     job.progress(format!("📦 No {backend} worker installed on this machine yet. Installing it first..."));
 
-    if let Some(path) = find_local_worker_binary(backend) {
+    if let Some(path) = find_local_worker_binary(backend, &settings.path) {
         job.progress(format!("✓ Found {} on this machine", path.display()));
         let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
         let id = format!("{}-{}-local-{:?}", LLM_WORKER_CATALOG_ID, backend, Platform::current()).to_lowercase();
@@ -190,7 +232,7 @@ async fn ensure_worker_binary(
         return Ok(binary);
     }
 
-    crate::worker_install::install_worker(LLM_WORKER_CATALOG_ID, backend, worker_catalog.clone(), job)
+    crate::worker_install::install_worker(LLM_WORKER_CATALOG_ID, backend, settings, worker_catalog.clone(), job)
         .await
         .with_context(|| format!("Could not install the {backend} worker"))?;
 
@@ -202,20 +244,18 @@ async fn ensure_worker_binary(
 /// Look for an already-built LLM worker binary for `backend`: `llm-worker-rbee-<backend>`
 /// (or `llm-worker-rbee` for cpu) in ~/.local/bin, /usr/local/bin, PATH, and the cargo
 /// target directory next to this hive binary.
-fn find_local_worker_binary(backend: Backend) -> Option<PathBuf> {
+fn find_local_worker_binary(backend: Backend, path: &str) -> Option<PathBuf> {
     let mut names = vec![format!("{}-{}", LLM_WORKER_CATALOG_ID, backend)];
     if backend == Backend::Cpu {
         names.push(LLM_WORKER_CATALOG_ID.to_string());
     }
 
     let mut dirs: Vec<PathBuf> = Vec::new();
-    if let Ok(home) = std::env::var("HOME") {
-        dirs.push(PathBuf::from(home).join(".local").join("bin"));
+    if let Some(home) = std::env::home_dir() {
+        dirs.push(home.join(".local/bin"));
     }
     dirs.push(PathBuf::from("/usr/local/bin"));
-    if let Some(path) = std::env::var_os("PATH") {
-        dirs.extend(std::env::split_paths(&path));
-    }
+    dirs.extend(std::env::split_paths(path));
     // Dev: target/debug/rbee-hive next to target/debug/llm-worker-rbee-cpu
     if let Some(exe_dir) = std::env::current_exe().ok().and_then(|e| e.parent().map(PathBuf::from)) {
         dirs.push(exe_dir.clone());
@@ -250,9 +290,6 @@ fn worker_args(
         model_path.display().to_string(),
         "--port".to_string(),
         port.to_string(),
-        // A worker of 0.1.1 does not start without --hive-url; newer ones ignore it
-        "--hive-url".to_string(),
-        env_config::hive_url(),
     ];
     // The hive reports this id to the queen, which matches inference requests against it
     args.extend(["--model-ref".to_string(), format!("hf:{}", model_ref)]);
@@ -291,7 +328,7 @@ fn worker_process(line: &str) -> Option<WorkerProcess> {
 }
 
 /// List the running worker processes
-pub async fn process_list() -> Result<WorkerProcesses> {
+pub(crate) async fn process_list() -> Result<WorkerProcesses> {
     let output = tokio::process::Command::new("ps")
         .args(["-A", "-ww", "-o", "pid=,args="])
         .output()
@@ -303,7 +340,7 @@ pub async fn process_list() -> Result<WorkerProcesses> {
 }
 
 /// Show one worker process
-pub async fn process_get(pid: u32) -> Result<WorkerProcess> {
+pub(crate) async fn process_get(pid: u32) -> Result<WorkerProcess> {
     let running = process_list().await?.workers.into_iter().find(|worker| worker.pid == pid);
     running.ok_or_else(|| not_found(format!("No worker process has PID {pid}")))
 }
@@ -323,7 +360,7 @@ async fn is_worker_process(pid: i32) -> bool {
 
 /// Stop a worker process
 #[cfg(unix)]
-pub async fn process_delete(pid: u32) -> Result<()> {
+pub(crate) async fn process_delete(pid: u32) -> Result<()> {
     use nix::sys::signal::{kill, Signal};
     use nix::unistd::Pid;
 
@@ -346,7 +383,7 @@ pub async fn process_delete(pid: u32) -> Result<()> {
 
 /// Stop a worker process
 #[cfg(not(unix))]
-pub async fn process_delete(_pid: u32) -> Result<()> {
+pub(crate) async fn process_delete(_pid: u32) -> Result<()> {
     anyhow::bail!("Process killing not supported on this platform")
 }
 
@@ -364,7 +401,6 @@ mod tests {
         assert!(cpu.windows(2).any(|w| w == ["--model-ref", "hf:Qwen/X"]));
         assert!(cpu.windows(2).any(|w| w == ["--model", "/models/q.gguf"]));
         assert!(!cpu.contains(&"--queen-url".to_string()));
-        assert!(cpu.contains(&"--hive-url".to_string()));
 
         let cuda = worker_args(Path::new("/bin/llm-worker-rbee-cuda"), "w", model, "Qwen/X", Backend::Cuda, 1, 8080);
         assert!(cuda.windows(2).any(|w| w == ["--cuda-device", "1"]));

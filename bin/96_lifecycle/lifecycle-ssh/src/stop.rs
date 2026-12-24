@@ -41,6 +41,7 @@
 //!     daemon_name: "rbee-hive".to_string(),
 //!     shutdown_url: "http://192.168.1.100:7835/v1/shutdown".to_string(),
 //!     health_url: "http://192.168.1.100:7835/health".to_string(),
+//!     token: None,
 //!     ssh_config: ssh,
 //! };
 //! stop_daemon(config).await?;
@@ -69,25 +70,28 @@ pub struct StopConfig {
     /// Health endpoint URL (for polling)
     pub health_url: String,
 
+    /// The secret of the daemon
+    pub token: Option<String>,
+
     /// SSH connection configuration (for fallback)
     pub ssh_config: SshConfig,
 }
 
 /// Stop daemon on remote machine via HTTP
 ///
-/// Enforces 20-second timeout, tries HTTP first then falls back to SSH
+/// Enforces 40-second timeout, tries HTTP first then falls back to SSH
 ///
 /// # Implementation
 /// 1. Try HTTP shutdown endpoint (10s timeout)
-/// 2. Poll health endpoint to verify shutdown (5s max)
+/// 2. Poll health endpoint to verify shutdown (18s max: the daemon lets its jobs end first)
 /// 3. If HTTP fails, fallback to shutdown_daemon() (SSH-based)
 ///
 /// # Timeout Strategy
-/// - Total timeout: 20 seconds
+/// - Total timeout: 40 seconds
 /// - HTTP shutdown: 10 seconds
-/// - Health polling: 5 seconds
+/// - Health polling: 18 seconds
 /// - SSH fallback: handled by shutdown_daemon (30s)
-#[with_timeout(secs = 20, label = "Stop daemon")]
+#[with_timeout(secs = 40, label = "Stop daemon")]
 pub async fn stop_daemon(stop_config: StopConfig) -> Result<()> {
     let daemon_name = &stop_config.daemon_name;
     let shutdown_url = &stop_config.shutdown_url;
@@ -101,19 +105,24 @@ pub async fn stop_daemon(stop_config: StopConfig) -> Result<()> {
 
     let client = reqwest::Client::builder().timeout(Duration::from_secs(10)).build()?;
 
-    match client.post(shutdown_url).send().await {
+    let mut request = client.post(shutdown_url);
+    if let Some(token) = &stop_config.token {
+        request = request.bearer_auth(token);
+    }
+
+    match request.send().await {
         Ok(response) if response.status().is_success() => {
             n!("http_success", "✅ HTTP shutdown request accepted");
 
             // Step 2: Poll health endpoint to verify shutdown
-            n!("polling", "⏳ Waiting for daemon to stop (up to 10 attempts)...");
+            n!("polling", "⏳ Waiting for daemon to stop (up to 36 attempts)...");
 
-            for attempt in 1..=10 {
+            for attempt in 1..=36 {
                 sleep(Duration::from_millis(500)).await;
 
                 match client.get(health_url).send().await {
                     Ok(resp) if resp.status().is_success() => {
-                        n!("still_running", "⏳ Daemon still running (attempt {}/10)", attempt);
+                        n!("still_running", "⏳ Daemon still running (attempt {}/36)", attempt);
                     }
                     _ => {
                         // Daemon stopped responding - success!
@@ -143,7 +152,6 @@ pub async fn stop_daemon(stop_config: StopConfig) -> Result<()> {
 
     let shutdown_config = ShutdownConfig {
         daemon_name: daemon_name.to_string(),
-        shutdown_url: shutdown_url.to_string(),
         health_url: health_url.to_string(),
         ssh_config: ssh_config.clone(),
     };

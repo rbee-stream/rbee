@@ -5,7 +5,7 @@
 //!
 //! Messages are passed to the worker, which renders them with the model's chat template.
 
-use crate::job_router::QueenState;
+use crate::QueenState;
 use axum::{
     extract::State,
     http::StatusCode,
@@ -17,16 +17,17 @@ use axum::{
 };
 use futures::{pin_mut, Stream, StreamExt};
 use queen_rbee_scheduler::{JobScheduler, ScheduleResult, SimpleScheduler};
-use rbee_contract::{ChatMessage, ErrorCode, InferRequest, Input, JobEvent, Sampling};
+use rbee_contract::{ChatMessage, ErrorCode, InferRequest, Input, JobError, JobEvent, Sampling};
 use rbee_jobs::ClientError;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::collections::BTreeSet;
 use std::sync::Arc;
+use tokio_util::sync::CancellationToken;
 
 /// Body of `POST /v1/chat/completions` (fields rbee doesn't support are ignored)
 #[derive(Debug, Deserialize)]
-pub struct ChatCompletionRequest {
+pub(crate) struct ChatCompletionRequest {
     /// Model id, as listed by `GET /v1/models`
     pub model: String,
     /// Conversation so far
@@ -54,7 +55,7 @@ pub struct ChatCompletionRequest {
 /// OpenAI accepts `stop` as a single string or a list
 #[derive(Debug, Clone, Deserialize)]
 #[serde(untagged)]
-pub enum Stop {
+pub(crate) enum Stop {
     /// One stop string
     One(String),
     /// Several stop strings
@@ -71,7 +72,7 @@ impl Stop {
 }
 
 /// `GET /v1/models` - models served by at least one online worker
-pub async fn handle_list_models(State(state): State<QueenState>) -> Json<Value> {
+pub(crate) async fn handle_list_models(State(state): State<QueenState>) -> Json<Value> {
     let models: BTreeSet<String> =
         state.hive_registry.get_all_workers().into_iter().filter_map(|w| w.model).collect();
     Json(json!({
@@ -84,7 +85,7 @@ pub async fn handle_list_models(State(state): State<QueenState>) -> Json<Value> 
 }
 
 /// `POST /v1/chat/completions`
-pub async fn handle_chat_completions(
+pub(crate) async fn handle_chat_completions(
     State(state): State<QueenState>,
     Json(req): Json<ChatCompletionRequest>,
 ) -> Response {
@@ -117,7 +118,7 @@ pub async fn handle_chat_completions(
             return error(status, kind, &e.message);
         }
     };
-    let tokens = tokens(state.scheduler, scheduled, infer);
+    let tokens = tokens(state.scheduler, scheduled, infer, state.stopping);
 
     let created = chrono::Utc::now().timestamp();
     let model = req.model;
@@ -181,15 +182,20 @@ fn tokens(
     scheduler: Arc<SimpleScheduler>,
     scheduled: ScheduleResult,
     request: InferRequest,
+    stopping: CancellationToken,
 ) -> impl Stream<Item = Result<String, ClientError>> {
     async_stream::try_stream! {
         let (mut job, _in_flight) = scheduler.start(scheduled, request).await?;
-        while let Some(event) = job.next().await? {
+        while let Some(event) = stopping.run_until_cancelled(job.next()).await.unwrap_or_else(|| Err(stopped()))? {
             if let JobEvent::Token { text } = event {
                 yield text;
             }
         }
     }
+}
+
+fn stopped() -> ClientError {
+    ClientError::Failed(JobError::new(ErrorCode::Unavailable, "The queen is stopping"))
 }
 
 fn error(status: StatusCode, kind: &str, message: &str) -> Response {

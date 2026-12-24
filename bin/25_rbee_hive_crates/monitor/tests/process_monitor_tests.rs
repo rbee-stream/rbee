@@ -34,6 +34,7 @@ async fn test_spawn_creates_cgroup() {
         instance: "9999".to_string(),
         cpu_limit: None,
         memory_limit: None,
+        env: vec![],
     };
 
     // WHEN: Spawn monitored process (mock binary)
@@ -63,6 +64,7 @@ async fn test_spawn_applies_cpu_limit() {
         instance: "9998".to_string(),
         cpu_limit: Some("200%".to_string()), // 2 cores
         memory_limit: None,
+        env: vec![],
     };
 
     // WHEN: Spawn with CPU limit
@@ -93,6 +95,7 @@ async fn test_spawn_applies_memory_limit() {
         instance: "9997".to_string(),
         cpu_limit: None,
         memory_limit: Some("1G".to_string()),
+        env: vec![],
     };
 
     // WHEN: Spawn with memory limit
@@ -124,6 +127,7 @@ async fn test_spawn_returns_valid_pid() {
         instance: "9996".to_string(),
         cpu_limit: None,
         memory_limit: None,
+        env: vec![],
     };
 
     // WHEN: Spawn process
@@ -159,6 +163,7 @@ async fn test_collect_reads_cgroup_stats() {
         instance: "9995".to_string(),
         cpu_limit: None,
         memory_limit: None,
+        env: vec![],
     };
 
     let pid = ProcessMonitor::spawn_monitored(config, "/bin/sleep", vec!["300".to_string()])
@@ -198,6 +203,7 @@ async fn test_collect_queries_nvidia_smi() {
         instance: "9994".to_string(),
         cpu_limit: None,
         memory_limit: None,
+        env: vec![],
     };
 
     let pid = ProcessMonitor::spawn_monitored(config, "/bin/sleep", vec!["300".to_string()])
@@ -232,6 +238,7 @@ async fn test_collect_parses_cmdline() {
         instance: "9993".to_string(),
         cpu_limit: None,
         memory_limit: None,
+        env: vec![],
     };
 
     // Spawn with --model in args
@@ -273,6 +280,7 @@ async fn test_collect_calculates_uptime() {
         instance: "9992".to_string(),
         cpu_limit: None,
         memory_limit: None,
+        env: vec![],
     };
 
     let pid = ProcessMonitor::spawn_monitored(config, "/bin/sleep", vec!["300".to_string()])
@@ -307,6 +315,7 @@ async fn test_collect_handles_missing_gpu() {
         instance: "9991".to_string(),
         cpu_limit: None,
         memory_limit: None,
+        env: vec![],
     };
 
     let pid = ProcessMonitor::spawn_monitored(config, "/bin/sleep", vec!["300".to_string()])
@@ -341,6 +350,7 @@ async fn test_collect_handles_dead_process() {
         instance: "9990".to_string(),
         cpu_limit: None,
         memory_limit: None,
+        env: vec![],
     };
 
     let pid =
@@ -367,18 +377,21 @@ async fn test_enumerate_walks_cgroup_tree() {
             instance: "8080".to_string(),
             cpu_limit: None,
             memory_limit: None,
+            env: vec![],
         },
         MonitorConfig {
             group: "llm".to_string(),
             instance: "8081".to_string(),
             cpu_limit: None,
             memory_limit: None,
+            env: vec![],
         },
         MonitorConfig {
             group: "vllm".to_string(),
             instance: "9000".to_string(),
             cpu_limit: None,
             memory_limit: None,
+            env: vec![],
         },
     ];
 
@@ -421,6 +434,7 @@ async fn test_spawn_invalid_binary() {
         instance: "9989".to_string(),
         cpu_limit: None,
         memory_limit: None,
+        env: vec![],
     };
 
     // WHEN: Try to spawn non-existent binary
@@ -440,6 +454,7 @@ async fn test_spawn_invalid_cpu_limit() {
         instance: "9988".to_string(),
         cpu_limit: Some("invalid".to_string()),
         memory_limit: None,
+        env: vec![],
     };
 
     // WHEN: Try to spawn with bad limit
@@ -465,6 +480,7 @@ async fn test_spawn_fallback_on_non_linux() {
         instance: "9999".to_string(),
         cpu_limit: Some("200%".to_string()),
         memory_limit: Some("4G".to_string()),
+        env: vec![],
     };
 
     // WHEN: Spawn process

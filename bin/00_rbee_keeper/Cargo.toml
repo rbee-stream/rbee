@@ -43,17 +43,11 @@ tokio = { version = "1", features = ["full"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 
-# Configuration
-dirs = "5.0"
-
 # Error handling
 anyhow = "1.0"
 
 # TEAM-330: Username detection for SSH to localhost
 whoami = "1.5"
-
-# TEAM-368: Local IP detection for remote hive queen_url
-local-ip-address = "0.6"
 
 # TEAM-309: Tracing subscriber for the CLI
 tracing = "0.1"
@@ -68,9 +62,7 @@ lifecycle-local = { path = "../96_lifecycle/lifecycle-local" }
 lifecycle-ssh = { path = "../96_lifecycle/lifecycle-ssh" }
 rbee-contract = { path = "../../crates/contract" }
 rbee-jobs = { path = "../../crates/jobs" }
-env-config = { path = "../99_shared_crates/env-config" }
-# TEAM-290: DELETED rbee-config dependency (file-based config deprecated)
-toml = "0.8"
+rbee-daemon = { path = "../../crates/daemon" }
 ssh-config-parser = { path = "../99_shared_crates/ssh-config-parser" }  # TEAM-365: Shared SSH config parser
 
 # TEAM-293/294: Tauri v2 dependencies for GUI

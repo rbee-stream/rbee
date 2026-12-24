@@ -1,7 +1,8 @@
 //! Starts the job for an operation
 
+use crate::operations::model;
+use crate::operations::worker::{self, WorkerSettings};
 use rbee_contract::{HiveOperation, JobError};
-use rbee_hive::operations::{model, worker};
 use rbee_hive_model_catalog::ModelCatalog;
 use rbee_hive_model_provisioner::ModelProvisioner;
 use rbee_hive_worker_catalog::WorkerCatalog;
@@ -11,38 +12,60 @@ use std::sync::Arc;
 
 /// What the operations work with
 #[derive(Clone)]
-pub struct HiveState {
-    pub model_catalog: Arc<ModelCatalog>,
-    pub model_provisioner: Arc<ModelProvisioner>,
-    pub worker_catalog: Arc<WorkerCatalog>,
-    pub port_assigner: port_assigner::PortAssigner,
+pub(crate) struct HiveState {
+    pub(crate) model_catalog: Arc<ModelCatalog>,
+    pub(crate) model_provisioner: Arc<ModelProvisioner>,
+    pub(crate) worker_catalog: Arc<WorkerCatalog>,
+    pub(crate) port_assigner: port_assigner::PortAssigner,
+    pub(crate) workers: Arc<WorkerSettings>,
+}
+
+#[cfg(test)]
+impl HiveState {
+    /// A hive that keeps everything in `dir`
+    pub(crate) fn in_folder(dir: &std::path::Path) -> Self {
+        let workers = WorkerSettings {
+            bind: std::net::Ipv4Addr::LOCALHOST.into(),
+            token: None,
+            catalog_url: "http://127.0.0.1:1".into(),
+            from_source: false,
+            path: String::new(),
+        };
+        Self {
+            model_catalog: Arc::new(ModelCatalog::with_dir(dir.join("models")).unwrap()),
+            model_provisioner: Arc::new(ModelProvisioner::with_cache_dir(dir.join("cache")).unwrap()),
+            worker_catalog: Arc::new(WorkerCatalog::with_dir(dir.join("workers")).unwrap()),
+            port_assigner: port_assigner::PortAssigner::new(),
+            workers: Arc::new(workers),
+        }
+    }
 }
 
 /// Start the job for `operation`. It goes on when its reader leaves.
-pub fn accept(jobs: &Jobs, hive: &HiveState, operation: HiveOperation) -> Result<String, JobError> {
+pub(crate) fn accept(jobs: &Jobs, hive: &HiveState, operation: HiveOperation) -> Result<String, JobError> {
     let hive = hive.clone();
     jobs.start(Policy::ToEnd, move |job| run(operation, hive, job))
 }
 
 async fn run(operation: HiveOperation, hive: HiveState, job: JobCtx) -> anyhow::Result<Value> {
-    let HiveState { model_catalog: models, model_provisioner: provisioner, worker_catalog: workers, port_assigner } = hive;
+    let HiveState { model_catalog: models, model_provisioner: provisioner, worker_catalog, port_assigner, workers } = hive;
     Ok(match operation {
         HiveOperation::ModelDownload { model } => to_value(model::download(&model, &models, &provisioner, &job).await?)?,
         HiveOperation::ModelList => to_value(model::list(&models))?,
         HiveOperation::ModelGet { id } => to_value(model::get(&id, &models)?)?,
         HiveOperation::ModelDelete { id } => to_value(model::delete(&id, &models)?)?,
         HiveOperation::WorkerSpawn { model, worker, device } => {
-            to_value(worker::spawn(&model, worker, device, workers, &models, &port_assigner, &job).await?)?
+            to_value(worker::spawn(&model, worker, device, &workers, worker_catalog, &models, &port_assigner, &job).await?)?
         }
         HiveOperation::WorkerProcessList => to_value(worker::process_list().await?)?,
         HiveOperation::WorkerProcessGet { pid } => to_value(worker::process_get(pid).await?)?,
         HiveOperation::WorkerProcessDelete { pid } => to_value(worker::process_delete(pid).await?)?,
-        HiveOperation::WorkerInstall { worker_id } => to_value(worker::install(&worker_id, workers, &job).await?)?,
-        HiveOperation::WorkerListInstalled => to_value(worker::list_installed(&workers))?,
-        HiveOperation::WorkerInstalledGet { worker_id } => to_value(worker::installed_get(&worker_id, &workers)?)?,
-        HiveOperation::WorkerRemove { worker_id } => to_value(worker::remove(&worker_id, &workers)?)?,
-        HiveOperation::WorkerCatalogList => to_value(worker::catalog_list().await?)?,
-        HiveOperation::WorkerCatalogGet { worker_id } => worker::catalog_get(&worker_id).await?,
+        HiveOperation::WorkerInstall { worker_id } => to_value(worker::install(&worker_id, &workers, worker_catalog, &job).await?)?,
+        HiveOperation::WorkerListInstalled => to_value(worker::list_installed(&worker_catalog))?,
+        HiveOperation::WorkerInstalledGet { worker_id } => to_value(worker::installed_get(&worker_id, &worker_catalog)?)?,
+        HiveOperation::WorkerRemove { worker_id } => to_value(worker::remove(&worker_id, &worker_catalog)?)?,
+        HiveOperation::WorkerCatalogList => to_value(worker::catalog_list(&workers).await?)?,
+        HiveOperation::WorkerCatalogGet { worker_id } => worker::catalog_get(&worker_id, &workers).await?,
     })
 }
 
@@ -61,12 +84,7 @@ mod tests {
     #[tokio::test]
     async fn operations_answer_with_their_result_type() {
         let dir = tempfile::tempdir().unwrap();
-        let hive = HiveState {
-            model_catalog: Arc::new(ModelCatalog::with_dir(dir.path().join("models")).unwrap()),
-            model_provisioner: Arc::new(ModelProvisioner::with_cache_dir(dir.path().join("cache")).unwrap()),
-            worker_catalog: Arc::new(WorkerCatalog::with_dir(dir.path().join("workers")).unwrap()),
-            port_assigner: port_assigner::PortAssigner::new(),
-        };
+        let hive = HiveState::in_folder(dir.path());
         let jobs = Jobs::default();
         let routes = rbee_jobs::routes(jobs.clone(), move |operation| accept(&jobs, &hive, operation));
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -81,8 +99,7 @@ mod tests {
         let router = routes.layer(rbee_jobs::protocol_layer("test"));
         tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
 
-        // hive_id is what callers from before 0.2.0 add
-        let models: ModelList = result(&client, json!({"operation": "model_list", "hive_id": "pc"})).await.unwrap();
+        let models: ModelList = result(&client, json!({"operation": "model_list"})).await.unwrap();
         assert_eq!(models.models, []);
         let workers: InstalledWorkers = result(&client, json!({"operation": "worker_list_installed"})).await.unwrap();
         assert_eq!(workers.workers, []);

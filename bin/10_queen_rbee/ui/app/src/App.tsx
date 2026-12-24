@@ -1,19 +1,32 @@
-import { type MachineState, type Snapshot, subscribe } from '@rbee/client'
-import { Badge, Card, CardContent, CardDescription, CardHeader, CardTitle } from '@rbee/ui/atoms'
-import { useEffect, useState } from 'react'
+import { type MachineState, type Snapshot, signInToQueen, subscribe } from '@rbee/client'
+import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Input, Label } from '@rbee/ui/atoms'
+import { type FormEvent, useEffect, useState } from 'react'
 
-/** The last state the queen sent (null before the first), and whether it answers (null until that is known). */
+/** The queen serves this page. */
+const QUEEN_URL = window.location.origin
+
+/**
+ * The last state the queen sent (null before the first), whether it answers (null until that is known), and whether it
+ * refuses because it asks for its key.
+ */
 function useQueenState() {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null)
   const [connected, setConnected] = useState<boolean | null>(null)
-  // The queen serves this page.
-  useEffect(() => subscribe(window.location.origin, setSnapshot, setConnected), [])
-  return { snapshot, connected }
+  const [locked, setLocked] = useState(false)
+  useEffect(
+    () =>
+      subscribe(QUEEN_URL, setSnapshot, (now, refused) => {
+        setConnected(now)
+        setLocked(refused)
+      }),
+    [],
+  )
+  return { snapshot, connected, locked }
 }
 
 export default function App() {
-  const { snapshot, connected } = useQueenState()
-  const machines = snapshot?.machines
+  const { snapshot, connected, locked } = useQueenState()
+  const machines = locked ? undefined : snapshot?.machines
   return (
     <div className="min-h-screen bg-background text-foreground font-sans p-6 space-y-6">
       <div className="flex items-center gap-4">
@@ -22,7 +35,8 @@ export default function App() {
           {connected === false ? 'Disconnected' : connected ? 'Connected' : 'Connecting…'}
         </Badge>
       </div>
-      {connected === false && (
+      {locked && <KeyForm />}
+      {connected === false && !locked && (
         <p role="alert" className="text-sm text-destructive">
           {machines
             ? 'Lost the connection to the queen. This is what it sent last. Trying again…'
@@ -36,6 +50,45 @@ export default function App() {
         ))}
       </div>
     </div>
+  )
+}
+
+/** Shown while the queen asks for its key. The page connects by itself once it has it. */
+function KeyForm() {
+  const [key, setKey] = useState('')
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState('')
+  const submit = async (event: FormEvent) => {
+    event.preventDefault()
+    setPending(true)
+    setError('')
+    await signInToQueen(QUEEN_URL, key.trim()).catch((error: Error) => setError(error.message))
+    setPending(false)
+  }
+  return (
+    <form className="max-w-md space-y-2" onSubmit={submit}>
+      <Label htmlFor="key">Key of the queen</Label>
+      <p className="text-sm text-muted-foreground">
+        This queen asks for its key: the RBEE_API_KEY it was started with.
+      </p>
+      <div className="flex gap-2">
+        <Input
+          id="key"
+          type="password"
+          value={key}
+          onChange={(event) => setKey(event.target.value)}
+          autoComplete="current-password"
+        />
+        <Button type="submit" disabled={pending || !key.trim()}>
+          Connect
+        </Button>
+      </div>
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
+    </form>
   )
 }
 

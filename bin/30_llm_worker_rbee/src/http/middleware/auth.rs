@@ -1,14 +1,5 @@
-// AUDIT: 100% of file reviewed (183/183 lines)
-// Date: 2025-10-18
-// Status: ✅ PASS - No blocking issues found
-// Findings: Uses timing_safe_eq(), token_fp6() for logging, 4 test cases present
-// Issues: None
-//
-// Created by:
-// Purpose: Authentication middleware using auth-min shared crate
-// Implements: Bearer token validation, timing-safe comparison, token fingerprinting
+//! The token check of a worker
 
-use auth_min::{parse_bearer, timing_safe_eq, token_fp6};
 use axum::{
     extract::State,
     http::{Request, StatusCode},
@@ -16,6 +7,7 @@ use axum::{
     response::{IntoResponse, Response},
     Json,
 };
+use rbee_jobs::{bearer, same_secret};
 use serde_json::json;
 use std::sync::Arc;
 
@@ -28,56 +20,19 @@ pub struct AuthState {
     pub expected_token: String,
 }
 
-/// Authentication middleware
-///
-/// Validates Bearer tokens using timing-safe comparison.
-/// Logs authentication events with token fingerprints (never raw tokens).
-///
-/// Returns 401 Unauthorized if:
-/// - No Authorization header
-/// - Invalid Bearer token format
-/// - Token doesn't match expected value
+/// Answers 401 unless the request has the expected token.
 pub async fn auth_middleware(
     State(auth_state): State<Arc<AuthState>>,
     req: Request<axum::body::Body>,
     next: Next,
-) -> Result<Response, impl IntoResponse> {
-    // Parse Authorization header
-    let auth_header = req.headers().get("authorization").and_then(|h| h.to_str().ok());
-
-    // Parse Bearer token (RFC 6750 compliant)
-    let token = if let Some(t) = parse_bearer(auth_header) {
-        t
-    } else {
-        tracing::warn!("auth failed: missing or invalid Authorization header");
-        return Err((
-            StatusCode::UNAUTHORIZED,
-            Json(
-                json!({"error": "token_required", "message": "This worker requires RBEE_TOKEN as a bearer token."}),
-            ),
-        ));
+) -> Response {
+    let (error, message) = match bearer(req.headers()) {
+        Some(token) if same_secret(token, &auth_state.expected_token) => return next.run(req).await,
+        Some(_) => ("invalid_token", "The bearer token is not this worker's RBEE_TOKEN."),
+        None => ("token_required", "This worker requires RBEE_TOKEN as a bearer token."),
     };
-
-    // Timing-safe comparison (prevents CWE-208 timing attacks)
-    if !timing_safe_eq(token.as_bytes(), auth_state.expected_token.as_bytes()) {
-        let fp = token_fp6(&token);
-        tracing::warn!(
-            identity = %format!("token:{}", fp),
-            "auth failed: invalid token"
-        );
-        return Err((
-            StatusCode::UNAUTHORIZED,
-            Json(
-                json!({"error": "invalid_token", "message": "The bearer token is not this worker's RBEE_TOKEN."}),
-            ),
-        ));
-    }
-
-    // Success - log with fingerprint (never raw token)
-    let fp = token_fp6(&token);
-    tracing::info!(identity = %format!("token:{}", fp), "authenticated");
-
-    Ok(next.run(req).await)
+    tracing::warn!("Refused a request: {error}");
+    (StatusCode::UNAUTHORIZED, Json(json!({"error": error, "message": message}))).into_response()
 }
 
 #[cfg(test)]
@@ -161,7 +116,7 @@ mod tests {
             .oneshot(
                 Request::builder()
                     .uri("/test")
-                    .header("Authorization", "InvalidFormat")
+                    .header("Authorization", "Basic test-token")
                     .body(Body::empty())
                     .unwrap(),
             )

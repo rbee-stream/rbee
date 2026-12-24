@@ -10,7 +10,7 @@ use tokio_util::sync::CancellationToken; // For cancellable builds
 
 /// PKGBUILD execution errors
 #[derive(Debug, thiserror::Error)]
-pub enum ExecutionError {
+pub(crate) enum ExecutionError {
     /// IO error during script execution
     #[error("IO error: {0}")]
     IoError(#[from] std::io::Error),
@@ -30,17 +30,13 @@ pub enum ExecutionError {
     /// PKGBUILD does not contain a package() function
     #[error("Missing package function in PKGBUILD")]
     MissingPackageFunction,
-
-    /// Source directory does not exist
-    #[error("Source directory not found: {0}")]
-    SourceDirNotFound(String),
 }
 
 /// PKGBUILD executor
 ///
 /// Executes build() and package() functions from PKGBUILD files.
 /// Runs commands in a shell environment with proper variables set.
-pub struct PkgBuildExecutor {
+pub(crate) struct PkgBuildExecutor {
     /// Source directory (where source code is extracted)
     srcdir: PathBuf,
 
@@ -58,49 +54,17 @@ impl PkgBuildExecutor {
     /// * `srcdir` - Source directory (e.g., /tmp/build/src)
     /// * `pkgdir` - Package directory (e.g., /tmp/build/pkg)
     /// * `workdir` - Working directory (e.g., /tmp/build)
-    pub fn new(srcdir: PathBuf, pkgdir: PathBuf, workdir: PathBuf) -> Self {
+    pub(crate) fn new(srcdir: PathBuf, pkgdir: PathBuf, workdir: PathBuf) -> Self {
         Self { srcdir, pkgdir, workdir }
     }
 
-    /// Execute the build() function from PKGBUILD
-    ///
-    /// Streams output line-by-line to the callback function.
-    ///
-    /// # Arguments
-    /// * `pkgbuild` - Parsed PKGBUILD
-    /// * `output_callback` - Called for each line of output
-    pub async fn build<F>(
-        &self,
-        pkgbuild: &PkgBuild,
-        mut output_callback: F,
-    ) -> Result<(), ExecutionError>
-    where
-        F: FnMut(&str),
-    {
-        let build_fn = pkgbuild.build_fn.as_ref().ok_or(ExecutionError::MissingBuildFunction)?;
-
-        output_callback(&format!("==> Building {} {}...", pkgbuild.pkgname, pkgbuild.pkgver));
-
-        // Create shell script with PKGBUILD variables
-        let script = self.create_build_script(pkgbuild, build_fn);
-
-        // Execute script
-        self.execute_script(&script, "build", &mut output_callback).await?;
-
-        output_callback(&format!("==> Build complete: {}", pkgbuild.pkgname));
-        Ok(())
-    }
-
-    /// Execute the build() function from PKGBUILD with cancellation support
-    ///
-    /// Cancellable version of build() - checks cancellation token periodically
-    /// This is critical for cargo builds which can take minutes.
+    /// Execute the build() function from PKGBUILD, until `cancel_token` fires
     ///
     /// # Arguments
     /// * `pkgbuild` - Parsed PKGBUILD
     /// * `cancel_token` - Cancellation token to check
     /// * `output_callback` - Called for each line of output
-    pub async fn build_with_cancellation<F>(
+    pub(crate) async fn build<F>(
         &self,
         pkgbuild: &PkgBuild,
         cancel_token: CancellationToken,
@@ -134,7 +98,7 @@ impl PkgBuildExecutor {
     /// # Arguments
     /// * `pkgbuild` - Parsed PKGBUILD
     /// * `output_callback` - Called for each line of output
-    pub async fn package<F>(
+    pub(crate) async fn package<F>(
         &self,
         pkgbuild: &PkgBuild,
         mut output_callback: F,
@@ -154,22 +118,6 @@ impl PkgBuildExecutor {
         self.execute_script(&script, "package", &mut output_callback).await?;
 
         output_callback(&format!("==> Package complete: {}", pkgbuild.pkgname));
-        Ok(())
-    }
-
-    /// Execute both build() and package() functions
-    ///
-    /// Convenience method that runs the full build pipeline.
-    pub async fn build_and_package<F>(
-        &self,
-        pkgbuild: &PkgBuild,
-        mut output_callback: F,
-    ) -> Result<(), ExecutionError>
-    where
-        F: FnMut(&str),
-    {
-        self.build(pkgbuild, &mut output_callback).await?;
-        self.package(pkgbuild, &mut output_callback).await?;
         Ok(())
     }
 
@@ -555,7 +503,7 @@ mod tests {
 
         let mut output = Vec::new();
         let result = executor
-            .build(&pkgbuild, |line| {
+            .build(&pkgbuild, CancellationToken::new(), |line| {
                 output.push(line.to_string());
             })
             .await;
@@ -612,7 +560,7 @@ mod tests {
 
         let mut output = Vec::new();
         let result = executor
-            .build(&pkgbuild, |line| {
+            .build(&pkgbuild, CancellationToken::new(), |line| {
                 output.push(line.to_string());
             })
             .await;
@@ -682,7 +630,7 @@ mod tests {
 
         // Build
         executor
-            .build(&pkgbuild, |line| {
+            .build(&pkgbuild, CancellationToken::new(), |line| {
                 output.push(line.to_string());
             })
             .await
@@ -702,56 +650,6 @@ mod tests {
 
         let content = tokio::fs::read_to_string(&installed_binary).await.unwrap();
         assert_eq!(content.trim(), "fake-binary");
-    }
-
-    // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-    // BEHAVIOR: build_and_package runs full pipeline
-    // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-    #[tokio::test]
-    async fn test_build_and_package_runs_full_pipeline() {
-        let temp = TempDir::new().unwrap();
-        let srcdir = temp.path().join("src");
-        let pkgdir = temp.path().join("pkg");
-        let workdir = temp.path().to_path_buf();
-
-        tokio::fs::create_dir_all(&srcdir).await.unwrap();
-        tokio::fs::create_dir_all(&pkgdir).await.unwrap();
-
-        let executor = PkgBuildExecutor::new(srcdir, pkgdir, workdir);
-
-        let pkgbuild = PkgBuild {
-            pkgname: "full-pipeline".to_string(),
-            pkgver: "1.0.0".to_string(),
-            pkgrel: "1".to_string(),
-            pkgdesc: String::new(),
-            arch: vec![],
-            license: vec![],
-            depends: vec![],
-            makedepends: vec![],
-            source: vec![],
-            sha256sums: vec![],
-            build_fn: Some("echo 'BUILD_PHASE'".to_string()),
-            package_fn: Some("echo 'PACKAGE_PHASE'".to_string()),
-            variables: Default::default(),
-        };
-
-        let mut output = Vec::new();
-        let result = executor
-            .build_and_package(&pkgbuild, |line| {
-                output.push(line.to_string());
-            })
-            .await;
-
-        assert!(result.is_ok());
-
-        // Verify both phases ran
-        assert!(output.iter().any(|line| line.contains("BUILD_PHASE")));
-        assert!(output.iter().any(|line| line.contains("PACKAGE_PHASE")));
-
-        // Verify phase markers
-        assert!(output.iter().any(|line| line.contains("Building full-pipeline")));
-        assert!(output.iter().any(|line| line.contains("Packaging full-pipeline")));
     }
 
     // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -783,7 +681,7 @@ mod tests {
             variables: Default::default(),
         };
 
-        let result = executor.build(&pkgbuild, |_| {}).await;
+        let result = executor.build(&pkgbuild, CancellationToken::new(), |_| {}).await;
 
         assert!(result.is_err());
         assert!(matches!(result.unwrap_err(), ExecutionError::MissingBuildFunction));
@@ -865,7 +763,7 @@ mod tests {
 
         let mut output = Vec::new();
         executor
-            .build(&pkgbuild, |line| {
+            .build(&pkgbuild, CancellationToken::new(), |line| {
                 output.push(line.to_string());
             })
             .await
@@ -877,51 +775,5 @@ mod tests {
 
         // Verify stderr captured without ERROR prefix only prefix actual errors)
         assert!(output.iter().any(|line| line.contains("Warning message")));
-    }
-
-    // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-    // BEHAVIOR: Build failure in pipeline stops before package
-    // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-    #[tokio::test]
-    async fn test_build_failure_prevents_package_phase() {
-        let temp = TempDir::new().unwrap();
-        let srcdir = temp.path().join("src");
-        let pkgdir = temp.path().join("pkg");
-        let workdir = temp.path().to_path_buf();
-
-        tokio::fs::create_dir_all(&srcdir).await.unwrap();
-        tokio::fs::create_dir_all(&pkgdir).await.unwrap();
-
-        let executor = PkgBuildExecutor::new(srcdir, pkgdir, workdir);
-
-        let pkgbuild = PkgBuild {
-            pkgname: "fail-early".to_string(),
-            pkgver: "1.0.0".to_string(),
-            pkgrel: "1".to_string(),
-            pkgdesc: String::new(),
-            arch: vec![],
-            license: vec![],
-            depends: vec![],
-            makedepends: vec![],
-            source: vec![],
-            sha256sums: vec![],
-            build_fn: Some("exit 1".to_string()),
-            package_fn: Some("echo 'SHOULD_NOT_RUN'".to_string()),
-            variables: Default::default(),
-        };
-
-        let mut output = Vec::new();
-        let result = executor
-            .build_and_package(&pkgbuild, |line| {
-                output.push(line.to_string());
-            })
-            .await;
-
-        assert!(result.is_err());
-
-        // Verify package phase never ran
-        assert!(!output.iter().any(|line| line.contains("SHOULD_NOT_RUN")));
-        assert!(!output.iter().any(|line| line.contains("Packaging")));
     }
 }

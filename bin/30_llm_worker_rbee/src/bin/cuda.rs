@@ -11,6 +11,7 @@
 
 use anyhow::Result;
 use clap::Parser;
+use llm_worker_rbee::settings::Settings;
 use llm_worker_rbee::{backend::CandleInferenceBackend, setup_worker_with_backend, HttpServer};
 
 /// CLI arguments for CUDA worker daemon
@@ -34,11 +35,6 @@ struct Args {
     #[arg(long)]
     port: u16,
 
-    /// Accepted but not used: a hive of 0.1.x passes it
-    #[arg(long, hide = true)]
-    #[allow(dead_code)]
-    hive_url: Option<String>,
-
     /// CUDA device ID (default: 0)
     #[arg(long, default_value = "0")]
     cuda_device: usize,
@@ -50,6 +46,11 @@ async fn main() -> Result<()> {
     tracing_subscriber::fmt().with_target(false).json().init();
 
     let args = Args::parse();
+    // Before the model, which takes long to load
+    let settings = Settings::from_env(args.port)?;
+    if settings.token.is_empty() {
+        tracing::info!("No RBEE_TOKEN set: requests are not authenticated");
+    }
 
     // Candle's q8_1 CUDA matmul kernels (used for prompts longer than 8 tokens) give
     // wrong results for some GGUF quantizations: with Qwen2.5 Q4_K_M (Q5_0/Q4_K/Q6_K
@@ -91,21 +92,8 @@ async fn main() -> Result<()> {
     // ============================================================
     tracing::info!("Worker ready, starting HTTP server");
 
-    let addr = env_config::worker_bind_addr(args.port);
-
-    // Load API token for authentication
-    let expected_token = env_config::worker_api_token();
-    if expected_token.is_empty() {
-        tracing::info!("⚠️  No RBEE_TOKEN / LLORCH_API_TOKEN set - requests are not authenticated");
-    }
-
-    if !expected_token.is_empty() {
-        tracing::info!("✅ API token loaded (authentication enabled)");
-    }
-
-    // Use helper to setup job-based architecture
-    let router = setup_worker_with_backend(backend, expected_token);
-    let server = HttpServer::new(addr, router).await?;
+    let router = setup_worker_with_backend(backend, settings.token);
+    let server = HttpServer::new(settings.addr, router).await?;
 
     tracing::info!("llorch-cuda-candled ready on port {} (GPU {})", args.port, args.cuda_device);
 

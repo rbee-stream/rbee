@@ -1,29 +1,30 @@
 # rbee-hive browser API: pairing and tokens
 
 What a website (rbee.stream, `frontend/packages/client/src/hive.ts`) must send to talk to
-rbee-hive (`http://<machine>:7835`) from the browser. Implementation: `src/http/auth.rs`.
+rbee-hive (`http://<machine>:7835`) from the browser. Implementation: `crates/daemon/src/access.rs` (the
+rule) and `src/pairing.rs`.
 
 ## Rules
 
-| Route | From rbee.stream | From CLI / queen / curl (no `Origin`) | From the hive's own UI (same origin) |
-|---|---|---|---|
-| `GET /health` | open | open | open |
-| `POST /v1/pair`, `DELETE /v1/pair` | open (origin must be allow-listed) | open | open |
-| `GET /v1/capabilities` | **token** | open | open |
-| `POST /v1/jobs`, `DELETE /v1/jobs/{id}` | **token** | open | open |
-| `GET /v1/jobs/{id}/stream` | **token** (header or `?token=`) | open | open |
-| `POST /v1/shutdown` | **token** | open | open |
-| `GET /v1/pair/code` | 403 | open | open |
+| Route | From rbee.stream | From a program, the hive's own page or the desktop app |
+|---|---|---|
+| Pages, `GET /health` | open | open |
+| `POST /v1/pair`, `DELETE /v1/pair` | open | open |
+| `GET /v1/pair/code` | 403 | the hive's token, if it has one |
+| `GET /v1/jobs/{id}/stream` | **token** (header or `?token=`) | the hive's token, if it has one (also as `?token=`) |
+| Any other `/v1` route | **token** | the hive's token, if it has one |
+
+The hive has a token when `RBEE_TOKEN` or `~/.config/rbee/token` is set. A pairing token is as good as that one.
+
+A hive without a token answers programs only when the name in `Host` is one of its machine: an IP address,
+`localhost`, the hostname (also with `.local`), or a name that containers use for it. Add others with
+`RBEE_TRUSTED_HOSTS=gpu.example`; an unknown name gets `403 {"error":"host_not_allowed"}`.
 
 Any other browser origin gets `403 {"error":"origin_not_allowed"}` and no CORS headers.
 
 Allowed website origins: `https://rbee.stream`, `https://www.rbee.stream`, and the marketplace
-dev server `http://localhost:7823` / `http://127.0.0.1:7823`. Add more with
-`RBEE_HIVE_ALLOWED_ORIGINS=https://a.example,https://b.example`.
-
-Also trusted without a token: the Tauri keeper webview (`tauri://localhost`,
-`http://tauri.localhost`) and, in debug builds only, rbee's own UI dev servers on localhost
-(7843/7844/7845, 5173/7834/7836).
+dev server on port 7823 of localhost. Add more with
+`RBEE_ALLOWED_ORIGINS=https://a.example,https://b.example`.
 
 ## 1. Pair (once per browser)
 
@@ -52,7 +53,7 @@ Content-Type: application/json
 attempts the hive replaces the code and prints the new one.
 
 Store the token per machine URL (e.g. `localStorage`). Tokens survive hive restarts (stored
-as SHA-256 hashes in `~/.config/rbee/hive-tokens.json`, or `$RBEE_HIVE_TOKENS_FILE`).
+as SHA-256 hashes in `~/.config/rbee/hive-tokens.json`).
 
 ## 2. Use the token
 
@@ -71,6 +72,7 @@ Cancelling (`DELETE /v1/jobs/{id}`) and `GET /v1/capabilities` need the header t
 Errors on protected routes:
 
 - `401 {"error":"pairing_required"}`: no token sent. Show the pairing form.
+- `401 {"error":"token_required"}`: the same for the hive's own page, also when its token is wrong.
 - `401 {"error":"invalid_token"}`: token unknown or revoked. Drop it and pair again.
 - `403 {"error":"origin_not_allowed"}`: the page's origin is not allow-listed.
 

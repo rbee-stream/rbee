@@ -207,18 +207,6 @@ rbee logs --worker worker-abc123
       required: false,
       description: 'Show rbee stream version'
     },
-    {
-      name: '--config',
-      type: 'string',
-      required: false,
-      description: 'Path to config file (default: ~/.config/rbee/config.toml)'
-    },
-    {
-      name: '--queen-url',
-      type: 'string',
-      required: false,
-      description: 'Override Queen URL (default: http://localhost:7833)'
-    }
   ]}
 />
 
@@ -227,12 +215,6 @@ rbee logs --worker worker-abc123
 ```bash
 # Show version
 rbee --version
-
-# Use custom config
-rbee --config ~/my-rbee.toml infer --prompt "Hello"
-
-# Connect to remote Queen
-rbee --queen-url http://192.168.1.50:7833 workers list
 ```
 
 <Separator />
@@ -282,37 +264,6 @@ rbee infer --prompt "Hello"
 <Callout variant="info" title="Smart Lifecycle">
 rbee-keeper only shuts down Queens that it started. Pre-existing Queens are left running.
 </Callout>
-
-<Separator />
-
-## Configuration
-
-### Config File Location
-
-Default: `~/.config/rbee/config.toml`
-
-### Example Config
-
-```toml
-# Queen connection
-queen_port = 7833
-queen_host = "localhost"
-
-# For remote Queen
-# queen_host = "192.168.1.50"
-
-# SSH settings (for remote nodes)
-[ssh]
-default_user = "admin"
-default_port = 22
-key_path = "~/.ssh/id_rsa"
-
-# Inference defaults
-[defaults]
-max_tokens = 100
-temperature = 0.7
-stream = true
-```
 
 <Separator />
 
@@ -419,7 +370,7 @@ stream = true
       curl http://localhost:7833/health
       
       # If running, use existing Queen
-      rbee --queen-url http://localhost:7833 infer --prompt "test"
+      rbee infer --prompt "test"
       
       # If not running, check port availability
       lsof -i :7833
@@ -553,13 +504,3 @@ jobs:
             --max-tokens 10
 ```
 
-### Environment Variables
-
-Override config with environment variables:
-
-```bash
-export RBEE_QUEEN_URL=http://localhost:7833
-export RBEE_CONFIG_PATH=~/.config/rbee/config.toml
-
-rbee infer --prompt "Hello"
-```

@@ -203,6 +203,16 @@ async fn a_shutdown_fails_the_jobs_and_refuses_new_ones() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn a_shutdown_ends_a_job_whose_work_does_not_stop() {
+    let jobs = Jobs::default();
+    let client = daemon(&jobs, |_| unreachable!()).await;
+    let id = jobs.start(Policy::ToEnd, |_| std::future::pending::<anyhow::Result<()>>()).unwrap();
+    jobs.shutdown().await;
+    let message = "The program that ran this job stopped before it was done.";
+    assert_eq!(ends(&client, &id).await, [failed(ErrorCode::Unavailable, message)]);
+}
+
+#[tokio::test(start_paused = true)]
 async fn only_a_watched_job_ends_when_its_reader_leaves() {
     let jobs = Jobs::default();
     let client = daemon(&jobs, |_| unreachable!()).await;

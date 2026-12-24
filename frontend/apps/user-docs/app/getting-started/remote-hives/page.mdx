@@ -13,13 +13,13 @@ and let the hive listen on an address the queen can reach.
 
 The queen subscribes to each hive's telemetry stream and learns about workers from it. Workers do not contact the queen.
 
-By default a hive listens on `127.0.0.1` only, so a queen on another machine cannot reach it. `--queen-url` does not solve this: 
-the hive announces itself with its local address, which only works when queen and hive run on the same machine.
+By default a hive listens on `127.0.0.1` only, so a queen on another machine cannot reach it.
 
 A remote hive needs three things:
 - `RBEE_BIND_ADDR` on the hive: the address it and its workers listen on
 - `RBEE_HIVES` on the queen: the name and URL of each hive
-- `RBEE_TOKEN` on every machine: one shared secret
+- A secret for the hive (`RBEE_TOKEN`, or the file `~/.config/rbee/token`), which the queen shows as its own `RBEE_TOKEN`.
+  Without one, a hive does not start on an address that others can reach.
 
 <Separator />
 
@@ -39,7 +39,8 @@ head -c 32 /dev/urandom | base64 > ~/.config/rbee/token`} language="bash" />
 ### Step 2: Start the Hive
 
 <CodeBlock code={`# On the remote machine (here 192.168.1.101)
-RBEE_BIND_ADDR=192.168.1.101 RBEE_TOKEN=$(cat ~/.config/rbee/token) rbee-hive`} language="bash" />
+# The hive reads ~/.config/rbee/token itself
+RBEE_BIND_ADDR=192.168.1.101 rbee-hive`} language="bash" />
 
 ### Step 3: Start the Queen with the Hive Listed
 
@@ -49,7 +50,6 @@ RBEE_HIVES=gpu=http://192.168.1.101:7835 RBEE_TOKEN=$(cat ~/.config/rbee/token) 
 ### Step 4: Spawn a Worker and Check It
 
 <CodeBlock code={`# On the queen machine
-export RBEE_TOKEN=$(cat ~/.config/rbee/token)
 rbee model --hive gpu download Qwen/Qwen2.5-0.5B-Instruct-GGUF
 rbee worker --hive gpu spawn --model Qwen/Qwen2.5-0.5B-Instruct-GGUF --worker cuda
 rbee status`} language="bash" />
@@ -132,8 +132,7 @@ export RBEE_HIVES=gaming=http://192.168.1.101:7835,mac=http://192.168.1.102:7835
 queen-rbee`} language="bash" />
 
 **Each hive, with its own address:**
-<CodeBlock code={`export RBEE_TOKEN=$(cat ~/.config/rbee/token)
-RBEE_BIND_ADDR=192.168.1.101 rbee-hive`} language="bash" />
+<CodeBlock code={`RBEE_BIND_ADDR=192.168.1.101 rbee-hive`} language="bash" />
 
 <Separator />
 

@@ -5,14 +5,13 @@
 //! and GUI interfaces can use.
 
 pub mod cli;
-pub mod config;
+mod daemons;
 pub mod handlers;
 pub mod job_client;
 pub mod ssh_resolver; // SSH config resolver middleware
 pub mod tracing_init;
 
 // Re-export commonly used types
-pub use config::Config;
 pub use handlers::{
     handle_hive_lifecycle, handle_infer, handle_model, handle_queen, handle_status, handle_worker,
 };

@@ -1,6 +1,3 @@
-// Purpose: System monitoring for rbee-hive
-// Status: STUB - Awaiting implementation
-
 #![warn(missing_docs)]
 #![warn(clippy::all)]
 
@@ -14,12 +11,8 @@
 //! - Grouping processes for management
 //! - Cross-platform abstraction (Linux, macOS, Windows)
 
-use serde::{Deserialize, Serialize};
-
-// Platform-specific imports
-
 /// Configuration for process monitoring
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Clone)]
 pub struct MonitorConfig {
     /// Service group (e.g., "llm", "embedding")
     pub group: String,
@@ -37,6 +30,9 @@ pub struct MonitorConfig {
     /// macOS: Enforced via launchd (if used)
     /// Windows: Enforced via Job Objects (if used)
     pub memory_limit: Option<String>,
+
+    /// Added to the environment of the process. Can hold a secret, hence no Debug.
+    pub env: Vec<(String, String)>,
 }
 
 // Process monitoring implementation

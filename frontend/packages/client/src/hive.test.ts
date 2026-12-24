@@ -148,8 +148,8 @@ describe('pairing', () => {
     return (await getDevices(hive.url).catch((error) => error)) as HivePairingError
   }
 
-  it('is needed when the hive wants it', async () => {
-    const error = await refused('pairing_required')
+  it.each(['pairing_required', 'token_required'])('is needed when the hive wants it: %s', async (name) => {
+    const error = await refused(name)
     expect([error.reason, needsPairing(error)]).toEqual(['pairing_required', true])
   })
 
@@ -159,13 +159,9 @@ describe('pairing', () => {
     expect(JSON.parse(stored[TOKENS] ?? '')).toEqual({ 'http://other:7835': 'kept' })
   })
 
-  it('does not help a refused website, nor a caller that needs the token of the hive', async () => {
+  it('does not help a refused website', async () => {
     const website = await refused('origin_not_allowed')
     expect([website.reason, needsPairing(website)]).toEqual(['origin_not_allowed', false])
-    await hive.close()
-    const local = await refused('token_required')
-    expect(local.message).toContain('requires RBEE_TOKEN')
-    expect(needsPairing(local)).toBe(false)
   })
 
   it('stores the token, and every request then carries it', async () => {

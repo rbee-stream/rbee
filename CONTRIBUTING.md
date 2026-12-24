@@ -18,19 +18,10 @@ Thank you for your interest in contributing!
 
 ## Configuration Files
 
-When developing rbee, you'll work with these config files:
+- `~/.config/rbee/queen.env` - Queen settings
+- `~/.config/rbee/hive.env` - Hive settings
 
-- `~/.config/rbee/config.toml` - Queen settings
-- `~/.config/rbee/hives.conf` - Hive definitions
-- `~/.config/rbee/capabilities.yaml` - Auto-generated (don't edit)
-
-For testing, you can use a different config directory:
-
-```bash
-export RBEE_CONFIG_DIR=/tmp/rbee-test-config
-```
-
-(Note: This requires implementing `RBEE_CONFIG_DIR` env var support)
+To leave your own files alone, run the programs with another `HOME`.
 
 ## AI
 

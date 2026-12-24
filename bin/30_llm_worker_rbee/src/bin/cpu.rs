@@ -10,6 +10,7 @@
 
 use anyhow::Result;
 use clap::Parser;
+use llm_worker_rbee::settings::Settings;
 use llm_worker_rbee::{args::CpuArgs, backend::CandleInferenceBackend, setup_worker_with_backend, HttpServer};
 
 #[tokio::main(flavor = "current_thread")]
@@ -18,6 +19,11 @@ async fn main() -> Result<()> {
     tracing_subscriber::fmt().with_target(false).json().init();
 
     let args = CpuArgs::parse();
+    // Before the model, which takes long to load
+    let settings = Settings::from_env(args.port)?;
+    if settings.token.is_empty() {
+        tracing::info!("No RBEE_TOKEN set: requests are not authenticated");
+    }
 
     tracing::info!(
         worker_id = %args.worker_id,
@@ -42,21 +48,8 @@ async fn main() -> Result<()> {
     // ============================================================
     tracing::info!("Worker ready, starting HTTP server");
 
-    let addr = env_config::worker_bind_addr(args.port);
-
-    // Load API token for authentication
-    let expected_token = env_config::worker_api_token();
-    if expected_token.is_empty() {
-        tracing::info!("⚠️  No RBEE_TOKEN / LLORCH_API_TOKEN set - requests are not authenticated");
-    }
-
-    if !expected_token.is_empty() {
-        tracing::info!("✅ API token loaded (authentication enabled)");
-    }
-
-    // Use helper to setup job-based architecture
-    let router = setup_worker_with_backend(backend, expected_token);
-    let server = HttpServer::new(addr, router).await?;
+    let router = setup_worker_with_backend(backend, settings.token);
+    let server = HttpServer::new(settings.addr, router).await?;
 
     tracing::info!("llorch-cpu-candled ready on port {}", args.port);
 

@@ -143,6 +143,53 @@ async fn cancelling_a_job_cancels_the_job_it_waits_for() {
     assert_eq!(events, [token("started"), JobEvent::Cancelled]);
 }
 
+#[tokio::test]
+async fn a_stop_leaves_a_job_running_elsewhere_only_when_it_may() {
+    for (may_outlive, stop) in [(true, true), (true, false), (false, true)] {
+        let there = Jobs::default();
+        let (starter, (send_id, mut ids)) = (there.clone(), tokio::sync::mpsc::unbounded_channel());
+        let b = daemon(&there, move |_| {
+            let id = starter.start(Policy::ToEnd, |ctx| async move {
+                ctx.token("started");
+                ctx.cancel.cancelled().await;
+                Err::<(), _>(anyhow::anyhow!("cancelled"))
+            })?;
+            send_id.send(id.clone()).unwrap();
+            Ok(id)
+        })
+        .await;
+        let jobs = Jobs::default();
+        let here = daemon(&jobs, |_| unreachable!()).await;
+        let follow = b.clone();
+        let id = jobs
+            .start(Policy::ToEnd, move |ctx| async move {
+                let job = follow.start(&json!({})).await?;
+                let job = if may_outlive { job.outliving_a_stop() } else { job };
+                job.relay(&ctx).await
+            })
+            .unwrap();
+        while events_so_far(&here, &id).await.is_empty() {}
+
+        if stop {
+            jobs.shutdown().await;
+        } else {
+            jobs.cancel(&id).await;
+        }
+        let end = stream_of(&here, &id, 0).await.pop().unwrap().1;
+        let failed = |text: &str| JobEvent::Failed(JobError::new(ErrorCode::Unavailable, text));
+        let expected = match (may_outlive, stop) {
+            (true, true) => failed("This program stopped, but the job goes on at hive 'pc'."),
+            (_, false) => JobEvent::Cancelled,
+            (false, true) => failed("The program that ran this job stopped before it was done."),
+        };
+        assert_eq!(end, expected);
+        // Time for a cancel that dropping the job may send
+        sleep(Duration::from_millis(200)).await;
+        let goes_on = !events_so_far(&b, &ids.recv().await.unwrap()).await.iter().any(JobEvent::is_end);
+        assert_eq!(goes_on, may_outlive && stop);
+    }
+}
+
 /// A job here that waits for one on `there`, cancelled after the first token: the answer to that cancel, and its events
 async fn cancel_through(there: rbee_jobs::JobClient) -> ((u16, Value), Vec<JobEvent>) {
     let jobs = Jobs::default();

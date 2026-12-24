@@ -100,16 +100,7 @@ pub enum SshTargetStatus {
 #[tauri::command]
 #[specta::specta]
 pub async fn queen_status() -> Result<lifecycle_local::DaemonStatus, String> {
-    use crate::Config;
-    use lifecycle_local::check_daemon_health;
-
-    let config = Config::load().map_err(|e| format!("Config error: {}", e))?;
-    let queen_url = config.queen_url();
-
-    // Check status (running + installed)
-    let health_url = format!("{}/health", queen_url);
-
-    Ok(check_daemon_health(&health_url, "queen-rbee").await)
+    crate::daemons::local_status(&rbee_daemon::QUEEN).await.map_err(|e| format!("{e:#}"))
 }
 
 /// Start queen-rbee daemon on localhost
@@ -119,14 +110,10 @@ pub async fn queen_status() -> Result<lifecycle_local::DaemonStatus, String> {
 pub async fn queen_start() -> Result<String, String> {
     use crate::cli::QueenAction;
     use crate::handlers::handle_queen;
-    use crate::Config;
 
     tracing::info!("🚀 Starting queen from Tauri GUI");
 
-    let config = Config::load().map_err(|e| format!("Config error: {}", e))?;
-    let queen_url = config.queen_url();
-
-    handle_queen(QueenAction::Start, &queen_url)
+    handle_queen(QueenAction::Start)
         .await
         .map(|_| "Queen started successfully".to_string())
         .map_err(|e| format!("{}", e))
@@ -139,12 +126,8 @@ pub async fn queen_start() -> Result<String, String> {
 pub async fn queen_stop() -> Result<String, String> {
     use crate::cli::QueenAction;
     use crate::handlers::handle_queen;
-    use crate::Config;
 
-    let config = Config::load().map_err(|e| format!("Config error: {}", e))?;
-    let queen_url = config.queen_url();
-
-    handle_queen(QueenAction::Stop, &queen_url)
+    handle_queen(QueenAction::Stop)
         .await
         .map(|_| "Queen stopped successfully".to_string())
         .map_err(|e| format!("{}", e))
@@ -157,12 +140,8 @@ pub async fn queen_stop() -> Result<String, String> {
 pub async fn queen_install(binary: Option<String>) -> Result<String, String> {
     use crate::cli::QueenAction;
     use crate::handlers::handle_queen;
-    use crate::Config;
 
-    let config = Config::load().map_err(|e| format!("Config error: {}", e))?;
-    let queen_url = config.queen_url();
-
-    handle_queen(QueenAction::Install { binary }, &queen_url)
+    handle_queen(QueenAction::Install { binary })
         .await
         .map(|_| "Queen installed successfully".to_string())
         .map_err(|e| format!("{}", e))
@@ -175,12 +154,8 @@ pub async fn queen_install(binary: Option<String>) -> Result<String, String> {
 pub async fn queen_rebuild(_with_local_hive: bool) -> Result<String, String> {
     use crate::cli::QueenAction;
     use crate::handlers::handle_queen;
-    use crate::Config;
 
-    let config = Config::load().map_err(|e| format!("Config error: {}", e))?;
-    let queen_url = config.queen_url();
-
-    handle_queen(QueenAction::Rebuild, &queen_url)
+    handle_queen(QueenAction::Rebuild)
         .await
         .map(|_| "Queen rebuilt successfully".to_string())
         .map_err(|e| format!("{}", e))
@@ -193,12 +168,8 @@ pub async fn queen_rebuild(_with_local_hive: bool) -> Result<String, String> {
 pub async fn queen_uninstall() -> Result<String, String> {
     use crate::cli::QueenAction;
     use crate::handlers::handle_queen;
-    use crate::Config;
 
-    let config = Config::load().map_err(|e| format!("Config error: {}", e))?;
-    let queen_url = config.queen_url();
-
-    handle_queen(QueenAction::Uninstall, &queen_url)
+    handle_queen(QueenAction::Uninstall)
         .await
         .map(|_| "Queen uninstalled successfully".to_string())
         .map_err(|e| format!("{}", e))
@@ -215,12 +186,8 @@ pub async fn queen_uninstall() -> Result<String, String> {
 pub async fn hive_start(alias: String) -> Result<String, String> {
     use crate::cli::HiveLifecycleAction;
     use crate::handlers::handle_hive_lifecycle;
-    use crate::Config;
 
-    let config = Config::load().map_err(|e| format!("Config error: {}", e))?;
-    let queen_url = config.queen_url();
-
-    handle_hive_lifecycle(HiveLifecycleAction::Start { alias, port: None }, &queen_url)
+    handle_hive_lifecycle(HiveLifecycleAction::Start { alias, port: None })
         .await
         .map(|_| "Hive started successfully".to_string())
         .map_err(|e| format!("{}", e))
@@ -233,12 +200,8 @@ pub async fn hive_start(alias: String) -> Result<String, String> {
 pub async fn hive_stop(alias: String) -> Result<String, String> {
     use crate::cli::HiveLifecycleAction;
     use crate::handlers::handle_hive_lifecycle;
-    use crate::Config;
 
-    let config = Config::load().map_err(|e| format!("Config error: {}", e))?;
-    let queen_url = config.queen_url();
-
-    handle_hive_lifecycle(HiveLifecycleAction::Stop { alias, port: None }, &queen_url)
+    handle_hive_lifecycle(HiveLifecycleAction::Stop { alias, port: None })
         .await
         .map(|_| "Hive stopped successfully".to_string())
         .map_err(|e| e.to_string())
@@ -254,8 +217,7 @@ pub async fn hive_status(alias: String) -> Result<lifecycle_ssh::DaemonStatus, S
 
     let status = if alias == "localhost" {
         // Localhost - use lifecycle-local (no SSH, fast)
-        let health_url = "http://localhost:7835/health";
-        lifecycle_local::check_daemon_health(health_url, "rbee-hive").await
+        crate::daemons::local_status(&rbee_daemon::HIVE).await.map_err(|e| format!("{e:#}"))?
     } else {
         // Remote - use lifecycle-ssh
         use crate::ssh_resolver::resolve_ssh_config;
@@ -287,12 +249,8 @@ pub async fn hive_status(alias: String) -> Result<lifecycle_ssh::DaemonStatus, S
 pub async fn hive_install(alias: String, binary: Option<String>) -> Result<String, String> {
     use crate::cli::HiveLifecycleAction;
     use crate::handlers::handle_hive_lifecycle;
-    use crate::Config;
 
-    let config = Config::load().map_err(|e| format!("Config error: {}", e))?;
-    let queen_url = config.queen_url();
-
-    handle_hive_lifecycle(HiveLifecycleAction::Install { alias, binary }, &queen_url)
+    handle_hive_lifecycle(HiveLifecycleAction::Install { alias, binary })
         .await
         .map(|_| "Hive installed successfully".to_string())
         .map_err(|e| format!("{}", e))
@@ -305,12 +263,8 @@ pub async fn hive_install(alias: String, binary: Option<String>) -> Result<Strin
 pub async fn hive_uninstall(alias: String) -> Result<String, String> {
     use crate::cli::HiveLifecycleAction;
     use crate::handlers::handle_hive_lifecycle;
-    use crate::Config;
 
-    let config = Config::load().map_err(|e| format!("Config error: {}", e))?;
-    let queen_url = config.queen_url();
-
-    handle_hive_lifecycle(HiveLifecycleAction::Uninstall { alias }, &queen_url)
+    handle_hive_lifecycle(HiveLifecycleAction::Uninstall { alias })
         .await
         .map(|_| "Hive uninstalled successfully".to_string())
         .map_err(|e| format!("{}", e))
@@ -323,12 +277,8 @@ pub async fn hive_uninstall(alias: String) -> Result<String, String> {
 pub async fn hive_rebuild(alias: String) -> Result<String, String> {
     use crate::cli::HiveLifecycleAction;
     use crate::handlers::handle_hive_lifecycle;
-    use crate::Config;
 
-    let config = Config::load().map_err(|e| format!("Config error: {}", e))?;
-    let queen_url = config.queen_url();
-
-    handle_hive_lifecycle(HiveLifecycleAction::Rebuild { alias }, &queen_url)
+    handle_hive_lifecycle(HiveLifecycleAction::Rebuild { alias })
         .await
         .map(|_| "Hive rebuilt successfully".to_string())
         .map_err(|e| format!("{}", e))

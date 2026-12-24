@@ -3,10 +3,12 @@
 //! `POST /v1/jobs` starts the work at once, `GET /v1/jobs/{id}/stream` sends its events from the first one on, as
 //! often as asked, and `DELETE /v1/jobs/{id}` cancels it. A job has exactly one end, after its work has stopped.
 
+mod auth;
 mod client;
 mod http;
 mod server;
 
+pub use auth::{bearer, same_secret};
 pub use client::{sse_events, ClientError, JobClient, RemoteJob, StreamError};
 pub use http::{protocol_layer, refusal, routes, sse};
 pub use server::{Cancel, JobCtx, Jobs, Policy};

@@ -44,6 +44,8 @@ pub enum ClientError {
     Cancelled,
     #[error("Lost the connection to {name}")]
     ConnectionLost { name: String },
+    #[error("This program stopped, but the job goes on at {name}.")]
+    LeftRunning { name: String },
 }
 
 impl ClientError {
@@ -59,7 +61,8 @@ impl ClientError {
             Self::Unreachable { .. }
             | Self::OtherVersion { .. }
             | Self::Cancelled
-            | Self::ConnectionLost { .. } => ErrorCode::Unavailable,
+            | Self::ConnectionLost { .. }
+            | Self::LeftRunning { .. } => ErrorCode::Unavailable,
         }
     }
 }
@@ -115,7 +118,8 @@ impl JobClient {
             last_id: String::new(),
             cuts: 0,
             cancel_asked: false,
-            cancel_answered: false,
+            let_go: false,
+            outlives_stop: false,
             ended: false,
             event_limit: None,
         };
@@ -192,7 +196,7 @@ impl JobClient {
     }
 }
 
-/// A job on another program. Dropping it before its end cancels it there.
+/// A job on another program. Dropping it before its end cancels it there, unless a stop of this program left it.
 pub struct RemoteJob {
     client: JobClient,
     id: String,
@@ -201,7 +205,9 @@ pub struct RemoteJob {
     /// Times the stream was cut since the last event
     cuts: u32,
     cancel_asked: bool,
-    cancel_answered: bool,
+    /// The other program answered the cancel, or the job was left running there
+    let_go: bool,
+    outlives_stop: bool,
     ended: bool,
     event_limit: Option<Duration>,
 }
@@ -210,6 +216,12 @@ impl RemoteJob {
     /// Fail when no event comes for this long, also while the server still sends comments.
     pub fn with_event_limit(mut self, limit: Duration) -> Self {
         self.event_limit = Some(limit);
+        self
+    }
+
+    /// Leave the job running there when this program stops while it relays it. A cancel still cancels it there.
+    pub fn outliving_a_stop(mut self) -> Self {
+        self.outlives_stop = true;
         self
     }
 
@@ -309,9 +321,11 @@ impl RemoteJob {
     }
 
     /// Follow the job as the work of a job here: its events go on unchanged, and a cancel here cancels it there.
+    /// So does a stop of this program, except after [`RemoteJob::outliving_a_stop`].
     pub async fn relay(mut self, ctx: &JobCtx) -> anyhow::Result<Value> {
         let outcome = self.follow(ctx).await;
-        if ctx.cancel.is_cancelled() && !self.ended {
+        let left = matches!(outcome, Err(ClientError::LeftRunning { .. }));
+        if ctx.cancel.is_cancelled() && !self.ended && !left {
             let name = &self.client.name;
             return outcome.with_context(|| {
                 format!("{name} did not confirm the cancel, so the job may still run there")
@@ -326,6 +340,10 @@ impl RemoteJob {
             let event = tokio::select! {
                 event = self.next() => event?,
                 _ = ctx.cancel.cancelled(), if !self.cancel_asked => {
+                    if self.outlives_stop && ctx.is_stopping() {
+                        self.let_go = true;
+                        return Err(ClientError::LeftRunning { name: self.client.name.clone() });
+                    }
                     self.cancel().await?;
                     continue;
                 }
@@ -342,14 +360,14 @@ impl RemoteJob {
     pub async fn cancel(&mut self) -> Result<Cancel, ClientError> {
         self.cancel_asked = true;
         let answer = self.client.cancel(&self.id).await?;
-        self.cancel_answered = true;
+        self.let_go = true;
         Ok(answer)
     }
 }
 
 impl Drop for RemoteJob {
     fn drop(&mut self) {
-        if self.ended || self.cancel_answered {
+        if self.ended || self.let_go {
             return;
         }
         if let Ok(runtime) = tokio::runtime::Handle::try_current() {

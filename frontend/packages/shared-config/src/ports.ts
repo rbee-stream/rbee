@@ -46,7 +46,7 @@ export const PORTS = {
   },
   hive: {
     dev: getPort('VITE_HIVE_UI_DEV_PORT', 7845),
-    prod: getPort('VITE_HIVE_PORT', 7835), // bin/99_shared_crates/env-config HIVE_PORT
+    prod: getPort('VITE_HIVE_PORT', 7835), // crates/daemon HIVE_PORT
     backend: getPort('VITE_HIVE_PORT', 7835),
   },
   // TEAM-XXX: Worker backend ports are DYNAMIC (assigned by hive starting from 8080)

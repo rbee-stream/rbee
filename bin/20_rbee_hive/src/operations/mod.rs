@@ -5,5 +5,5 @@
 //! - worker: Worker catalog and process operations
 //! - model: Model catalog and provisioning operations
 
-pub mod model;
-pub mod worker;
+pub(crate) mod model;
+pub(crate) mod worker;

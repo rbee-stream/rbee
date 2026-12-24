@@ -47,6 +47,7 @@
 //!     daemon_name: "rbee-hive".to_string(),
 //!     ssh_config: ssh,
 //!     daemon_config,
+//!     token: None,
 //! };
 //!
 //! rebuild_daemon(config).await?;
@@ -92,6 +93,9 @@ pub struct RebuildConfig {
 
     /// Daemon configuration (for restart)
     pub daemon_config: HttpDaemonConfig,
+
+    /// The secret of the running daemon
+    pub token: Option<String>,
 }
 
 /// Rebuild and hot-reload daemon on remote machine
@@ -107,7 +111,7 @@ pub struct RebuildConfig {
 /// # Timeout Strategy
 /// - Total timeout: 10 minutes (covers build + stop + install + start)
 /// - Build: up to 5 minutes (large binaries)
-/// - Stop: 20 seconds (handled by stop_daemon)
+/// - Stop: 40 seconds (handled by stop_daemon)
 /// - Install: up to 5 minutes (handled by install_daemon)
 /// - Start: 2 minutes (handled by start_daemon)
 #[with_timeout(secs = 600, label = "Rebuild daemon")]
@@ -148,6 +152,7 @@ pub async fn rebuild_daemon(rebuild_config: RebuildConfig) -> Result<()> {
         daemon_name: daemon_name.clone(),
         shutdown_url,
         health_url: health_url.clone(),
+        token: rebuild_config.token.clone(),
         ssh_config: ssh_config.clone(),
     };
 

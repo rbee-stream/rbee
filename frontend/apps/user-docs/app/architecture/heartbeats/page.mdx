@@ -94,8 +94,8 @@ Queen and Hive can start in any order. The system handles both scenarios:
 4. Telemetry flows continuously
 
 **Scenario 3: Standalone Hive**
-1. Hive starts without `--queen-url` flag
-2. Hive runs in standalone mode (no discovery attempts)
+1. Hive starts on a machine without a queen
+2. After 30 seconds it stops looking for one
 3. Hive still monitors workers and serves local API
 4. Can be connected to Queen later
 

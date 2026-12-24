@@ -2,14 +2,13 @@
 // Parses Arch Linux PKGBUILD format to extract build instructions
 
 use std::collections::HashMap;
-use std::path::Path;
 
 /// Parsed PKGBUILD file
 ///
 /// Represents a parsed Arch Linux PKGBUILD file with all metadata
 /// and build/package functions extracted.
 #[derive(Debug, Clone, PartialEq)]
-pub struct PkgBuild {
+pub(crate) struct PkgBuild {
     /// Package name
     pub pkgname: String,
     
@@ -52,33 +51,18 @@ pub struct PkgBuild {
 
 impl PkgBuild {
     /// Parse a PKGBUILD file from string content
-    pub fn parse(content: &str) -> Result<Self, ParseError> {
+    pub(crate) fn parse(content: &str) -> Result<Self, ParseError> {
         let mut parser = Parser::new(content);
         parser.parse()
-    }
-    
-    /// Parse a PKGBUILD file from path
-    pub fn from_file(path: impl AsRef<Path>) -> Result<Self, ParseError> {
-        let content = std::fs::read_to_string(path.as_ref())
-            .map_err(|e| ParseError::IoError(e.to_string()))?;
-        Self::parse(&content)
     }
 }
 
 /// PKGBUILD parsing errors
 #[derive(Debug, thiserror::Error)]
-pub enum ParseError {
-    /// IO error while reading PKGBUILD file
-    #[error("IO error: {0}")]
-    IoError(String),
-    
+pub(crate) enum ParseError {
     /// Missing required field (pkgname, pkgver, or pkgrel)
     #[error("Missing required field: {0}")]
     MissingField(String),
-    
-    /// Invalid array syntax in PKGBUILD
-    #[error("Invalid array syntax at line {0}")]
-    InvalidArray(usize),
     
     /// Invalid function syntax (unmatched braces)
     #[error("Invalid function syntax at line {0}")]
@@ -642,32 +626,6 @@ pkgrel=1
         assert_eq!(pkgbuild.sha256sums, Vec::<String>::new());
         assert!(pkgbuild.build_fn.is_none());
         assert!(pkgbuild.package_fn.is_none());
-    }
-    
-    // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-    // BEHAVIOR: File reading works
-    // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-    
-    #[test]
-    fn test_from_file_reads_and_parses() {
-        use std::io::Write;
-        use tempfile::NamedTempFile;
-        
-        let content = r#"
-pkgname=file-test
-pkgver=2.0.0
-pkgrel=5
-"#;
-        
-        let mut temp_file = NamedTempFile::new().unwrap();
-        temp_file.write_all(content.as_bytes()).unwrap();
-        temp_file.flush().unwrap();
-        
-        let pkgbuild = PkgBuild::from_file(temp_file.path()).unwrap();
-        
-        assert_eq!(pkgbuild.pkgname, "file-test");
-        assert_eq!(pkgbuild.pkgver, "2.0.0");
-        assert_eq!(pkgbuild.pkgrel, "5");
     }
 
     // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━

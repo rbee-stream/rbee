@@ -2,9 +2,10 @@
 
 use axum::{response::sse::Event, routing::get, serve::ListenerExt, Router};
 use futures::{stream, StreamExt};
-use queen_rbee::hive_subscriber::start_hive_subscription;
+use queen_rbee::start_hive_subscription;
 use queen_rbee_telemetry_registry::TelemetryRegistry;
 use rbee_contract::{HealthStatus, HiveEvent, HiveInfo, OperationalStatus};
+use rbee_daemon::{Peers, HIVE};
 use std::convert::Infallible;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
@@ -50,7 +51,8 @@ async fn an_idle_hive_stays_online() {
     let registry = Arc::new(TelemetryRegistry::new());
     let (event_tx, mut events) = tokio::sync::broadcast::channel(10);
     let http = rbee_jobs::JobClient::http();
-    start_hive_subscription(http, url, "pc".into(), registry.clone(), event_tx);
+    let hives = Peers { state_dir: "/nowhere".into(), daemon: &HIVE, remote: None };
+    start_hive_subscription(http, hives, url, "pc".into(), registry.clone(), event_tx);
     events.recv().await.unwrap();
 
     for second in 0..600 {

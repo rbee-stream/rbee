@@ -28,7 +28,7 @@
 //! ```
 //!
 
-use rbee_keeper::{cli, handlers, Config};
+use rbee_keeper::{cli, handlers};
 
 use anyhow::Result;
 use clap::Parser;
@@ -133,9 +133,6 @@ async fn handle_command(cli: Cli) -> Result<()> {
     // ============================================================
     rbee_keeper::init_cli_tracing();
 
-    let config = Config::load()?;
-    let queen_url = config.queen_url();
-
     // ============================================================================
     // COMMAND ROUTING
     // ============================================================================
@@ -153,9 +150,9 @@ async fn handle_command(cli: Cli) -> Result<()> {
     let command = cli.command.expect("Command should be Some if we reach here");
 
     match command {
-        Commands::Status => handle_status(&queen_url).await,
-        Commands::Queen { action } => handle_queen(action, &queen_url).await,
-        Commands::Hive { action } => handle_hive_lifecycle(action, &queen_url).await,
+        Commands::Status => handle_status().await,
+        Commands::Queen { action } => handle_queen(action).await,
+        Commands::Hive { action } => handle_hive_lifecycle(action).await,
         Commands::Worker { hive_id, action } => handle_worker(hive_id, action).await,
         Commands::Model { hive_id, action } => handle_model(hive_id, action).await,
         Commands::Infer {
@@ -173,7 +170,7 @@ async fn handle_command(cli: Cli) -> Result<()> {
                 input: Input::Prompt { prompt },
                 sampling: Sampling { max_tokens, temperature, top_p, top_k, ..Default::default() },
             };
-            handle_infer(request, hive_id, worker_id, &queen_url).await
+            handle_infer(request, hive_id, worker_id).await
         } // ========================================================================
           // ========================================================================
           // Sync, PackageStatus, Validate, Migrate removed (SSH/remote operations)

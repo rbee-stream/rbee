@@ -34,15 +34,13 @@ members = [
     "crates/contract",
     # How a job runs and is followed
     "crates/jobs",
-
-    # Security
-    "bin/98_security_crates/auth-min",
+    # What queen and hive share
+    "crates/daemon",
 
     # Shared utilities
     "bin/99_shared_crates/timeout-enforcer",
     "bin/99_shared_crates/timeout-enforcer-macros",
     "bin/99_shared_crates/ssh-config-parser",
-    "bin/99_shared_crates/env-config",
 ]
 
 # TEAM-488: Exclude external dependencies (they have their own workspaces)

@@ -4,15 +4,10 @@
 
 use anyhow::Result;
 use clap::Subcommand;
+use rbee_daemon::HIVE;
 
+use crate::daemons::{local_status, rebuild_local, remote_token, start_local, stop_local, uninstall_local};
 use crate::ssh_resolver::resolve_ssh_config; // SSH config middleware
-
-// Import both lifecycle crates for conditional dispatch
-use lifecycle_local;
-use lifecycle_ssh;
-
-// Get local IP for remote hive queen_url
-use local_ip_address::local_ip;
 
 #[derive(Subcommand)]
 pub enum HiveLifecycleAction {
@@ -30,7 +25,7 @@ pub enum HiveLifecycleAction {
         /// Host alias (default: localhost, or use SSH config entry)
         #[arg(short = 'a', long = "host", default_value = "localhost")]
         alias: String,
-        /// HTTP port (default: 7835)
+        /// HTTP port of a hive on another machine (default: 7835)
         #[arg(short = 'p', long = "port")]
         port: Option<u16>,
     },
@@ -63,102 +58,40 @@ pub enum HiveLifecycleAction {
     },
 }
 
-pub async fn handle_hive_lifecycle(action: HiveLifecycleAction, queen_url: &str) -> Result<()> {
+pub async fn handle_hive_lifecycle(action: HiveLifecycleAction) -> Result<()> {
     match action {
+        HiveLifecycleAction::Start { alias, port } if alias == "localhost" => start_local(&HIVE, port).await,
         HiveLifecycleAction::Start { alias, port } => {
-            let port = port.unwrap_or(7835);
-            
-            // Conditional dispatch - localhost uses lifecycle-local, remote uses lifecycle-ssh
-            if alias == "localhost" {
-                // Localhost - use lifecycle-local (no SSH)
-                let base_url = format!("http://localhost:{}", port);
-                let health_url = format!("{}/health", base_url);
-                let args = vec![
-                    "--port".to_string(),
-                    port.to_string(),
-                    "--queen-url".to_string(),
-                    queen_url.to_string(),
-                    "--hive-id".to_string(),
-                    alias.clone(),
-                ];
-                let daemon_config = lifecycle_local::HttpDaemonConfig::new("rbee-hive", &health_url).with_args(args);
-                let config = lifecycle_local::StartConfig { daemon_config };
-                let _pid = lifecycle_local::start_daemon(config).await?;
-            } else {
-                // Remote - use lifecycle-ssh
-                // Remote hive needs Queen's network address, not localhost
-                let ssh = resolve_ssh_config(&alias)?;
-                let base_url = format!("http://{}:{}", ssh.hostname, port);
-                let health_url = format!("{}/health", base_url);
-                
-                // Get keeper's local IP (Queen is on same machine)
-                // Use SSH hostname as hint - if we can SSH to the remote, it can reach us back
-                let local_ip = local_ip().map_err(|e| anyhow::anyhow!("Failed to get local IP: {}", e))?;
-                
-                tracing::info!("🔍 Detected local IP: {}", local_ip);
-                tracing::info!("🎯 SSH target: {}@{}", ssh.user, ssh.hostname);
-                
-                let queen_port = queen_url.split(':').last()
-                    .and_then(|p| p.parse::<u16>().ok())
-                    .unwrap_or(7833);
-                let network_queen_url = format!("http://{}:{}", local_ip, queen_port);
-                
-                tracing::info!("🌐 Remote hive will use Queen at: {}", network_queen_url);
-                
-                let args = vec![
-                    "--port".to_string(),
-                    port.to_string(),
-                    "--queen-url".to_string(),
-                    network_queen_url, // Use network address, not localhost
-                    "--hive-id".to_string(),
-                    alias.clone(),
-                ];
-                let daemon_config = lifecycle_ssh::HttpDaemonConfig::new("rbee-hive", &health_url).with_args(args);
-                let config = lifecycle_ssh::StartConfig { ssh_config: ssh, daemon_config };
-                let _pid = lifecycle_ssh::start_daemon(config).await?;
-            }
+            let port = port.unwrap_or(HIVE.default_port);
+            let ssh = resolve_ssh_config(&alias)?;
+            let health_url = format!("http://{}:{port}/health", ssh.hostname);
+            let args = ["--port", &port.to_string(), "--hive-id", &alias].map(str::to_string).to_vec();
+            let daemon_config = lifecycle_ssh::HttpDaemonConfig::new("rbee-hive", &health_url).with_args(args);
+            let config = lifecycle_ssh::StartConfig { ssh_config: ssh, daemon_config };
+            lifecycle_ssh::start_daemon(config).await?;
             Ok(())
         }
+        HiveLifecycleAction::Stop { alias, .. } if alias == "localhost" => stop_local(&HIVE).await,
         HiveLifecycleAction::Stop { alias, port } => {
-            let port = port.unwrap_or(7835);
-            
-            // Conditional dispatch - localhost uses lifecycle-local, remote uses lifecycle-ssh
-            if alias == "localhost" {
-                // Localhost - use lifecycle-local (no SSH)
-                let shutdown_url = format!("http://localhost:{}/v1/shutdown", port);
-                let health_url = format!("http://localhost:{}/health", port);
-                let config = lifecycle_local::StopConfig {
-                    daemon_name: "rbee-hive".to_string(),
-                    shutdown_url,
-                    health_url,
-                };
-                lifecycle_local::stop_daemon(config).await
-            } else {
-                // Remote - use lifecycle-ssh
-                let ssh = resolve_ssh_config(&alias)?;
-                let shutdown_url = format!("http://{}:{}/v1/shutdown", ssh.hostname, port);
-                let health_url = format!("http://{}:{}/health", ssh.hostname, port);
-                let config = lifecycle_ssh::StopConfig {
-                    daemon_name: "rbee-hive".to_string(),
-                    shutdown_url,
-                    health_url,
-                    ssh_config: ssh,
-                };
-                lifecycle_ssh::stop_daemon(config).await
-            }
+            let port = port.unwrap_or(HIVE.default_port);
+            let ssh = resolve_ssh_config(&alias)?;
+            let config = lifecycle_ssh::StopConfig {
+                daemon_name: "rbee-hive".to_string(),
+                shutdown_url: format!("http://{}:{port}/v1/shutdown", ssh.hostname),
+                health_url: format!("http://{}:{port}/health", ssh.hostname),
+                token: remote_token(),
+                ssh_config: ssh,
+            };
+            lifecycle_ssh::stop_daemon(config).await
         }
 
         HiveLifecycleAction::Status { alias } => {
             // Conditional dispatch - localhost uses lifecycle-local, remote uses lifecycle-ssh
             if alias == "localhost" {
-                // Localhost - use lifecycle-local (no SSH)
-                let health_url = "http://localhost:7835/health";
-                let status = lifecycle_local::check_daemon_health(health_url, "rbee-hive").await;
-
-                if status.is_running {
-                    tracing::info!("✅ hive '{}' is running on {}", alias, health_url);
+                if local_status(&HIVE).await?.is_running {
+                    tracing::info!("✅ hive '{}' is running", alias);
                 } else {
-                    tracing::info!("❌ hive '{}' is not running on {}", alias, health_url);
+                    tracing::info!("❌ hive '{}' is not running", alias);
                 }
             } else {
                 // Remote - use lifecycle-ssh
@@ -200,13 +133,7 @@ pub async fn handle_hive_lifecycle(action: HiveLifecycleAction, queen_url: &str)
         HiveLifecycleAction::Uninstall { alias } => {
             // Conditional dispatch - localhost uses lifecycle-local, remote uses lifecycle-ssh
             if alias == "localhost" {
-                // Localhost - use lifecycle-local (no SSH)
-                let config = lifecycle_local::UninstallConfig {
-                    daemon_name: "rbee-hive".to_string(),
-                    health_url: Some("http://localhost:7835".to_string()),
-                    health_timeout_secs: Some(2),
-                };
-                lifecycle_local::uninstall_daemon(config).await
+                uninstall_local(&HIVE).await
             } else {
                 // Remote - use lifecycle-ssh
                 let ssh = resolve_ssh_config(&alias)?;
@@ -223,24 +150,18 @@ pub async fn handle_hive_lifecycle(action: HiveLifecycleAction, queen_url: &str)
         HiveLifecycleAction::Rebuild { alias } => {
             // Conditional dispatch - localhost uses lifecycle-local, remote uses lifecycle-ssh
             if alias == "localhost" {
-                // Localhost - use lifecycle-local (no SSH)
-                let daemon_config = lifecycle_local::HttpDaemonConfig::new("rbee-hive", "http://localhost:7835")
-                    .with_args(vec!["--port".to_string(), "7835".to_string()]);
-                let config = lifecycle_local::RebuildConfig {
-                    daemon_name: "rbee-hive".to_string(),
-                    daemon_config,
-                };
-                lifecycle_local::rebuild_daemon(config).await
+                rebuild_local(&HIVE).await
             } else {
                 // Remote - use lifecycle-ssh
                 let ssh = resolve_ssh_config(&alias)?;
-                let base_url = format!("http://{}:7835", ssh.hostname);
-                let daemon_config = lifecycle_ssh::HttpDaemonConfig::new("rbee-hive", &base_url)
-                    .with_args(vec!["--port".to_string(), "7835".to_string()]);
+                let health_url = format!("http://{}:7835/health", ssh.hostname);
+                let args = ["--port", "7835", "--hive-id", &alias].map(str::to_string).to_vec();
+                let daemon_config = lifecycle_ssh::HttpDaemonConfig::new("rbee-hive", &health_url).with_args(args);
                 let config = lifecycle_ssh::RebuildConfig {
                     daemon_name: "rbee-hive".to_string(),
                     ssh_config: ssh,
                     daemon_config,
+                    token: remote_token(),
                 };
                 lifecycle_ssh::rebuild_daemon(config).await
             }

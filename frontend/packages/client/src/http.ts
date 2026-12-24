@@ -1,7 +1,8 @@
 // Requests to a hive, and the tokens that let this browser make them.
 //
 // A hive obeys a website only after pairing: the hive prints a one-time code, the user types it on
-// the site, and POST /v1/pair returns a bearer token, kept per machine URL in localStorage.
+// the site, and POST /v1/pair returns a bearer token, kept per machine URL in localStorage. A queen gives no
+// tokens: its page asks for the queen's own key.
 // Protocol: bin/20_rbee_hive/BROWSER_PAIRING.md.
 
 const TOKENS_KEY = 'rbee.hiveTokens.v1'
@@ -80,8 +81,8 @@ export async function throwIfRefused(hiveUrl: string, res: Response, what: strin
       'This machine no longer recognises this browser. Enter its pairing code again.',
     )
   }
-  // token_required is for callers that cannot pair: it asks for the hive's own RBEE_TOKEN.
-  if (res.status === 401 && body.error !== 'token_required') {
+  // The page of the daemon itself gets token_required, also for a stored token that is no longer valid.
+  if (res.status === 401) {
     throw new HivePairingError(
       'pairing_required',
       'Pair this browser with the machine first: enter the pairing code it printed.',

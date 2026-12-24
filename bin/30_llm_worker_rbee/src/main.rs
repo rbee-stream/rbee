@@ -51,11 +51,6 @@ struct Args {
     #[arg(long)]
     port: u16,
 
-    /// Accepted but not used: a hive of 0.1.x passes it
-    #[arg(long, hide = true)]
-    #[allow(dead_code)]
-    hive_url: Option<String>,
-
     /// Local development mode (no auth, binds to 127.0.0.1 only)
     #[arg(long, default_value = "false")]
     local_mode: bool,
@@ -152,19 +147,19 @@ async fn main() -> anyhow::Result<()> {
     // Security: Enforce proper auth based on mode
     let (addr, expected_token) = if args.local_mode {
         // LOCAL MODE: No auth, localhost only
-        let token = std::env::var("LLORCH_API_TOKEN").unwrap_or_default();
+        let token = std::env::var("RBEE_TOKEN").unwrap_or_default();
         if !token.is_empty() {
-            anyhow::bail!("--local-mode cannot use LLORCH_API_TOKEN (conflicting config)");
+            anyhow::bail!("--local-mode cannot use RBEE_TOKEN (conflicting config)");
         }
         tracing::warn!("🏠 Local mode: No authentication, binding to 127.0.0.1 only");
         (SocketAddr::from(([127, 0, 0, 1], args.port)), String::new())
     } else {
         // NETWORK MODE: Auth required
-        let token = std::env::var("LLORCH_API_TOKEN").map_err(|_| {
-            anyhow::anyhow!("Network mode requires LLORCH_API_TOKEN (use --local-mode for dev)")
+        let token = std::env::var("RBEE_TOKEN").map_err(|_| {
+            anyhow::anyhow!("Network mode requires RBEE_TOKEN (use --local-mode for dev)")
         })?;
         if token.is_empty() {
-            anyhow::bail!("LLORCH_API_TOKEN cannot be empty in network mode");
+            anyhow::bail!("RBEE_TOKEN cannot be empty in network mode");
         }
         tracing::info!("🌐 Network mode: Authentication enabled, binding to 0.0.0.0");
         (SocketAddr::from(([0, 0, 0, 0], args.port)), token)

@@ -29,27 +29,32 @@ export const useWorkers = () =>
 export const useInstalledWorkers = () =>
   useQuery({ queryKey: ['installed'], queryFn: () => listInstalledWorkers(HIVE_URL) })
 
-/** The hive's name, and whether it answers: null until that is known. The lists are read again after a loss. */
+/**
+ * The hive's name, whether it answers (null until that is known), and whether it refuses because this browser is not
+ * paired. The lists are read again after a loss.
+ */
 export function useConnection() {
   const client = useQueryClient()
   const lost = useRef(false)
   const [name, setName] = useState<string | null>(null)
   const [connected, setConnected] = useState<boolean | null>(null)
+  const [unpaired, setUnpaired] = useState(false)
 
   useEffect(
     () =>
       subscribe(
         HIVE_URL,
         (snapshot) => setName(snapshot.machines[0]?.id ?? null),
-        (now) => {
+        (now, refused) => {
           setConnected(now)
+          setUnpaired(refused)
           if (now && lost.current) void client.invalidateQueries()
           lost.current = !now
         },
       ),
     [client],
   )
-  return { name, connected }
+  return { name, connected, unpaired }
 }
 
 /** One change of the hive at a time, sent once. All lists are read again when it ended, however it ended. */

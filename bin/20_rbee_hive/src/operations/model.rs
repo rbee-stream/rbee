@@ -47,7 +47,7 @@ fn parse(id: &str) -> Result<String> {
 }
 
 /// Download a model from HuggingFace
-pub async fn download(
+pub(crate) async fn download(
     model: &str,
     catalog: &ModelCatalog,
     provisioner: &ModelProvisioner,
@@ -64,18 +64,18 @@ pub async fn download(
 }
 
 /// List the models on this machine
-pub fn list(catalog: &ModelCatalog) -> ModelList {
+pub(crate) fn list(catalog: &ModelCatalog) -> ModelList {
     let models = catalog.list();
     ModelList { models: models.iter().filter(|m| m.status == ArtifactStatus::Available).map(info).collect() }
 }
 
 /// Show one model
-pub fn get(query: &str, catalog: &ModelCatalog) -> Result<ModelInfo> {
+pub(crate) fn get(query: &str, catalog: &ModelCatalog) -> Result<ModelInfo> {
     Ok(info(&find(query, catalog)?))
 }
 
 /// Delete a model and its file
-pub fn delete(query: &str, catalog: &ModelCatalog) -> Result<()> {
+pub(crate) fn delete(query: &str, catalog: &ModelCatalog) -> Result<()> {
     let id = match stored_id(query, catalog)? {
         Some(id) => id,
         // The catalog does not list a model with broken or missing metadata, but its folder can go.

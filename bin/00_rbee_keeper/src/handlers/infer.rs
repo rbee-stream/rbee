@@ -9,7 +9,6 @@ pub async fn handle_infer(
     request: InferRequest,
     hive_id: Option<String>,
     worker_id: Option<String>,
-    queen_url: &str,
 ) -> Result<()> {
-    run_job(&queen_client(queen_url), QueenRequest::Infer { request, hive_id, worker_id }).await
+    run_job(&queen_client()?, QueenRequest::Infer { request, hive_id, worker_id }).await
 }

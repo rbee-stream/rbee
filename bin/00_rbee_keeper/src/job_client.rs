@@ -4,76 +4,34 @@
 
 use anyhow::Result;
 use rbee_contract::{JobEvent, QueenRequest};
+use rbee_daemon::{Address, HIVE, QUEEN};
 use rbee_jobs::{Cancel, JobClient, RemoteJob};
 use std::future::Future;
 use std::io::Write;
-use std::time::Duration;
 
-fn client(base_url: String, name: String, update: String) -> JobClient {
-    let token = env_config::shared_token();
-    JobClient { http: JobClient::http(), base_url, token, name, update, version: env!("CARGO_PKG_VERSION") }
+use crate::daemons::{local_address, remote_hive_url, remote_token};
+
+fn client(Address { url, token }: Address, name: String, update: String) -> JobClient {
+    let version = env!("CARGO_PKG_VERSION");
+    JobClient { http: JobClient::http(), base_url: url, token, name, update, version }
 }
 
-/// Client for the queen at `queen_url`
-pub fn queen_client(queen_url: &str) -> JobClient {
-    client(queen_url.to_string(), "queen".to_string(), "rbee queen install".to_string())
+/// Client for the queen of this machine. An error when it does not run.
+pub fn queen_client() -> Result<JobClient> {
+    Ok(client(local_address(&QUEEN)?, "queen".to_string(), "rbee queen install".to_string()))
 }
 
-/// Where to send a hive operation: the queen, which forwards it to the named hive
-/// (local or remote, with the shared token), or the hive directly when no
-/// queen is running.
-pub async fn hive_operation_client(hive_id: &str) -> JobClient {
-    let queen_url = crate::config::Config::load()
-        .map(|c| c.queen_url())
-        .unwrap_or_else(|_| "http://localhost:7833".to_string());
-    let queen = queen_client(&queen_url);
-    let queen_up = queen
-        .http
-        .get(format!("{queen_url}/health"))
-        .timeout(Duration::from_secs(2))
-        .send()
-        .await
-        .is_ok_and(|r| r.status().is_success());
-    if queen_up {
-        queen
-    } else {
-        client(get_hive_url(hive_id), format!("hive '{hive_id}'"), format!("rbee hive install {hive_id}"))
+/// Where to send a hive operation: the queen, which forwards it to the named hive, or the hive itself when no queen
+/// is running.
+pub fn hive_operation_client(hive_id: &str) -> Result<JobClient> {
+    if let Ok(queen) = queen_client() {
+        return Ok(queen);
     }
-}
-
-/// Helper to get hive URL from alias
-///
-/// Resolves hive alias to HTTP URL
-///
-/// # Behavior
-/// - "localhost" → `http://localhost:7835`
-/// - Other aliases → Parse `~/.ssh/config` for host entry, use hostname
-///
-/// # Example
-/// ```rust,ignore
-/// // Localhost
-/// let url = get_hive_url("localhost");
-/// // → "http://localhost:7835"
-///
-/// // Remote (from ~/.ssh/config)
-/// let url = get_hive_url("workstation");
-/// // → "http://192.168.1.100:7835"
-/// ```
-fn get_hive_url(alias: &str) -> String {
-    use crate::ssh_resolver::resolve_ssh_config;
-    
-    if alias == "localhost" {
-        return "http://localhost:7835".to_string();
-    }
-    
-    // Resolve via SSH config
-    match resolve_ssh_config(alias) {
-        Ok(ssh) => format!("http://{}:7835", ssh.hostname),
-        Err(_) => {
-            // Fallback: assume alias is hostname
-            format!("http://{}:7835", alias)
-        }
-    }
+    let address = match hive_id {
+        "localhost" => local_address(&HIVE)?,
+        alias => Address { url: remote_hive_url(alias), token: remote_token() },
+    };
+    Ok(client(address, format!("hive '{hive_id}'"), format!("rbee hive install {hive_id}")))
 }
 
 /// Run an operation to its end and print what comes back. Ctrl+C cancels it.
@@ -158,7 +116,8 @@ mod tests {
         let starter = jobs.clone();
         let routes = routes(jobs, move |_: QueenRequest| starter.start(Policy::ToEnd, work));
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let client = queen_client(&format!("http://{}", listener.local_addr().unwrap()));
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        let client = client(Address { url, token: None }, "queen".into(), "".into());
         tokio::spawn(async move { axum::serve(listener, routes.layer(protocol_layer("test"))).await.unwrap() });
 
         let (mut out, mut err) = (Vec::new(), Vec::new());

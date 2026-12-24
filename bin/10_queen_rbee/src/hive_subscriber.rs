@@ -7,6 +7,7 @@ use anyhow::{Context, Result};
 use futures::{pin_mut, StreamExt};
 use queen_rbee_telemetry_registry::TelemetryRegistry;
 use rbee_contract::{HealthStatus, HiveEvent, HiveInfo, OperationalStatus, QueenEvent};
+use rbee_daemon::Peers;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::broadcast;
@@ -16,13 +17,14 @@ use tokio::sync::broadcast;
 /// The protocol version is not checked: the telemetry of a 0.1.x hive reads the same.
 async fn follow_hive(
     http: &reqwest::Client,
+    hives: &Peers,
     hive_url: &str,
     hive_id: &str,
     hive_registry: &TelemetryRegistry,
     queen_event_tx: &broadcast::Sender<QueenEvent>,
 ) -> Result<()> {
     let mut request = http.get(format!("{}/v1/heartbeats/stream", hive_url));
-    if let Some(token) = env_config::shared_token() {
+    if let Some(token) = hives.token_for(hive_url) {
         request = request.bearer_auth(token);
     }
     let answer = tokio::time::timeout(Duration::from_secs(15), request.send()).await.context("no answer in 15 s")??;
@@ -56,6 +58,7 @@ async fn follow_hive(
 /// Called when Queen receives discovery callback from hive.
 pub fn start_hive_subscription(
     http: reqwest::Client,
+    hives: Peers,
     hive_url: String,
     hive_id: String,
     hive_registry: Arc<TelemetryRegistry>,
@@ -64,7 +67,7 @@ pub fn start_hive_subscription(
     tokio::spawn(async move {
         loop {
             tracing::info!("📡 Subscribing to hive {} at {}", hive_id, hive_url);
-            if let Err(error) = follow_hive(&http, &hive_url, &hive_id, &hive_registry, &queen_event_tx).await {
+            if let Err(error) = follow_hive(&http, &hives, &hive_url, &hive_id, &hive_registry, &queen_event_tx).await {
                 tracing::warn!("🔌 Hive {} disconnected, trying again in 5s: {:#}", hive_id, error);
             }
             hive_registry.remove_hive(&hive_id);

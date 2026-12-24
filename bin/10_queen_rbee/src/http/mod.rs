@@ -1,37 +1,9 @@
-//! HTTP endpoints for queen-rbee
-//!
-//!
-//! ## Architecture
-//!
-//! All HTTP-specific code lives in this module. We keep HTTP wrappers separate
-//! from business logic crates to avoid polluting pure Rust code with HTTP dependencies.
-//!
-//! **Pattern:**
-//! - Business logic → Lives in crates (pure Rust, no HTTP)
-//! - HTTP wrappers → Live HERE (thin wrappers that call crate functions)
-//!
-//! ## Modules
-//!
-//! - `health` - Health check endpoint
-//! - `heartbeat` - Hive heartbeat endpoint
-//! - `heartbeat_stream` - SSE endpoint for live heartbeat updates
-//! - `shutdown` - Graceful shutdown endpoint
+//! The HTTP handlers of the queen
 
-pub mod health;
-pub mod heartbeat;
-pub mod heartbeat_stream; // Live heartbeat streaming
-pub mod openai; // OpenAI-compatible /v1/models and /v1/chat/completions
-pub mod shutdown; // Graceful shutdown endpoint
-pub mod static_files; // Static file serving for web UI
+mod heartbeat;
+mod heartbeat_stream;
+mod openai;
 
-// Re-export commonly used types
-pub use health::handle_health;
-pub use heartbeat::{
-    handle_hive_ready, // Hive ready callback (discovery)
-    HeartbeatState,
-    HttpHeartbeatAcknowledgement,
-};
-pub use heartbeat_stream::handle_heartbeat_stream; // Live heartbeat streaming
-pub use openai::{handle_chat_completions, handle_list_models};
-pub use shutdown::handle_shutdown; // Graceful shutdown handler
-pub use static_files::create_static_router; // Static file serving for web UI
+pub(crate) use heartbeat::handle_hive_ready;
+pub(crate) use heartbeat_stream::handle_heartbeat_stream;
+pub(crate) use openai::{handle_chat_completions, handle_list_models};

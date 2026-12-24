@@ -11,11 +11,11 @@ tauri = ["lifecycle-shared/tauri"]
 [dependencies]
 # TEAM-367: Shared types and utilities
 lifecycle-shared = { path = "../lifecycle-shared" }
+rbee-daemon = { path = "../../../crates/daemon" }
 
 anyhow = "1.0"
 tokio = { version = "1.0", features = ["full"] }
 # TEAM-330: Removed daemon-lifecycle dependency - now self-contained
 timeout-enforcer = { path = "../../99_shared_crates/timeout-enforcer" } # TEAM-330: Timeout enforcement
 reqwest = { version = "0.11", features = ["rustls-tls"], default-features = false } # TEAM-330: HTTP client
-health-poll = { path = "../health-poll" } # TEAM-358: Health polling utility
 whoami = "1.5" # TEAM-331: For localhost detection

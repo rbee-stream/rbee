@@ -64,6 +64,6 @@ pub async fn handle_model(hive_id: String, action: ModelAction) -> Result<()> {
     };
 
     // Through the queen when it runs (it knows remote hives), else straight to the hive
-    let client = hive_operation_client(&hive_id).await;
+    let client = hive_operation_client(&hive_id)?;
     run_job(&client, QueenRequest::Hive { hive_id, operation }).await
 }

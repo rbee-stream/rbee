@@ -2,12 +2,14 @@
 
 use clap::Parser;
 use llm_worker_rbee::backend::request_queue::RequestQueue;
+use llm_worker_rbee::settings::Settings;
 use llm_worker_rbee::{args::CpuArgs, create_router, HttpServer};
 use rbee_contract::Input;
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     let args = CpuArgs::parse();
+    let settings = Settings::from_env(args.port)?;
     anyhow::ensure!(std::path::Path::new(&args.model).is_file(), "no model file at {}", args.model);
 
     let (queue, mut requests) = RequestQueue::new();
@@ -24,7 +26,7 @@ async fn main() -> anyhow::Result<()> {
         }
     });
 
-    let router = create_router(queue, env_config::worker_api_token());
-    HttpServer::new(env_config::worker_bind_addr(args.port), router).await?.run().await?;
+    let router = create_router(queue, settings.token);
+    HttpServer::new(settings.addr, router).await?.run().await?;
     Ok(())
 }

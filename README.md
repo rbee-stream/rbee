@@ -53,7 +53,7 @@ rbee infer -m llama-3-70b -p "Refactor this function"
 ```bash
 # Point Zed/Cursor/Continue.dev to rbee
 export OPENAI_API_BASE=http://localhost:7833/v1
-export OPENAI_API_KEY=your-rbee-token
+export OPENAI_API_KEY=any-text  # or the RBEE_API_KEY of the queen, when it has one
 
 # Now your AI tooling runs on YOUR GPUs
 # Models never change without permission
@@ -323,7 +323,7 @@ rbee CLI → Queen → Hive (gaming-pc) → Workers
 ```bash
 # Configure Zed IDE to use rbee
 export OPENAI_API_BASE=http://localhost:7833/v1
-export OPENAI_API_KEY=your-rbee-token
+export OPENAI_API_KEY=any-text  # or the RBEE_API_KEY of the queen, when it has one
 
 # Now Zed's AI assistant uses your GPUs
 # While you generate UI mockups with another model
@@ -454,29 +454,29 @@ rbee hive install gaming-pc
 ### Queen on one machine, GPUs on another
 
 Tested with the queen on a CPU-only box and the hive + CUDA workers on a GPU box,
-over Tailscale. Use one shared secret for all three components:
+over Tailscale. The hive needs a secret, and the queen must know it:
 
 ```bash
-# Once: a shared token (copy the same value to every machine)
-head -c 32 /dev/urandom | base64 > ~/.config/rbee/token
+# Once: a token (copy the same file to every machine)
+(umask 077; head -c 32 /dev/urandom | base64 > ~/.config/rbee/token)
 
-# GPU machine: listen on its Tailscale address, require the token.
-# Workers it spawns listen on the same address and require the same token.
-RBEE_BIND_ADDR=100.64.0.19 RBEE_TOKEN=$(cat ~/.config/rbee/token) rbee-hive
+# GPU machine: listen on its Tailscale address. The hive reads the token file and asks for it.
+# Workers it spawns listen on the same address and ask for the same token.
+RBEE_BIND_ADDR=100.64.0.19 rbee-hive
 
-# Queen machine: connect to that hive under the name "gpu"
+# Queen machine: connect to that hive under the name "gpu", and show it the token
 RBEE_HIVES=gpu=http://100.64.0.19:7835 RBEE_TOKEN=$(cat ~/.config/rbee/token) queen-rbee
 
-# Anywhere the CLI runs: worker/model commands go through the queen
-export RBEE_TOKEN=$(cat ~/.config/rbee/token)
+# Queen machine: worker/model commands go through the queen
 rbee model --hive gpu download Qwen/Qwen2.5-0.5B-Instruct-GGUF
 rbee worker --hive gpu spawn --model Qwen/Qwen2.5-0.5B-Instruct-GGUF --worker cuda
 rbee infer --model Qwen/Qwen2.5-0.5B-Instruct-GGUF "Hello"
 ```
 
 The GPU machine's firewall must allow TCP 7835 (hive) and 8080–8099 (workers) from the
-queen. Keep that limited to your tailnet or LAN; without `RBEE_TOKEN`, anyone who can
-reach those ports can run jobs.
+queen. Keep that limited to your tailnet or LAN. A hive or queen that listens beyond its own
+machine does not start without a secret. To use the queen from other machines too, set
+`RBEE_BIND_ADDR` and `RBEE_API_KEY` on it.
 
 To run rbee under systemd, use the user units in [`deploy/systemd/`](deploy/systemd/):
 `rbee-queen` on the queen machine, `rbee-hive` (and optionally `rbee-worker@<name>`
@@ -490,7 +490,7 @@ running worker holds its model in VRAM even when idle.
 ```bash
 # Zed IDE
 export OPENAI_API_BASE=http://localhost:7833/v1
-export OPENAI_API_KEY=your-rbee-token
+export OPENAI_API_KEY=any-text  # or the RBEE_API_KEY of the queen, when it has one
 
 # Cursor IDE
 # Settings → Features → OpenAI API Base URL
@@ -600,11 +600,13 @@ This project is **99% AI-generated code** via Character-Driven Development. Six 
 **CRITICAL:** This is 99% AI-generated code. **DO NOT use in production without security audit.**
 
 - Read [SECURITY.md](./SECURITY.md) for vulnerability reporting
-- queen-rbee, rbee-hive and the workers listen on `127.0.0.1` by default. Their job APIs
-  do not yet require a token from non-browser clients, so anything that can reach the port
-  can start, stop and delete things.
-- To reach a daemon from another machine, set `RBEE_BIND_ADDR=0.0.0.0` (queen, hive) or
-  `RBEE_WORKER_BIND_ADDR` (workers) — only on a network you trust.
+- queen-rbee, rbee-hive and the workers listen on `127.0.0.1` by default. There every program
+  on the machine may use them; websites may not.
+- To reach a daemon from another machine, set `RBEE_BIND_ADDR` (queen, hive) or
+  `RBEE_WORKER_BIND_ADDR` (workers of a hive). It then also needs a secret, and every request
+  must show it: `RBEE_API_KEY` for the queen, `RBEE_TOKEN` or `~/.config/rbee/token` for a hive.
+- The traffic is not encrypted: use a tailnet, or a proxy with TLS. Set the secret before you
+  put a proxy in front.
 - Process isolation (workers run separately)
 
 **We take security seriously, but you must audit before production use.**

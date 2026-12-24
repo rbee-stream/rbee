@@ -1,17 +1,11 @@
-//! Queen-rbee command handlers
-//!
-//! Use ssh_resolver middleware (queen is always localhost)
-//!
-//! This module is now a thin wrapper that delegates all queen lifecycle
-//! operations to the lifecycle-local crate. All business logic lives there.
+//! The commands that install, start and stop the queen, which always runs on this machine
 
 use anyhow::Result;
 use clap::Subcommand;
-use lifecycle_local::{
-    check_daemon_health, install_daemon, rebuild_daemon, start_daemon, stop_daemon,
-    uninstall_daemon, HttpDaemonConfig, InstallConfig, RebuildConfig, StartConfig,
-    StopConfig, UninstallConfig,
-};
+use lifecycle_local::{install_daemon, InstallConfig};
+use rbee_daemon::QUEEN;
+
+use crate::daemons::{local_status, rebuild_local, start_local, stop_local, uninstall_local};
 
 #[derive(Subcommand)]
 pub enum QueenAction {
@@ -35,74 +29,27 @@ pub enum QueenAction {
     Uninstall,
 }
 
-/// Handle queen-rbee lifecycle commands
-///
-/// Delegates to queen-lifecycle crate for all operations.
-pub async fn handle_queen(action: QueenAction, queen_url: &str) -> Result<()> {
-    // Extract port from queen_url (always localhost)
-    let port: u16 = queen_url.split(':').next_back().and_then(|p| p.parse().ok()).unwrap_or(7833);
-
+pub async fn handle_queen(action: QueenAction) -> Result<()> {
     match action {
-        QueenAction::Start => {
-            // Queen is always localhost - lifecycle-local has no SSH
-            let base_url = format!("http://localhost:{}", port);
-            let health_url = format!("{}/health", base_url);
-            let args = vec!["--port".to_string(), port.to_string()];
-            let daemon_config = HttpDaemonConfig::new("queen-rbee", &health_url).with_args(args);
-            let config = StartConfig { daemon_config };
-            let _pid = start_daemon(config).await?;
-            Ok(())
-        }
-        QueenAction::Stop => {
-            // Queen is always localhost - lifecycle-local has no SSH
-            let shutdown_url = format!("{}/v1/shutdown", queen_url);
-            let health_url = format!("{}/health", queen_url);
-            let config = StopConfig {
-                daemon_name: "queen-rbee".to_string(),
-                shutdown_url,
-                health_url,
-            };
-            stop_daemon(config).await
-        }
-        // Lifecycle-local has no SSH (localhost only)
+        QueenAction::Start => start_local(&QUEEN, None).await,
+        QueenAction::Stop => stop_local(&QUEEN).await,
         QueenAction::Status => {
-            let health_url = format!("{}/health", queen_url);
-            let status = check_daemon_health(&health_url, "queen-rbee").await;
-
-            if status.is_running {
-                tracing::info!("✅ queen 'localhost' is running on {}", queen_url);
+            if local_status(&QUEEN).await?.is_running {
+                tracing::info!("✅ The queen is running");
             } else {
-                tracing::info!("❌ queen 'localhost' is not running on {}", queen_url);
+                tracing::info!("❌ The queen is not running");
             }
             Ok(())
         }
-        QueenAction::Rebuild => {
-            // Queen is always localhost - lifecycle-local has no SSH
-            let daemon_config = HttpDaemonConfig::new("queen-rbee", queen_url.to_string())
-                .with_args(vec!["--port".to_string(), port.to_string()]);
-            let config = RebuildConfig {
-                daemon_name: "queen-rbee".to_string(),
-                daemon_config,
-            };
-            rebuild_daemon(config).await
-        }
+        QueenAction::Rebuild => rebuild_local(&QUEEN).await,
         QueenAction::Install { binary } => {
-            // Queen is always localhost - lifecycle-local has no SSH
             let config = InstallConfig {
-                daemon_name: "queen-rbee".to_string(),
+                daemon_name: QUEEN.program.to_string(),
                 local_binary_path: binary.map(std::path::PathBuf::from),
                 force_reinstall: false, // Normal install should check if already exists
             };
             install_daemon(config).await
         }
-        QueenAction::Uninstall => {
-            // Queen is always localhost - lifecycle-local has no SSH
-            let config = UninstallConfig {
-                daemon_name: "queen-rbee".to_string(),
-                health_url: Some(queen_url.to_string()),
-                health_timeout_secs: Some(2),
-            };
-            uninstall_daemon(config).await
-        }
+        QueenAction::Uninstall => uninstall_local(&QUEEN).await,
     }
 }

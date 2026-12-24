@@ -2,35 +2,51 @@
 
 use queen_rbee_scheduler::{JobScheduler, SimpleScheduler};
 use queen_rbee_telemetry_registry::TelemetryRegistry;
-use rbee_contract::{JobError, ProcessStats, QueenRequest};
+use rbee_contract::{JobError, ProcessStats, QueenEvent, QueenRequest};
+use rbee_daemon::Peers;
 use rbee_jobs::{JobClient, Jobs, Policy};
 use serde_json::{json, Value};
 use std::sync::Arc;
+use tokio::sync::broadcast;
+use tokio_util::sync::CancellationToken;
 
-use super::hive_forwarder;
+use crate::{hive_forwarder, start_hive_subscription};
 
 /// What the operations work with
 #[derive(Clone)]
 pub struct QueenState {
     /// Runtime registry for live hive/worker state
-    pub hive_registry: Arc<TelemetryRegistry>,
+    pub(crate) hive_registry: Arc<TelemetryRegistry>,
     /// Chooses the worker of an inference
-    pub scheduler: Arc<SimpleScheduler>,
+    pub(crate) scheduler: Arc<SimpleScheduler>,
     /// Client for the hives
-    pub http: reqwest::Client,
+    pub(crate) http: reqwest::Client,
+    /// The secrets of the hives
+    pub(crate) hives: Peers,
+    /// What the readers of `/v1/heartbeats/stream` get, besides the queen's own state
+    pub(crate) events: broadcast::Sender<QueenEvent>,
+    /// Fires when the queen must stop
+    pub(crate) stopping: CancellationToken,
 }
 
 impl QueenState {
     /// State around `hive_registry`
-    pub fn new(hive_registry: Arc<TelemetryRegistry>) -> Self {
+    pub fn new(hive_registry: Arc<TelemetryRegistry>, hives: Peers, stopping: CancellationToken) -> Self {
         let http = JobClient::http();
-        let scheduler = Arc::new(SimpleScheduler::new(hive_registry.clone(), http.clone()));
-        Self { hive_registry, scheduler, http }
+        let scheduler = Arc::new(SimpleScheduler::new(hive_registry.clone(), http.clone(), hives.clone()));
+        let (events, _) = broadcast::channel(100);
+        Self { hive_registry, scheduler, http, hives, events, stopping }
+    }
+
+    /// Follow the telemetry of the hive at `url` from now on.
+    pub(crate) fn follow_hive(&self, name: String, url: String) {
+        let Self { http, hives, hive_registry, events, .. } = self.clone();
+        start_hive_subscription(http, hives, url, name, hive_registry, events);
     }
 }
 
 /// Start the job of an operation and return its id. Worker and model operations go to the hive that they name.
-pub fn accept(jobs: &Jobs, state: &QueenState, request: QueenRequest) -> Result<String, JobError> {
+pub(crate) fn accept(jobs: &Jobs, state: &QueenState, request: QueenRequest) -> Result<String, JobError> {
     let state = state.clone();
     match request {
         QueenRequest::Status => {
@@ -54,8 +70,8 @@ pub fn accept(jobs: &Jobs, state: &QueenState, request: QueenRequest) -> Result<
             job.relay(&ctx).await
         }),
         QueenRequest::Hive { hive_id, operation } => jobs.start(Policy::ToEnd, |ctx| async move {
-            let hive = hive_forwarder::hive_client(&hive_id, &state.hive_registry, state.http)?;
-            hive.start(&operation).await?.relay(&ctx).await
+            let hive = hive_forwarder::hive_client(&hive_id, &state.hive_registry, &state.hives, state.http)?;
+            hive.start(&operation).await?.outliving_a_stop().relay(&ctx).await
         }),
     }
 }

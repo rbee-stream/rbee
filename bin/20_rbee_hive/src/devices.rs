@@ -4,7 +4,7 @@ use rbee_contract::{Backend, Device, DeviceType, ErrorCode, JobError};
 use rbee_hive_device_detection::{detect_gpus, get_cpu_cores, get_system_ram_gb, GpuInfo};
 
 /// Detect the devices: GPUs first, the CPU last.
-pub fn detect() -> Vec<Device> {
+pub(crate) fn detect() -> Vec<Device> {
     describe(&detect_gpus(), get_cpu_cores(), get_system_ram_gb())
 }
 

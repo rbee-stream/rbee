@@ -1,28 +1,27 @@
 //! Rebuild and hot-reload daemon on remote machine
 //!
 //! # Types/Utils Used (from daemon-lifecycle)
-//! - types::start::HttpDaemonConfig - Daemon configuration
 //! - Calls build_daemon(), stop_daemon(), install_daemon(), start_daemon()
 //!
 //! # Requirements
 //!
 //! ## Input
-//! - `daemon_name`: Name of daemon to rebuild
+//! - `daemon`: The daemon to rebuild
 //! - `ssh_config`: SSH connection details
-//! - `daemon_config`: Daemon configuration (for restart)
+//! - `args`: Command line of the daemon (for restart)
 //!
 //! ## Process
 //! 1. Build binary locally
 //!    - Call: `build_daemon(daemon_name, None)`
 //!
 //! 2. Stop running daemon (if running)
-//!    - Call: `stop_daemon(ssh_config, daemon_name, health_url)`
+//!    - Call: `stop_daemon(stop_config)`
 //!
 //! 3. Install new binary
 //!    - Call: `install_daemon(daemon_name, ssh_config, Some(binary_path))`
 //!
 //! 4. Start daemon with new binary
-//!    - Call: `start_daemon(ssh_config, daemon_config)`
+//!    - Call: `start_daemon(start_config)`
 //!
 //! ## SSH/SCP Calls
 //! - Total: 3-4 calls (stop + install + start)
@@ -36,15 +35,14 @@
 //!
 //! ## Example
 //! ```rust,no_run
-//! use lifecycle_local::{rebuild_daemon, HttpDaemonConfig, RebuildConfig};
+//! use lifecycle_local::{rebuild_daemon, RebuildConfig};
+//! use rbee_daemon::HIVE;
 //!
 //! # async fn example() -> anyhow::Result<()> {
-//! let daemon_config = HttpDaemonConfig::new("rbee-hive", "http://localhost:7835")
-//!     .with_args(vec!["--port".to_string(), "7835".to_string()]);
-//!
 //! let config = RebuildConfig {
-//!     daemon_name: "rbee-hive".to_string(),
-//!     daemon_config,
+//!     daemon: &HIVE,
+//!     state_dir: "/home/me/.local/state/rbee".into(),
+//!     args: vec!["--port".to_string(), "7835".to_string()],
 //! };
 //!
 //! rebuild_daemon(config).await?;
@@ -54,38 +52,26 @@
 
 use lifecycle_shared::{build_daemon, BuildConfig};
 use crate::install::{install_daemon, InstallConfig};
-use crate::start::HttpDaemonConfig;
 use crate::start::{start_daemon, StartConfig};
 use crate::stop::{stop_daemon, StopConfig};
 use anyhow::{Context, Result};
 use lifecycle_shared::n;
+use rbee_daemon::Daemon;
+use std::path::PathBuf;
 use timeout_enforcer::with_timeout;
 
 
 /// Configuration for rebuilding daemon on remote machine
-///
-/// # Example
-/// ```rust,ignore
-/// use remote_daemon_lifecycle::{RebuildConfig, SshConfig};
-/// use daemon_lifecycle::HttpDaemonConfig;
-///
-/// let ssh = SshConfig::new("192.168.1.100".to_string(), "vince".to_string(), 22);
-/// let daemon_config = HttpDaemonConfig::new("llm-worker-rbee", "http://192.168.1.100:7836")
-///     .with_args(vec!["--port".to_string(), "7836".to_string()]);
-///
-/// let config = RebuildConfig {
-///     daemon_name: "llm-worker-rbee".to_string(),
-///     ssh_config: ssh,
-///     daemon_config,
-/// };
-/// ```
 #[derive(Debug, Clone)]
 pub struct RebuildConfig {
-    /// Name of the daemon binary
-    pub daemon_name: String,
+    /// The daemon to rebuild
+    pub daemon: &'static Daemon,
 
-    /// Daemon configuration (for restart)
-    pub daemon_config: HttpDaemonConfig,
+    /// Folder of the record that says where it runs
+    pub state_dir: PathBuf,
+
+    /// Command line of the daemon that starts afterwards
+    pub args: Vec<String>,
 }
 
 /// Rebuild and hot-reload daemon on remote machine
@@ -101,20 +87,19 @@ pub struct RebuildConfig {
 /// # Timeout Strategy
 /// - Total timeout: 10 minutes (covers build + stop + install + start)
 /// - Build: up to 5 minutes (large binaries)
-/// - Stop: 20 seconds (handled by stop_daemon)
+/// - Stop: 40 seconds (handled by stop_daemon)
 /// - Install: up to 5 minutes (handled by install_daemon)
 /// - Start: 2 minutes (handled by start_daemon)
 #[with_timeout(secs = 600, label = "Rebuild daemon")]
 pub async fn rebuild_daemon(rebuild_config: RebuildConfig) -> Result<()> {
-    let daemon_name = &rebuild_config.daemon_name;
-    let daemon_config = &rebuild_config.daemon_config;
+    let daemon_name = rebuild_config.daemon.program;
 
     n!("rebuild_start", "🔄 Rebuilding {} locally", daemon_name);
 
     // Step 1: Build binary locally
     n!("rebuild_build", "🔨 Building {} locally", daemon_name);
     let build_config = BuildConfig {
-        daemon_name: daemon_name.clone(),
+        daemon_name: daemon_name.to_string(),
         target: None,
         features: None,
     };
@@ -126,16 +111,7 @@ pub async fn rebuild_daemon(rebuild_config: RebuildConfig) -> Result<()> {
     // Step 2: Stop running daemon (if running)
     n!("rebuild_stop", "🛑 Stopping running daemon");
 
-    // Extract base URL from daemon_config.health_url
-    let health_url = daemon_config.health_url.clone();
-    let shutdown_url = format!("{}/v1/shutdown", health_url.trim_end_matches("/health"));
-    n!("rebuild_shutdown_url", "📡 Using shutdown URL: {}", shutdown_url);
-
-    let stop_config = StopConfig {
-        daemon_name: daemon_name.clone(),
-        shutdown_url,
-        health_url: health_url.clone(),
-    };
+    let stop_config = StopConfig { daemon: rebuild_config.daemon, state_dir: rebuild_config.state_dir.clone() };
 
     // Ignore errors if daemon is not running
     if let Err(e) = stop_daemon(stop_config).await {
@@ -147,7 +123,7 @@ pub async fn rebuild_daemon(rebuild_config: RebuildConfig) -> Result<()> {
     // Step 3: Install new binary
     n!("rebuild_install", "📦 Installing new binary");
     let install_config = InstallConfig {
-        daemon_name: daemon_name.clone(),
+        daemon_name: daemon_name.to_string(),
         local_binary_path: Some(binary_path),
         force_reinstall: true, // Allow overwriting existing binary
     };
@@ -159,7 +135,9 @@ pub async fn rebuild_daemon(rebuild_config: RebuildConfig) -> Result<()> {
     // Step 4: Start daemon with new binary
     n!("rebuild_start_daemon", "🚀 Starting daemon with new binary");
     let start_config = StartConfig {
-        daemon_config: daemon_config.clone(),
+        daemon: rebuild_config.daemon,
+        state_dir: rebuild_config.state_dir,
+        args: rebuild_config.args,
     };
 
     let pid = start_daemon(start_config).await.context("Failed to start daemon with new binary")?;

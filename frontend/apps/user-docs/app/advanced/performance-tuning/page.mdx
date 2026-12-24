@@ -151,9 +151,9 @@ iostat -x 1
 
 **Use localhost for same-machine communication:**
 ```bash
-# Faster than 0.0.0.0
-queen-rbee --port 7833  # Binds to 0.0.0.0 but prefer localhost clients
-rbee-hive --queen-url http://localhost:7833
+# Both listen on 127.0.0.1 by default
+queen-rbee
+rbee-hive
 ```
 
 ### SSE Connection Pooling

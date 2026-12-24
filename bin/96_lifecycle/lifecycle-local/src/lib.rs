@@ -6,28 +6,22 @@
 //! For remote/SSH operations, use lifecycle-ssh crate instead.
 //!
 //! # Types/Utils Copied from daemon-lifecycle (REFERENCE)
-//!
 //! **IMPORTANT:** This crate is self-contained for LOCAL operations only.
 //!
-//! ## Types (inline in operation files)
-//! - `start::HttpDaemonConfig` - Daemon configuration (name, health_url, args, etc.)
 //!
 //! ## Utils (in src/utils/)
 //! - `utils::local::local_exec()` - Execute local shell commands
 //! - `utils::local::local_copy()` - Copy files locally
 //! - `utils::serde` - Serde helpers for SystemTime serialization
 //!
-//! ## Health Polling
-//! - Uses `health-poll` crate (shared across lifecycle-local, lifecycle-ssh, lifecycle-monitored)
-//!
 //! ## What Each Operation Uses
 //! - **install.rs** - utils::local::{local_copy}
-//! - **start.rs** - start::HttpDaemonConfig, health_poll::poll_health(), utils::local::local_exec
+//! - **start.rs** - the record of rbee-daemon says when it listens
 //! - **stop.rs** - HTTP shutdown + local process termination
 //! - **shutdown.rs** - HTTP shutdown (local)
 //! - **status.rs** - HTTP health check (local)
 //! - **uninstall.rs** - utils::local::local_exec (file removal)
-//! - **rebuild.rs** - start::HttpDaemonConfig (calls other operations)
+//! - **rebuild.rs** - calls other operations
 //!
 //! # Architecture
 //!
@@ -43,9 +37,7 @@
 //! # Design Principles
 //!
 //! 1. **Local execution only** - No SSH, no remote operations
-//! 2. **HTTP for monitoring** - Use HTTP health checks via health-poll crate
-//! 3. **Shared types** - HttpDaemonConfig used across lifecycle crates
-//! 4. **Shell scripts** - Use portable shell scripts for process management
+//! 2. **Shell scripts** - Use portable shell scripts for process management
 //!
 //! # Module Structure
 //!
@@ -77,7 +69,7 @@ pub use lifecycle_shared::{build_daemon, BuildConfig};
 pub use install::{install_daemon, InstallConfig};
 pub use rebuild::{rebuild_daemon, RebuildConfig};
 pub use shutdown::{shutdown_daemon, ShutdownConfig};
-pub use start::{start_daemon, HttpDaemonConfig, StartConfig};
+pub use start::{start_daemon, StartConfig};
 pub use status::{check_daemon_health, DaemonStatus};
 pub use stop::{stop_daemon, StopConfig};
 pub use uninstall::{uninstall_daemon, UninstallConfig};

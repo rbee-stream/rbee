@@ -19,4 +19,4 @@ cargo build -p rbee-hive
 
 # Start new process
 echo "🚀 Starting rbee-hive..."
-cargo run -p rbee-hive -- --port 7835 --queen-url http://localhost:7833 --hive-id localhost
+cargo run -p rbee-hive -- --port 7835

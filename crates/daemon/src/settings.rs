@@ -1,9 +1,13 @@
 use crate::{instance, Daemon, HIVE, QUEEN};
 use anyhow::{bail, Context, Result};
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fmt::Display;
-use std::io::ErrorKind;
+use std::fs::{File, OpenOptions, Permissions};
+use std::io::{stderr, ErrorKind, Write};
 use std::net::{IpAddr, Ipv4Addr};
+use std::os::fd::AsFd;
+use std::os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
 
@@ -16,9 +20,12 @@ pub fn environment() -> HashMap<String, String> {
 
 /// Where the settings of a daemon come from: its environment, then ~/.config/rbee/<hive|queen>.env
 pub struct Source {
+    /// Those of the daemon
+    names: &'static [&'static str],
     env: HashMap<String, String>,
     file: HashMap<String, String>,
-    path: PathBuf,
+    /// ~/.config/rbee/<hive|queen>.env
+    pub(crate) path: PathBuf,
     /// ~/.config/rbee
     pub config_dir: PathBuf,
     /// Folder of the instance records. Only from the environment, because other programs must find it too.
@@ -36,16 +43,30 @@ impl Source {
             None => HashMap::new(),
         };
         let state_dir = instance::state_dir(|name| env.get(name).cloned())?;
-        Ok(Self { env, file, path, config_dir, state_dir })
+        Ok(Self { names: daemon.settings, env, file, path, config_dir, state_dir })
+    }
+
+    /// The settings of the daemon whose value in the environment is not in the file too, so that one that systemd starts
+    /// does not get it
+    pub(crate) fn only_in_environment(&self) -> Vec<&'static str> {
+        let differs = |name: &&str| {
+            let set = value(&self.env, name);
+            set.is_some() && set != value(&self.file, name)
+        };
+        self.names.iter().copied().filter(differs).collect()
+    }
+
+    /// Only the file
+    pub(crate) fn without_environment(mut self) -> Self {
+        self.env.clear();
+        self
     }
 
     /// The value of a setting. An empty one counts as not set.
     pub fn get(&self, name: &str) -> Option<&str> {
-        [&self.env, &self.file]
-            .into_iter()
-            .filter_map(|values| values.get(name))
-            .map(|value| value.trim())
-            .find(|value| !value.is_empty())
+        // The PATH is no setting: each process has one.
+        debug_assert!(name == "PATH" || self.names.contains(&name), "{name} is not in the settings of the daemon");
+        value(&self.env, name).or_else(|| value(&self.file, name))
     }
 
     /// Where the value of a setting stands, for messages
@@ -68,10 +89,25 @@ impl Source {
         self.env.get("SYSTEMD_EXEC_PID") == Some(&std::process::id().to_string())
     }
 
+    /// Where the log of this process goes
+    pub(crate) fn log_place(&self, daemon: &Daemon) -> Option<String> {
+        if self.supervised() {
+            return Some(format!("journalctl --user -u {}", daemon.unit()));
+        }
+        let file = daemon.log_file(&self.state_dir);
+        let stderr = File::from(stderr().as_fd().try_clone_to_owned().ok()?).metadata().ok()?;
+        let same = std::fs::metadata(&file).is_ok_and(|log| (log.dev(), log.ino()) == (stderr.dev(), stderr.ino()));
+        same.then(|| file.display().to_string())
+    }
+
     /// The values of a setting that is a list with commas
     pub(crate) fn list(&self, name: &str) -> impl Iterator<Item = &str> {
         self.get(name).unwrap_or_default().split(',').map(str::trim).filter(|item| !item.is_empty())
     }
+}
+
+fn value<'a>(values: &'a HashMap<String, String>, name: &str) -> Option<&'a str> {
+    values.get(name).map(|value| value.trim()).filter(|value| !value.is_empty())
 }
 
 /// The text of a file, `None` when there is no such file. One that can not be read is an error: it may hold the secret.
@@ -81,6 +117,20 @@ pub(crate) fn read_if_present(path: &Path) -> Result<Option<String>> {
         Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
         Err(error) => Err(error).with_context(|| format!("Could not read {}", path.display())),
     }
+}
+
+/// Write a file that only this account can read, whole or not at all.
+pub(crate) fn write_private(path: &Path, text: &str) -> Result<()> {
+    let write = || {
+        std::fs::create_dir_all(path.parent().expect("it is in a folder"))?;
+        let new = path.with_added_extension("tmp");
+        let mut file = OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(&new)?;
+        file.set_permissions(Permissions::from_mode(0o600))?;
+        file.write_all(text.as_bytes())?;
+        file.sync_all()?;
+        std::fs::rename(new, path)
+    };
+    write().with_context(|| format!("Could not write {}", path.display()))
 }
 
 /// The KEY=value lines of a file that systemd can read as EnvironmentFile
@@ -102,6 +152,7 @@ fn parse_env_file(text: &str) -> Result<HashMap<String, String>> {
 }
 
 /// What both daemons can be told
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
 pub struct Settings {
     pub port: u16,
     pub bind: IpAddr,

@@ -7,6 +7,7 @@ use rbee_keeper::{cli, handlers};
 
 use anyhow::Result;
 use clap::Parser;
+use std::process::ExitCode;
 use rbee_contract::{InferRequest, Input, Sampling};
 
 use cli::{Cli, Commands};
@@ -15,7 +16,7 @@ use handlers::{
 };
 
 #[tokio::main]
-async fn main() -> Result<()> {
+async fn main() -> Result<ExitCode> {
     let cli = Cli::parse();
 
     // With no subcommand, open the desktop app; a CLI-only build prints help instead.
@@ -27,7 +28,7 @@ async fn main() -> Result<()> {
             use clap::CommandFactory;
             Cli::command().print_help()?;
         }
-        return Ok(());
+        return Ok(ExitCode::SUCCESS);
     }
 
     handle_command(cli).await
@@ -58,28 +59,18 @@ fn launch_gui() {
 
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
-            // SSH list command
-            ssh_list,
-            // Get installed hives
-            get_installed_hives,
-            // SSH config editor
+            machine_list,
+            ssh_hosts,
             ssh_open_config,
-            // Web page in the system browser
             open_url,
-            // Queen lifecycle commands (thin wrappers)
+            queen_status,
             queen_start,
             queen_stop,
-            queen_status,
-            queen_install,
-            queen_rebuild,
-            queen_uninstall,
-            // Hive lifecycle commands
+            hive_status,
             hive_start,
             hive_stop,
-            hive_status,
             hive_install,
             hive_uninstall,
-            hive_rebuild,
         ])
         .setup(|app| {
             // Initialize tracing with Tauri event streaming
@@ -102,7 +93,7 @@ fn launch_gui() {
         .expect("error while running tauri application");
 }
 
-async fn handle_command(cli: Cli) -> Result<()> {
+async fn handle_command(cli: Cli) -> Result<ExitCode> {
     // ============================================================
     // CLI tracing setup (stderr only)
     // ============================================================
@@ -125,11 +116,11 @@ async fn handle_command(cli: Cli) -> Result<()> {
     let command = cli.command.expect("Command should be Some if we reach here");
 
     match command {
-        Commands::Status => handle_status().await,
-        Commands::Queen { action } => handle_queen(action).await,
-        Commands::Hive { action } => handle_hive_lifecycle(action).await,
-        Commands::Worker { hive_id, action } => handle_worker(hive_id, action).await,
-        Commands::Model { hive_id, action } => handle_model(hive_id, action).await,
+        Commands::Queen { action } => return handle_queen(action).await,
+        Commands::Hive { action } => return handle_hive_lifecycle(action).await,
+        Commands::Status => handle_status().await?,
+        Commands::Worker { hive_id, action } => handle_worker(hive_id, action).await?,
+        Commands::Model { hive_id, action } => handle_model(hive_id, action).await?,
         Commands::Infer {
             hive_id,
             model,
@@ -145,9 +136,8 @@ async fn handle_command(cli: Cli) -> Result<()> {
                 input: Input::Prompt { prompt },
                 sampling: Sampling { max_tokens, temperature, top_p, top_k, ..Default::default() },
             };
-            handle_infer(request, hive_id, worker_id).await
-        } // ========================================================================
-          // ========================================================================
-          // Sync, PackageStatus, Validate, Migrate removed (SSH/remote operations)
+            handle_infer(request, hive_id, worker_id).await?
+        }
     }
+    Ok(ExitCode::SUCCESS)
 }

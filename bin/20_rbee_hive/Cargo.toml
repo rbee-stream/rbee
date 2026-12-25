@@ -34,9 +34,6 @@ tracing = "0.1"  # TEAM-284: For heartbeat logging
 chrono = "0.4"  # TEAM-372: For RFC3339 timestamps in SSE events
 libc = "0.2"  # TEAM-388: For process group killing (Unix signals)
 
-# Build metadata
-shadow-rs = { version = "0.35", default-features = false }
-
 # TEAM-284: Hive contract types (includes heartbeat)
 rbee-contract = { path = "../../crates/contract" }
 reqwest = { workspace = true }
@@ -63,9 +60,6 @@ rbee-hive-artifact-catalog = { path = "../25_rbee_hive_crates/artifact-catalog" 
 
 # TEAM-274: Worker catalog for binary management
 rbee-hive-worker-catalog = { path = "../25_rbee_hive_crates/worker-catalog" }
-
-[build-dependencies]
-shadow-rs = "0.35"
 
 [dev-dependencies]
 tower = { version = "0.5", features = ["util"] }

@@ -1,13 +1,13 @@
 use crate::access::{frame_ancestors, guard, is_api};
-use crate::instance::AlreadyRuns;
-use crate::{Access, Daemon, Instance, Record, Settings, Source};
+use crate::instance::{AlreadyRuns, Instance};
+use crate::{Access, Daemon, Record, Settings, Source};
 use anyhow::{Context, Result};
 use axum::{
     extract::Request,
     http::{header, HeaderName, Method, StatusCode},
     middleware::from_fn_with_state,
     response::{IntoResponse, Response},
-    routing::{get, post},
+    routing::get,
     serve::ListenerExt,
     Router,
 };
@@ -34,7 +34,7 @@ const KEEPALIVE: Duration = Duration::from_secs(10);
 /// How long a stop waits for open answers after the jobs have ended
 const DRAIN: Duration = Duration::from_secs(5);
 /// The units in deploy/systemd do not start a daemon again after this one
-const EXIT_ALREADY_RUNS: i32 = 4;
+pub(crate) const EXIT_ALREADY_RUNS: i32 = 4;
 
 /// Writes the log to stderr. `RUST_LOG` chooses what.
 pub fn log_to_stderr(source: &Source) -> Result<()> {
@@ -49,14 +49,12 @@ pub fn log_to_stderr(source: &Source) -> Result<()> {
     Ok(())
 }
 
-/// The whole daemon: `routes`, `/health`, `/v1/shutdown` and the `Page`, behind the access rule
+/// The whole daemon: `routes`, `/health` and the `Page`, behind the access rule
 pub fn app<Page: RustEmbed + 'static>(
     routes: Router,
     access: Access,
     version: &'static str,
-    stopping: CancellationToken,
 ) -> Router {
-    let shutdown = move || async move { stopping.cancel() };
     let cors = access.clone();
     let cors = CorsLayer::new()
         .allow_origin(AllowOrigin::predicate(move |origin, _| cors.cors_allows(origin)))
@@ -73,7 +71,6 @@ pub fn app<Page: RustEmbed + 'static>(
         .max_age(Duration::from_secs(600));
     routes
         .route("/health", get(|| async { "ok" }))
-        .route("/v1/shutdown", post(shutdown))
         .fallback(page::<Page>)
         .layer(from_fn_with_state(access, guard))
         // Outside the access rule, so that a browser can read a refusal and gets an answer to its preflight
@@ -103,27 +100,32 @@ async fn page<Page: RustEmbed>(request: Request) -> Response {
     (headers, file.data).into_response()
 }
 
-/// Claims to be the daemon of this account, listens, and tells the other programs where. Keep the [`Instance`] until
-/// the process ends.
+/// The port of a daemon, and its claim to be the one of this account
+pub struct Listener {
+    port: TcpListener,
+    instance: Instance,
+    record: Record,
+}
+
+/// Claims to be the daemon of this account, and listens. Callers wait until [`serve`].
 pub async fn listen(
     daemon: &Daemon,
     source: &Source,
     settings: &Settings,
     version: &str,
-) -> Result<(TcpListener, Instance)> {
-    let mut instance = Instance::lock(&source.state_dir, daemon)?;
+) -> Result<Listener> {
+    let instance = Instance::lock(&source.state_dir, daemon)?;
     let address = SocketAddr::new(settings.bind, settings.port);
-    let listener = TcpListener::bind(address).await.with_context(|| {
-        format!("Could not listen on {address}. Another port can be set with --port or {}", daemon.port_var)
+    let port = TcpListener::bind(address).await.with_context(|| {
+        format!("Could not listen on {address}. Another port can be set with {}", daemon.port_var)
     })?;
-    instance.write(&Record {
-        port: listener.local_addr()?.port(),
-        bind: settings.bind,
+    let record = Record {
+        settings: Settings { port: port.local_addr()?.port(), ..settings.clone() },
         version: version.to_string(),
-        token: settings.token.clone(),
         supervised: source.supervised(),
-    })?;
-    Ok((listener, instance))
+        log: source.log_place(daemon),
+    };
+    Ok(Listener { port, instance, record })
 }
 
 /// Fires `stopping` at SIGTERM and Ctrl-C.
@@ -140,22 +142,24 @@ pub fn stop_on_signals(stopping: CancellationToken) -> Result<()> {
     Ok(())
 }
 
-/// Serves until `stopping` fires, and then until the jobs have ended and their readers know. `cleanup` runs together
+/// Tells the other programs where the daemon is. Serves until `stopping` fires, and then until the jobs have ended and their readers know. `cleanup` runs together
 /// with the end of the jobs. Streams that are not of a job must end by themselves at `stopping`.
 pub async fn serve(
-    listener: TcpListener,
+    Listener { port, mut instance, record }: Listener,
     app: Router,
     jobs: &Jobs,
     cleanup: impl Future<Output = ()>,
     stopping: CancellationToken,
 ) -> Result<()> {
-    let listener = listener.tap_io(|connection| {
+    instance.write(&record)?;
+    tracing::info!("Listening on {}", record.url());
+    let port = port.tap_io(|connection| {
         // Without it a token can wait until a caller far away confirmed the one before.
         if let Err(error) = connection.set_nodelay(true).and_then(|()| notice_lost_callers(connection)) {
             tracing::debug!("Could not set the options of a connection: {error}");
         }
     });
-    let server = axum::serve(listener, app).with_graceful_shutdown(stopping.clone().cancelled_owned());
+    let server = axum::serve(port, app).with_graceful_shutdown(stopping.clone().cancelled_owned());
     let mut server = tokio::spawn(server.into_future());
     tokio::select! {
         ended = &mut server => return Ok(ended??),
@@ -181,11 +185,13 @@ fn notice_lost_callers(connection: &TcpStream) -> std::io::Result<()> {
     )
 }
 
-/// Ends the process with the code for `result`. A blocking task that still runs can not hold it up.
-pub fn exit(result: Result<()>) -> ! {
-    if let Err(error) = result {
-        let _ = writeln!(std::io::stderr(), "Error: {error:#}");
-        exit_process(if error.is::<AlreadyRuns>() { EXIT_ALREADY_RUNS } else { 1 })
-    }
-    exit_process(0)
+/// Ends the process with the code in `result`, or the one for its error. A blocking task that still runs can not hold
+/// it up.
+pub fn exit(result: Result<i32>) -> ! {
+    let error = match result {
+        Ok(code) => exit_process(code),
+        Err(error) => error,
+    };
+    let _ = writeln!(std::io::stderr(), "Error: {error:#}");
+    exit_process(if error.is::<AlreadyRuns>() { EXIT_ALREADY_RUNS } else { 1 })
 }

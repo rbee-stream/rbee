@@ -2,22 +2,16 @@
 // Based on AppSidebar from queen-rbee UI
 // TEAM-339: Simplified to work with react-resizable-panels (removed fixed-width Sidebar wrapper)
 // TEAM-340: Added Queen navigation item with iframe page
-// TEAM-342: Added Hives section with dynamic navigation to installed hives
 
 import { ThemeToggle } from '@rbee/ui/molecules'
 import { CrownIcon, ExternalLinkIcon, HelpCircleIcon, HomeIcon, ServerIcon, SettingsIcon } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { commands } from '@/generated/bindings'
-import type { SshHive } from '@/store/hiveQueries'
-import { useInstalledHives, useSshHives } from '@/store/hiveQueries'
+import { useMachines } from '@/store/hiveQueries'
 
 export function KeeperSidebar() {
   const location = useLocation()
-  const { data: hives = [] } = useSshHives()
-  const { data: installedHives = [] } = useInstalledHives()
-
-  // TEAM-367: Filter hives by actual install status from backend
-  const installedHivesList = hives.filter((hive: SshHive) => installedHives.includes(hive.host))
+  const { data: machines = [] } = useMachines()
 
   const openMarketplace = async () => {
     const result = await commands.openUrl('https://rbee.stream')
@@ -100,34 +94,30 @@ export function KeeperSidebar() {
             </button>
           </div>
 
-          {/* TEAM-342: Hives section */}
+          {/* Hives section */}
           <div className="space-y-2">
             <h3 className="text-xs font-semibold font-serif text-muted-foreground uppercase tracking-wider px-2">
               Hives
             </h3>
-            {installedHivesList.length === 0 ? (
-              <p className="text-xs text-muted-foreground px-2 py-2">No hives installed yet</p>
-            ) : (
-              <nav className="space-y-1">
-                {installedHivesList.map((hive) => {
-                  const href = `/hive/${hive.host}`
-                  const isActive = location.pathname === href
-                  return (
-                    <Link
-                      key={hive.host}
-                      to={href}
-                      title={`${hive.user}@${hive.hostname}:${hive.port}`}
-                      className={`flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium transition-colors ${
-                        isActive ? 'bg-primary text-primary-foreground' : 'text-foreground hover:bg-muted'
-                      }`}
-                    >
-                      <ServerIcon className="w-4 h-4 flex-shrink-0" />
-                      <span className="truncate">{hive.host}</span>
-                    </Link>
-                  )
-                })}
-              </nav>
-            )}
+            <nav className="space-y-1">
+              {machines.map(({ name, url }) => {
+                const href = `/hive/${encodeURIComponent(name)}`
+                const isActive = location.pathname === href
+                return (
+                  <Link
+                    key={name}
+                    to={href}
+                    title={url ?? undefined}
+                    className={`flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium transition-colors ${
+                      isActive ? 'bg-primary text-primary-foreground' : 'text-foreground hover:bg-muted'
+                    }`}
+                  >
+                    <ServerIcon className="w-4 h-4 flex-shrink-0" />
+                    <span className="truncate">{name}</span>
+                  </Link>
+                )
+              })}
+            </nav>
           </div>
         </div>
       </div>

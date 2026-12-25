@@ -1,13 +1,4 @@
-// TEAM-294: Keeper page - Status cards and SSH targets table
-// TEAM-353: Migrated to query hooks (deleted DaemonContainer pattern)
-// TEAM-350: Added LocalhostHive component (separate from SSH hives)
-//
-// Queen Lifecycle Operations:
-// - start: Run the queen daemon
-// - stop: Stop the queen daemon
-// - install: Build from git repo (cargo build --release) and install to ~/.local/bin (errors if already installed)
-// - update: Rebuild from source (cargo build --release)
-// - uninstall: Remove binary from ~/.local/bin (errors if not installed)
+// The queen, the hives, and the way to install another hive
 
 import { PageContainer } from '@rbee/ui/molecules'
 import { InstallHiveCard } from '@/components/cards/InstallHiveCard'

@@ -46,7 +46,7 @@ const SITE: (&str, &str) = ("origin", "https://rbee.stream");
 const SECRET: (&str, &str) = ("authorization", "Bearer made-up");
 
 /// All routes, and one that does not exist: the rule comes before the choice of a route
-const ROUTES: [(&str, &str); 9] = [
+const ROUTES: [(&str, &str); 8] = [
     ("GET", "/v1/capabilities"),
     ("GET", "/v1/state/stream"),
     ("POST", "/v1/jobs"),
@@ -54,7 +54,6 @@ const ROUTES: [(&str, &str); 9] = [
     ("DELETE", "/v1/jobs/none"),
     ("GET", "/v1/pair/code"),
     ("GET", "/v1/pair/"),
-    ("POST", "/v1/shutdown"),
     ("GET", "/v1/anything"),
 ];
 const DATA: &str = "/v1/capabilities";

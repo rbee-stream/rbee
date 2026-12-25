@@ -20,7 +20,7 @@ pub enum Commands {
     /// Show the machines of the queen, whether it reaches them, and their workers
     Status,
 
-    /// Manage queen-rbee daemon
+    /// The queen of this machine
     Queen {
         #[command(subcommand)]
         action: QueenAction,
@@ -76,9 +76,6 @@ pub enum Commands {
         #[arg(long)]
         worker_id: Option<String>,
     },
-    // ============================================================================
-    // ============================================================================
-    // Sync, PackageStatus, Validate, Migrate removed (SSH/remote operations)
 }
 
 #[cfg(test)]
@@ -93,6 +90,10 @@ mod tests {
             &["rbee", "hive-jobs", "worker-list"],
             &["rbee", "self-check"],
             &["rbee", "queen-check"],
+            &["rbee", "queen", "install"],
+            &["rbee", "queen", "uninstall"],
+            &["rbee", "queen", "rebuild"],
+            &["rbee", "hive", "rebuild"],
         ] {
             let error = Cli::try_parse_from(args).err().expect("command still exists");
             assert_eq!(error.kind(), clap::error::ErrorKind::InvalidSubcommand, "{args:?}");

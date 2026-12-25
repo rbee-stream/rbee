@@ -17,23 +17,12 @@ members = [
     "bin/25_rbee_hive_crates/model-provisioner",
     "bin/25_rbee_hive_crates/worker-catalog",
 
-    # Daemon lifecycle (local and over SSH)
-    "bin/96_lifecycle/health-poll",
-    "bin/96_lifecycle/lifecycle-shared",
-    "bin/96_lifecycle/lifecycle-local",
-    "bin/96_lifecycle/lifecycle-ssh",
-
     # What crosses a process
     "crates/contract",
     # How a job runs and is followed
     "crates/jobs",
     # What queen and hive share
     "crates/daemon",
-
-    # Shared utilities
-    "bin/99_shared_crates/timeout-enforcer",
-    "bin/99_shared_crates/timeout-enforcer-macros",
-    "bin/99_shared_crates/ssh-config-parser",
 ]
 
 # TEAM-488: Exclude external dependencies (they have their own workspaces)

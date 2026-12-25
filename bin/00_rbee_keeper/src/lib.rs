@@ -5,11 +5,13 @@
 //! and GUI interfaces can use.
 
 pub mod cli;
-mod daemons;
+mod daemon;
 pub mod handlers;
 mod hives;
 pub mod job_client;
-pub mod ssh_resolver; // SSH config resolver middleware
+#[cfg(feature = "gui")]
+mod ssh_hosts;
+mod target;
 pub mod tracing_init;
 
 // Re-export commonly used types

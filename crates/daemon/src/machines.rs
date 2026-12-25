@@ -1,20 +1,21 @@
 //! The machines whose hives the queen of this account calls: this one, those that `rbee hive add` put in
 //! ~/.config/rbee/machines.json, and those in `RBEE_HIVES`, which go before the file.
 
-use crate::settings::read_if_present;
+use crate::settings::{read_if_present, write_private};
 use crate::{instance, Address, Source, State, HIVE};
 use anyhow::{bail, Context, Result};
 use rbee_contract::{ErrorCode, JobError, MachineSource};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
-use std::fs::{File, OpenOptions, Permissions};
-use std::io::Write;
-use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+use std::fs::File;
 use std::path::{Path, PathBuf};
 use url::Url;
 
 /// Name of the machine that this program runs on
-const LOCALHOST: &str = "localhost";
+pub const LOCALHOST: &str = "localhost";
+
+/// Installs the newest programs on this machine
+pub const INSTALL: &str = "curl -fsSL https://rbee.stream/install | sh";
 
 #[derive(Clone, PartialEq)]
 pub struct Machine {
@@ -33,6 +34,14 @@ impl Machine {
     pub fn address(&self) -> Result<Address, JobError> {
         let stopped = || JobError::new(ErrorCode::Unavailable, "The hive does not run on this machine");
         Ok(Address { url: self.url.clone().ok_or_else(stopped)?, token: self.token.clone() })
+    }
+
+    /// The command that gives it the version of this program
+    pub fn update_command(&self) -> String {
+        match self.source {
+            MachineSource::Local => format!("{INSTALL} && rbee hive restart"),
+            _ => format!("rbee hive install {}", self.name),
+        }
     }
 }
 
@@ -61,7 +70,7 @@ pub fn load(queen: &Source) -> Result<Vec<Machine>> {
         machines.insert(machine.name.clone(), machine);
     }
     let (url, token) = match instance::read(&queen.state_dir, &HIVE)? {
-        State::Running { record, .. } => (Some(record.url()), record.token),
+        State::Running { record, .. } => (Some(record.url()), record.settings.token),
         State::Starting { .. } | State::Stopped => (None, None),
     };
     let local = Machine { name: LOCALHOST.into(), url, ssh: None, token, source: MachineSource::Local };
@@ -85,9 +94,8 @@ pub fn find(machines: Vec<Machine>, name: &str) -> Result<Machine, JobError> {
 /// Put a machine in the file, in place of the one that had its name, whose `ssh` stays when none is given. Returns
 /// whether there was one.
 pub fn add(queen: &Source, name: &str, url: &str, ssh: Option<String>, token: Option<String>) -> Result<bool> {
-    check_name(name)?;
+    check_change(queen, name)?;
     let url = check_url(url)?;
-    refuse_environment(queen, name)?;
     change_file(&file(queen), |entries| {
         let mut entry = Entry { name: name.to_string(), url, ssh, token };
         let Some(before) = entries.iter_mut().find(|entry| entry.name == name) else {
@@ -102,8 +110,7 @@ pub fn add(queen: &Source, name: &str, url: &str, ssh: Option<String>, token: Op
 
 /// Take a machine out of the file.
 pub fn remove(queen: &Source, name: &str) -> Result<()> {
-    check_name(name)?;
-    refuse_environment(queen, name)?;
+    check_change(queen, name)?;
     let path = file(queen);
     change_file(&path, |entries| {
         let before = entries.len();
@@ -132,7 +139,7 @@ fn change_file<T>(path: &Path, change: impl FnOnce(&mut Vec<Entry>) -> Result<T>
     let _lock = take().with_context(|| format!("Could not lock {}", lock.display()))?;
     let mut entries = read_file(path)?;
     let result = change(&mut entries)?;
-    write_file(path, &entries)?;
+    write_private(path, &serde_json::to_string_pretty(&entries)?)?;
     Ok(result)
 }
 
@@ -149,19 +156,6 @@ fn read_file(path: &Path) -> Result<Vec<Entry>> {
     read().with_context(|| path.display().to_string())
 }
 
-/// Only this account can read the file, because it holds the secrets of the hives.
-fn write_file(path: &Path, entries: &[Entry]) -> Result<()> {
-    let write = || {
-        let new = path.with_extension("json.tmp");
-        let mut file = OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(&new)?;
-        file.set_permissions(Permissions::from_mode(0o600))?;
-        file.write_all(serde_json::to_string_pretty(entries)?.as_bytes())?;
-        file.sync_all()?;
-        std::fs::rename(new, path)
-    };
-    write().with_context(|| format!("Could not write {}", path.display()))
-}
-
 /// Name and address of each machine in `RBEE_HIVES`: `gpu=http://100.64.0.19:7835,mac=http://...`
 fn environment(queen: &Source) -> Result<Vec<(String, String)>> {
     let parse = |entry: &str| {
@@ -174,7 +168,9 @@ fn environment(queen: &Source) -> Result<Vec<(String, String)>> {
     queen.list("RBEE_HIVES").map(parse).collect()
 }
 
-fn refuse_environment(queen: &Source, name: &str) -> Result<()> {
+/// Fails when the file can not have a machine with this name.
+pub fn check_change(queen: &Source, name: &str) -> Result<()> {
+    check_name(name)?;
     if environment(queen)?.iter().any(|(set, _)| set == name) {
         bail!("'{name}' is set by RBEE_HIVES in {}. Change it there.", queen.place_of("RBEE_HIVES"));
     }
@@ -212,6 +208,7 @@ mod tests {
     use super::*;
     use crate::QUEEN;
     use std::collections::HashMap;
+    use std::os::unix::fs::PermissionsExt;
 
     /// The settings of a queen with this home folder and environment
     fn queen(home: &Path, env: &[(&str, &str)]) -> Source {

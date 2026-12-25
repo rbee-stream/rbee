@@ -27,9 +27,6 @@ clap = { version = "4", features = ["derive"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 
-# Build metadata
-shadow-rs = { version = "0.35", default-features = false }
-
 # Time and streaming
 chrono = { version = "0.4", features = ["serde"] }
 uuid = { workspace = true }
@@ -41,16 +38,11 @@ anyhow = "1.0"
 tracing = "0.1"  # TEAM-364: For logging in cleanup task
 
 # Internal dependencies
-# TEAM-XXX: DELETED lifecycle-ssh - Queen doesn't manage daemons (Keeper does that)
 rbee-jobs = { path = "../../crates/jobs" }
 rbee-daemon = { path = "../../crates/daemon" }
 # TEAM-290: DELETED rbee-config dependency (file-based config deprecated)
-# TEAM-290: DELETED hive-lifecycle dependency (queen no longer manages hives, rbee-keeper does via SSH)
 rbee-contract = { path = "../../crates/contract" }
 # TEAM-284: DELETED daemon-sync, ssh-client, and rbee-heartbeat (replaced by contracts)
-
-[build-dependencies]
-shadow-rs = "0.35"
 
 [dev-dependencies]
 tower = { version = "0.5", features = ["util"] }

@@ -1,30 +1,19 @@
-// TEAM-338: Shared utilities for command execution with global isExecuting state
-// Used by queenStore and hiveStore to avoid code duplication
-
+import type { Result } from '@/generated/bindings'
 import { useCommandStore } from './commandStore'
 
-/**
- * Wraps a command function with global isExecuting state management
- * Automatically sets isExecuting=true before command, false after
- * Calls refreshFn after successful command execution
- *
- * @param commandFn - The command to execute (e.g., () => commands.queenStart())
- * @param refreshFn - Function to refresh state after command (e.g., fetchStatus)
- * @param errorContext - Context string for error logging (e.g., "Queen command")
- */
-export const withCommandExecution = async (
-  commandFn: () => Promise<unknown>,
-  refreshFn: () => Promise<void>,
-  errorContext: string = 'Command',
-) => {
+/** The value of a command. Throws its error. */
+export async function dataOf<T>(command: Promise<Result<T, string>>): Promise<T> {
+  const result = await command
+  if (result.status === 'error') throw new Error(result.error)
+  return result.data
+}
+
+/** Run something for the user, during which all buttons for commands are off. Its error is thrown on. */
+export async function whileExecuting(run: () => Promise<unknown>): Promise<void> {
   const { setIsExecuting } = useCommandStore.getState()
   setIsExecuting(true)
   try {
-    await commandFn()
-    await refreshFn()
-  } catch (error) {
-    console.error(`${errorContext} failed:`, error)
-    throw error
+    await run()
   } finally {
     setIsExecuting(false)
   }

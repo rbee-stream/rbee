@@ -37,7 +37,7 @@ function QueenIframe() {
     )
   }
 
-  if (!queen?.isRunning) {
+  if (!queen?.is_running) {
     return (
       <div className="flex items-center justify-center h-full">
         <Alert variant="destructive" className="max-w-md">

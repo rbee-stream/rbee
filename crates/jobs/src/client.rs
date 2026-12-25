@@ -131,6 +131,15 @@ impl JobClient {
         Ok((version_of(&answer), sse_events(answer)))
     }
 
+    /// The JSON answer at `path`
+    pub async fn get<T: DeserializeOwned>(&self, path: &str) -> Result<T, ClientError> {
+        let get = async {
+            let answer = self.send(self.http.get(self.url(path))).await?;
+            answer.json().await.map_err(|error| self.unreachable(error))
+        };
+        self.in_time(ANSWER_LIMIT, get).await
+    }
+
     fn url(&self, path: &str) -> String {
         format!("{}{path}", self.base_url.trim_end_matches('/'))
     }

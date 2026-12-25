@@ -4,32 +4,26 @@ Complete configuration reference for `rbee-hive`, the worker management daemon t
 
 <Separator />
 
-## Command-Line Flags
+## Commands
 
-### Port Configuration
+| Command | What it does |
+|---------|--------------|
+| `rbee-hive`, `rbee-hive run` | Runs in the terminal until you stop it with Ctrl+C |
+| `rbee-hive start` | Starts it in the background, or with systemd when that has a unit for it. Returns when it is ready |
+| `rbee-hive stop` | Stops it |
+| `rbee-hive restart` | Stops it and starts it with the settings of now |
+| `rbee-hive status` | Prints whether and where it runs, and where its log is, as JSON. The exit code is 0 when it runs and 3 when not |
+| `rbee-hive share [--bind ADDRESS]` | Lets the hive listen for other machines from its next start on. Makes a token when there is none, and prints port, address and token as JSON |
+| `rbee-hive share --show` | Prints the same and changes nothing |
 
-```bash
-rbee-hive --port 7835
-```
+`rbee hive start`, `stop`, `restart` and `status` do the same. One hive runs per account: a `start` with other settings than
+those of the one that runs is an error, and `restart` applies them. A hive that `start` put in the background writes its log to
+`~/.local/state/rbee/hive.log`; with systemd it is in the journal, `journalctl --user -u rbee-hive`.
 
-**`--port`, `-p`**
-- **Type:** `u16`
-- **Default:** `7835` (from `HIVE_PORT` env var)
-- **Description:** HTTP server port for the Hive API
-- **Example:**
-  ```bash
-  rbee-hive --port 8080
-  ```
+### Port
 
-### Build Information
-
-```bash
-rbee-hive --build-info
-```
-
-**`--build-info`**
-- **Description:** Print build information and exit
-- **Output:** Rust channel, version, commit hash
+`rbee-hive --port 7835` (or `-p`) runs it on another port than the one in its settings. For `start` and `restart`, put the
+port in the settings.
 
 <Separator />
 
@@ -46,18 +40,22 @@ rbee-hive --build-info
 | `RBEE_TRUSTED_HOSTS` | | Extra names under which programs may reach a hive without a secret |
 
 A command-line flag goes before the environment, and that before `~/.config/rbee/hive.env`, a file with `NAME=value`
-lines. A value that is not valid stops the start with a message that names it.
+lines. A value that is not valid stops the start with a message that names it. A hive that systemd starts
+gets only what is in the file.
 
 <Separator />
 
 ## Network Configuration
 
-The hive listens on `127.0.0.1`: only programs on the same machine reach it. To open it to other machines, set its
-address and a secret:
+The hive listens on `127.0.0.1`: only programs on the same machine reach it. `rbee hive start NAME` on another machine
+opens it for you. To do it here:
 
 ```bash
-RBEE_BIND_ADDR=192.168.1.101 RBEE_TOKEN=$SECRET rbee-hive
+rbee-hive share --bind 192.168.1.101   # without --bind: all addresses, 0.0.0.0
+rbee-hive restart
 ```
+
+This puts `RBEE_BIND_ADDR` in `~/.config/rbee/hive.env` and a token in `~/.config/rbee/token`.
 
 Who may call it is told in [Security](/configuration/security).
 
@@ -140,10 +138,6 @@ Hive exposes the following HTTP endpoints:
 ### State
 
 - `GET /v1/state/stream` - Devices and workers, now and after each change (SSE)
-
-### System
-
-- `POST /v1/shutdown` - Graceful shutdown
 
 <Separator />
 

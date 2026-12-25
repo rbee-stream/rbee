@@ -18,17 +18,16 @@ use job_router::HiveState;
 use operations::worker::WorkerSettings;
 use pairing::Pairing;
 use rbee_contract::Capabilities;
-use rbee_daemon::{Access, Settings, Source, HIVE};
+use rbee_daemon::{Access, RunArgs, Settings, Source, HIVE};
 use rbee_hive_model_catalog::ModelCatalog;
 use rbee_hive_model_provisioner::ModelProvisioner;
 use rbee_hive_worker_catalog::WorkerCatalog;
 use rbee_jobs::Jobs;
 use std::collections::HashMap;
+use std::net::IpAddr;
 use std::sync::Arc;
 use tokio_util::sync::CancellationToken;
 use workers::Workers;
-
-shadow_rs::shadow!(build);
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
@@ -36,31 +35,54 @@ const VERSION: &str = env!("CARGO_PKG_VERSION");
 #[derive(Parser, Debug)]
 #[command(name = "rbee-hive")]
 #[command(about = "rbee Hive Daemon - Worker and model management")]
-#[command(version)]
+#[command(version, args_conflicts_with_subcommands = true)]
 pub struct Args {
-    /// HTTP server port (can also be set via HIVE_PORT env var)
-    #[arg(short, long)]
-    port: Option<u16>,
-
-    /// Print build information and exit
-    #[arg(long, hide = true)]
-    build_info: bool,
+    #[command(flatten)]
+    run: RunArgs,
+    #[command(subcommand)]
+    command: Option<Command>,
 }
 
-/// Runs the hive until it is told to stop. `env` is the environment of the process.
-pub async fn run(args: Args, env: HashMap<String, String>) -> Result<()> {
-    if args.build_info {
-        println!("{}", build::BUILD_RUST_CHANNEL);
-        return Ok(());
+#[derive(clap::Subcommand, Debug)]
+enum Command {
+    #[command(flatten)]
+    Daemon(rbee_daemon::Command),
+    /// Let the hive listen for other machines from its next start on, and print its port, address and token as JSON.
+    /// An address and a token that are set stay
+    Share {
+        /// Address to listen on, in place of the one that is set. Without either it is 0.0.0.0
+        #[arg(long)]
+        bind: Option<IpAddr>,
+        /// Change nothing, only print
+        #[arg(long, conflicts_with = "bind")]
+        show: bool,
+    },
+}
+
+/// Carries out the command line and returns the exit code. `env` is the environment of the process.
+pub async fn main(args: Args, env: HashMap<String, String>) -> Result<i32> {
+    match args.command {
+        None => run(args.run, env).await?,
+        Some(Command::Daemon(rbee_daemon::Command::Run(args))) => run(args, env).await?,
+        Some(Command::Daemon(rbee_daemon::Command::Control(command))) => {
+            return rbee_daemon::control(command, &HIVE, env, VERSION);
+        }
+        Some(Command::Share { bind, show }) => {
+            let shared = if show { rbee_daemon::shared(env)? } else { rbee_daemon::share(env, bind)? };
+            println!("{}", serde_json::to_string(&shared)?);
+        }
     }
+    Ok(0)
+}
+
+/// Runs the hive until it is told to stop.
+async fn run(args: RunArgs, env: HashMap<String, String>) -> Result<()> {
     let source = Source::read(&HIVE, env)?;
     rbee_daemon::log_to_stderr(&source)?;
     let settings = Settings::read(&HIVE, &source, args.port)?;
     let worker_settings = Arc::new(WorkerSettings::read(&source));
 
-    let (listener, _instance) = rbee_daemon::listen(&HIVE, &source, &settings, VERSION).await?;
-    let port = listener.local_addr()?.port();
-    let url = rbee_daemon::local_url(settings.bind, port);
+    let listener = rbee_daemon::listen(&HIVE, &source, &settings, VERSION).await?;
 
     let (models, programs) = (Arc::new(ModelCatalog::new()?), Arc::new(WorkerCatalog::new()?));
     let workers = Workers::new(&source.state_dir, models.clone(), programs.clone(), worker_settings.clone())?;
@@ -76,7 +98,6 @@ pub async fn run(args: Args, env: HashMap<String, String>) -> Result<()> {
     let app = app(&settings, hive, pairing.clone(), jobs.clone(), stopping.clone());
 
     rbee_daemon::stop_on_signals(stopping.clone())?;
-    tracing::info!("Listening on {url}");
     pairing.announce_code();
     workers.restore(&jobs);
     rbee_daemon::serve(listener, app, &jobs, workers.shutdown(), stopping).await
@@ -103,7 +124,7 @@ fn app(
         .merge(state::routes(hive.workers.clone(), stopping.clone()))
         .merge(rbee_jobs::routes(jobs, move |operation| job_router::accept(&starter, &hive, operation)))
         .merge(pairing::routes(pairing, access.clone()));
-    rbee_daemon::app::<Page>(routes, access, VERSION, stopping)
+    rbee_daemon::app::<Page>(routes, access, VERSION)
 }
 
 #[cfg(test)]

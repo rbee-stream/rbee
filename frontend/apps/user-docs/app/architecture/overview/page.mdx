@@ -269,7 +269,7 @@ Multiple hives across data centers
 
 **Multi-machine setup:**
 - Allow port 7835 (hive) on the hive machines, from the queen
-- Allow SSH (port 22) from queen to hive machines
+- Allow SSH (port 22) to the hive machines from where you run `rbee`
 
 **Production setup:**
 - Expose queen behind load balancer (HTTPS)
@@ -284,9 +284,8 @@ Add more hives to increase capacity:
 
 ```bash
 # Add new hive to colony
-rbee hive install --host new-hive-01
-rbee hive start --host new-hive-01
-rbee hive add new-hive-01 http://192.168.1.105:7835
+rbee hive install new-hive-01
+rbee hive start new-hive-01
 ```
 
 Each hive can run multiple workers (limited by GPU count).
@@ -297,9 +296,9 @@ Add more GPUs to existing hives:
 
 ```bash
 # Hive auto-detects new GPUs on restart
-rbee hive stop --host existing-hive
+rbee hive stop existing-hive
 # Install new GPU
-rbee hive start --host existing-hive
+rbee hive start existing-hive
 ```
 
 ### Load balancing

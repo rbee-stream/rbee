@@ -132,6 +132,11 @@ async fn serve_hive(jobs: Router, ready: &[&str]) -> String {
 
 /// A queen with the machines "a", "b" and so on at these addresses, once all are connected
 async fn queen_of(urls: &[&str]) -> JobClient {
+    queen_until(urls, CancellationToken::new()).await
+}
+
+/// [`queen_of`], which stops when `stopping` fires
+async fn queen_until(urls: &[&str], stopping: CancellationToken) -> JobClient {
     let machine = |(name, url): (char, &&str)| Machine {
         name: name.into(),
         url: Some(url.to_string()),
@@ -150,10 +155,10 @@ async fn queen_of(urls: &[&str]) -> JobClient {
     };
     let queen = JobClient {
         http: JobClient::http(),
-        base_url: serve(app(&settings, QueenState::new(machines, CancellationToken::new()), Jobs::default())).await,
+        base_url: serve(app(&settings, QueenState::new(machines, stopping), Jobs::default())).await,
         token: None,
         name: "queen".into(),
-        update: "rbee queen install".into(),
+        update: "update".into(),
         version: "test",
     };
     let (_, states) = queen.events("/v1/state/stream").await.unwrap();
@@ -574,12 +579,13 @@ async fn openai_errors_are_error_objects_with_a_status() {
 
 #[tokio::test]
 async fn a_stop_of_the_queen_ends_all_streams_and_the_work_of_its_workers() {
-    let (queen, [hive]) = setup([Answer(&["partial"], Then::Waits)]).await;
+    let hive = FakeHive::new(Answer(&["partial"], Then::Waits)).await;
+    let stopping = CancellationToken::new();
+    let queen = queen_until(&[&hive.url], stopping.clone()).await;
     let chat = chat(&queen, &chat_body(true, json!({}))).await;
     let state = reqwest::get(format!("{}/v1/state/stream", queen.base_url)).await.unwrap();
 
-    let shutdown = format!("{}/v1/shutdown", queen.base_url);
-    queen.http.post(shutdown).send().await.unwrap().error_for_status().unwrap();
+    stopping.cancel();
 
     let ends = async { (chat.text().await.unwrap(), state.text().await.unwrap()) };
     let (chat, state) = timeout(Duration::from_secs(5), ends).await.expect("a stream is still open");

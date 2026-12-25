@@ -34,7 +34,8 @@ rbee stream supports heterogeneous GPU configurations:
 
 ### Quick Install (Recommended)
 
-Run this on every machine that should take part: the one that runs the queen, and each machine with a GPU.
+Run this on your own machine, which runs the queen. It can install the other machines for you, see
+[below](#a-second-machine).
 
 ```bash
 curl -fsSL https://rbee.stream/install | sh
@@ -124,45 +125,39 @@ rbee stream is a Cargo workspace. The main binaries are:
 - `bin/30_llm_worker_rbee` - LLM inference worker
 </Callout>
 
-## Initial Configuration
-
-<Callout variant="info" title="Zero Configuration">
-rbee stream is designed to work with **zero configuration** for single-machine setups. Just run `rbee-keeper` and it auto-starts the queen.
-</Callout>
-
-### Single Machine (Localhost)
-
-**No configuration needed!** Just run:
+## First Start
 
 ```bash
-# Queen auto-starts on first command
-rbee-keeper infer -m llama-3-8b -p "Hello world"
+rbee queen start
+rbee hive start
+rbee model download Qwen/Qwen2.5-0.5B-Instruct-GGUF
+rbee worker spawn --model Qwen/Qwen2.5-0.5B-Instruct-GGUF --worker cpu   # or cuda, or metal
+rbee infer --model Qwen/Qwen2.5-0.5B-Instruct-GGUF "Hello"
 ```
 
-### Multi-Machine Setup
+`rbee hive start` prints a pairing code, with which rbee.stream can control this machine from your browser.
+`rbee hive pair-code` prints it again.
 
-For remote hives, create SSH config:
+### A Second Machine
+
+`rbee` installs and starts a hive on another machine over SSH. It uses your own SSH settings, so `ssh gaming-pc` must
+work without a password.
 
 ```bash
-# Create SSH config for hives
-mkdir -p ~/.ssh
-cat >> ~/.ssh/config << 'EOF'
-Host gaming-pc
-  HostName 192.168.1.100
-  User vince
-  Port 22
-
-Host mac-studio
-  HostName 192.168.1.101
-  User vince
-  Port 22
-EOF
-
-# Install hive on remote machine
-rbee-keeper hive install gaming-pc
+rbee hive install gaming-pc
+rbee hive start gaming-pc
 ```
 
-**See:** [Remote Hives Setup](/getting-started/remote-hives) for detailed multi-machine configuration.
+The start gives that hive a token, lets it listen for other machines, and puts it on the list of your queen. When this
+machine does not reach it, the message tells which port to open.
+
+**See:** [Remote Hives Setup](/getting-started/remote-hives)
+
+### With systemd
+
+Without systemd a queen or hive runs until you stop it or the machine restarts. To let systemd run them, take the user
+units from [`deploy/systemd`](https://github.com/rbee-stream/rbee/tree/main/deploy/systemd). Each lists its steps. With a
+unit in place, `rbee queen start`, `rbee hive start` and the commands to stop and restart go through systemd.
 
 ## Verify Installation
 
@@ -174,8 +169,6 @@ queen-rbee --version   # queen-rbee 0.1.0
 rbee-hive --version    # rbee-hive 0.1.0
 ```
 
-**Note:** Use `--build-info` instead of `--version`. The version is always `0.0.0` (early development).
-
 <Separator />
 
 ## What Gets Installed
@@ -185,10 +178,10 @@ rbee-hive --version    # rbee-hive 0.1.0
 <APIParameterTable
   parameters={[
     {
-      name: 'rbee-keeper',
+      name: 'rbee',
       type: 'CLI',
       required: true,
-      description: 'CLI tool for managing rbee stream infrastructure. Manages queen lifecycle, SSH-based hive installation, worker/model/inference commands.'
+      description: 'The command line. Starts and stops the queen and hives, installs hives over SSH, and has the commands for models, workers and inference.'
     },
     {
       name: 'queen-rbee',
@@ -218,7 +211,8 @@ rbee-hive --version    # rbee-hive 0.1.0
 ~/.cache/rbee/         # Model cache and catalogs
   models/              # Downloaded models (JSON metadata)
   workers/             # Worker binaries (JSON metadata)
-~/.ssh/config          # SSH config for remote hives
+~/.config/rbee/        # Settings, tokens and the list of machines
+~/.local/state/rbee/   # Where the queen and hive run, and their logs
 ```
 
 <Separator />
@@ -252,7 +246,7 @@ rbee-hive --version    # rbee-hive 0.1.0
 If you encounter permission errors, ensure the binaries are executable:
 
 ```bash
-chmod +x /usr/local/bin/rbee-*
+chmod +x ~/.local/bin/{rbee,queen-rbee,rbee-hive}
 ```
 
 ### GPU not detected
@@ -275,7 +269,7 @@ system_profiler SPDisplaysDataType
 For multi-machine setups, ensure SSH is configured and accessible:
 
 ```bash
-ssh user@remote-machine "echo 'SSH works'"
+ssh -o BatchMode=yes gaming-pc "echo 'SSH works'"
 ```
 
 ---

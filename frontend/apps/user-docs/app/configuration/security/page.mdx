@@ -97,10 +97,11 @@ A hive prints a code when it starts. Type it on rbee.stream or on the hive page,
 own. A code works once; the hive prints a new one after each pairing. To see the current code later:
 
 ```bash
-curl -H "Authorization: Bearer $(cat ~/.config/rbee/token)" http://localhost:7835/v1/pair/code
+rbee hive pair-code              # of this machine
+rbee hive pair-code gaming-pc    # of a machine in `rbee hive list`
 ```
 
-Without a token on the hive, leave the header out. The hive keeps only hashes of the tokens, in
+The hive keeps only hashes of the tokens, in
 `~/.config/rbee/hive-tokens.json`. Delete that file and restart the hive to unpair all browsers.
 
 <Separator />
@@ -110,7 +111,8 @@ Without a token on the hive, leave the header out. The hive keeps only hashes of
 To let another website use a queen or hive, add its origin:
 
 ```bash
-RBEE_ALLOWED_ORIGINS=https://app.example,https://tools.example rbee-hive
+# In ~/.config/rbee/hive.env, then: rbee hive restart
+RBEE_ALLOWED_ORIGINS=https://app.example,https://tools.example
 ```
 
 It must still send a token: one from pairing for a hive, `RBEE_API_KEY` for a queen.

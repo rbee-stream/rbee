@@ -1,22 +1,19 @@
-// TEAM-342: Hive web interface page
-// TEAM-352: Uses @rbee/shared-config for iframe URL (no hardcoded URLs)
-// Disabled when Hive is not running
-// Uses dynamic hiveId from URL params
+// The web page of the hive of one machine, when that runs
 
 import { getIframeUrl } from '@rbee/shared-config'
 import { Alert, AlertDescription, AlertTitle, Button } from '@rbee/ui/atoms'
 import { AlertCircle, Loader2, PlayCircle } from 'lucide-react'
 import { useParams } from 'react-router-dom'
 import { ServiceFrame } from '../components/ServiceFrame'
-import { useHive, useHiveActions } from '../store/hiveQueries'
+import { LOCALHOST, useHive, useHiveActions, useMachines } from '../store/hiveQueries'
 
-// TEAM-367: Rewritten to use React Query
 function HiveIframeContent({ hiveId }: { hiveId: string }) {
   const { data: hive, isLoading, error } = useHive(hiveId)
+  const { data: machines, isLoading: listLoading } = useMachines()
   const { start } = useHiveActions()
 
   // Loading state
-  if (isLoading && !hive) {
+  if ((isLoading && !hive) || listLoading) {
     return (
       <div className="flex items-center justify-center h-full">
         <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
@@ -39,7 +36,8 @@ function HiveIframeContent({ hiveId }: { hiveId: string }) {
     )
   }
 
-  if (!hive) {
+  const machine = machines?.find(({ name }) => name === hiveId)
+  if (!hive || !machine) {
     return (
       <div className="flex items-center justify-center h-full">
         <Alert variant="destructive" className="max-w-md">
@@ -56,7 +54,7 @@ function HiveIframeContent({ hiveId }: { hiveId: string }) {
     )
   }
 
-  if (!hive.isInstalled) {
+  if (!hive.is_installed) {
     return (
       <div className="flex items-center justify-center h-full">
         <Alert variant="destructive" className="max-w-md">
@@ -73,7 +71,7 @@ function HiveIframeContent({ hiveId }: { hiveId: string }) {
     )
   }
 
-  if (hive.status !== 'online') {
+  if (!hive.is_running) {
     return (
       <div className="flex items-center justify-center h-full">
         <Alert variant="destructive" className="max-w-md">
@@ -96,17 +94,9 @@ function HiveIframeContent({ hiveId }: { hiveId: string }) {
     )
   }
 
-  // TEAM-378: Build iframe URL from actual hive address (not localhost!)
-  // For remote hives, use their hostname:port
-  // For localhost, use getIframeUrl for dev/prod port detection
-  const isDev = import.meta.env.DEV
-  const isLocalhost = hive.hostname === 'localhost' || hive.hostname === '127.0.0.1'
-
-  const hiveUrl = isLocalhost
-    ? getIframeUrl('hive', isDev) // localhost: use dev (7836) or prod (7835)
-    : `http://${hive.hostname}:7835` // remote: always use prod port 7835
-
-  return <ServiceFrame src={hiveUrl} title={`${hive.host} Web Interface`} />
+  // In development the page of the local hive comes from its own Vite server.
+  const url = hiveId === LOCALHOST && import.meta.env.DEV ? getIframeUrl('hive', true) : machine.url
+  return url ? <ServiceFrame src={url} title={`${hiveId} Web Interface`} /> : null
 }
 
 export default function HivePage() {

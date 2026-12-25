@@ -79,7 +79,7 @@ mod tests {
     async fn the_status_is_the_first_state_of_the_queen() {
         let offline = MachineStatus {
             name: "gpu".into(),
-            url: Some("http://gpu:7835".into()),
+            url: Some("http://gpu:1".into()),
             source: MachineSource::File,
             state: MachineState::Offline { reason: "refused the token".into() },
         };

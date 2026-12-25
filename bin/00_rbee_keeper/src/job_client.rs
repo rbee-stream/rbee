@@ -5,13 +5,14 @@
 
 use anyhow::Result;
 use rbee_contract::{HiveOperation, JobEvent, QueenRequest};
-use rbee_daemon::{machines, Address, QUEEN};
+use rbee_daemon::machines::{self, INSTALL};
+use rbee_daemon::{Address, QUEEN};
 use rbee_jobs::{Cancel, JobClient, RemoteJob};
 use serde::Serialize;
 use std::future::Future;
 use std::io::Write;
 
-use crate::daemons::{local_address, queen_settings};
+use crate::hives::queen_settings;
 
 fn client(Address { url, token }: Address, name: String, update: String) -> JobClient {
     let version = env!("CARGO_PKG_VERSION");
@@ -20,13 +21,15 @@ fn client(Address { url, token }: Address, name: String, update: String) -> JobC
 
 /// Client for the queen of this machine. An error when it does not run.
 pub fn queen_client() -> Result<JobClient> {
-    Ok(client(local_address(&QUEEN)?, "queen".to_string(), "rbee queen install".to_string()))
+    let state_dir = rbee_daemon::state_dir(|name| std::env::var(name).ok())?;
+    let address = rbee_daemon::local(&state_dir, &QUEEN)?;
+    Ok(client(address, "queen".to_string(), format!("{INSTALL} && rbee queen restart")))
 }
 
 /// Client for the hive of the machine that the list calls `name`
-fn hive_client(name: &str) -> Result<JobClient> {
-    let address = machines::find(machines::load(&queen_settings()?)?, name)?.address()?;
-    Ok(client(address, format!("hive '{name}'"), format!("rbee hive install {name}")))
+pub(crate) fn hive_client(name: &str) -> Result<JobClient> {
+    let machine = machines::find(machines::load(&queen_settings()?)?, name)?;
+    Ok(client(machine.address()?, format!("hive '{name}'"), machine.update_command()))
 }
 
 /// Run an operation on the hive of a machine and print what comes back. Ctrl+C cancels it.

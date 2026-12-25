@@ -67,7 +67,7 @@ impl Machines {
             base_url: url,
             token,
             name: format!("hive '{}'", machine.name),
-            update: format!("rbee hive install {}", machine.name),
+            update: machine.update_command(),
             version: crate::VERSION,
         })
     }

@@ -28,7 +28,8 @@ dev server on port 7823 of localhost. Add more with
 
 ## 1. Pair (once per browser)
 
-The hive prints a one-time code at startup (and a new one after every pairing):
+The hive prints a one-time code at startup (and a new one after every pairing). `rbee hive start` and
+`rbee hive pair-code` print it too:
 
 ```
 🔑 [HIVE] Pairing code: JX6H-3KY4

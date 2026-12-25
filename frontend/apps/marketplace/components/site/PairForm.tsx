@@ -9,12 +9,7 @@ import { pairFailReason, track } from '@/lib/analytics'
 export function PairCodeCommand() {
   return (
     <>
-      run <code className="font-mono text-foreground">curl -s localhost:7835/v1/pair/code</code>. If rbee-hive has an{' '}
-      <code className="font-mono text-foreground">RBEE_TOKEN</code> there, run{' '}
-      <code className="font-mono text-foreground">
-        curl -s -H "Authorization: Bearer $RBEE_TOKEN" localhost:7835/v1/pair/code
-      </code>
-      .
+      run <code className="font-mono text-foreground">rbee hive pair-code</code>.
     </>
   )
 }

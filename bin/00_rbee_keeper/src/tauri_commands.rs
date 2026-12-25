@@ -1,292 +1,107 @@
-//! Tauri commands for the rbee-keeper GUI
-//!
-//!
-//! Currently only exposes SSH config parsing. Other commands will be added
-//! as the architecture stabilizes.
+//! The commands of the desktop app's window. Those for daemons do the same as the command line.
 
-use serde::{Deserialize, Serialize};
+use rbee_daemon::machines::LOCALHOST;
+use rbee_daemon::{Status, QUEEN};
+use serde::Serialize;
+use std::process::ExitCode;
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use specta_typescript::Typescript;
-    use tauri_specta::{collect_commands, Builder};
+use crate::cli::{HiveLifecycleAction, QueenAction};
+use crate::handlers::{handle_hive_lifecycle, handle_queen};
+use crate::target::Target;
+use crate::{daemon, hives};
 
-    #[tokio::test]
-    async fn open_url_refuses_anything_but_https() {
-        for url in ["http://rbee.stream", "file:///etc/passwd", "/bin/sh", "-h", ""] {
-            assert!(open_url(url.to_string()).await.is_err(), "{url:?} was accepted");
-        }
-    }
+/// A machine on the list of the queen
+#[derive(Debug, Serialize, specta::Type)]
+pub struct ListedMachine {
+    pub name: String,
+    /// Address of its hive. `None` for this machine when its hive does not run
+    pub url: Option<String>,
+}
 
-    #[test]
-    fn export_typescript_bindings() {
-        // Test that exports TypeScript bindings
-        // Include NarrationEvent type for frontend
-        //
-        // NOTE: NarrationEvent is NOT a tauri-specta Event - it's emitted from a
-        // custom tracing layer using Tauri's Emitter trait. We export it as an
-        // extra type so TypeScript can listen to "narration" events with proper typing.
-        use crate::tracing_init::NarrationEvent;
+#[derive(Debug, Serialize, specta::Type)]
+pub struct DaemonStatus {
+    pub is_installed: bool,
+    pub is_running: bool,
+}
 
-        let builder = Builder::<tauri::Wry>::new()
-            .commands(collect_commands![
-                ssh_list,
-                get_installed_hives,
-                ssh_open_config,
-                open_url,
-                queen_status,
-                queen_start,
-                queen_stop,
-                queen_install,
-                queen_rebuild,
-                queen_uninstall,
-                hive_start,
-                hive_stop,
-                hive_status,
-                hive_install,
-                hive_uninstall,
-                hive_rebuild,
-            ])
-            .typ::<NarrationEvent>()
-            .typ::<lifecycle_local::DaemonStatus>();
-
-        builder
-            .export(Typescript::default(), "ui/src/generated/bindings.ts")
-            .expect("Failed to export typescript bindings");
+/// `None` is for a daemon whose program is not there.
+impl From<Option<Status>> for DaemonStatus {
+    fn from(status: Option<Status>) -> Self {
+        Self { is_installed: status.is_some(), is_running: matches!(status, Some(Status::Running { .. })) }
     }
 }
 
-// ============================================================================
-// SSH TYPES
-// ============================================================================
-
-/// SSH target from ~/.ssh/config
-///
-/// Type for SSH config entries with specta support for TypeScript bindings
-#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
-pub struct SshTarget {
-    /// Host alias from SSH config
-    pub host: String,
-    /// Host subtitle (optional)
-    pub host_subtitle: Option<String>,
-    /// Hostname (IP or domain)
-    pub hostname: String,
-    /// SSH username
-    pub user: String,
-    /// SSH port
-    pub port: u16,
-    /// Connection status
-    pub status: SshTargetStatus,
+fn message(error: anyhow::Error) -> String {
+    format!("{error:#}")
 }
 
-/// SSH target connection status
-///
-/// Status enum for SSH targets
-#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "lowercase")]
-pub enum SshTargetStatus {
-    Online,
-    Offline,
-    Unknown,
-}
-
-// ============================================================================
-// QUEEN COMMANDS
-// ============================================================================
-
-/// Get queen-rbee daemon status
-/// Returns structured status (isRunning, isInstalled)
 #[tauri::command]
 #[specta::specta]
-pub async fn queen_status() -> Result<lifecycle_local::DaemonStatus, String> {
-    crate::daemons::local_status(&rbee_daemon::QUEEN).await.map_err(|e| format!("{e:#}"))
+pub async fn machine_list() -> Result<Vec<ListedMachine>, String> {
+    let machines = hives::machines().map_err(message)?;
+    Ok(machines.into_iter().map(|machine| ListedMachine { name: machine.name, url: machine.url }).collect())
 }
 
-/// Start queen-rbee daemon on localhost
-/// Thin wrapper around handle_queen() - business logic in handlers/queen.rs
+/// The names in the ssh configuration. No machine is contacted for this.
 #[tauri::command]
 #[specta::specta]
-pub async fn queen_start() -> Result<String, String> {
-    use crate::cli::QueenAction;
-    use crate::handlers::handle_queen;
-
-    tracing::info!("🚀 Starting queen from Tauri GUI");
-
-    handle_queen(QueenAction::Start)
-        .await
-        .map(|_| "Queen started successfully".to_string())
-        .map_err(|e| format!("{}", e))
+pub async fn ssh_hosts() -> Result<Vec<String>, String> {
+    crate::ssh_hosts::ssh_hosts().map_err(message)
 }
 
-/// Stop queen-rbee daemon
-/// Thin wrapper around handle_queen()
 #[tauri::command]
 #[specta::specta]
-pub async fn queen_stop() -> Result<String, String> {
-    use crate::cli::QueenAction;
-    use crate::handlers::handle_queen;
-
-    handle_queen(QueenAction::Stop)
-        .await
-        .map(|_| "Queen stopped successfully".to_string())
-        .map_err(|e| format!("{}", e))
+pub async fn queen_status() -> Result<DaemonStatus, String> {
+    let status = daemon::status(&QUEEN, LOCALHOST, &Target::Local).await;
+    status.map(DaemonStatus::from).map_err(message)
 }
 
-/// Install queen-rbee binary
-/// Thin wrapper around handle_queen()
 #[tauri::command]
 #[specta::specta]
-pub async fn queen_install(binary: Option<String>) -> Result<String, String> {
-    use crate::cli::QueenAction;
-    use crate::handlers::handle_queen;
-
-    handle_queen(QueenAction::Install { binary })
-        .await
-        .map(|_| "Queen installed successfully".to_string())
-        .map_err(|e| format!("{}", e))
+pub async fn queen_start() -> Result<(), String> {
+    told(handle_queen(QueenAction::Start).await)
 }
 
-/// Rebuild queen-rbee from source
-/// Thin wrapper around handle_queen()
 #[tauri::command]
 #[specta::specta]
-pub async fn queen_rebuild(_with_local_hive: bool) -> Result<String, String> {
-    use crate::cli::QueenAction;
-    use crate::handlers::handle_queen;
-
-    handle_queen(QueenAction::Rebuild)
-        .await
-        .map(|_| "Queen rebuilt successfully".to_string())
-        .map_err(|e| format!("{}", e))
+pub async fn queen_stop() -> Result<(), String> {
+    told(handle_queen(QueenAction::Stop).await)
 }
 
-/// Uninstall queen-rbee binary
-/// Thin wrapper around handle_queen()
 #[tauri::command]
 #[specta::specta]
-pub async fn queen_uninstall() -> Result<String, String> {
-    use crate::cli::QueenAction;
-    use crate::handlers::handle_queen;
-
-    handle_queen(QueenAction::Uninstall)
-        .await
-        .map(|_| "Queen uninstalled successfully".to_string())
-        .map_err(|e| format!("{}", e))
+pub async fn hive_status(name: String) -> Result<DaemonStatus, String> {
+    hives::status_of(&name).await.map(DaemonStatus::from).map_err(message)
 }
 
-// ============================================================================
-// HIVE COMMANDS
-// ============================================================================
-
-/// Start rbee-hive daemon
-/// Thin wrapper around handle_hive()
 #[tauri::command]
 #[specta::specta]
-pub async fn hive_start(alias: String) -> Result<String, String> {
-    use crate::cli::HiveLifecycleAction;
-    use crate::handlers::handle_hive_lifecycle;
-
-    handle_hive_lifecycle(HiveLifecycleAction::Start { alias, port: None })
-        .await
-        .map(|_| "Hive started successfully".to_string())
-        .map_err(|e| format!("{}", e))
+pub async fn hive_start(name: String) -> Result<(), String> {
+    told(handle_hive_lifecycle(HiveLifecycleAction::Start { name }).await)
 }
 
-/// Stop rbee-hive daemon
-/// Thin wrapper around handle_hive()
 #[tauri::command]
 #[specta::specta]
-pub async fn hive_stop(alias: String) -> Result<String, String> {
-    use crate::cli::HiveLifecycleAction;
-    use crate::handlers::handle_hive_lifecycle;
-
-    handle_hive_lifecycle(HiveLifecycleAction::Stop { alias, port: None })
-        .await
-        .map(|_| "Hive stopped successfully".to_string())
-        .map_err(|e| e.to_string())
+pub async fn hive_stop(name: String) -> Result<(), String> {
+    told(handle_hive_lifecycle(HiveLifecycleAction::Stop { name }).await)
 }
 
-/// Get hive status (running + installed)
-///
 #[tauri::command]
 #[specta::specta]
-pub async fn hive_status(alias: String) -> Result<lifecycle_ssh::DaemonStatus, String> {
-    // Narrate status check start
-    tracing::info!("🔍 Checking status for hive '{}'", alias);
-
-    let status = if alias == "localhost" {
-        // Localhost - use lifecycle-local (no SSH, fast)
-        crate::daemons::local_status(&rbee_daemon::HIVE).await.map_err(|e| format!("{e:#}"))?
-    } else {
-        // Remote - use lifecycle-ssh
-        use crate::ssh_resolver::resolve_ssh_config;
-
-        let ssh = resolve_ssh_config(&alias)
-            .map_err(|e| format!("Failed to resolve SSH config for '{}': {}", alias, e))?;
-
-        let health_url = format!("http://{}:7835/health", ssh.hostname);
-        lifecycle_ssh::check_daemon_health(&health_url, "rbee-hive", &ssh).await
-    };
-
-    // Narrate status result
-    if status.is_running {
-        tracing::info!("✅ Hive '{}' is running", alias);
-    } else if status.is_installed {
-        tracing::info!("⏸️  Hive '{}' is installed but not running", alias);
-    } else {
-        tracing::info!("❌ Hive '{}' is not installed", alias);
-    }
-
-    Ok(status)
+pub async fn hive_install(name: String) -> Result<(), String> {
+    told(handle_hive_lifecycle(HiveLifecycleAction::Install { name, binary: None }).await)
 }
 
-/// Install rbee-hive binary
-/// Thin wrapper around handle_hive()
-/// binary: Optional binary type ("release" for production, null/None for dev)
 #[tauri::command]
 #[specta::specta]
-pub async fn hive_install(alias: String, binary: Option<String>) -> Result<String, String> {
-    use crate::cli::HiveLifecycleAction;
-    use crate::handlers::handle_hive_lifecycle;
-
-    handle_hive_lifecycle(HiveLifecycleAction::Install { alias, binary })
-        .await
-        .map(|_| "Hive installed successfully".to_string())
-        .map_err(|e| format!("{}", e))
+pub async fn hive_uninstall(name: String) -> Result<(), String> {
+    told(handle_hive_lifecycle(HiveLifecycleAction::Uninstall { name }).await)
 }
 
-/// Uninstall rbee-hive binary
-/// Thin wrapper around handle_hive()
-#[tauri::command]
-#[specta::specta]
-pub async fn hive_uninstall(alias: String) -> Result<String, String> {
-    use crate::cli::HiveLifecycleAction;
-    use crate::handlers::handle_hive_lifecycle;
-
-    handle_hive_lifecycle(HiveLifecycleAction::Uninstall { alias })
-        .await
-        .map(|_| "Hive uninstalled successfully".to_string())
-        .map_err(|e| format!("{}", e))
+/// The outcome of a command, whose error also goes to the window's list of messages
+fn told(outcome: anyhow::Result<ExitCode>) -> Result<(), String> {
+    outcome.map(drop).map_err(message).inspect_err(|error| tracing::error!("{error}"))
 }
-
-/// Rebuild rbee-hive from source
-/// Thin wrapper around handle_hive()
-#[tauri::command]
-#[specta::specta]
-pub async fn hive_rebuild(alias: String) -> Result<String, String> {
-    use crate::cli::HiveLifecycleAction;
-    use crate::handlers::handle_hive_lifecycle;
-
-    handle_hive_lifecycle(HiveLifecycleAction::Rebuild { alias })
-        .await
-        .map(|_| "Hive rebuilt successfully".to_string())
-        .map_err(|e| format!("{}", e))
-}
-
-// ============================================================================
-// SSH COMMANDS
-// ============================================================================
 
 /// Open SSH config file in default text editor
 /// Opens ~/.ssh/config with system default editor
@@ -369,131 +184,41 @@ pub async fn open_url(url: String) -> Result<(), String> {
     Ok(())
 }
 
-#[tauri::command]
-#[specta::specta]
-pub async fn ssh_list() -> Result<Vec<SshTarget>, String> {
-    // Parse ~/.ssh/config and return list of SSH targets
-    // Deduplicate by hostname, keep shortest host alias
-    use std::collections::HashMap;
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::tracing_init::NarrationEvent;
+    use specta_typescript::Typescript;
+    use tauri_specta::{collect_commands, Builder};
 
-    tracing::info!("Reading SSH config");
-
-    // Use shared SSH config parser
-    let ssh_config_path = ssh_config_parser::get_default_ssh_config_path();
-
-    // Parse SSH config using shared crate
-    let parsed_targets = ssh_config_parser::parse_ssh_config(&ssh_config_path)
-        .map_err(|e| format!("Failed to parse SSH config: {}", e))?;
-
-    // Convert ssh_config_parser::SshTarget to our SshTarget type
-    let mut hosts: std::collections::HashMap<String, lifecycle_ssh::SshConfig> = HashMap::new();
-    for target in parsed_targets {
-        hosts.insert(
-            target.host.clone(),
-            lifecycle_ssh::SshConfig::new(target.hostname, target.user, target.port),
-        );
-    }
-
-    // Deduplicate by hostname - collect all aliases first, then pick shortest
-    let mut by_hostname: HashMap<String, Vec<String>> = HashMap::new();
-    let mut configs_map: HashMap<String, lifecycle_ssh::SshConfig> = HashMap::new();
-
-    // First pass: collect all aliases for each unique hostname
-    for (host, config) in hosts {
-        let key = format!("{}:{}@{}", config.hostname, config.port, config.user);
-        by_hostname.entry(key.clone()).or_insert_with(Vec::new).push(host);
-        configs_map.insert(key, config);
-    }
-
-    // Second pass: for each hostname, pick shortest alias and use others as subtitle
-    let mut targets: Vec<SshTarget> = Vec::new();
-    for (key, mut aliases) in by_hostname {
-        // Sort aliases by length (shortest first)
-        aliases.sort_by_key(|a| a.len());
-
-        let config = configs_map.get(&key).unwrap();
-        let primary = aliases[0].clone();
-        let subtitle = if aliases.len() > 1 { Some(aliases[1..].join(", ")) } else { None };
-
-        targets.push(SshTarget {
-            host: primary,
-            host_subtitle: subtitle,
-            hostname: config.hostname.clone(),
-            user: config.user.clone(),
-            port: config.port,
-            status: SshTargetStatus::Unknown,
-        });
-    }
-
-    // Sort by host name
-    targets.sort_by(|a, b| a.host.cmp(&b.host));
-
-    // Localhost is always available for installation
-    targets.insert(
-        0,
-        SshTarget {
-            host: "localhost".to_string(),
-            host_subtitle: Some("This machine".to_string()),
-            hostname: "localhost".to_string(),
-            user: std::env::var("USER").unwrap_or_else(|_| "user".to_string()),
-            port: 22,
-            status: SshTargetStatus::Unknown,
-        },
-    );
-
-    tracing::info!("Found {} unique SSH targets (including localhost)", targets.len());
-
-    Ok(targets)
-}
-
-/// Get list of all installed hives (checks actual status from backend)
-/// Returns list of hive IDs that are actually installed
-#[tauri::command]
-#[specta::specta]
-pub async fn get_installed_hives() -> Result<Vec<String>, String> {
-    tracing::info!("Checking which hives are installed");
-
-    let mut installed = Vec::new();
-
-    // Check localhost
-    match hive_status("localhost".to_string()).await {
-        Ok(status) => {
-            if status.is_installed {
-                installed.push("localhost".to_string());
-                tracing::info!("localhost is installed");
-            }
-        }
-        Err(e) => {
-            tracing::warn!("Failed to check localhost: {}", e);
+    #[tokio::test]
+    async fn open_url_refuses_anything_but_https() {
+        for url in ["http://rbee.stream", "file:///etc/passwd", "/bin/sh", "-h", ""] {
+            assert!(open_url(url.to_string()).await.is_err(), "{url:?} was accepted");
         }
     }
 
-    // Check all SSH targets
-    match ssh_list().await {
-        Ok(targets) => {
-            for target in targets {
-                if target.host == "localhost" {
-                    continue; // Already checked
-                }
-
-                match hive_status(target.host.clone()).await {
-                    Ok(status) => {
-                        if status.is_installed {
-                            installed.push(target.host.clone());
-                            tracing::info!("{} is installed", target.host);
-                        }
-                    }
-                    Err(e) => {
-                        tracing::warn!("Failed to check {}: {}", target.host, e);
-                    }
-                }
-            }
-        }
-        Err(e) => {
-            tracing::warn!("Failed to get SSH targets: {}", e);
-        }
+    /// Writes the types for the window. NarrationEvent is no return type of a command, so it is named.
+    #[test]
+    fn export_typescript_bindings() {
+        let builder = Builder::<tauri::Wry>::new()
+            .commands(collect_commands![
+                machine_list,
+                ssh_hosts,
+                ssh_open_config,
+                open_url,
+                queen_status,
+                queen_start,
+                queen_stop,
+                hive_status,
+                hive_start,
+                hive_stop,
+                hive_install,
+                hive_uninstall,
+            ])
+            .typ::<NarrationEvent>();
+        builder
+            .export(Typescript::default(), "ui/src/generated/bindings.ts")
+            .expect("Failed to export typescript bindings");
     }
-
-    tracing::info!("Found {} installed hives", installed.len());
-    Ok(installed)
 }

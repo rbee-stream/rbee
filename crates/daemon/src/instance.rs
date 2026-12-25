@@ -1,7 +1,7 @@
-//! The record that says where a daemon of this account runs, and its secret. A lock on the file says whether it is
-//! true: the kernel drops it when the daemon ends, however it ends.
+//! The record that says where a daemon of this account runs, and its secret. Two locks on the file say what is true of
+//! it: the kernel drops them when the daemon ends, however it ends.
 
-use crate::Daemon;
+use crate::{Daemon, Settings};
 use anyhow::{bail, Context, Result};
 use nix::errno::Errno;
 use nix::fcntl::{fcntl, FcntlArg};
@@ -29,22 +29,24 @@ fn path(state_dir: &Path, daemon: &Daemon) -> PathBuf {
 
 #[derive(Clone, PartialEq, Serialize, Deserialize)]
 pub struct Record {
-    pub port: u16,
-    pub bind: IpAddr,
+    /// With the port on which it listens, also when it was told to take any
+    #[serde(flatten)]
+    pub settings: Settings,
     pub version: String,
-    pub token: Option<String>,
     /// Started by systemd
     pub supervised: bool,
+    /// Where its log is: a file, or the command that shows it. `None` when it runs in a terminal.
+    pub log: Option<String>,
 }
 
 impl Record {
     pub fn url(&self) -> String {
-        local_url(self.bind, self.port)
+        local_url(self.settings.bind, self.settings.port)
     }
 }
 
 /// Address for programs on this machine of a daemon that listens on `bind`
-pub fn local_url(bind: IpAddr, port: u16) -> String {
+fn local_url(bind: IpAddr, port: u16) -> String {
     let ip = match bind {
         IpAddr::V4(ip) if ip.is_unspecified() => Ipv4Addr::LOCALHOST.into(),
         IpAddr::V6(ip) if ip.is_unspecified() => Ipv6Addr::LOCALHOST.into(),
@@ -55,7 +57,7 @@ pub fn local_url(bind: IpAddr, port: u16) -> String {
 
 pub enum State {
     Stopped,
-    /// It does not listen yet
+    /// It is not ready for callers yet
     Starting {
         pid: i32,
     },
@@ -73,39 +75,50 @@ pub fn read(state_dir: &Path, daemon: &Daemon) -> Result<State> {
         Err(error) if error.kind() == ErrorKind::NotFound => return Ok(State::Stopped),
         Err(error) => return Err(error).with_context(|| path.display().to_string()),
     };
-    let mut lock = whole_file();
-    fcntl(file.as_raw_fd(), FcntlArg::F_GETLK(&mut lock))
-        .with_context(|| format!("Could not ask for the lock on {}", path.display()))?;
-    if lock.l_type == libc::F_UNLCK as libc::c_short {
-        return Ok(State::Stopped);
-    }
-    let pid = lock.l_pid;
+    let Some(pid) = holder(&file, &path, ALIVE)? else { return Ok(State::Stopped) };
+    let Some(pid) = holder(&file, &path, READY)? else { return Ok(State::Starting { pid }) };
     let mut text = String::new();
     file.read_to_string(&mut text).with_context(|| path.display().to_string())?;
     Ok(match serde_json::from_str(&text) {
         Ok(record) => State::Running { pid, record },
+        // It ended just now, and the next one starts.
         Err(_) => State::Starting { pid },
     })
 }
 
-fn whole_file() -> libc::flock {
+/// The byte of the file that a daemon keeps locked while it lives
+const ALIVE: libc::off_t = 0;
+/// The byte that it also locks once the record is its own
+const READY: libc::off_t = 1;
+
+/// The process that has this byte locked, as the kernel tells it
+fn holder(file: &File, path: &Path, byte: libc::off_t) -> Result<Option<i32>> {
+    let mut lock = lock_of(byte);
+    fcntl(file.as_raw_fd(), FcntlArg::F_GETLK(&mut lock))
+        .with_context(|| format!("Could not ask for the lock on {}", path.display()))?;
+    Ok((lock.l_type != libc::F_UNLCK as libc::c_short).then_some(lock.l_pid))
+}
+
+fn lock_of(byte: libc::off_t) -> libc::flock {
     // SAFETY: a flock is a struct of numbers.
     let mut lock: libc::flock = unsafe { std::mem::zeroed() };
     lock.l_type = libc::F_WRLCK as libc::c_short;
     lock.l_whence = libc::SEEK_SET as libc::c_short;
+    lock.l_start = byte;
+    lock.l_len = 1;
     lock
 }
 
 /// The claim of this process to be the daemon. It must not open the file a second time: closing that would drop the
 /// lock.
-pub struct Instance {
+pub(crate) struct Instance {
     file: File,
     path: PathBuf,
 }
 
 impl Instance {
     /// Fails when the daemon already runs.
-    pub fn lock(state_dir: &Path, daemon: &Daemon) -> Result<Self> {
+    pub(crate) fn lock(state_dir: &Path, daemon: &Daemon) -> Result<Self> {
         let path = path(state_dir, daemon);
         std::fs::create_dir_all(state_dir).with_context(|| state_dir.display().to_string())?;
         let file = OpenOptions::new()
@@ -116,7 +129,7 @@ impl Instance {
             .mode(0o600)
             .open(&path)
             .with_context(|| path.display().to_string())?;
-        match fcntl(file.as_raw_fd(), FcntlArg::F_SETLK(&whole_file())) {
+        match fcntl(file.as_raw_fd(), FcntlArg::F_SETLK(&lock_of(ALIVE))) {
             Ok(_) => {}
             Err(Errno::EAGAIN | Errno::EACCES) => bail!(AlreadyRuns(already_runs(state_dir, daemon))),
             Err(error) => {
@@ -130,20 +143,23 @@ impl Instance {
     }
 
     /// Say where the daemon listens. From now on others can use it.
-    pub fn write(&mut self, record: &Record) -> Result<()> {
+    pub(crate) fn write(&mut self, record: &Record) -> Result<()> {
         let text = serde_json::to_string(record)?;
         let write = |file: &mut File| {
             file.set_len(0)?;
             file.rewind()?;
             file.write_all(text.as_bytes())
         };
-        write(&mut self.file).with_context(|| self.path.display().to_string())
+        write(&mut self.file).with_context(|| self.path.display().to_string())?;
+        fcntl(self.file.as_raw_fd(), FcntlArg::F_SETLK(&lock_of(READY)))
+            .with_context(|| format!("Could not lock {}", self.path.display()))?;
+        Ok(())
     }
 }
 
-/// Why this process can not be the daemon: another one is
+/// Another process is the daemon
 #[derive(Debug)]
-pub(crate) struct AlreadyRuns(String);
+pub(crate) struct AlreadyRuns(pub(crate) String);
 
 impl std::fmt::Display for AlreadyRuns {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -174,7 +190,7 @@ pub struct Address {
 /// The address of the daemon of this account. An error when it does not run.
 pub fn local(state_dir: &Path, daemon: &Daemon) -> Result<Address> {
     match read(state_dir, daemon)? {
-        State::Running { record, .. } => Ok(Address { url: record.url(), token: record.token }),
+        State::Running { record, .. } => Ok(Address { url: record.url(), token: record.settings.token }),
         State::Starting { .. } => bail!("The {} on this machine is still starting", daemon.name),
         State::Stopped => bail!("The {} does not run on this machine", daemon.name),
     }
@@ -188,11 +204,16 @@ mod tests {
 
     fn record(bind: &str) -> Record {
         Record {
-            port: 7835,
-            bind: bind.parse().unwrap(),
+            settings: Settings {
+                port: 7835,
+                bind: bind.parse().unwrap(),
+                token: Some("made-up".into()),
+                allowed_origins: vec![],
+                trusted_hosts: vec![],
+            },
             version: "0.2.0".into(),
-            token: Some("made-up".into()),
             supervised: false,
+            log: None,
         }
     }
 
@@ -254,8 +275,8 @@ mod tests {
         assert!(matches!(read(dir.path(), &HIVE).unwrap(), State::Stopped));
 
         // Left by a daemon that was killed
-        let stale = serde_json::to_string(&Record { port: 1, ..record("127.0.0.1") }).unwrap();
-        std::fs::write(&file, stale).unwrap();
+        let stale = serde_json::to_string(&record("127.0.0.9")).unwrap();
+        std::fs::write(&file, &stale).unwrap();
         std::fs::set_permissions(&file, Permissions::from_mode(0o644)).unwrap();
         assert!(matches!(read(dir.path(), &HIVE).unwrap(), State::Stopped));
 
@@ -265,6 +286,9 @@ mod tests {
         let error = local(dir.path(), &HIVE).err().unwrap().to_string();
         assert_eq!(error, "The hive on this machine is still starting");
         assert_eq!(std::fs::metadata(&file).unwrap().permissions().mode() & 0o777, 0o600);
+        // As in the moment before the next daemon empties it
+        std::fs::write(&file, &stale).unwrap();
+        assert!(matches!(read(dir.path(), &HIVE).unwrap(), State::Starting { pid } if pid == id));
 
         other.write();
         let State::Running { pid, record: found } = read(dir.path(), &HIVE).unwrap() else {

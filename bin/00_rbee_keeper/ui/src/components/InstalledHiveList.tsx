@@ -1,48 +1,34 @@
-// TEAM-338: Installed hives list - shows all installed hives with lifecycle controls
-// TEAM-353: Rewritten to use query hooks (deleted DaemonContainer pattern)
+// A card for each machine on the list. Each asks for its own status, so a slow machine holds up no other.
 
 import { Card, CardHeader } from '@rbee/ui/atoms'
 import { Loader2 } from 'lucide-react'
-import type { SshHive } from '../store/hiveQueries'
-import { useInstalledHives, useSshHives } from '../store/hiveQueries'
+import { LOCALHOST, useMachines } from '../store/hiveQueries'
 import { HiveCard } from './cards/HiveCard'
 
-// TEAM-368: Get actual install status from backend (no more Zustand!)
 export function InstalledHiveList() {
-  const { data: hives = [], isLoading: hivesLoading } = useSshHives()
-  const { data: installedHives = [], isLoading: installedLoading } = useInstalledHives()
+  const { data: machines = [], isLoading, error } = useMachines()
 
-  // TEAM-368: Show loading state while fetching
-  if (hivesLoading || installedLoading) {
+  if (isLoading || error) {
     return (
       <Card className="w-80 h-80 max-w-sm flex flex-col">
         <CardHeader>
           <div className="flex items-center gap-2">
-            <Loader2 className="h-4 w-4 animate-spin" />
-            <span className="text-sm text-muted-foreground">Loading installed hives...</span>
+            {isLoading && <Loader2 className="h-4 w-4 animate-spin" />}
+            <span className="text-sm text-muted-foreground">{error?.message ?? 'Loading machines...'}</span>
           </div>
         </CardHeader>
       </Card>
     )
   }
 
-  // TEAM-368: Filter hives by actual install status from backend
-  const installedSshHives = hives.filter((hive: SshHive) => installedHives.includes(hive.host))
-
-  // Empty state - return null, no cards needed
-  if (installedSshHives.length === 0) {
-    return null
-  }
-
   return (
     <>
-      {/* SSH hives - each HiveCard handles its own data fetching */}
-      {installedSshHives.map((hive: SshHive) => (
+      {machines.map(({ name, url }) => (
         <HiveCard
-          key={hive.host}
-          hiveId={hive.host}
-          title={hive.host}
-          description={hive.host_subtitle || `${hive.user}@${hive.hostname}:${hive.port}`}
+          key={name}
+          hiveId={name}
+          title={name}
+          description={url ?? (name === LOCALHOST ? 'This machine' : 'No address')}
         />
       ))}
     </>

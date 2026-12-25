@@ -1,10 +1,11 @@
 # rbee hive: manages models and workers on this machine (port 7835)
 #
 # Install as a user service and start it when you need it:
-#   install -m 755 target/release/rbee-hive target/release/llm-worker-rbee-cuda ~/.local/bin/
+#   curl -fsSL https://rbee.stream/install | sh
 #   cp deploy/systemd/rbee-hive.service ~/.config/systemd/user/
-#   cp deploy/systemd/hive.env.example ~/.config/rbee/hive.env   # then edit, chmod 600
-#   systemctl --user start rbee-hive     # stop it again with: systemctl --user stop rbee-hive
+#   systemctl --user daemon-reload
+#   rbee-hive share       # only to use it from other machines
+#   rbee-hive start       # with this unit, `start`, `stop` and `restart` go through systemd, also those of `rbee hive`
 #
 # Do not enable it at boot on a GPU machine you also use for other work: the hive
 # then starts its last workers again, which hold the machine (and VRAM) all the time.
@@ -19,8 +20,8 @@ Description=rbee hive (models and workers on this machine)
 
 [Service]
 # Worker programs are found in ~/.local/bin
-Environment=PATH=%h/.local/bin:/usr/local/cuda/bin:/usr/local/bin:/usr/bin:/bin
-ExecStart=%h/.local/bin/rbee-hive
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=%h/.local/bin/rbee-hive run
 Restart=on-failure
 RestartSec=5
 # Another hive already runs here

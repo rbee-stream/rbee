@@ -1,21 +1,23 @@
 #!/usr/bin/env bash
-# Runs the real queen and hive with a worker that has a fake engine: spawn it, ask it something through the queen's
-# OpenAI API and with the keeper, also after a restart of the queen, stop it, and stop the daemons with the keeper.
-# Once without secrets, once with only the token file, once with the hive's token in only its environment and a key for
-# the queen, and once with a hive as on another machine: at a second loopback address, with its own HOME. Then a queen
-# with two hives whose workers and hives fail in the middle of an answer. Needs no model, GPU or internet, and leaves
-# the user's own rbee alone.
+# Runs the real queen and hive with a worker that has a fake engine: start them with the keeper, spawn the worker, ask
+# it something through the queen's OpenAI API and with the keeper, also after a restart of the queen, and stop all.
+# Once without secrets, once with only the token file, once with the secrets in only the environment of the start, and
+# once with a hive on "another machine": a second loopback address with its own HOME, which a fake ssh reaches. Then a
+# queen with two hives whose workers and hives fail in the middle of an answer. Needs no model, GPU, systemd or
+# internet, and leaves the user's own rbee alone.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 cargo build --locked -p queen-rbee -p rbee-hive
 cargo build --locked -p llm-worker-rbee --example fake_worker
 cargo build --locked -p rbee-keeper --no-default-features
-target="${CARGO_TARGET_DIR:-target}/debug"
+target="$(realpath "${CARGO_TARGET_DIR:-target}")/debug"
 
-# Each run is a subshell with its own $home, and with $pids of the daemons it started.
+# Each run is a subshell with its own $home, and with $pids of the daemons it started itself. $started has the
+# commands that stop those that the keeper started.
 stop() {
   status=$?
+  for command in "${started[@]}"; do keeper $command > /dev/null 2>&1 || true; done
   # The path is only this run's, so no other worker matches.
   pgrep -f "$home/.*llm-worker-rbee-cpu" | xargs -r kill || true
   if [ "${#pids[@]}" -gt 0 ]; then
@@ -23,7 +25,7 @@ stop() {
     wait "${pids[@]}" 2>/dev/null || true
   fi
   if [ "$status" -ne 0 ]; then
-    for log in "$home"/*.log; do echo "--- $log"; tail -n 50 "$log" || true; done
+    for log in "$home"/*.log "$home"/{,remote/}.local/state/rbee/{queen,hive}.log; do echo "--- $log"; tail -n 50 "$log" || true; done
   fi
   rm -rf "$home"
 }
@@ -48,11 +50,24 @@ add_model() { # HOME of the hive, name, the words from which the fake worker tak
  "added_at": "2026-01-01T00:00:00Z", "last_accessed": null}
 JSON
 }
+add_fakes() { # A systemctl without units, and an ssh to the one machine "gpu", whose HOME is $home/remote
+  mkdir -p "$home/bin"
+  printf '#!/bin/sh\nexit 1\n' > "$home/bin/systemctl"
+  cat > "$home/bin/ssh" <<'SSH'
+#!/bin/sh
+if [ "$1" = -G ]; then echo "hostname 127.0.0.2"; exit; fi
+while [ "$1" != -- ]; do shift; done
+[ "$2" = gpu ] || exit 255
+exec env -i PATH="$PATH" HOME="$HOME/remote" sh -c "$3"
+SSH
+  chmod +x "$home/bin/systemctl" "$home/bin/ssh"
+}
 daemon() { # with exec, so that $! is the daemon and not a shell around it
   exec env -i PATH="$PATH" HOME="$home" QUEEN_PORT="$queen_port" WORKER_CATALOG_URL="http://127.0.0.1:1" \
     "${@:2}" "$target/$1"
 }
-keeper() { env -i PATH="$PATH" HOME="$home" timeout 60 "$target/rbee-keeper" "$@"; }
+settings=() # The environment that the keeper gets, and with it a daemon that it starts
+keeper() { env -i PATH="$home/bin:$PATH" HOME="$home" "${settings[@]}" timeout 60 "$target/rbee-keeper" "$@"; }
 status_of() { curl -sS -o /dev/null -w '%{http_code}' "$@"; }
 expect() { # what, expected, found
   if [ "$2" != "$3" ]; then
@@ -83,6 +98,7 @@ wait_for() { # what, command...
 run() ( # none, file or env: where the secrets are; or remote: as env, with the hive as on another machine
 # In its own HOME, so that catalogs, config and pairing data are its own too.
 home="$(mktemp -d)"
+add_fakes
 hive_home="$home"
 hive_id=localhost
 hive_ip=127.0.0.1
@@ -93,6 +109,7 @@ if [ "$1" = remote ]; then
 fi
 worker="$hive_home/.local/bin/llm-worker-rbee-cpu"
 pids=()
+started=()
 trap stop EXIT
 
 model="e2e/fake-model:fake.gguf"
@@ -103,31 +120,51 @@ read -r queen_port hive_port < <(free_ports 2)
 queen="http://127.0.0.1:$queen_port"
 hive="http://$hive_ip:$hive_port"
 
-hive_env=(HIVE_PORT="$hive_port")
-queen_env=()
+# Only the starts get these.
+daemons_env=(QUEEN_PORT="$queen_port" HIVE_PORT="$hive_port" WORKER_CATALOG_URL="http://127.0.0.1:1")
 queen_key=()
 case "$1" in
   file) mkdir -p "$home/.config/rbee" && echo "made-up-token" > "$home/.config/rbee/token" ;;
   env)
-    hive_env+=(RBEE_TOKEN=made-up-token)
-    queen_env=(RBEE_API_KEY=made-up-key)
+    daemons_env+=(RBEE_TOKEN=made-up-token RBEE_API_KEY=made-up-key)
     queen_key=(-H "Authorization: Bearer made-up-key")
     ;;
   remote)
-    hive_env+=(HOME="$hive_home" RBEE_BIND_ADDR="$hive_ip" RBEE_TOKEN=made-up-token)
+    ln -s "$target/rbee-hive" "$hive_home/.local/bin/rbee-hive"
+    mkdir -p "$hive_home/.config/rbee"
+    printf 'HIVE_PORT=%s\nWORKER_CATALOG_URL=http://127.0.0.1:1\n' "$hive_port" > "$hive_home/.config/rbee/hive.env"
     ;;
 esac
 serves_model() { curl -fsS "${queen_key[@]}" "$queen/v1/models" | grep -F "\"$model\""; }
+start() { # what the keeper is told
+  started+=("$1 stop ${3:-}")
+  settings=("${daemons_env[@]}")
+  keeper "$@" 2> "$home/job.log"
+  settings=()
+}
+exit_code() { local code=0; "$@" > /dev/null 2>&1 || code=$?; echo "$code"; }
 
-daemon queen-rbee "${queen_env[@]}" > "$home/queen.log" 2>&1 &
-pids+=($!)
-wait_for "the queen" curl -fsS "$queen/health"
-daemon rbee-hive "${hive_env[@]}" > "$home/hive.log" 2>&1 &
-pids+=($!)
-wait_for "the hive" curl -fsS "$hive/health"
+start queen start
+curl -fsS "$queen/health" > /dev/null
+# Without the list the keeper knows no address of the other machine, so the start has to put it there.
+start hive start "$hive_id"
+curl -fsS "$hive/health" > /dev/null
+code="$(keeper hive pair-code "$hive_id")"
+[[ "$code" =~ ^[A-Z0-9]{4}-[A-Z0-9]{4}$ ]]
+grep -qF "Pairing code for a browser: $code" "$home/job.log"
+grep -q "Its log: $hive_home/.local/state/rbee/hive.log" "$home/job.log"
+start hive start "$hive_id"
+expect "the code of a hive that already ran" "$code" "$(keeper hive pair-code "$hive_id")"
 if [ "$1" = remote ]; then
-  keeper hive add "$hive_id" "$hive" <<< made-up-token
+  # With other settings, so that the list needs its new address and token
+  read -r hive_port < <(free_ports 1)
+  hive="http://$hive_ip:$hive_port"
+  sed -i "s/^HIVE_PORT=.*/HIVE_PORT=$hive_port/" "$hive_home/.config/rbee/hive.env"
+  echo "another-made-up-token" > "$hive_home/.config/rbee/token"
 fi
+start hive restart "$hive_id"
+keeper hive pair-code "$hive_id" > /dev/null
+expect "the status of a hive that runs" 0 "$(exit_code keeper hive status "$hive_id")"
 
 expect "the hive without its token" "$([ "$1" = none ] && echo 200 || echo 401)" "$(status_of "$hive/v1/capabilities")"
 expect "the queen without its key" "$([ "$1" = env ] && echo 401 || echo 200)" "$(status_of "$queen/v1/models")"
@@ -137,10 +174,7 @@ id="$(sed -n 's/.*"worker_id": "\([^"]*\)".*/\1/p' "$home/job.log")"
 wait_for "the worker in the queen's list" serves_model
 
 # A queen that starts later than the hive finds it too.
-keeper queen stop
-wait "${pids[0]}"
-daemon queen-rbee "${queen_env[@]}" > "$home/queen.log" 2>&1 &
-pids[0]=$!
+start queen restart
 wait_for "the worker in the list of the next queen" serves_model
 keeper status | grep -qF "$id"
 
@@ -166,7 +200,7 @@ expect "the worker without its token" 401 "$(status_of "http://127.0.0.1:$port/v
 expect "an operation for a hive at the queen" 400 \
   "$(status_of "${queen_key[@]}" "$queen/v1/jobs" --json '{"operation": "model_list", "hive_id": "localhost"}')"
 keeper queen stop
-wait "${pids[0]}"
+expect "the status of a queen that was stopped" 3 "$(exit_code keeper queen status)"
 keeper model list --hive "$hive_id" | grep -qF "$model"
 if keeper model list --hive nowhere 2> "$home/job.log"; then
   echo "a machine that is not on the list has models" >&2
@@ -179,20 +213,25 @@ if pgrep -f "$worker" > /dev/null; then
   echo "the worker still runs" >&2
   exit 1
 fi
+keeper hive stop "$hive_id"
+expect "the status of a hive that was stopped" 3 "$(exit_code keeper hive status "$hive_id")"
 if [ "$1" = remote ]; then
-  kill "${pids[1]}" # the keeper would stop it over ssh
-else
-  keeper hive stop
+  keeper hive uninstall "$hive_id"
+  if keeper hive list | grep -qF "$hive_id" || [ -e "$hive_home/.local/bin/rbee-hive" ]; then
+    echo "the uninstalled hive is still there" >&2
+    exit 1
+  fi
 fi
-wait "${pids[1]}"
-pids=()
+started=()
 echo "e2e with secrets in $1: passed"
 )
 
 # Machine "a", which is chosen first, fails in all ways, and "b" does not. Both kinds of client ask each time.
 failures() (
 home="$(mktemp -d)"
+add_fakes
 pids=()
+started=()
 trap stop EXIT
 # No log may have it, however much it tells.
 secret="a-question-for-nobody-else"

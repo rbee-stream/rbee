@@ -1,215 +1,55 @@
-// TEAM-367: React Query hooks for HIVE data fetching ONLY
-// Queen is in queenQueries.ts (separate file!)
-// NO MORE useEffect - proper data fetching with TanStack Query
-// NO MORE Zustand persistence - get actual state from backend!
+// The machines with a hive, and the commands for them. Errors of commands also come as messages in the narration panel.
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { SshTarget } from '@/generated/bindings'
 import { commands } from '@/generated/bindings'
-import { withCommandExecution } from './commandUtils'
+import { dataOf, whileExecuting } from './commandUtils'
 
-export interface SshHive {
-  host: string
-  host_subtitle?: string
-  hostname: string
-  user: string
-  port: number
-  status: 'online' | 'offline' | 'unknown'
-  buildMode: string | null // TEAM-379: "debug", "release", or null
-  isInstalled?: boolean
-}
+export const LOCALHOST = 'localhost'
 
-// Convert tauri-specta SshTarget to SshHive
-function convertToSshHive(target: SshTarget): SshHive {
-  return {
-    host: target.host,
-    ...(target.host_subtitle ? { host_subtitle: target.host_subtitle } : {}),
-    hostname: target.hostname,
-    user: target.user,
-    port: target.port,
-    status: target.status,
-    buildMode: null, // TEAM-379: Not available from SSH list, only from status check
-  }
-}
-
-// Query keys for React Query
-export const hiveKeys = {
+const hiveKeys = {
   all: ['hives'] as const,
-  lists: () => [...hiveKeys.all, 'list'] as const,
-  list: () => [...hiveKeys.lists()] as const,
-  details: () => [...hiveKeys.all, 'detail'] as const,
-  detail: (id: string) => [...hiveKeys.details(), id] as const,
+  machines: ['hives', 'machines'] as const,
+  sshHosts: ['hives', 'ssh-hosts'] as const,
+  status: (name: string) => ['hives', 'status', name] as const,
 }
 
-// Fetch SSH hives list
-async function fetchSshHivesList(): Promise<SshHive[]> {
-  const result = await commands.sshList()
-  if (result.status === 'ok') {
-    return result.data.map(convertToSshHive)
-  }
-  throw new Error(result.error || 'Failed to load SSH hives')
+/** The machines on the list, of which this one is always one. Asks none of them. */
+export function useMachines() {
+  return useQuery({ queryKey: hiveKeys.machines, queryFn: () => dataOf(commands.machineList()) })
 }
 
-// Fetch individual hive status
-// TEAM-378: RULE ZERO - Backend now returns complete info (hostname, user, port)
-async function fetchHiveStatus(hiveId: string, sshHives?: SshHive[]): Promise<SshHive> {
-  const result = await commands.hiveStatus(hiveId)
-  if (result.status === 'ok') {
-    const { is_running, is_installed, build_mode, hostname, user, port } = result.data
-
-    // TEAM-378: Get host_subtitle from SSH list (only field not in DaemonStatus)
-    const sshConfig = sshHives?.find((h) => h.host === hiveId)
-
-    const status = is_running ? 'online' : 'offline'
-
-    return {
-      host: hiveId,
-      hostname, // TEAM-378: Now comes directly from backend!
-      user, // TEAM-378: Now comes directly from backend!
-      port, // TEAM-378: Now comes directly from backend!
-      status: status as 'online' | 'offline',
-      isInstalled: is_installed,
-      buildMode: build_mode,
-      ...(sshConfig?.host_subtitle ? { host_subtitle: sshConfig.host_subtitle } : {}),
-    }
-  }
-  throw new Error(result.error || `Failed to fetch status for hive ${hiveId}`)
+/** The names in the ssh configuration. Asks none of them. */
+export function useSshHosts() {
+  return useQuery({ queryKey: hiveKeys.sshHosts, queryFn: () => dataOf(commands.sshHosts()) })
 }
 
-// Hook: Fetch SSH hives list
-export function useSshHives() {
+/** Whether the hive of one machine is installed and runs. Another machine is asked over ssh. */
+export function useHive(name: string) {
   return useQuery({
-    queryKey: hiveKeys.list(),
-    queryFn: fetchSshHivesList,
-    staleTime: 5 * 60 * 1000, // 5 minutes - don't refetch unless stale
-    gcTime: 10 * 60 * 1000, // 10 minutes cache
+    queryKey: hiveKeys.status(name),
+    queryFn: () => dataOf(commands.hiveStatus(name)),
+    gcTime: 30 * 1000,
+    retry: false,
   })
 }
 
-// Hook: Get list of installed hives from backend (TEAM-370)
-export function useInstalledHives() {
-  return useQuery({
-    queryKey: [...hiveKeys.all, 'installed'] as const,
-    queryFn: async () => {
-      const result = await commands.getInstalledHives()
-      if (result.status === 'ok') {
-        return result.data
-      }
-      throw new Error(result.error || 'Failed to get installed hives')
-    },
-    staleTime: 30 * 1000, // 30 seconds - don't check too often
-    gcTime: 5 * 60 * 1000, // 5 minutes cache
-  })
-}
-
-// Hook: Fetch individual hive status
-// TEAM-378: Merges SSH config (hostname/IP) with daemon status (running/installed)
-export function useHive(hiveId: string) {
-  const queryClient = useQueryClient()
-
-  return useQuery({
-    queryKey: hiveKeys.detail(hiveId),
-    queryFn: () => {
-      // TEAM-378: Get SSH config from cache to merge hostname/IP
-      const sshHives = queryClient.getQueryData<SshHive[]>(hiveKeys.list())
-      return fetchHiveStatus(hiveId, sshHives)
-    },
-    staleTime: 0, // TEAM-379: Always fetch fresh - cards only show for installed hives
-    gcTime: 30 * 1000, // 30 seconds - keep in memory briefly for quick navigation
-    // TEAM-368: Don't use initialData from SSH list - it doesn't have daemon status!
-  })
-}
-
-// Hook: Hive mutations (install, start, stop, etc.)
 export function useHiveActions() {
   const queryClient = useQueryClient()
-
-  const install = useMutation({
-    mutationFn: async ({ targetId, buildMode = 'dev' }: { targetId: string; buildMode?: 'dev' | 'prod' }) => {
-      await withCommandExecution(
-        () => commands.hiveInstall(targetId, buildMode === 'prod' ? 'release' : null),
-        async () => {},
-        `Hive install (${buildMode})`,
-      )
-      return targetId
-    },
-    onSuccess: () => {
-      // TEAM-368: Invalidate ALL queries - hives list AND installed hives list
-      queryClient.invalidateQueries({ queryKey: hiveKeys.all })
-      queryClient.invalidateQueries({ queryKey: ['hives', 'installed'] })
-    },
-  })
-
-  const start = useMutation({
-    mutationFn: async (hiveId: string) => {
-      await withCommandExecution(
-        () => commands.hiveStart(hiveId),
-        async () => {},
-        'Hive start',
-      )
-    },
-    onSuccess: (_, hiveId) => {
-      queryClient.invalidateQueries({ queryKey: hiveKeys.detail(hiveId) })
-    },
-  })
-
-  const stop = useMutation({
-    mutationFn: async (hiveId: string) => {
-      await withCommandExecution(
-        () => commands.hiveStop(hiveId),
-        async () => {},
-        'Hive stop',
-      )
-    },
-    onSuccess: (_, hiveId) => {
-      queryClient.invalidateQueries({ queryKey: hiveKeys.detail(hiveId) })
-    },
-  })
-
-  const rebuild = useMutation({
-    mutationFn: async (hiveId: string) => {
-      await withCommandExecution(
-        () => commands.hiveRebuild(hiveId),
-        async () => {},
-        'Hive rebuild',
-      )
-    },
-    onSuccess: (_, hiveId) => {
-      queryClient.invalidateQueries({ queryKey: hiveKeys.detail(hiveId) })
-    },
-  })
-
-  const uninstall = useMutation({
-    mutationFn: async (hiveId: string) => {
-      await withCommandExecution(
-        () => commands.hiveUninstall(hiveId),
-        async () => {},
-        'Hive uninstall',
-      )
-      return hiveId
-    },
-    onSuccess: () => {
-      // TEAM-368: Invalidate ALL queries - hives list AND installed hives list
-      queryClient.invalidateQueries({ queryKey: hiveKeys.all })
-      queryClient.invalidateQueries({ queryKey: ['hives', 'installed'] })
-    },
+  const { mutate } = useMutation({
+    mutationFn: whileExecuting,
+    // Also after an error: a hive can be installed and not start.
+    onSettled: () => queryClient.invalidateQueries({ queryKey: hiveKeys.all }),
   })
 
   return {
-    install: async (targetId: string, buildMode: 'dev' | 'prod' = 'dev') => {
-      await install.mutateAsync({ targetId, buildMode })
-    },
-    start: async (id: string) => {
-      await start.mutateAsync(id)
-    },
-    stop: async (id: string) => {
-      await stop.mutateAsync(id)
-    },
-    rebuild: async (id: string) => {
-      await rebuild.mutateAsync(id)
-    },
-    uninstall: async (id: string) => {
-      await uninstall.mutateAsync(id)
-    },
+    start: (name: string) => mutate(() => dataOf(commands.hiveStart(name))),
+    stop: (name: string) => mutate(() => dataOf(commands.hiveStop(name))),
+    uninstall: (name: string) => mutate(() => dataOf(commands.hiveUninstall(name))),
+    /** The start puts the machine on the list. */
+    installAndStart: (name: string) =>
+      mutate(async () => {
+        await dataOf(commands.hiveInstall(name))
+        await dataOf(commands.hiveStart(name))
+      }),
   }
 }

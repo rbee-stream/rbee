@@ -1,17 +1,24 @@
 //! What queen and hive share: their settings, who may call them, the server around their routes, the record that says
-//! where they run, and the list of machines with a hive.
+//! where they run, the commands that start and stop them, and the list of machines with a hive.
 
 mod access;
 mod instance;
 pub mod machines;
+mod process;
 mod serve;
 mod settings;
+mod share;
+
+use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 pub use access::{hostname, Access};
-pub use instance::{local, local_url, read, state_dir, Address, Instance, Record, State};
+pub use instance::{local, read, state_dir, Address, Record, State};
 pub use machines::Machine;
-pub use serve::{app, exit, listen, log_to_stderr, serve, stop_on_signals};
+pub use process::{control, Command, Control, RunArgs, Status, OTHER_SETTINGS, STOPPED};
+pub use serve::{app, exit, listen, log_to_stderr, serve, stop_on_signals, Listener};
 pub use settings::{environment, Settings, Source};
+pub use share::{share, shared, Shared};
 
 /// One of the two daemons
 #[derive(Debug, PartialEq, Eq)]
@@ -23,6 +30,24 @@ pub struct Daemon {
     pub port_var: &'static str,
     /// The setting with the secret that callers must show
     pub token_var: &'static str,
+    /// All settings that it reads from its environment or its file
+    pub settings: &'static [&'static str],
+    /// How long it may take until it is ready
+    pub start_limit: Duration,
+    /// How long it may take to end after it was told to
+    pub stop_limit: Duration,
+}
+
+impl Daemon {
+    /// The user unit of systemd that runs it, where there is one
+    fn unit(&self) -> String {
+        format!("rbee-{}.service", self.name)
+    }
+
+    /// The log of a daemon that `start` started without systemd
+    fn log_file(&self, state_dir: &Path) -> PathBuf {
+        state_dir.join(format!("{}.log", self.name))
+    }
 }
 
 pub static HIVE: Daemon = Daemon {
@@ -31,6 +56,19 @@ pub static HIVE: Daemon = Daemon {
     default_port: 7835,
     port_var: "HIVE_PORT",
     token_var: "RBEE_TOKEN",
+    settings: &[
+        "HIVE_PORT",
+        "RBEE_BIND_ADDR",
+        "RBEE_TOKEN",
+        "RBEE_ALLOWED_ORIGINS",
+        "RBEE_TRUSTED_HOSTS",
+        "WORKER_CATALOG_URL",
+        "RBEE_WORKER_BUILD",
+        "LD_LIBRARY_PATH",
+        "RUST_LOG",
+    ],
+    start_limit: Duration::from_secs(30),
+    stop_limit: Duration::from_secs(30),
 };
 
 pub static QUEEN: Daemon = Daemon {
@@ -39,4 +77,16 @@ pub static QUEEN: Daemon = Daemon {
     default_port: 7833,
     port_var: "QUEEN_PORT",
     token_var: "RBEE_API_KEY",
+    settings: &[
+        "QUEEN_PORT",
+        "RBEE_BIND_ADDR",
+        "RBEE_API_KEY",
+        "RBEE_ALLOWED_ORIGINS",
+        "RBEE_TRUSTED_HOSTS",
+        "RBEE_HIVES",
+        "RBEE_TOKEN",
+        "RUST_LOG",
+    ],
+    start_limit: Duration::from_secs(30),
+    stop_limit: Duration::from_secs(30),
 };

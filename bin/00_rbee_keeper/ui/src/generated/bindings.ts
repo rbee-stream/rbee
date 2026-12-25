@@ -5,21 +5,20 @@
 
 
 export const commands = {
-async sshList() : Promise<Result<SshTarget[], string>> {
+async machineList() : Promise<Result<ListedMachine[], string>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("ssh_list") };
+    return { status: "ok", data: await TAURI_INVOKE("machine_list") };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
 }
 },
 /**
- * Get list of all installed hives (checks actual status from backend)
- * Returns list of hive IDs that are actually installed
+ * The names in the ssh configuration. No machine is contacted for this.
  */
-async getInstalledHives() : Promise<Result<string[], string>> {
+async sshHosts() : Promise<Result<string[], string>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("get_installed_hives") };
+    return { status: "ok", data: await TAURI_INVOKE("ssh_hosts") };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -48,10 +47,6 @@ async openUrl(url: string) : Promise<Result<null, string>> {
     else return { status: "error", error: e  as any };
 }
 },
-/**
- * Get queen-rbee daemon status
- * Returns structured status (isRunning, isInstalled)
- */
 async queenStatus() : Promise<Result<DaemonStatus, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("queen_status") };
@@ -60,11 +55,7 @@ async queenStatus() : Promise<Result<DaemonStatus, string>> {
     else return { status: "error", error: e  as any };
 }
 },
-/**
- * Start queen-rbee daemon on localhost
- * Thin wrapper around handle_queen() - business logic in handlers/queen.rs
- */
-async queenStart() : Promise<Result<string, string>> {
+async queenStart() : Promise<Result<null, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("queen_start") };
 } catch (e) {
@@ -72,11 +63,7 @@ async queenStart() : Promise<Result<string, string>> {
     else return { status: "error", error: e  as any };
 }
 },
-/**
- * Stop queen-rbee daemon
- * Thin wrapper around handle_queen()
- */
-async queenStop() : Promise<Result<string, string>> {
+async queenStop() : Promise<Result<null, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("queen_stop") };
 } catch (e) {
@@ -84,110 +71,41 @@ async queenStop() : Promise<Result<string, string>> {
     else return { status: "error", error: e  as any };
 }
 },
-/**
- * Install queen-rbee binary
- * Thin wrapper around handle_queen()
- */
-async queenInstall(binary: string | null) : Promise<Result<string, string>> {
+async hiveStatus(name: string) : Promise<Result<DaemonStatus, string>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("queen_install", { binary }) };
+    return { status: "ok", data: await TAURI_INVOKE("hive_status", { name }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
 }
 },
-/**
- * Rebuild queen-rbee from source
- * Thin wrapper around handle_queen()
- */
-async queenRebuild(withLocalHive: boolean) : Promise<Result<string, string>> {
+async hiveStart(name: string) : Promise<Result<null, string>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("queen_rebuild", { withLocalHive }) };
+    return { status: "ok", data: await TAURI_INVOKE("hive_start", { name }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
 }
 },
-/**
- * Uninstall queen-rbee binary
- * Thin wrapper around handle_queen()
- */
-async queenUninstall() : Promise<Result<string, string>> {
+async hiveStop(name: string) : Promise<Result<null, string>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("queen_uninstall") };
+    return { status: "ok", data: await TAURI_INVOKE("hive_stop", { name }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
 }
 },
-/**
- * Start rbee-hive daemon
- * Thin wrapper around handle_hive()
- */
-async hiveStart(alias: string) : Promise<Result<string, string>> {
+async hiveInstall(name: string) : Promise<Result<null, string>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("hive_start", { alias }) };
+    return { status: "ok", data: await TAURI_INVOKE("hive_install", { name }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
 }
 },
-/**
- * Stop rbee-hive daemon
- * Thin wrapper around handle_hive()
- */
-async hiveStop(alias: string) : Promise<Result<string, string>> {
+async hiveUninstall(name: string) : Promise<Result<null, string>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("hive_stop", { alias }) };
-} catch (e) {
-    if(e instanceof Error) throw e;
-    else return { status: "error", error: e  as any };
-}
-},
-/**
- * Get hive status (running + installed)
- * 
- */
-async hiveStatus(alias: string) : Promise<Result<DaemonStatus, string>> {
-    try {
-    return { status: "ok", data: await TAURI_INVOKE("hive_status", { alias }) };
-} catch (e) {
-    if(e instanceof Error) throw e;
-    else return { status: "error", error: e  as any };
-}
-},
-/**
- * Install rbee-hive binary
- * Thin wrapper around handle_hive()
- * binary: Optional binary type ("release" for production, null/None for dev)
- */
-async hiveInstall(alias: string, binary: string | null) : Promise<Result<string, string>> {
-    try {
-    return { status: "ok", data: await TAURI_INVOKE("hive_install", { alias, binary }) };
-} catch (e) {
-    if(e instanceof Error) throw e;
-    else return { status: "error", error: e  as any };
-}
-},
-/**
- * Uninstall rbee-hive binary
- * Thin wrapper around handle_hive()
- */
-async hiveUninstall(alias: string) : Promise<Result<string, string>> {
-    try {
-    return { status: "ok", data: await TAURI_INVOKE("hive_uninstall", { alias }) };
-} catch (e) {
-    if(e instanceof Error) throw e;
-    else return { status: "error", error: e  as any };
-}
-},
-/**
- * Rebuild rbee-hive from source
- * Thin wrapper around handle_hive()
- */
-async hiveRebuild(alias: string) : Promise<Result<string, string>> {
-    try {
-    return { status: "ok", data: await TAURI_INVOKE("hive_rebuild", { alias }) };
+    return { status: "ok", data: await TAURI_INVOKE("hive_uninstall", { name }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -205,77 +123,19 @@ async hiveRebuild(alias: string) : Promise<Result<string, string>> {
 
 /** user-defined types **/
 
+export type DaemonStatus = { is_installed: boolean; is_running: boolean }
 /**
- * Daemon status information
- * 
+ * A machine on the list of the queen
  */
-export type DaemonStatus = { 
+export type ListedMachine = { name: string; 
 /**
- * Whether daemon is currently running
+ * Address of its hive. `None` for this machine when its hive does not run
  */
-is_running: boolean; 
-/**
- * Whether daemon binary is installed
- */
-is_installed: boolean; 
-/**
- * Build mode of installed binary ("debug", "release", or None if not installed/unknown)
- */
-build_mode: string | null; 
-/**
- * SSH hostname (IP address or domain) - needed for iframe URL
- * For localhost, this will be "localhost" or "127.0.0.1"
- * For remote hives, this is the actual IP/domain from SSH config
- */
-hostname: string; 
-/**
- * SSH username - needed for remote operations
- */
-user: string; 
-/**
- * SSH port - needed for remote operations
- */
-port: number }
+url: string | null }
 /**
  * Narration event payload for Tauri frontend
  */
 export type NarrationEvent = { level: string; message: string; timestamp: string; action: string | null }
-/**
- * SSH target from ~/.ssh/config
- * 
- * Type for SSH config entries with specta support for TypeScript bindings
- */
-export type SshTarget = { 
-/**
- * Host alias from SSH config
- */
-host: string; 
-/**
- * Host subtitle (optional)
- */
-host_subtitle: string | null; 
-/**
- * Hostname (IP or domain)
- */
-hostname: string; 
-/**
- * SSH username
- */
-user: string; 
-/**
- * SSH port
- */
-port: number; 
-/**
- * Connection status
- */
-status: SshTargetStatus }
-/**
- * SSH target connection status
- * 
- * Status enum for SSH targets
- */
-export type SshTargetStatus = "online" | "offline" | "unknown"
 
 /** tauri-specta globals **/
 

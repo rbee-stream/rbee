@@ -23,11 +23,8 @@ By the end of this guide, you'll have:
 The queen is the orchestrator that manages your colony. On a single machine, it runs locally:
 
 ```bash
-# Start the queen on default port (7833)
+# In the background, on port 7833. Another port goes in ~/.config/rbee/queen.env: QUEEN_PORT=8080
 rbee queen start
-
-# Note: Port configuration is handled via queen-rbee daemon args
-# See architecture docs for advanced configuration
 ```
 
 The queen will:
@@ -38,7 +35,8 @@ The queen will:
 You should see output like:
 
 ```
-🐝 Queen started on http://localhost:7833
+queen-rbee runs on http://127.0.0.1:7833 as process 4242
+Its log: /home/you/.local/state/rbee/queen.log
 ```
 
 ## Step 2: Start the hive
@@ -55,9 +53,12 @@ whichever order you start them. `rbee status` shows it as `localhost`.
 You should see:
 
 ```
-🐝 Hive started
-🐝 Detected GPUs: NVIDIA RTX 3090 (24GB VRAM)
+The hive on 'localhost' runs on http://127.0.0.1:7835
+Pairing code for a browser: JX6H-3KY4
+Its log: /home/you/.local/state/rbee/hive.log
 ```
+
+With the code, rbee.stream can control this machine from your browser.
 
 ## Step 3: Download a model
 
@@ -148,7 +149,7 @@ rbee worker list
 rbee status
 
 # View hive status
-rbee hive status --host localhost
+rbee hive status
 ```
 
 ## What you've built

@@ -8,7 +8,7 @@ Choose the config that matches your project type:
 
 | Project Type | Config | Example |
 |--------------|--------|---------|
-| TypeScript Library | `library.json` | `@rbee/marketplace-core` |
+| TypeScript Library | `library.json` | `@rbee/shared-config` |
 | React Library | `library-react.json` | `@rbee/rbee-ui` |
 | React App (Vite) | `react-app.json` | Keeper UI |
 | Next.js App | `nextjs.json` | - |

@@ -4,6 +4,7 @@ import {
   checkHealth,
   DEFAULT_HIVE_URL,
   getDevices,
+  HIVE_PORT,
   type HiveDevice,
   HivePairingError,
   needsPairing,
@@ -13,7 +14,7 @@ import {
 import Link from 'next/link'
 import { useState } from 'react'
 import { pairFailReason, track, trackInstallSelectionCopy, unreachableReason } from '@/lib/analytics'
-import { urls } from '@/lib/env'
+import { INSTALL_COMMAND, INSTALL_DOCS_URL } from '@/lib/constants'
 import { addMachine } from '@/lib/useMachines'
 import { PairCodeCommand } from './PairForm'
 
@@ -26,8 +27,7 @@ const OS_TABS: { id: Os; label: string }[] = [
   { id: 'windows', label: 'Windows' },
 ]
 
-// Installs rbee, queen-rbee and rbee-hive from the latest GitHub release, then starts the hive.
-const INSTALL_COMMAND = 'curl -fsSL https://rbee.stream/install | sh && ~/.local/bin/rbee-hive'
+const CONNECT_COMMAND = `${INSTALL_COMMAND} && ~/.local/bin/rbee-hive`
 
 function StepCard({
   n,
@@ -152,7 +152,7 @@ export function ConnectFlow() {
 
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(INSTALL_COMMAND)
+      await navigator.clipboard.writeText(CONNECT_COMMAND)
       track('install_cmd_copy')
       setCopied(true)
       setTimeout(() => setCopied(false), 1500)
@@ -201,7 +201,7 @@ export function ConnectFlow() {
                 onCopy={trackInstallSelectionCopy}
                 className="flex-1 overflow-x-auto whitespace-nowrap px-4 py-3.5 font-mono text-sm"
               >
-                {INSTALL_COMMAND}
+                {CONNECT_COMMAND}
               </code>
               <button
                 type="button"
@@ -214,7 +214,7 @@ export function ConnectFlow() {
             </div>
             <span className="text-[13px] text-[#8794a8]">
               This installs rbee stream and starts its hive. The{' '}
-              <a href={`${urls.docs}/getting-started/installation`} className="text-amber-400 hover:text-amber-300">
+              <a href={INSTALL_DOCS_URL} className="text-amber-400 hover:text-amber-300">
                 installation guide
               </a>{' '}
               covers GPU backends and starting it at boot.
@@ -289,9 +289,9 @@ export function ConnectFlow() {
                   </li>
                   <li>
                     Check that the service is running: <code className="font-mono">rbee-hive</code> should be listening
-                    on port 7835.
+                    on port {HIVE_PORT}.
                   </li>
-                  <li>For another computer, its firewall must allow port 7835.</li>
+                  <li>For another computer, its firewall must allow port {HIVE_PORT}.</li>
                 </ul>
               </div>
             )}

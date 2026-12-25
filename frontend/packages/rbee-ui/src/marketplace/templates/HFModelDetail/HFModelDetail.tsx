@@ -14,7 +14,6 @@ import {
   Cpu,
   Download,
   ExternalLink,
-  HardDrive,
   Hash,
   Heart,
   Layers,
@@ -24,7 +23,6 @@ import {
   Sparkles,
   Tag,
 } from 'lucide-react'
-import { InferenceProvidersCard } from '../../molecules/InferenceProvidersCard'
 import { ModelFilesList } from '../../molecules/ModelFilesList'
 import { ModelMetadataCard } from '../../molecules/ModelMetadataCard'
 import { WidgetDataCard } from '../../molecules/WidgetDataCard'
@@ -36,11 +34,9 @@ export interface HFModelDetailData {
   // Basic fields (always present)
   id: string
   name: string
-  description: string
   author?: string | undefined
   downloads: number
   likes: number
-  size: string
   tags: string[]
 
   // HuggingFace specific (optional)
@@ -87,18 +83,6 @@ export interface HFModelDetailData {
         pipeline_tag?: string | undefined
       }
     | undefined
-
-  // TEAM-464: Transformers info for inference
-  transformersInfo?:
-    | {
-        auto_model?: string | undefined
-        pipeline_tag?: string | undefined
-        processor?: string | undefined
-      }
-    | undefined
-
-  // TEAM-464: Inference status
-  inference?: 'warm' | 'cold' | string | undefined
 
   // TEAM-464: Safetensors parameters
   safetensors?:
@@ -431,16 +415,6 @@ export function HFModelDetail({
                   <Separator />
                 </div>
               )}
-              <div>
-                <div className="flex items-center justify-between py-2">
-                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                    <HardDrive className="size-4 text-orange-500" />
-                    <span>Size</span>
-                  </div>
-                  <span className="font-medium text-sm">{model.size}</span>
-                </div>
-                {model.cardData?.license && <Separator />}
-              </div>
               {model.cardData?.license && (
                 <div>
                   <div className="flex items-center justify-between py-2">
@@ -456,15 +430,6 @@ export function HFModelDetail({
               )}
             </div>
           </Card>
-
-          {/* TEAM-478: Inference Providers - moved to sidebar */}
-          {(model.inference || model.library_name || model.transformersInfo) && (
-            <InferenceProvidersCard
-              {...(model.inference ? { inferenceStatus: model.inference } : {})}
-              {...(model.library_name ? { libraryName: model.library_name } : {})}
-              transformersInfo={model.transformersInfo as any}
-            />
-          )}
 
           {/* TEAM-478: Basic Information - moved to sidebar */}
           <ModelMetadataCard

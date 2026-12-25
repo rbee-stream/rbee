@@ -1,10 +1,11 @@
 // Per-page title, description, canonical URL and share card, in one place.
 // Share images are pre-rendered PNGs in public/og (see scripts/generate-og.mjs).
 import type { Metadata } from 'next'
+import { SITE_URL } from './constants'
 
 export const SITE = {
   name: 'rbee stream',
-  url: 'https://rbee.stream',
+  url: SITE_URL,
   tagline: 'One AI cloud from every GPU you own',
   /** Home page title, also the fallback for pages without one. */
   homeTitle: 'rbee stream: one AI cloud from every GPU you own',
@@ -16,10 +17,10 @@ export type OgImage = 'default' | 'models' | 'model-text' | 'model-image' | 'wor
 
 const OG_ALT: Record<OgImage, string> = {
   default: 'rbee stream: one AI cloud from every GPU you own',
-  models: 'rbee stream: chat, code and image models',
+  models: 'rbee stream: chat and code models',
   'model-text': 'rbee stream: run this model on your own GPU',
-  'model-image': 'rbee stream: generate images on your own GPU',
-  workers: 'rbee stream: workers for every GPU',
+  'model-image': 'rbee stream: image models on CivitAI',
+  workers: 'rbee stream: what runs your models',
   connect: 'rbee stream: connect a machine',
 }
 

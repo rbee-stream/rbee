@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { INSTALLER_URL } from "./lib/constants";
 
 // Second layer behind the sanitizer in @rbee/ui's MarkdownContent: this origin holds the visitor's
 // hive pairing tokens. No nonces, because worker.ts keeps rendered pages at the edge and visitors
@@ -18,10 +19,9 @@ const nextConfig: NextConfig = {
 	},
 	// `curl -fsSL https://rbee.stream/install | sh` runs the installer from the latest release.
 	async redirects() {
-		const installer = 'https://github.com/rbee-stream/rbee/releases/latest/download/install.sh';
 		return [
-			{ source: '/install', destination: installer, permanent: false },
-			{ source: '/install.sh', destination: installer, permanent: false },
+			{ source: '/install', destination: INSTALLER_URL, permanent: false },
+			{ source: '/install.sh', destination: INSTALLER_URL, permanent: false },
 		];
 	},
 	images: {

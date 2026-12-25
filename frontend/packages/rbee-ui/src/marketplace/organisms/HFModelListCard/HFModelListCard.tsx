@@ -16,7 +16,8 @@ export interface HFModelListCardProps {
     id: string
     name: string
     author: string
-    type: string
+    /** What to know before opening it, e.g. "Gated" */
+    notes: string[]
     downloads: number
     likes: number
   }
@@ -42,7 +43,7 @@ export function HFModelListCard({ model, href, className }: HFModelListCardProps
     >
       {/* Compact single-section layout */}
       <div className="p-4 space-y-3">
-        {/* Header: Model name + Type badge */}
+        {/* Header: Model name + notes */}
         <div className="flex items-start justify-between gap-3">
           <div className="flex-1 min-w-0">
             <h3 className="text-sm font-medium leading-tight truncate">
@@ -51,9 +52,11 @@ export function HFModelListCard({ model, href, className }: HFModelListCardProps
               <span className="font-semibold text-foreground">{model.name.split('/').pop() || model.name}</span>
             </h3>
           </div>
-          <Badge variant="secondary" className="font-mono text-[10px] px-2 py-0.5 shrink-0">
-            {model.type}
-          </Badge>
+          {model.notes.map((note) => (
+            <Badge key={note} variant="secondary" className="text-[10px] px-2 py-0.5 shrink-0">
+              {note}
+            </Badge>
+          ))}
         </div>
 
         {/* Stats row - compact with better spacing */}

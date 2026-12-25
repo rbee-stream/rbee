@@ -1,3 +1,4 @@
+import { HIVE_PORT } from '@rbee/client'
 import type { Metadata } from 'next'
 import { ConnectFlow } from '@/components/site/ConnectFlow'
 import { pageMetadata } from '@/lib/seo'
@@ -28,7 +29,7 @@ export default function ConnectPage() {
           <p className="text-sm leading-relaxed text-muted-foreground">
             The <code className="font-mono text-foreground">rbee</code> command and{' '}
             <code className="font-mono text-foreground">rbee-hive</code>, a small background service that detects your
-            GPUs and runs models. It listens on port 7835.
+            GPUs and runs models. It listens on port {HIVE_PORT}.
           </p>
         </div>
         <div className="flex flex-col gap-3 rounded-md border border-border bg-card p-5">

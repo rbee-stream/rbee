@@ -13,7 +13,7 @@ import { authHeaders, fetchWithTimeout, forgetHiveToken, setHiveToken, throwIfRe
 import { type JobOutcome, type OnProgress, runJob } from './jobs'
 
 /** Port rbee-hive listens on (crates/daemon, default 7835). */
-const HIVE_PORT = 7835
+export const HIVE_PORT = 7835
 export const DEFAULT_HIVE_URL = `http://localhost:${HIVE_PORT}`
 
 export type HiveDevice = Device
@@ -95,14 +95,6 @@ export async function getDevices(hiveUrl: string): Promise<HiveDevice[]> {
   const res = await fetchWithTimeout(`${hiveUrl}/v1/capabilities`, { headers: authHeaders(hiveUrl) }, 8000)
   await throwIfRefused(hiveUrl, res, 'Capabilities request failed')
   return ((await res.json()) as Capabilities).devices
-}
-
-/** Largest memory a model can use on this machine: the biggest GPU, else system RAM. */
-export function usableMemoryGb(devices: HiveDevice[]): { gb: number; onGpu: boolean } {
-  const gpus = devices.filter((d) => d.device_type === 'gpu' && d.vram_gb)
-  if (gpus.length > 0) return { gb: Math.max(...gpus.map((d) => d.vram_gb ?? 0)), onGpu: true }
-  const cpu = devices.find((d) => d.device_type === 'cpu')
-  return { gb: cpu?.vram_gb ?? 0, onGpu: false }
 }
 
 // ---------------------------------------------------------------------------------------------

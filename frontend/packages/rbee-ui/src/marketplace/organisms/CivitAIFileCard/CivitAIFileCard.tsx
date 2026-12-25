@@ -5,7 +5,7 @@
 'use client'
 
 import { Badge, Button, Card } from '@rbee/ui/atoms'
-import { cn } from '@rbee/ui/utils'
+import { cn, formatBytes } from '@rbee/ui/utils'
 import { CheckCircle2, Download, FileArchive, FileCode, FileText, HardDrive } from 'lucide-react'
 
 export interface CivitAIFile {
@@ -19,14 +19,6 @@ export interface CivitAIFile {
 export interface CivitAIFileCardProps {
   files: CivitAIFile[]
   className?: string
-}
-
-function formatFileSize(sizeKb: number): string {
-  if (sizeKb < 1024) return `${sizeKb.toFixed(0)} KB`
-  const sizeMb = sizeKb / 1024
-  if (sizeMb < 1024) return `${sizeMb.toFixed(2)} MB`
-  const sizeGb = sizeMb / 1024
-  return `${sizeGb.toFixed(2)} GB`
 }
 
 function getFileExtension(filename: string): string {
@@ -60,7 +52,7 @@ export function CivitAIFileCard({ files, className }: CivitAIFileCardProps) {
               {files.length} {files.length === 1 ? 'File' : 'Files'}
             </h3>
             <p className="text-xs text-muted-foreground">
-              {formatFileSize(files.reduce((sum, f) => sum + f.sizeKb, 0))} total size
+              {formatBytes(files.reduce((sum, f) => sum + f.sizeKb, 0) * 1024)} total size
             </p>
           </div>
         </div>
@@ -99,7 +91,7 @@ export function CivitAIFileCard({ files, className }: CivitAIFileCardProps) {
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2">
                     <Badge variant="outline" className="font-mono text-xs">
-                      {formatFileSize(file.sizeKb)}
+                      {formatBytes(file.sizeKb * 1024)}
                     </Badge>
                     <Badge variant="secondary" className="font-mono text-xs">
                       {fileExt}

@@ -1,11 +1,13 @@
 // rbee.stream home: what rbee stream does for you, what it runs on, how it works and how to start.
 // Leads with what the reader gets; the architecture comes after. The model catalog and machine
 // dashboard are extras this website offers on top. Artwork: public/home (see components/site/Photo).
+import { HIVE_PORT } from '@rbee/client'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Photo } from '@/components/site/Photo'
 import { TrackInstallCopy } from '@/components/site/TrackInstallCopy'
-import { urls } from '@/lib/env'
+import { GITHUB_URL, INSTALL_COMMAND, INSTALL_DOCS_URL, QUEEN_PORT } from '@/lib/constants'
+import { SUPPORTED_FAMILIES } from '@/lib/gguf'
 import { pageMetadata, SITE } from '@/lib/seo'
 
 export const metadata: Metadata = pageMetadata({
@@ -14,8 +16,8 @@ export const metadata: Metadata = pageMetadata({
   path: '/',
 })
 
-const INSTALL_DOCS = `${urls.docs}/getting-started/installation`
-const INSTALL_CMD = 'curl -fsSL https://rbee.stream/install | sh'
+/** Used in every example, so each of them must work with it. */
+const MODEL = 'Qwen/Qwen2.5-Coder-7B-Instruct-GGUF'
 
 // Structured data so search engines know the software this site is for.
 const JSON_LD = [
@@ -34,7 +36,7 @@ const JSON_LD = [
     name: SITE.name,
     url: SITE.url,
     description: SITE.description,
-    codeRepository: urls.github.repo,
+    codeRepository: GITHUB_URL,
     programmingLanguage: 'Rust',
     runtimePlatform: 'Linux, macOS',
     license: 'https://www.gnu.org/licenses/gpl-3.0.html',
@@ -66,20 +68,13 @@ const HARDWARE_PINS = [
   { label: 'Mac · Apple Silicon', x: 64, y: 8 },
   { label: 'Mini PC · CPU', x: 54, y: 41 },
   { label: 'Old server', x: 22, y: 64 },
-  { label: 'AMD · ROCm', x: 72, y: 58 },
 ]
 
 const HARDWARE_POINTS = [
-  'No matching cards and no new server. NVIDIA, AMD, Apple Silicon and plain CPUs work side by side.',
+  'No matching cards and no new server. NVIDIA, Apple Silicon and plain CPUs work side by side.',
   'Big models go to the big GPU, small ones to the laptop. You choose where each model runs.',
   'Each model runs in its own process, so stopping one never takes down the others.',
   'Works over your home network or Tailscale. No Kubernetes, no cluster to look after.',
-]
-
-const RUNS = [
-  { title: 'Chat and code models', body: 'Llama, Qwen, Mistral, Gemma, Phi and DeepSeek, in GGUF format.' },
-  { title: 'Image generation', body: 'Stable Diffusion checkpoints, including the ones on CivitAI.' },
-  { title: 'Speech and vision', body: 'Next on the roadmap.', soon: true },
 ]
 
 const PARTS = [
@@ -91,7 +86,7 @@ const PARTS = [
   {
     name: 'queen-rbee',
     role: 'Decides where it runs',
-    body: 'One per network. Serves the OpenAI-compatible API on port 7833 and picks a machine for each request. Needs no GPU.',
+    body: `One per network. Serves the OpenAI-compatible API on port ${QUEEN_PORT} and picks a machine for each request. Needs no GPU.`,
   },
   {
     name: 'rbee-hive',
@@ -124,29 +119,29 @@ const STEPS = [
   {
     title: 'Install rbee stream on each machine',
     body: 'One line. Installs rbee, queen-rbee and rbee-hive into ~/.local/bin. Linux and macOS, Intel/AMD and ARM.',
-    code: INSTALL_CMD,
+    code: INSTALL_COMMAND,
   },
   {
     title: 'Start a hive on each GPU machine, and the queen',
     body: 'On a single machine they run side by side. Across machines, the hive needs a token, and the queen a key for your tools.',
-    code: '# on the GPU machine\nRBEE_BIND_ADDR=0.0.0.0 RBEE_TOKEN=$TOKEN rbee-hive\n\n# on the queen machine\nRBEE_HIVES=gpu=http://gpu-box:7835 RBEE_TOKEN=$TOKEN \\\n  RBEE_BIND_ADDR=0.0.0.0 RBEE_API_KEY=$KEY queen-rbee',
+    code: `# on the GPU machine\nRBEE_BIND_ADDR=0.0.0.0 RBEE_TOKEN=$TOKEN rbee-hive\n\n# on the queen machine\nRBEE_HIVES=gpu=http://gpu-box:${HIVE_PORT} RBEE_TOKEN=$TOKEN \\\n  RBEE_BIND_ADDR=0.0.0.0 RBEE_API_KEY=$KEY queen-rbee`,
   },
   {
     title: 'Download a model and start it',
     body: 'From the command line, or with one click from the model catalog on this site.',
-    code: 'rbee model --hive gpu download Qwen/Qwen2.5-7B-Instruct-GGUF\nrbee worker --hive gpu spawn --model Qwen/Qwen2.5-7B-Instruct-GGUF --worker cuda',
+    code: `rbee model --hive gpu download ${MODEL}\nrbee worker --hive gpu spawn --model ${MODEL}`,
   },
   {
     title: 'Point your tools at the queen',
     body: 'Anything that accepts an OpenAI base URL works: editors, coding agents, chat apps, scripts.',
-    code: 'export OPENAI_BASE_URL=http://queen-box:7833/v1\nexport OPENAI_API_KEY=$KEY',
+    code: `export OPENAI_BASE_URL=http://queen-box:${QUEEN_PORT}/v1\nexport OPENAI_API_KEY=$KEY`,
   },
 ]
 
 const EXTRAS = [
   {
     title: 'Find a model that fits',
-    body: 'Browse chat, code and image models from HuggingFace and CivitAI, see which ones fit your GPUs, and send one to a machine.',
+    body: 'Browse chat and code models from HuggingFace, see which ones fit your GPUs, and send one to a machine.',
     href: '/models',
     cta: 'Browse models',
   },
@@ -157,8 +152,8 @@ const EXTRAS = [
     cta: 'Connect a machine',
   },
   {
-    title: 'Pick the right worker',
-    body: 'The workers rbee stream can install, for each kind of model and GPU.',
+    title: 'See what it runs on',
+    body: 'The worker that rbee stream installs, and the platforms and GPUs it is released for.',
     href: '/workers',
     cta: 'See workers',
   },
@@ -238,9 +233,9 @@ export default function HomePage() {
           </div>
           <ul className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-[#8794a8]">
             <li>Linux and macOS</li>
-            <li>NVIDIA, AMD, Apple Silicon and CPU</li>
+            <li>NVIDIA, Apple Silicon and CPU</li>
             <li>Works with any OpenAI-compatible tool</li>
-            <li>Early release (0.1)</li>
+            <li>Early release</li>
           </ul>
         </div>
       </section>
@@ -323,20 +318,9 @@ export default function HomePage() {
             Your editor, coding agent, chat app and scripts already speak the OpenAI API. Give them the queen’s address
             instead, and they run on your machines.
           </SectionHead>
-          <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-1">
-            {RUNS.map((r) => (
-              <div key={r.title} className="flex flex-col gap-1.5 rounded-md border border-border bg-card p-4">
-                <h3 className="flex items-center gap-2 font-semibold">
-                  {r.title}
-                  {r.soon ? (
-                    <span className="rounded-full border border-border px-2 py-0.5 text-[11px] font-normal text-[#8794a8]">
-                      soon
-                    </span>
-                  ) : null}
-                </h3>
-                <p className="text-sm leading-relaxed text-muted-foreground">{r.body}</p>
-              </div>
-            ))}
+          <div className="flex flex-col gap-1.5 rounded-md border border-border bg-card p-4">
+            <h3 className="font-semibold">Chat and code models</h3>
+            <p className="text-sm leading-relaxed text-muted-foreground">{SUPPORTED_FAMILIES}, in GGUF format.</p>
           </div>
         </div>
 
@@ -357,7 +341,7 @@ export default function HomePage() {
               {'client = OpenAI(\n'}
               <span className="rounded-sm bg-amber-400/10 outline outline-1 outline-amber-400/30">
                 {'    base_url='}
-                <span className="text-amber-300">"http://queen-box:7833/v1"</span>
+                <span className="text-amber-300">"http://queen-box:{QUEEN_PORT}/v1"</span>
                 {','}
               </span>
               {'\n    api_key='}
@@ -365,7 +349,7 @@ export default function HomePage() {
               {',\n)\n\n'}
               {'reply = client.chat.completions.create(\n'}
               {'    model='}
-              <span className="text-amber-300">"Qwen/Qwen2.5-7B-Instruct-GGUF"</span>
+              <span className="text-amber-300">"{MODEL}"</span>
               {',\n    messages=[{'}
               <span className="text-amber-300">"role"</span>
               {': '}
@@ -378,7 +362,7 @@ export default function HomePage() {
             </code>
           </pre>
           <div className="border-t border-border bg-[#0a111e] px-4 py-3 font-mono text-[13px] text-muted-foreground">
-            <span className="text-[#8794a8]">or </span>$ rbee infer --model Qwen/Qwen2.5-7B-Instruct-GGUF "Hello"
+            <span className="text-[#8794a8]">or </span>$ rbee infer --model {MODEL} "Hello"
           </div>
         </div>
       </section>
@@ -425,7 +409,7 @@ export default function HomePage() {
               <Code>{`your editor / script / agent
         │  OpenAI API
         ▼
-   queen-rbee :7833 ──┬── rbee-hive (gaming-pc, RTX 4090) ── workers
+   queen-rbee :${QUEEN_PORT} ──┬── rbee-hive (gaming-pc, RTX 4090) ── workers
                       ├── rbee-hive (mac-studio, M2 Ultra) ── workers
                       └── rbee-hive (old-server, 2× RTX 3090) ── workers`}</Code>
             </div>
@@ -453,9 +437,9 @@ export default function HomePage() {
         <div className="mx-auto flex max-w-7xl flex-col gap-10 px-4 py-24 sm:px-8">
           <div className="flex flex-wrap items-end justify-between gap-6">
             <SectionHead eyebrow="Get started" title="Running in four steps">
-              rbee stream is young: version 0.1. Read the security notes before opening it up beyond your own network.
+              rbee stream is young. Read the security notes before opening it up beyond your own network.
             </SectionHead>
-            <a href={INSTALL_DOCS} className="py-3 text-amber-400 hover:text-amber-300">
+            <a href={INSTALL_DOCS_URL} className="py-3 text-amber-400 hover:text-amber-300">
               Full installation guide →
             </a>
           </div>
@@ -535,18 +519,18 @@ export default function HomePage() {
           </p>
           <div className="max-w-xl">
             <TrackInstallCopy>
-              <Code>{INSTALL_CMD}</Code>
+              <Code>{INSTALL_COMMAND}</Code>
             </TrackInstallCopy>
           </div>
           <div className="flex flex-wrap gap-3">
             <a
-              href={INSTALL_DOCS}
+              href={INSTALL_DOCS_URL}
               className="rounded bg-primary px-6 py-3.5 font-semibold text-primary-foreground hover:bg-amber-400"
             >
               Read the install guide
             </a>
             <a
-              href={urls.github.repo}
+              href={GITHUB_URL}
               className="rounded border border-input bg-background/40 px-6 py-3.5 font-medium backdrop-blur hover:border-amber-400"
             >
               View on GitHub

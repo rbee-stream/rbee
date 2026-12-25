@@ -1,7 +1,8 @@
-import { RELEASED_BUILDS } from '@rbee/client'
+import { type HiveDevice, RELEASED_BUILDS } from '@rbee/client'
+import capabilities from '@rbee/client/fixtures/capabilities.json'
 import { expect, it } from 'vitest'
 import { renderMarkdownPage } from './markdown-pages'
-import { WORKERS, workerById } from './workers'
+import { modelMemory, WORKERS, workerById, workerWarning } from './workers'
 
 it('names every released build and no other', () => {
   const named = WORKERS.flatMap((worker) =>
@@ -24,4 +25,18 @@ it('has the install lines in Markdown, and no page for another worker', async ()
   expect(page?.body).toContain('rbee worker install metal')
   expect(page?.body).toContain('macOS aarch64')
   expect(await renderMarkdownPage(new URL('https://rbee.stream/workers/sd-worker-rbee'))).toBeNull()
+})
+
+it('counts only the memory of GPUs that a released worker runs on', () => {
+  const [gpu, cpu] = capabilities.devices as HiveDevice[]
+  if (!gpu || !cpu) throw new Error('the recorded machine has a GPU and a CPU')
+  expect(modelMemory([gpu, cpu])).toEqual({ gb: 24, onGpu: true })
+  expect(workerWarning([gpu, cpu])).toBeUndefined()
+  expect(workerWarning([cpu])).toBeUndefined()
+  const old = { ...gpu, compute_capability: '6.1' }
+  expect(modelMemory([old, cpu])).toEqual({ gb: 62, onGpu: false })
+  expect(workerWarning([old, cpu])).toContain('RTX 3090, so models use the CPU')
+  expect(workerWarning([old])).toContain('no released worker')
+  const metal: HiveDevice = { ...gpu, backend: 'metal', vram_gb: null, compute_capability: null }
+  expect(modelMemory([metal, cpu])).toEqual({ gb: 62, onGpu: true })
 })

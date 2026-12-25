@@ -3,74 +3,89 @@
 // "Install on a machine" panel for a HuggingFace model page.
 // Picks the GGUF file that suits the chosen machine, sends model_download for exactly that file
 // to the machine's rbee-hive, and streams its progress here.
-import { downloadModel, spawnWorker, usableMemoryGb } from '@rbee/client'
+import { downloadModel, spawnWorker } from '@rbee/client'
+import { formatBytes } from '@rbee/ui/utils'
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import { modelFamily, track } from '@/lib/analytics'
-import { type GgufFile, memoryForGb, pickGgufFile } from '@/lib/gguf'
-import { useMachines } from '@/lib/useMachines'
+import { type GgufFile, type GgufFiles, memoryForGb, obstacleTo, otherVersionsHref, pickGgufFile } from '@/lib/gguf'
+import type { HuggingFaceModel } from '@/lib/huggingface'
+import { type Machine, useMachines } from '@/lib/useMachines'
+import { modelMemory, workerWarning } from '@/lib/workers'
+
+/** What was asked of which machine. `model` is "org/repo:file.gguf". */
+interface Order {
+  machine: Machine
+  model: string
+}
 
 type Phase =
   | { kind: 'idle' }
-  | { kind: 'downloading' }
-  | { kind: 'downloaded' }
-  | { kind: 'starting' }
-  | { kind: 'started' }
-  | { kind: 'failed'; message: string }
+  | ({ kind: 'downloading' | 'downloaded' | 'starting' | 'started' } & Order)
+  | ({ kind: 'failed'; message: string } & Order)
+
+const IDLE: Phase = { kind: 'idle' }
 
 const MAX_LOG_LINES = 8
 
-const formatGb = (bytes: number) => `${(bytes / 1024 ** 3).toFixed(bytes < 10 * 1024 ** 3 ? 2 : 1)} GB`
-
 export function InstallPanel({
-  modelId,
-  modelName,
+  model,
   files,
-  filesUnknown = false,
 }: {
-  modelId: string
-  modelName: string
-  /** GGUF files in the repo, smallest first. Empty when the repo has none. */
-  files: GgufFile[]
-  /** True when the file list couldn't be fetched, so an empty `files` says nothing about the repo. */
-  filesUnknown?: boolean
+  model: HuggingFaceModel
+  /** null when they could not be loaded */
+  files: GgufFiles | null
 }) {
+  const whole = files?.whole ?? []
+  const obstacle = obstacleTo(model.architecture, files)
   const { machines, status } = useMachines()
   // Machines that are up and accept orders from this browser.
   const online = machines.filter((m) => status[m.id]?.online && !status[m.id]?.pairing)
   const unpaired = machines.filter((m) => status[m.id]?.online && status[m.id]?.pairing)
   const [chosenId, setChosenId] = useState<string | null>(null)
   const [chosenPath, setChosenPath] = useState<string | null>(null) // null = pick for the machine
-  const [phase, setPhase] = useState<Phase>({ kind: 'idle' })
+  const [phase, setPhase] = useState<Phase>(IDLE)
   const [log, setLog] = useState<string[]>([])
   const abortRef = useRef<AbortController | null>(null)
 
-  const chosen = online.find((m) => m.id === chosenId) ?? online[0]
-  const chosenMemory = chosen ? usableMemoryGb(status[chosen.id]?.devices ?? []).gb : undefined
-  const file = files.find((f) => f.path === chosenPath) ?? pickGgufFile(files, chosenMemory)
-  const smallest = files[0]
+  const order = phase.kind === 'idle' ? undefined : phase
+  // The machine of an order stays chosen when it goes offline, so that the outcome stays on screen.
+  const chosen =
+    online.find((m) => m.id === chosenId) ?? (order?.machine.id === chosenId ? order?.machine : undefined) ?? online[0]
+  const chosenDevices = chosen ? (status[chosen.id]?.devices ?? []) : []
+  const chosenMemory = chosen ? modelMemory(chosenDevices).gb : undefined
+  const idOf = (f: GgufFile) => `${model.id}:${f.path}`
+  const file =
+    whole.find((f) => f.path === chosenPath) ??
+    // What was ordered stays chosen on its machine, also when the memory it reports changes.
+    whole.find((f) => order?.machine.id === chosen?.id && idOf(f) === order?.model) ??
+    pickGgufFile(whole, chosenMemory)
+  const smallest = whole[0]
+  const warning = workerWarning(chosenDevices)
+
+  const busy = phase.kind === 'downloading' || phase.kind === 'starting'
+  // What happened to another machine or version says nothing about the one that is chosen now.
+  const shown = busy || (order && file && order.machine.id === chosen?.id && order.model === idOf(file)) ? phase : IDLE
 
   useEffect(() => () => abortRef.current?.abort(), [])
 
-  const deadEnd = files.length === 0 && !filesUnknown
+  const deadEnd = obstacle?.kind === 'no-gguf'
   // biome-ignore lint/correctness/useExhaustiveDependencies: count again when the page shows another model
   useEffect(() => {
     if (deadEnd) track('model_no_gguf_deadend')
-  }, [deadEnd, modelId])
+  }, [deadEnd, model.id])
 
-  if (files.length === 0) {
+  if (obstacle) {
     return (
       <div className="flex flex-col gap-2 rounded-lg border border-border bg-card p-5">
         <h2 className="text-lg font-semibold">Install on a machine</h2>
         <p className="text-sm leading-relaxed text-muted-foreground">
-          rbee installs models in GGUF format. This repository doesn’t have GGUF files;{' '}
-          <Link
-            href={`/models/huggingface?search=${encodeURIComponent(`${modelName} gguf`)}`}
-            className="text-amber-400 hover:text-amber-300"
-          >
-            look for a GGUF version
-          </Link>
-          .
+          {obstacle.message}{' '}
+          {(obstacle.kind === 'no-gguf' || obstacle.kind === 'split') && (
+            <Link href={otherVersionsHref(model.id)} className="text-amber-400 hover:text-amber-300">
+              {obstacle.kind === 'split' ? 'Look for another version' : 'Look for a GGUF version'}
+            </Link>
+          )}
         </p>
       </div>
     )
@@ -100,46 +115,48 @@ export function InstallPanel({
   }
 
   const install = async () => {
-    if (!chosen) return
+    if (!chosen || !file) return
+    const order: Order = { machine: chosen, model: idOf(file) }
+    // Without this, the first machine of the list is chosen, and that can become another one.
+    setChosenId(chosen.id)
     const controller = new AbortController()
     abortRef.current = controller
     setLog([])
-    setPhase({ kind: 'downloading' })
-    const family = modelFamily(modelId)
+    setPhase({ kind: 'downloading', ...order })
+    const family = modelFamily(model.id)
     track('model_download_start', family)
     try {
-      const outcome = await downloadModel(chosen.url, `${modelId}:${file?.path}`, pushLog, controller.signal)
+      const outcome = await downloadModel(order.machine.url, order.model, pushLog, controller.signal)
       if (outcome.end === 'done') track('model_download_done', family)
       else track('model_download_fail', outcome.end === 'cancelled' ? 'cancelled' : 'error')
-      if (outcome.end === 'done') setPhase({ kind: 'downloaded' })
-      else if (outcome.end === 'cancelled') setPhase({ kind: 'idle' })
-      else setPhase({ kind: 'failed', message: outcome.message })
+      if (outcome.end === 'done') setPhase({ kind: 'downloaded', ...order })
+      else if (outcome.end === 'cancelled') setPhase(IDLE)
+      else setPhase({ kind: 'failed', message: outcome.message, ...order })
     } catch (error) {
       track('model_download_fail', 'error')
-      setPhase({ kind: 'failed', message: error instanceof Error ? error.message : 'Download failed.' })
+      setPhase({ kind: 'failed', message: error instanceof Error ? error.message : 'Download failed.', ...order })
     }
   }
 
-  const start = async () => {
-    if (!chosen) return
-    setPhase({ kind: 'starting' })
+  const start = async ({ machine, model }: Order) => {
+    const order: Order = { machine, model }
+    setPhase({ kind: 'starting', ...order })
     track('worker_spawn_start')
     try {
-      const outcome = await spawnWorker(chosen.url, `${modelId}:${file?.path}`, pushLog)
+      const outcome = await spawnWorker(machine.url, model, pushLog)
       if (outcome.end === 'done') track('worker_spawn_done')
       else track('worker_spawn_fail', 'error')
       setPhase(
         outcome.end === 'done'
-          ? { kind: 'started' }
-          : { kind: 'failed', message: outcome.end === 'failed' ? outcome.message : 'Cancelled.' },
+          ? { kind: 'started', ...order }
+          : { kind: 'failed', message: outcome.end === 'failed' ? outcome.message : 'Cancelled.', ...order },
       )
     } catch (error) {
       track('worker_spawn_fail', 'error')
-      setPhase({ kind: 'failed', message: error instanceof Error ? error.message : 'Could not start the model.' })
+      const message = error instanceof Error ? error.message : 'Could not start the model.'
+      setPhase({ kind: 'failed', message, ...order })
     }
   }
-
-  const busy = phase.kind === 'downloading' || phase.kind === 'starting'
 
   return (
     <div className="flex flex-col gap-5 rounded-lg border border-border bg-card p-5">
@@ -147,10 +164,20 @@ export function InstallPanel({
         <h2 className="text-lg font-semibold">Install on a machine</h2>
         {smallest && (
           <span className="text-sm text-muted-foreground">
-            {files.length} {files.length === 1 ? 'version' : 'versions'}, from {formatGb(smallest.size)}
+            {whole.length} {whole.length === 1 ? 'version' : 'versions'}, from {formatBytes(smallest.size)}
           </span>
         )}
       </div>
+
+      {model.gated && (
+        <p className="text-sm text-amber-200">
+          This model is gated: accept its terms{' '}
+          <a href={model.url} target="_blank" rel="noopener noreferrer" className="text-amber-400 hover:text-amber-300">
+            on HuggingFace
+          </a>{' '}
+          first, and start rbee-hive with a token of that account in <code>HF_TOKEN</code>.
+        </p>
+      )}
 
       {unpaired.length > 0 && (
         <p className="text-sm text-muted-foreground">
@@ -175,7 +202,7 @@ export function InstallPanel({
           <legend className="mb-2.5 text-[13px] text-[#8794a8]">Machine</legend>
           <div className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-2.5">
             {online.map((m) => {
-              const mem = usableMemoryGb(status[m.id]?.devices ?? [])
+              const mem = modelMemory(status[m.id]?.devices ?? [])
               const fits = smallest ? mem.gb >= memoryForGb(smallest) : null
               const selected = chosen?.id === m.id
               return (
@@ -219,9 +246,9 @@ export function InstallPanel({
             onChange={(e) => setChosenPath(e.target.value)}
             className="h-10 rounded border border-input bg-[#0a111e] px-3 font-mono text-sm"
           >
-            {files.map((f) => (
+            {whole.map((f) => (
               <option key={f.path} value={f.path}>
-                {f.quant ?? f.path} · {formatGb(f.size)} · needs ≈{memoryForGb(f)} GB
+                {f.quant ?? f.path} · {formatBytes(f.size)} · needs ≈{memoryForGb(f)} GB
               </option>
             ))}
           </select>
@@ -231,9 +258,21 @@ export function InstallPanel({
         </label>
       )}
 
-      {online.length > 0 && (
+      {files && files.split.length > 0 && (
+        <p className="text-[13px] text-[#8794a8]">
+          Not offered: {files.split.join(', ')}. Their files are split into parts, and rbee loads only whole files.
+        </p>
+      )}
+
+      {warning && chosen && (
+        <p className="text-sm text-amber-200">
+          {chosen.name}: {warning}
+        </p>
+      )}
+
+      {(online.length > 0 || shown.kind !== 'idle') && (
         <div className="flex flex-wrap items-center gap-3">
-          {(phase.kind === 'idle' || phase.kind === 'failed') && (
+          {(shown.kind === 'idle' || shown.kind === 'failed') && online.some((m) => m.id === chosen?.id) && (
             <button
               type="button"
               onClick={install}
@@ -242,9 +281,9 @@ export function InstallPanel({
               Install on {chosen?.name}
             </button>
           )}
-          {phase.kind === 'downloading' && (
+          {shown.kind === 'downloading' && (
             <>
-              <span className="text-amber-300">Downloading to {chosen?.name}…</span>
+              <span className="text-amber-300">Downloading to {shown.machine.name}…</span>
               <button
                 type="button"
                 onClick={() => abortRef.current?.abort()}
@@ -254,22 +293,22 @@ export function InstallPanel({
               </button>
             </>
           )}
-          {phase.kind === 'downloaded' && (
+          {shown.kind === 'downloaded' && (
             <>
-              <span className="text-emerald-300">Downloaded to {chosen?.name}.</span>
+              <span className="text-emerald-300">Downloaded to {shown.machine.name}.</span>
               <button
                 type="button"
-                onClick={start}
+                onClick={() => start(shown)}
                 className="min-h-12 rounded bg-primary px-5 font-semibold text-primary-foreground hover:bg-amber-400"
               >
                 Start it
               </button>
             </>
           )}
-          {phase.kind === 'starting' && <span className="text-amber-300">Starting on {chosen?.name}…</span>}
-          {phase.kind === 'started' && (
+          {shown.kind === 'starting' && <span className="text-amber-300">Starting on {shown.machine.name}…</span>}
+          {shown.kind === 'started' && (
             <span className="text-emerald-300">
-              Running on {chosen?.name}.{' '}
+              Running on {shown.machine.name}.{' '}
               <Link href="/machines" className="text-amber-400 hover:text-amber-300">
                 See My machines
               </Link>
@@ -278,13 +317,13 @@ export function InstallPanel({
         </div>
       )}
 
-      {phase.kind === 'failed' && (
+      {shown.kind === 'failed' && (
         <p role="alert" className="rounded border border-[#5c2a2a] bg-[#2a1414] px-4 py-3 text-sm text-red-200">
-          {phase.message}
+          {shown.message}
         </p>
       )}
 
-      {log.length > 0 && (
+      {shown.kind !== 'idle' && log.length > 0 && (
         <div
           aria-live="polite"
           className="flex flex-col rounded border border-[#1c2638] bg-[#0a111e] px-3.5 py-3 font-mono text-xs leading-relaxed text-[#8794a8]"

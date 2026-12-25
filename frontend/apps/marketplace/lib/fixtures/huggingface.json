@@ -1,0 +1,405 @@
+{
+  "trending": {
+    "link": "<https://huggingface.co/api/models?filter=gguf&expand=gguf&expand=downloads&expand=pipeline_tag&expand=tags&expand=gated&expand=likes&expand=lastModified&sort=trendingScore&limit=2&pipeline_tag=text-generation&cursor=eyIkb3IiOlt7InRyZW5kaW5nU2NvcmUiOjIxNSwiX2lkIjp7IiRndCI6IjZiMmFhMWUxMmIzYWM4ZGRhYzE5ODFhZCJ9fSx7InRyZW5kaW5nU2NvcmUiOnsiJGx0IjoyMTV9fSx7InRyZW5kaW5nU2NvcmUiOm51bGx9XSwic2VhcmNoU2VxdWVuY2VUb2tlbiI6IkNOR2kwQUlhQ1NFQUFBQUFBT0JxUUJvT1dneHJLcUhoS3pySTNhd1pnYTBpRGxvTWF5cWg0U3M2eU4yc0dZR3QifQ%3D%3D>; rel=\"next\"",
+    "models": [
+      {
+        "id": "LoyalAI/loyal-6gb",
+        "downloads": 432159,
+        "likes": 980,
+        "tags": [
+          "gguf",
+          "loyal",
+          "ternary",
+          "conversational",
+          "tool-use",
+          "reasoning",
+          "text-generation",
+          "base_model:Qwen/Qwen3.8-27B",
+          "base_model:quantized:Qwen/Qwen3.8-27B",
+          "license:apache-2.0",
+          "endpoints_compatible",
+          "region:us"
+        ],
+        "gated": false,
+        "pipeline_tag": "text-generation",
+        "lastModified": "2026-12-18T14:37:42.000Z",
+        "gguf": {
+          "architecture": "qwen35"
+        }
+      },
+      {
+        "id": "nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF",
+        "downloads": 26381,
+        "likes": 287,
+        "tags": [
+          "llama.cpp",
+          "gguf",
+          "nvidia",
+          "nemotron-labs",
+          "dory",
+          "text-generation",
+          "en",
+          "dataset:nvidia/nemotron-post-training-v3",
+          "dataset:nvidia/nemotron-pre-training-datasets",
+          "license:other",
+          "endpoints_compatible",
+          "region:us",
+          "conversational"
+        ],
+        "gated": false,
+        "pipeline_tag": "text-generation",
+        "lastModified": "2026-12-22T17:52:49.000Z",
+        "gguf": {
+          "architecture": "dory2"
+        }
+      }
+    ]
+  },
+  "gated": {
+    "model": {
+      "id": "google/gemma-3-4b-it-qat-q4_0-gguf",
+      "author": "google",
+      "downloads": 1473,
+      "likes": 358,
+      "tags": [
+        "gguf",
+        "gemma3",
+        "gemma",
+        "google",
+        "image-text-to-text",
+        "base_model:google/gemma-3-4b-it",
+        "base_model:quantized:google/gemma-3-4b-it",
+        "license:gemma",
+        "endpoints_compatible",
+        "region:us",
+        "conversational"
+      ],
+      "gated": "manual",
+      "pipeline_tag": "image-text-to-text",
+      "sha": "15f73f5eee9c28f53afefef5723e29680c2fc78a",
+      "createdAt": "2025-03-12T20:43:28.000Z",
+      "lastModified": "2025-04-11T00:58:36.000Z",
+      "gguf": {
+        "architecture": "gemma3"
+      }
+    },
+    "tree": [
+      {
+        "type": "file",
+        "path": ".gitattributes",
+        "size": 3529
+      },
+      {
+        "type": "file",
+        "path": "README.md",
+        "size": 23249
+      },
+      {
+        "type": "file",
+        "path": "gemma-3-4b-it-q4_0.gguf",
+        "size": 3155051328
+      },
+      {
+        "type": "file",
+        "path": "mmproj-model-f16-4B.gguf",
+        "size": 851251104
+      }
+    ]
+  },
+  "mixtral": {
+    "model": {
+      "id": "TheBloke/Mixtral-8x7B-Instruct-v0.1-GGUF",
+      "author": "TheBloke",
+      "downloads": 41588,
+      "likes": 657,
+      "tags": [
+        "transformers",
+        "gguf",
+        "mixtral",
+        "fr",
+        "it",
+        "de",
+        "es",
+        "en",
+        "base_model:mistralai/Mixtral-8x7B-Instruct-v0.1",
+        "base_model:quantized:mistralai/Mixtral-8x7B-Instruct-v0.1",
+        "license:apache-2.0",
+        "region:us",
+        "conversational"
+      ],
+      "gated": false,
+      "library_name": "transformers",
+      "sha": "fa1d3835c5d45a3a74c0b68805fcdc133dba2b6a",
+      "createdAt": "2023-12-11T18:08:33.000Z",
+      "lastModified": "2023-12-14T14:30:43.000Z",
+      "gguf": {
+        "architecture": "llama"
+      }
+    },
+    "tree": [
+      {
+        "type": "file",
+        "path": ".gitattributes",
+        "size": 2109
+      },
+      {
+        "type": "file",
+        "path": "README.md",
+        "size": 22232
+      },
+      {
+        "type": "file",
+        "path": "config.json",
+        "size": 31
+      },
+      {
+        "type": "file",
+        "path": "mixtral-8x7b-instruct-v0.1.Q2_K.gguf",
+        "size": 15644035008
+      },
+      {
+        "type": "file",
+        "path": "mixtral-8x7b-instruct-v0.1.Q3_K_M.gguf",
+        "size": 20363356096
+      },
+      {
+        "type": "file",
+        "path": "mixtral-8x7b-instruct-v0.1.Q4_0.gguf",
+        "size": 26441533376
+      },
+      {
+        "type": "file",
+        "path": "mixtral-8x7b-instruct-v0.1.Q4_K_M.gguf",
+        "size": 26441533376
+      },
+      {
+        "type": "file",
+        "path": "mixtral-8x7b-instruct-v0.1.Q5_0.gguf",
+        "size": 32229279680
+      },
+      {
+        "type": "file",
+        "path": "mixtral-8x7b-instruct-v0.1.Q5_K_M.gguf",
+        "size": 32229279680
+      },
+      {
+        "type": "file",
+        "path": "mixtral-8x7b-instruct-v0.1.Q6_K.gguf",
+        "size": 38378760128
+      },
+      {
+        "type": "file",
+        "path": "mixtral-8x7b-instruct-v0.1.Q8_0.gguf",
+        "size": 49624262592
+      }
+    ]
+  },
+  "coder": {
+    "tree": [
+      {
+        "type": "file",
+        "path": ".gitattributes",
+        "size": 1561
+      },
+      {
+        "type": "file",
+        "path": ".msc",
+        "size": 638
+      },
+      {
+        "type": "file",
+        "path": "LICENSE",
+        "size": 11343
+      },
+      {
+        "type": "file",
+        "path": "README.md",
+        "size": 5670
+      },
+      {
+        "type": "file",
+        "path": "qwen2.5-coder-7b-instruct-fp16-00001-of-00004.gguf",
+        "size": 3951521376
+      },
+      {
+        "type": "file",
+        "path": "qwen2.5-coder-7b-instruct-fp16-00002-of-00004.gguf",
+        "size": 3864909312
+      },
+      {
+        "type": "file",
+        "path": "qwen2.5-coder-7b-instruct-fp16-00003-of-00004.gguf",
+        "size": 3864894976
+      },
+      {
+        "type": "file",
+        "path": "qwen2.5-coder-7b-instruct-fp16-00004-of-00004.gguf",
+        "size": 3556527872
+      },
+      {
+        "type": "file",
+        "path": "qwen2.5-coder-7b-instruct-fp16.gguf",
+        "size": 15237853184
+      },
+      {
+        "type": "file",
+        "path": "qwen2.5-coder-7b-instruct-q2_k.gguf",
+        "size": 3015940032
+      },
+      {
+        "type": "file",
+        "path": "qwen2.5-coder-7b-instruct-q3_k_m.gguf",
+        "size": 3808391104
+      },
+      {
+        "type": "file",
+        "path": "qwen2.5-coder-7b-instruct-q4_0-00001-of-00002.gguf",
+        "size": 3983228352
+      },
+      {
+        "type": "file",
+        "path": "qwen2.5-coder-7b-instruct-q4_0-00002-of-00002.gguf",
+        "size": 448162496
+      },
+      {
+        "type": "file",
+        "path": "qwen2.5-coder-7b-instruct-q4_0.gguf",
+        "size": 4431390720
+      },
+      {
+        "type": "file",
+        "path": "qwen2.5-coder-7b-instruct-q4_k_m-00001-of-00002.gguf",
+        "size": 3993201376
+      },
+      {
+        "type": "file",
+        "path": "qwen2.5-coder-7b-instruct-q4_k_m-00002-of-00002.gguf",
+        "size": 689872288
+      },
+      {
+        "type": "file",
+        "path": "qwen2.5-coder-7b-instruct-q4_k_m.gguf",
+        "size": 4683073536
+      },
+      {
+        "type": "file",
+        "path": "qwen2.5-coder-7b-instruct-q5_0-00001-of-00002.gguf",
+        "size": 4001112160
+      },
+      {
+        "type": "file",
+        "path": "qwen2.5-coder-7b-instruct-q5_0-00002-of-00002.gguf",
+        "size": 1314064416
+      },
+      {
+        "type": "file",
+        "path": "qwen2.5-coder-7b-instruct-q5_k_m-00001-of-00002.gguf",
+        "size": 3989841792
+      },
+      {
+        "type": "file",
+        "path": "qwen2.5-coder-7b-instruct-q5_k_m-00002-of-00002.gguf",
+        "size": 1454989568
+      },
+      {
+        "type": "file",
+        "path": "qwen2.5-coder-7b-instruct-q5_k_m.gguf",
+        "size": 5444831232
+      },
+      {
+        "type": "file",
+        "path": "qwen2.5-coder-7b-instruct-q6_k-00001-of-00002.gguf",
+        "size": 3950642496
+      },
+      {
+        "type": "file",
+        "path": "qwen2.5-coder-7b-instruct-q6_k-00002-of-00002.gguf",
+        "size": 2303556416
+      },
+      {
+        "type": "file",
+        "path": "qwen2.5-coder-7b-instruct-q6_k.gguf",
+        "size": 6254198784
+      },
+      {
+        "type": "file",
+        "path": "qwen2.5-coder-7b-instruct-q8_0-00001-of-00003.gguf",
+        "size": 3980069280
+      },
+      {
+        "type": "file",
+        "path": "qwen2.5-coder-7b-instruct-q8_0-00002-of-00003.gguf",
+        "size": 3942935680
+      },
+      {
+        "type": "file",
+        "path": "qwen2.5-coder-7b-instruct-q8_0-00003-of-00003.gguf",
+        "size": 175520480
+      },
+      {
+        "type": "file",
+        "path": "qwen2.5-coder-7b-instruct-q8_0.gguf",
+        "size": 8098525184
+      }
+    ]
+  },
+  "deepseek": {
+    "tree": [
+      {
+        "type": "directory",
+        "path": "DeepSeek-R1-BF16",
+        "size": 0
+      },
+      {
+        "type": "directory",
+        "path": "DeepSeek-R1-UD-Q2_K_XL",
+        "size": 0
+      },
+      {
+        "type": "file",
+        "path": "DeepSeek-R1-BF16/DeepSeek-R1.BF16-00001-of-00030.gguf",
+        "size": 43879928064
+      },
+      {
+        "type": "file",
+        "path": "DeepSeek-R1-BF16/DeepSeek-R1.BF16-00002-of-00030.gguf",
+        "size": 46036553952
+      },
+      {
+        "type": "file",
+        "path": "DeepSeek-R1-UD-Q2_K_XL/DeepSeek-R1-UD-Q2_K_XL-00001-of-00005.gguf",
+        "size": 49797296736
+      },
+      {
+        "type": "file",
+        "path": "DeepSeek-R1-UD-Q2_K_XL/DeepSeek-R1-UD-Q2_K_XL-00002-of-00005.gguf",
+        "size": 49997709824
+      },
+      {
+        "type": "file",
+        "path": "DeepSeek-R1-UD-Q2_K_XL/DeepSeek-R1-UD-Q2_K_XL-00003-of-00005.gguf",
+        "size": 49997709824
+      },
+      {
+        "type": "file",
+        "path": "DeepSeek-R1-UD-Q2_K_XL/DeepSeek-R1-UD-Q2_K_XL-00004-of-00005.gguf",
+        "size": 49997709824
+      },
+      {
+        "type": "file",
+        "path": "DeepSeek-R1-UD-Q2_K_XL/DeepSeek-R1-UD-Q2_K_XL-00005-of-00005.gguf",
+        "size": 26811168832
+      },
+      {
+        "type": "file",
+        "path": "README.md",
+        "size": 28270
+      },
+      {
+        "type": "file",
+        "path": "config.json",
+        "size": 1612
+      }
+    ]
+  }
+}

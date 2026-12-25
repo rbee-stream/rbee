@@ -1,15 +1,15 @@
 import Link from 'next/link'
 import { ShippibilityBadge } from '@/components/site/ShippibilityBadge'
-import { urls } from '@/lib/env'
+import { DOCS_URL, GITHUB_URL, INSTALL_DOCS_URL } from '@/lib/constants'
 
 const COLUMNS = [
   {
     title: 'rbee stream',
     links: [
       { label: 'How it works', href: '/#how-it-works' },
-      { label: 'Installation', href: `${urls.docs}/getting-started/installation` },
-      { label: 'Docs', href: urls.docs },
-      { label: 'GitHub', href: urls.github.repo },
+      { label: 'Installation', href: INSTALL_DOCS_URL },
+      { label: 'Docs', href: DOCS_URL },
+      { label: 'GitHub', href: GITHUB_URL },
     ],
   },
   {
@@ -24,8 +24,8 @@ const COLUMNS = [
   {
     title: 'Community',
     links: [
-      { label: 'Discussions', href: urls.github.discussions },
-      { label: 'Issues', href: urls.github.issues },
+      { label: 'Discussions', href: `${GITHUB_URL}/discussions` },
+      { label: 'Issues', href: `${GITHUB_URL}/issues` },
     ],
   },
 ]

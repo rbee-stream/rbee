@@ -108,17 +108,20 @@ export function useMachines() {
     await Promise.all(
       list.map(async (m) => {
         const online = await checkHealth(m.url)
-        let devices: HiveDevice[] = []
+        let devices: HiveDevice[] | undefined
         let pairing: HivePairingReason | undefined
         if (online) {
           try {
             devices = await getDevices(m.url)
           } catch (error) {
-            devices = []
             if (error instanceof HivePairingError) pairing = error.reason
           }
         }
-        setStatus((prev) => ({ ...prev, [m.id]: { online, devices, ...(pairing ? { pairing } : {}) } }))
+        setStatus((prev) => ({
+          ...prev,
+          // One failed request does not mean that the devices are gone.
+          [m.id]: { online, devices: devices ?? prev[m.id]?.devices ?? [], ...(pairing ? { pairing } : {}) },
+        }))
       }),
     )
   }, [])

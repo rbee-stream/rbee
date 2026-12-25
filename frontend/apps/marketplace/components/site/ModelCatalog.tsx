@@ -1,19 +1,19 @@
 'use client'
 
-import { usableMemoryGb } from '@rbee/client'
+import { formatBytes } from '@rbee/ui/utils'
 import { Search } from 'lucide-react'
 import Link from 'next/link'
 import { useMemo, useState } from 'react'
-import type { CatalogModel, ModelKind } from '@/lib/catalog'
+import { type CatalogModel, KIND_LABEL, type ModelKind, modelHref } from '@/lib/catalog'
 import { useMachines } from '@/lib/useMachines'
+import { modelMemory } from '@/lib/workers'
 
 type Tab = 'all' | ModelKind
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'all', label: 'All' },
-  { id: 'chat', label: 'Chat' },
-  { id: 'code', label: 'Code' },
-  { id: 'image', label: 'Image' },
+  { id: 'chat', label: KIND_LABEL.chat },
+  { id: 'code', label: KIND_LABEL.code },
 ]
 
 type Fit = { label: string; tone: 'good' | 'some' | 'none' | 'unknown' }
@@ -36,13 +36,15 @@ export function ModelCatalog({ models, initialType }: { models: CatalogModel[]; 
     () =>
       machines
         .filter((m) => status[m.id]?.online && !status[m.id]?.pairing)
-        .map((m) => ({ name: m.name, gb: usableMemoryGb(status[m.id]?.devices ?? []).gb })),
+        .map((m) => ({ name: m.name, gb: modelMemory(status[m.id]?.devices ?? []).gb })),
     [machines, status],
   )
 
   const fitFor = (model: CatalogModel): Fit => {
-    if (capacity.length === 0 || model.memoryGb === undefined) return { label: '', tone: 'unknown' }
-    const fits = capacity.filter((c) => c.gb >= (model.memoryGb ?? Infinity))
+    const { size } = model
+    if (capacity.length === 0 || !size) return { label: '', tone: 'unknown' }
+    // The machine gets the best version that fits, so the smallest one decides.
+    const fits = capacity.filter((c) => c.gb >= size.leastMemoryGb)
     if (fits.length === capacity.length)
       return {
         label: capacity.length === 1 ? `Fits ${fits[0]?.name}` : `Fits all ${capacity.length} machines`,
@@ -154,27 +156,24 @@ export function ModelCatalog({ models, initialType }: { models: CatalogModel[]; 
             const fit = fitFor(m)
             return (
               <Link
-                key={`${m.source}-${m.id}`}
-                href={m.href}
+                key={m.id}
+                href={modelHref(m.id)}
                 className="flex flex-wrap items-center gap-5 rounded-md border border-border bg-card px-5 py-4 hover:border-[#496288]"
               >
                 <div className="flex min-w-0 flex-[1_1_260px] flex-col gap-1.5">
-                  <span className="font-mono text-xs text-[#8794a8]">
-                    {m.org} · {m.source}
-                  </span>
+                  <span className="font-mono text-xs text-[#8794a8]">{m.org}</span>
                   <span className="truncate text-[17px] font-semibold">{m.name}</span>
                 </div>
                 <div className="flex flex-wrap gap-1.5 text-xs">
-                  <span className="rounded-sm bg-[#1b2433] px-2 py-0.5 text-[#cdd5e1]">{m.kindLabel}</span>
-                  <span className="rounded-sm bg-[#1b2433] px-2 py-0.5 text-[#cdd5e1]">{m.format}</span>
-                  {!m.installable && (
-                    <span className="rounded-sm bg-[#1b2433] px-2 py-0.5 text-[#8794a8]">Install coming soon</span>
-                  )}
+                  <span className="rounded-sm bg-[#1b2433] px-2 py-0.5 text-[#cdd5e1]">{KIND_LABEL[m.kind]}</span>
+                  {m.gated && <span className="rounded-sm bg-[#2d2410] px-2 py-0.5 text-amber-300">Gated</span>}
                 </div>
                 <div className="flex w-36 flex-col gap-1 text-sm">
-                  <span>{m.downloadGb !== undefined ? `≈${m.downloadGb} GB` : 'Size unknown'}</span>
-                  {m.memoryGb !== undefined && (
-                    <span className="text-[13px] text-[#8794a8]">needs ≈{m.memoryGb} GB</span>
+                  {m.size && (
+                    <>
+                      <span>{formatBytes(m.size.bytes)}</span>
+                      <span className="text-[13px] text-[#8794a8]">needs ≈{m.size.memoryGb} GB</span>
+                    </>
                   )}
                 </div>
                 {fit.label && (

@@ -37,7 +37,7 @@ const row = async (name: string) => {
 it('shows the size of a ready model and starts it', async () => {
   render(<MachinesDashboard />)
   const ready = await row('Qwen2.5-0.5B-Instruct-GGUF')
-  expect(ready.getByText(/0\.4 GB/)).toBeTruthy()
+  expect(ready.getByText(/379 MB/)).toBeTruthy()
   fireEvent.click(ready.getByRole('button', { name: /^Start/ }))
   expect(await ready.findByText('Started')).toBeTruthy()
   expect(requests.map((r) => r.body)).toContainEqual({

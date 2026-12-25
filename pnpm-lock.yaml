@@ -581,12 +581,6 @@ importers:
       '@rbee/client':
         specifier: workspace:*
         version: link:../../packages/client
-      '@rbee/env-config':
-        specifier: workspace:*
-        version: link:../../packages/env-config
-      '@rbee/marketplace-core':
-        specifier: workspace:*
-        version: link:../../packages/marketplace-core
       '@rbee/ui':
         specifier: workspace:*
         version: link:../../packages/rbee-ui
@@ -812,18 +806,6 @@ importers:
       '@biomejs/biome':
         specifier: ^2.3.5
         version: 2.3.5
-      '@repo/typescript-config':
-        specifier: workspace:*
-        version: link:../typescript-config
-      '@types/node':
-        specifier: ^24.10.1
-        version: 24.10.1
-      typescript:
-        specifier: ^5.9.3
-        version: 5.9.3
-
-  frontend/packages/marketplace-core:
-    devDependencies:
       '@repo/typescript-config':
         specifier: workspace:*
         version: link:../typescript-config

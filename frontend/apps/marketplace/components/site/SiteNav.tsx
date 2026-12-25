@@ -3,15 +3,15 @@
 import { BeeMark } from '@rbee/ui/icons'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { urls } from '@/lib/env'
+import { DOCS_URL, GITHUB_URL, INSTALL_DOCS_URL } from '@/lib/constants'
 import { useMachines } from '@/lib/useMachines'
 
 const LINKS = [
   { label: 'How it works', href: '/#how-it-works', external: true },
-  { label: 'Docs', href: urls.docs, external: true },
+  { label: 'Docs', href: DOCS_URL, external: true },
   { label: 'Models', href: '/models' },
   { label: 'My machines', href: '/machines' },
-  { label: 'GitHub', href: urls.github.repo, external: true },
+  { label: 'GitHub', href: GITHUB_URL, external: true },
 ] as const
 
 export function SiteNav() {
@@ -58,7 +58,7 @@ export function SiteNav() {
           </Link>
         ) : (
           <a
-            href={`${urls.docs}/getting-started/installation`}
+            href={INSTALL_DOCS_URL}
             className="flex min-h-11 items-center rounded bg-primary px-4 text-[15px] font-semibold text-primary-foreground hover:bg-amber-400"
           >
             Get started

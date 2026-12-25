@@ -1,6 +1,7 @@
 // Funnel events for statsfor.app (the beacon is loaded in app/layout.tsx). An event is a name and
 // at most one word from a fixed list: never a machine name, address, code, token or error message.
 import { HiveBadCodeError } from '@rbee/client'
+import { INSTALL_COMMAND } from './constants'
 
 type EventName =
   | 'install_cmd_copy'
@@ -29,9 +30,9 @@ export function track(name: EventName, group?: string) {
   w.statsfor(name, group ? { group } : undefined)
 }
 
-/** onCopy handler: counts a manual copy of a selection that includes the installer's address. */
+/** onCopy handler: counts a manual copy of a selection that includes the install line. */
 export function trackInstallSelectionCopy() {
-  if (window.getSelection()?.toString().includes('rbee.stream/install')) track('install_cmd_copy')
+  if (window.getSelection()?.toString().includes(INSTALL_COMMAND)) track('install_cmd_copy')
 }
 
 /**

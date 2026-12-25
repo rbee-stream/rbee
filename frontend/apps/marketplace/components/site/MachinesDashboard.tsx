@@ -1,16 +1,16 @@
 'use client'
 
 import { cancelJob, type HiveModel, listModels, needsPairing, spawnWorker } from '@rbee/client'
+import { formatBytes } from '@rbee/ui/utils'
 import Link from 'next/link'
 import { useCallback, useEffect, useState } from 'react'
 import { quantOf } from '@/lib/gguf'
 import { type Machine, type MachineStatus, removeMachine, useMachines } from '@/lib/useMachines'
+import { workerWarning } from '@/lib/workers'
 import { PairForm } from './PairForm'
 
 /** How often a list with a running download is read again. */
 const DOWNLOAD_POLL_MS = 3000
-
-const formatGb = (bytes: number) => `${(bytes / 1024 ** 3).toFixed(1)} GB`
 
 function Download({
   machineUrl,
@@ -114,6 +114,7 @@ function MachineCard({
   }
 
   const devices = status?.devices ?? []
+  const warning = workerWarning(devices)
 
   return (
     <article className="flex flex-col rounded-lg border border-border bg-card">
@@ -150,6 +151,7 @@ function MachineCard({
                 </span>
               </div>
             ))}
+            {warning && <span className="text-[13px] text-amber-200">On this machine {warning}</span>}
           </div>
           <div className="flex flex-col gap-1 border-t border-[#1c2638] px-5 py-4">
             <span className="mb-1.5 text-[13px] text-[#8794a8]">Models on this machine</span>
@@ -170,7 +172,7 @@ function MachineCard({
                   <div className="flex min-w-0 flex-col gap-0.5">
                     <span className="truncate text-[15px]">{m.name || m.id}</span>
                     <span className="font-mono text-xs text-[#8794a8]">
-                      {quantOf(m.id.split(':')[1] ?? '') ?? 'GGUF'} · {formatGb(m.size)}
+                      {quantOf(m.id.split(':')[1] ?? '') ?? 'GGUF'} · {formatBytes(m.size)}
                     </span>
                   </div>
                   {m.state === 'downloading' ? (

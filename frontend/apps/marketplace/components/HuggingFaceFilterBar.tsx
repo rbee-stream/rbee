@@ -1,63 +1,57 @@
 'use client'
-// TEAM-484: Fixed filters to use URL navigation for working client-side filtering
 
-import { FilterBar, FilterDropdown, FilterSearch } from '@rbee/ui/marketplace'
-import { useRouter, useSearchParams } from 'next/navigation'
+import { FilterBar, FilterMultiSelect, FilterSearch } from '@rbee/ui/marketplace'
+import { useState } from 'react'
+import {
+  EVERYTHING,
+  type HuggingFaceSearch,
+  type HuggingFaceSort,
+  LANGUAGES,
+  type Language,
+  SORTS,
+  writeSearch,
+} from '@/lib/huggingface-search'
+
+const options = (labels: Record<string, string>) => Object.entries(labels).map(([value, label]) => ({ value, label }))
 
 export function HuggingFaceFilterBar({
-  searchValue,
-  libraryValue,
-  sortValue,
+  search,
+  onChange,
 }: {
-  searchValue: string
-  libraryValue: string | undefined
-  sortValue: string
+  search: HuggingFaceSearch
+  onChange: (search: HuggingFaceSearch) => void
 }) {
-  const router = useRouter()
-  const searchParams = useSearchParams()
-
-  const handleFilterChange = (key: string, value: string) => {
-    const params = new URLSearchParams(searchParams)
-    if (value) {
-      params.set(key, value)
-    } else {
-      params.delete(key)
-    }
-    router.push(`/models/huggingface?${params.toString()}`)
+  const [resets, setResets] = useState(0)
+  const clear = () => {
+    setResets(resets + 1)
+    onChange(EVERYTHING)
   }
-
-  const handleSortChange = (value: string) => {
-    handleFilterChange('sort', value)
-  }
-
   return (
     <FilterBar
       filters={
         <>
           <FilterSearch
+            // A new field after Clear, because the old one may still be waiting to send what was typed.
+            key={resets}
             label="Search"
-            value={searchValue}
-            onChange={(value) => handleFilterChange('search', value)}
+            value={search.search}
+            onChange={(text) => onChange({ ...search, search: text })}
             placeholder="Search models..."
           />
-          <FilterDropdown
-            label="Library"
-            value={libraryValue}
-            onChange={(value) => handleFilterChange('library', value || '')}
-            options={[
-              { value: 'transformers', label: 'Transformers' },
-            ]}
+          <FilterMultiSelect
+            label="Languages"
+            values={search.languages}
+            onChange={(languages) => onChange({ ...search, languages: languages as Language[] })}
+            options={options(LANGUAGES)}
+            placeholder="Any"
           />
         </>
       }
-      sort={sortValue}
-      onSortChange={handleSortChange}
-      sortOptions={[
-        { value: 'downloads', label: 'Most Downloaded' },
-        { value: 'likes', label: 'Most Liked' },
-        { value: 'trending', label: 'Trending' },
-        { value: 'updated', label: 'Recently Updated' },
-      ]}
+      sort={search.sort}
+      onSortChange={(sort) => onChange({ ...search, sort: sort as HuggingFaceSort })}
+      sortOptions={options(SORTS)}
+      hasActiveFilters={writeSearch(search) !== ''}
+      onClearFilters={clear}
     />
   )
 }

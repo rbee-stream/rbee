@@ -14,32 +14,31 @@ export interface FilterSearchProps {
 
 export function FilterSearch({ label, value, onChange, placeholder = 'Search...', debounceMs = 300 }: FilterSearchProps) {
   const [localValue, setLocalValue] = React.useState(value)
-  const debounceTimerRef = React.useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const timer = React.useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const sent = React.useRef(value)
+  const latestOnChange = React.useRef(onChange)
 
-  // Debounce search input
   React.useEffect(() => {
-    if (debounceTimerRef.current) {
-      clearTimeout(debounceTimerRef.current)
-    }
+    latestOnChange.current = onChange
+  })
+  React.useEffect(() => () => clearTimeout(timer.current), [])
 
-    debounceTimerRef.current = setTimeout(() => {
-      onChange(localValue)
-    }, debounceMs)
-
-    return () => {
-      if (debounceTimerRef.current) {
-        clearTimeout(debounceTimerRef.current)
-      }
-    }
-  }, [localValue, onChange, debounceMs])
-
-  // Sync external changes
+  // Sync external changes. What was sent from here comes back as `value`, maybe after more was typed.
   React.useEffect(() => {
+    if (value === sent.current) return
+    clearTimeout(timer.current)
+    sent.current = value
     setLocalValue(value)
   }, [value])
 
-  const handleClear = () => {
-    setLocalValue('')
+  const change = (text: string) => {
+    setLocalValue(text)
+    clearTimeout(timer.current)
+    timer.current = setTimeout(() => {
+      if (text === sent.current) return
+      sent.current = text
+      latestOnChange.current(text)
+    }, debounceMs)
   }
 
   return (
@@ -51,13 +50,14 @@ export function FilterSearch({ label, value, onChange, placeholder = 'Search...'
           type="search"
           placeholder={placeholder}
           value={localValue}
-          onChange={(e) => setLocalValue(e.target.value)}
+          onChange={(e) => change(e.target.value)}
           className="pl-9 pr-9"
         />
         {localValue && (
           <button
             type="button"
-            onClick={handleClear}
+            onClick={() => change('')}
+            aria-label="Clear search"
             className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
           >
             <X className="size-4" />

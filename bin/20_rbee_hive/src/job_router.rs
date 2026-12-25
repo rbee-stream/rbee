@@ -127,7 +127,7 @@ mod tests {
             (json!({"operation": "worker_stop", "worker_id": "cpu0-1a2b"}), ErrorCode::NotFound),
             (
                 json!({"operation": "infer", "worker_id": "cpu0-1a2b", "request": {"model": "m", "prompt": "Hi"}}),
-                ErrorCode::NotFound,
+                ErrorCode::Unavailable,
             ),
         ] {
             assert_eq!(code(result::<Value>(&client, operation.clone()).await.unwrap_err()), expected, "{operation}");

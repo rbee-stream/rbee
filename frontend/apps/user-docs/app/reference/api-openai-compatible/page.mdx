@@ -64,12 +64,15 @@ curl -X POST http://localhost:7833/openai/v1/chat/completions \\
 | `model` | string | Yes | Model name (must match a running worker) |
 | `messages` | array | Yes | Array of message objects with `role` and `content` |
 | `temperature` | float | No | Sampling temperature (0.0-2.0, default: 1.0) |
-| `max_tokens` | integer | No | Maximum tokens to generate (default: model max) |
+| `max_tokens` or `max_completion_tokens` | integer | No | Maximum tokens to generate |
+| `seed` | integer | No | The same seed gives the same answer |
+| `stream_options` | object | No | `{"include_usage": true}` adds the usage to the end of a stream |
 | `stream` | boolean | No | Enable streaming response (default: false) |
 | `top_p` | float | No | Nucleus sampling (0.0-1.0, default: 1.0) |
-| `frequency_penalty` | float | No | Frequency penalty (-2.0-2.0, default: 0.0) |
-| `presence_penalty` | float | No | Presence penalty (-2.0-2.0, default: 0.0) |
-| `stop` | array | No | Stop sequences (array of strings) |
+| `stop` | string or array | No | Stop sequences |
+
+A request for something rbee can not do, such as `tools`, `response_format`, `logprobs`, penalties, images or `n` above 1,
+gets a 400.
 
 **Response (non-streaming):**
 
@@ -275,13 +278,29 @@ rbee stream returns standard HTTP error codes:
 
 ### 400 Bad Request
 
-Invalid request parameters:
+Invalid or unsupported request parameters:
 
 ```json
 {
   "error": {
-    "message": "Invalid model: model-xyz not found",
+    "message": "rbee does not support this value of 'n'",
     "type": "invalid_request_error",
+    "param": "n",
+    "code": null
+  }
+}
+```
+
+### 404 Not Found
+
+No worker runs for the model:
+
+```json
+{
+  "error": {
+    "message": "No worker runs for model 'model-xyz'",
+    "type": "invalid_request_error",
+    "param": null,
     "code": "model_not_found"
   }
 }
@@ -303,31 +322,13 @@ Invalid request parameters:
 
 ### 500 Internal Server Error
 
-Worker error or system failure:
-
-```json
-{
-  "error": {
-    "message": "Worker crashed during inference",
-    "type": "server_error",
-    "code": "worker_error"
-  }
-}
-```
+A worker failed.
 
 ### 503 Service Unavailable
 
-No workers available for the requested model:
+The worker still loads, or it stopped or was lost and no other could answer.
 
-```json
-{
-  "error": {
-    "message": "No workers available for model: llama-3.1-70b",
-    "type": "service_unavailable",
-    "code": "no_workers"
-  }
-}
-```
+An error after the start of a stream comes as `data: {"error": {...}}` in that stream, which then ends without `[DONE]`.
 
 ## Rate limiting
 

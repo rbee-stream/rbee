@@ -35,7 +35,7 @@ pub enum Commands {
     /// Worker management
     Worker {
         /// Machine to operate on, as in `rbee hive list` (defaults to localhost)
-        #[arg(long = "hive", default_value = "localhost")]
+        #[arg(long = "hive", default_value = "localhost", global = true)]
         hive_id: String,
         #[command(subcommand)]
         action: WorkerAction,
@@ -44,7 +44,7 @@ pub enum Commands {
     /// Model management
     Model {
         /// Machine to operate on, as in `rbee hive list` (defaults to localhost)
-        #[arg(long = "hive", default_value = "localhost")]
+        #[arg(long = "hive", default_value = "localhost", global = true)]
         hive_id: String,
         #[command(subcommand)]
         action: ModelAction,
@@ -52,7 +52,7 @@ pub enum Commands {
 
     /// Run inference
     Infer {
-        /// Machine to run inference on
+        /// Machine to run inference on, as in `rbee status` (default: the queen chooses)
         #[arg(long = "hive")]
         hive_id: Option<String>,
         /// Model identifier
@@ -72,7 +72,7 @@ pub enum Commands {
         /// Top-k sampling
         #[arg(long)]
         top_k: Option<u32>,
-        /// Specific worker ID to use
+        /// Worker to use, as in `rbee status` (default: the queen chooses)
         #[arg(long)]
         worker_id: Option<String>,
     },
@@ -108,6 +108,24 @@ mod tests {
             &["rbee", "worker", "installed"],
         ] {
             assert!(Cli::try_parse_from(args).is_ok(), "{args:?}");
+        }
+    }
+
+    #[test]
+    fn a_machine_can_be_named_before_and_after_the_action() {
+        for (args, expected) in [
+            (&["rbee", "model", "list"][..], "localhost"),
+            (&["rbee", "model", "--hive", "gpu", "list"], "gpu"),
+            (&["rbee", "model", "list", "--hive", "gpu"], "gpu"),
+            (&["rbee", "worker", "--hive", "gpu", "stop", "w"], "gpu"),
+            (&["rbee", "worker", "stop", "w", "--hive", "gpu"], "gpu"),
+        ] {
+            match Cli::try_parse_from(args).unwrap().command {
+                Some(Commands::Model { hive_id, .. } | Commands::Worker { hive_id, .. }) => {
+                    assert_eq!(hive_id, expected, "{args:?}")
+                }
+                _ => panic!("{args:?}"),
+            }
         }
     }
 }

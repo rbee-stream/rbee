@@ -459,7 +459,7 @@ RBEE_BIND_ADDR=100.64.0.19 rbee-hive
 rbee hive add gpu http://100.64.0.19:7835
 queen-rbee
 
-# Queen machine: worker/model commands go through the queen
+# Queen machine: worker/model commands go straight to that hive, infer goes through the queen
 rbee model --hive gpu download Qwen/Qwen2.5-0.5B-Instruct-GGUF
 rbee worker --hive gpu spawn --model Qwen/Qwen2.5-0.5B-Instruct-GGUF --worker cuda
 rbee infer --model Qwen/Qwen2.5-0.5B-Instruct-GGUF "Hello"

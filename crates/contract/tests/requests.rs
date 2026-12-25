@@ -9,51 +9,35 @@ fn error<T: serde::de::DeserializeOwned>(body: serde_json::Value) -> String {
     serde_json::from_value::<T>(body).err().expect("should be refused").to_string()
 }
 
-/// The keeper sends the same body to a queen and to a hive.
 #[test]
-fn a_hive_takes_what_the_queen_takes() {
+fn a_hive_gets_an_operation_with_only_what_was_asked() {
     let cases = [
-        (json!({"operation": "model_list", "hive_id": "localhost"}), HiveOperation::ModelList),
+        (json!({"operation": "model_list"}), HiveOperation::ModelList),
+        (json!({"operation": "model_download", "model": MODEL}), HiveOperation::ModelDownload { model: MODEL.into() }),
         (
-            json!({"operation": "model_download", "hive_id": "localhost", "model": MODEL}),
-            HiveOperation::ModelDownload { model: MODEL.into() },
-        ),
-        (
-            json!({"operation": "worker_spawn", "hive_id": "localhost", "model": MODEL, "worker": "cuda", "device": 1}),
+            json!({"operation": "worker_spawn", "model": MODEL, "worker": "cuda", "device": 1}),
             HiveOperation::WorkerSpawn { model: MODEL.into(), worker: Some(Backend::Cuda), device: Some(1) },
         ),
         (
-            json!({"operation": "worker_spawn", "hive_id": "localhost", "model": MODEL}),
+            json!({"operation": "worker_spawn", "model": MODEL}),
             HiveOperation::WorkerSpawn { model: MODEL.into(), worker: None, device: None },
         ),
     ];
     for (body, operation) in cases {
         assert_eq!(serde_json::from_value::<HiveOperation>(body.clone()).unwrap(), operation);
-        let request = QueenRequest::Hive { hive_id: "localhost".into(), operation };
-        assert_eq!(serde_json::from_value::<QueenRequest>(body.clone()).unwrap(), request);
-        assert_eq!(serde_json::to_value(request).unwrap(), body);
+        assert_eq!(serde_json::to_value(operation).unwrap(), body);
     }
 }
 
 #[test]
-fn a_hive_needs_no_hive_id() {
-    let operation: HiveOperation = serde_json::from_value(json!({"operation": "model_list"})).unwrap();
-    assert_eq!(operation, HiveOperation::ModelList);
-}
-
-#[test]
 fn a_wrong_request_names_what_is_wrong() {
-    let unknown = json!({"operation": "model_dowload", "hive_id": "localhost"});
+    let unknown = json!({"operation": "model_dowload"});
     assert!(error::<HiveOperation>(unknown.clone()).contains("unknown variant `model_dowload`"));
-    assert!(error::<QueenRequest>(unknown.clone()).contains("unknown variant `model_dowload`"));
     assert!(error::<WorkerRequest>(unknown).contains("unknown variant `model_dowload`"));
 
-    let no_model = json!({"operation": "worker_spawn", "hive_id": "localhost"});
-    assert!(error::<HiveOperation>(no_model.clone()).contains("missing field `model`"));
-    assert!(error::<QueenRequest>(no_model).contains("missing field `model`"));
-
-    assert!(error::<QueenRequest>(json!({"operation": "model_list"})).contains("missing field `hive_id`"));
-    assert!(error::<QueenRequest>(json!({"hive_id": "localhost"})).contains("missing field `operation`"));
+    assert!(error::<HiveOperation>(json!({"operation": "worker_spawn"})).contains("missing field `model`"));
+    assert!(error::<QueenRequest>(json!({"operation": "infer", "prompt": "Hi"})).contains("missing field `model`"));
+    assert!(error::<QueenRequest>(json!({"model": MODEL, "prompt": "Hi"})).contains("missing field `operation`"));
 
     assert!(error::<WorkerRequest>(json!({"operation": "infer", "prompt": "Hi"})).contains("missing field `model`"));
     let no_input = json!({"operation": "infer", "model": MODEL});
@@ -69,6 +53,10 @@ fn each_daemon_takes_only_its_own_requests() {
     let infer = json!({"operation": "infer", "hive_id": "localhost", "model": MODEL, "prompt": "Hi"});
     assert!(error::<HiveOperation>(infer).contains("missing field `worker_id`"));
     assert!(error::<WorkerRequest>(json!({"operation": "model_list"})).contains("unknown variant `model_list`"));
+    for operation in ["model_list", "worker_spawn", "anything"] {
+        let body = json!({"operation": operation, "hive_id": "gpu", "model": MODEL});
+        assert_eq!(serde_json::from_value::<QueenRequest>(body).unwrap(), QueenRequest::Other);
+    }
 }
 
 #[test]

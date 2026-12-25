@@ -174,7 +174,6 @@ curl -X POST http://localhost:7835/v1/jobs \
   -H "Content-Type: application/json" \
   -d '{
     "operation": "model_download",
-    "hive_id": "localhost",
     "model": "TheBloke/Llama-2-7B-Chat-GGUF"
   }'
 

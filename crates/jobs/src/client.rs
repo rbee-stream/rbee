@@ -1,12 +1,12 @@
 use crate::http::{PROTOCOL_HEADER, VERSION_HEADER};
 use crate::{Cancel, JobCtx};
-use anyhow::Context;
 use eventsource_stream::{Event, EventStreamError, Eventsource};
 use futures::{stream, Stream, StreamExt};
 use rbee_contract::{ErrorCode, JobAccepted, JobError, JobEvent, PROTOCOL};
 use reqwest::{RequestBuilder, Response, StatusCode};
 use serde::{de::DeserializeOwned, Serialize};
 use serde_json::Value;
+use std::future::Future;
 use std::pin::Pin;
 use std::time::Duration;
 use tokio::time::{sleep, timeout};
@@ -46,8 +46,8 @@ pub enum ClientError {
     Cancelled,
     #[error("Lost the connection to {name}")]
     ConnectionLost { name: String },
-    #[error("This program stopped, but the job goes on at {name}.")]
-    LeftRunning { name: String },
+    #[error("{name} did not confirm the cancel, so the job may still run there: {cause}")]
+    CancelUnconfirmed { name: String, cause: Box<ClientError> },
 }
 
 impl ClientError {
@@ -60,11 +60,11 @@ impl ClientError {
             Self::Refused { status: 409, .. } => ErrorCode::Conflict,
             Self::Refused { status: 503, .. } => ErrorCode::Unavailable,
             Self::Refused { .. } => ErrorCode::Internal,
+            Self::CancelUnconfirmed { cause, .. } => cause.code(),
             Self::Unreachable { .. }
             | Self::OtherVersion { .. }
             | Self::Cancelled
-            | Self::ConnectionLost { .. }
-            | Self::LeftRunning { .. } => ErrorCode::Unavailable,
+            | Self::ConnectionLost { .. } => ErrorCode::Unavailable,
         }
     }
 }
@@ -116,7 +116,6 @@ impl JobClient {
             cuts: 0,
             cancel_asked: false,
             let_go: false,
-            at_stop: AtStop::Cancel,
             ended: false,
         };
         job.open().await?;
@@ -144,7 +143,7 @@ impl JobClient {
     async fn in_time<T>(
         &self,
         limit: Duration,
-        request: impl std::future::Future<Output = Result<T, ClientError>>,
+        request: impl Future<Output = Result<T, ClientError>>,
     ) -> Result<T, ClientError> {
         let late = || self.unreachable(anyhow::anyhow!("no answer in {} s", limit.as_secs()));
         timeout(limit, request).await.unwrap_or_else(|_| Err(late()))
@@ -210,14 +209,7 @@ fn version_of(answer: &Response) -> String {
     header(answer, VERSION_HEADER).unwrap_or("unknown").to_string()
 }
 
-/// What happens to a job there when this program stops while it relays it
-enum AtStop {
-    Cancel,
-    Leave,
-    Await,
-}
-
-/// A job on another program. Dropping it before its end cancels it there, unless a stop of this program left it.
+/// A job on another program. Dropping it before its end cancels it there.
 pub struct RemoteJob {
     client: JobClient,
     id: String,
@@ -226,26 +218,12 @@ pub struct RemoteJob {
     /// Times the stream was cut since the last event
     cuts: u32,
     cancel_asked: bool,
-    /// The other program answered the cancel, or the job was left running there
+    /// The other program answered the cancel
     let_go: bool,
-    at_stop: AtStop,
     ended: bool,
 }
 
 impl RemoteJob {
-    /// Leave the job running there when this program stops while it relays it. A cancel still cancels it there.
-    pub fn outliving_a_stop(mut self) -> Self {
-        self.at_stop = AtStop::Leave;
-        self
-    }
-
-    /// Follow the job to its end when this program stops while it relays it, because the other program is told to stop
-    /// too and ends the job itself. A cancel still cancels it there.
-    pub fn ending_with_a_stop(mut self) -> Self {
-        self.at_stop = AtStop::Await;
-        self
-    }
-
     async fn open(&mut self) -> Result<(), ClientError> {
         let mut request =
             self.client.http.get(self.client.url(&format!("/v1/jobs/{}/stream", self.id)));
@@ -313,17 +291,23 @@ impl RemoteJob {
     }
 
     /// Follow the job to its end and return its result; `on_event` gets the events before it.
-    pub async fn finish<T: DeserializeOwned>(
+    pub async fn finish<T: DeserializeOwned>(self, on_event: impl FnMut(JobEvent)) -> Result<T, ClientError> {
+        self.finish_unless(std::future::pending(), on_event).await
+    }
+
+    /// [`RemoteJob::finish`], but cancel the job there when `cancelled` completes. This still waits for its end.
+    pub async fn finish_unless<T: DeserializeOwned>(
         mut self,
-        mut on_event: impl FnMut(JobEvent),
+        cancelled: impl Future<Output = ()>,
+        on_event: impl FnMut(JobEvent),
     ) -> Result<T, ClientError> {
-        let mut result = Value::Null;
-        while let Some(event) = self.next().await? {
-            match event {
-                JobEvent::Result { value } => result = value,
-                event => on_event(event),
+        let result = match self.follow(cancelled, on_event).await {
+            Err(cause) if self.cancel_asked && !self.ended => {
+                let name = self.client.name.clone();
+                return Err(ClientError::CancelUnconfirmed { name, cause: Box::new(cause) });
             }
-        }
+            result => result?,
+        };
         serde_json::from_value(result).map_err(|error| {
             let message =
                 format!("{} sent a result this program can not read: {error}", self.client.name);
@@ -332,42 +316,35 @@ impl RemoteJob {
     }
 
     /// Follow the job as the work of a job here: its events go on unchanged, and a cancel here cancels it there.
-    /// So does a stop of this program, except after [`RemoteJob::outliving_a_stop`] and
-    /// [`RemoteJob::ending_with_a_stop`].
-    pub async fn relay(mut self, ctx: &JobCtx) -> anyhow::Result<Value> {
-        let outcome = self.follow(ctx).await;
-        let left = matches!(outcome, Err(ClientError::LeftRunning { .. }));
-        if ctx.cancel.is_cancelled() && !self.ended && !left {
-            let name = &self.client.name;
-            return outcome.with_context(|| {
-                format!("{name} did not confirm the cancel, so the job may still run there")
-            });
-        }
-        Ok(outcome?)
+    /// A stop of this program does not, because the other program is told to stop too and ends the job itself.
+    pub async fn relay(self, ctx: &JobCtx) -> anyhow::Result<Value> {
+        let cancelled = async {
+            ctx.cancel.cancelled().await;
+            if ctx.is_stopping() {
+                std::future::pending().await
+            }
+        };
+        Ok(self.finish_unless(cancelled, |event| ctx.forward(event)).await?)
     }
 
-    async fn follow(&mut self, ctx: &JobCtx) -> Result<Value, ClientError> {
+    async fn follow(
+        &mut self,
+        cancelled: impl Future<Output = ()>,
+        mut on_event: impl FnMut(JobEvent),
+    ) -> Result<Value, ClientError> {
+        tokio::pin!(cancelled);
         let mut result = Value::Null;
-        let mut asked_to_end = false;
         loop {
             let event = tokio::select! {
                 event = self.next() => event?,
-                _ = ctx.cancel.cancelled(), if !asked_to_end => {
-                    asked_to_end = true;
-                    match self.at_stop {
-                        AtStop::Leave if ctx.is_stopping() => {
-                            self.let_go = true;
-                            return Err(ClientError::LeftRunning { name: self.client.name.clone() });
-                        }
-                        AtStop::Await if ctx.is_stopping() => {}
-                        _ => drop(self.cancel().await?),
-                    }
+                _ = &mut cancelled, if !self.cancel_asked => {
+                    self.cancel().await?;
                     continue;
                 }
             };
             match event {
                 Some(JobEvent::Result { value }) => result = value,
-                Some(event) => ctx.forward(event),
+                Some(event) => on_event(event),
                 None => return Ok(result),
             }
         }

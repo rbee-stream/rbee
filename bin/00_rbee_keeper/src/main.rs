@@ -1,32 +1,7 @@
-//! rbee-keeper - Thin HTTP client for queen-rbee
+//! rbee-keeper: the command line, and the desktop app when it is started without a command
 //!
-//!
-//! # CRITICAL ARCHITECTURE PRINCIPLE
-//!
-//! **rbee-keeper is a THIN HTTP CLIENT that talks to queen-rbee.**
-//!
-//! ```
-//! User → rbee-keeper (CLI) → queen-rbee (HTTP API) → Everything else
-//! ```
-//!
-//! ## What rbee-keeper does:
-//! 1. Parse CLI arguments
-//! 2. Ensure queen-rbee is running (auto-start if needed)
-//! 3. Make HTTP request to queen-rbee
-//! 4. Display response to user
-//! 5. Cleanup (shutdown queen if we started it)
-//!
-//! ## What rbee-keeper does NOT do:
-//! - ❌ Complex business logic (that's queen-rbee's job)
-//! - ❌ SSH to remote nodes (that's queen-rbee's job)
-//! - ❌ Orchestration decisions (that's queen-rbee's job)
-//! - ❌ Run as a daemon (CLI tool only)
-//!
-//! Entry point for the happy flow:
-//! ```bash
-//! rbee-keeper infer "hello" --model HF:author/minillama
-//! ```
-//!
+//! An inference goes to queen-rbee, which chooses the worker. The operations for models and workers go to the hive of
+//! the machine they are for.
 
 use rbee_keeper::{cli, handlers};
 
@@ -143,7 +118,7 @@ async fn handle_command(cli: Cli) -> Result<()> {
     // Pattern:
     //   1. Extract CLI arguments
     //   2. Call handler::handle_xxx()
-    //   3. Handler constructs a QueenRequest and submits to queen
+    //   3. Handler sends it to the queen or to a hive
     // ============================================================================
 
     // Command is now Option, unwrap it here since we checked is_some earlier

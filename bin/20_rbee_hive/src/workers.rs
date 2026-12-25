@@ -251,13 +251,13 @@ impl Workers {
     /// Let a worker answer.
     pub(crate) async fn infer(&self, id: &str, request: InferRequest, job: &JobCtx) -> Result<Value> {
         let (worker, _active) = self.begin_answer(id)?;
-        let answer = worker.start(&WorkerRequest::Infer(request)).await?;
-        // It is told to stop together with this hive, and then lets its running answer go on for a while.
-        answer.ending_with_a_stop().relay(job).await
+        // The worker is told to stop together with this hive, and then lets its running answer go on for a while.
+        worker.start(&WorkerRequest::Infer(request)).await?.relay(job).await
     }
 
     fn begin_answer(&self, id: &str) -> Result<(JobClient, Active)> {
-        let mut found = Err(unknown(id));
+        // It was there when the queen chose it, and another worker can answer.
+        let mut found = Err(JobError::new(ErrorCode::Unavailable, unknown(id).message));
         self.table.send_if_modified(|workers| {
             let Some(worker) = workers.iter_mut().find(|worker| worker.info.id == id) else { return false };
             let ready = worker.address.clone().filter(|_| worker.info.state == WorkerState::Ready);

@@ -47,7 +47,6 @@ rbee-daemon = { path = "../../crates/daemon" }
 # TEAM-290: DELETED rbee-config dependency (file-based config deprecated)
 # TEAM-290: DELETED hive-lifecycle dependency (queen no longer manages hives, rbee-keeper does via SSH)
 rbee-contract = { path = "../../crates/contract" }
-queen-rbee-scheduler = { path = "../15_queen_rbee_crates/scheduler" }  # TEAM-275: Job scheduler
 # TEAM-284: DELETED daemon-sync, ssh-client, and rbee-heartbeat (replaced by contracts)
 
 [build-dependencies]

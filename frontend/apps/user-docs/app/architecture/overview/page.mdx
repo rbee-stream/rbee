@@ -61,7 +61,6 @@ The queen is the central orchestrator that manages the entire colony.
 **Purpose:**
 - Route inference requests to appropriate workers
 - Manage hive registry and worker state
-- Handle job scheduling and queueing
 - Provide OpenAI-compatible API endpoint
 
 **Key features:**
@@ -138,23 +137,23 @@ A worker is an individual inference process running a specific model.
 ### 2. Model download
 
 ```
-User (Keeper) → Queen → Hive → Downloads from HuggingFace
-                              → Stores in ~/.cache/rbee/models/
-                              → Reports completion to queen
+User (Keeper) → Hive → Downloads from HuggingFace
+                     → Stores in ~/.cache/rbee/models/
+                     → Reports completion to keeper
 ```
 
 ### 3. Worker spawn
 
 ```
-User (Keeper) → Queen → Hive → Starts a worker as its child process
-                              → Worker loads model into GPU
-                              → Hive tells the queen that it is ready
+User (Keeper) → Hive → Starts a worker as its child process
+                     → Worker loads model into GPU
+                     → Hive tells keeper and queen that it is ready
 ```
 
 ### 4. Inference request
 
 ```
-Client → Queen → Finds worker with model
+Client → Queen → Chooses a ready worker with the model
               → Routes request to hive
               → Hive forwards to worker
               → Worker runs inference
@@ -175,13 +174,9 @@ Queen → Page (SSE) → State of all connected hives
 When a client sends an inference request:
 
 1. **Queen receives request** at `/v1/chat/completions`
-2. **Queen checks model availability** in hive registry
-3. **Queen selects best worker** based on:
-   - Model match
-   - Worker availability (not busy)
-   - GPU utilization (prefer idle GPUs)
-   - Hive latency (prefer local hives)
-4. **Queen forwards request** to selected hive
+2. **Queen finds the ready workers** with the model, on all connected machines
+3. **Queen chooses one of them**: the one with the fewest open requests, and of those the first by machine and worker name
+4. **Queen forwards request** to the hive of that worker, and tries another worker when that fails before the first token, three at most
 5. **Hive forwards to worker** on the same machine
 6. **Worker processes request** and streams response
 7. **Response flows back** through hive → queen → client
@@ -191,7 +186,7 @@ When a client sends an inference request:
 **Queen state:**
 - Hive registry (which hives are connected, their capabilities)
 - Worker registry (which workers are running, their status)
-- Job queue (pending inference requests)
+- Open requests of each worker
 - Active connections (SSE streams for real-time updates)
 
 **Hive state:**
@@ -310,8 +305,7 @@ rbee hive start --host existing-hive
 ### Load balancing
 
 **Basic (included):**
-- Round-robin across workers with same model
-- Prefer idle workers over busy ones
+- The ready worker with the model and the fewest open requests
 
 **Premium Queen:**
 - Weighted least-loaded routing
@@ -341,7 +335,6 @@ rbee hive start --host existing-hive
 
 **Network isolation:**
 - Workers only accessible through hive
-- Hive only accessible through queen
 - No direct worker-to-worker communication
 
 ### Data privacy

@@ -1,7 +1,7 @@
 # rbee-keeper
 
 **Status:** ✅ IMPLEMENTED (TEAM-158, TEAM-293)  
-**Purpose:** Thin HTTP client for queen-rbee  
+**Purpose:** Thin HTTP client for queen-rbee and rbee-hive  
 **Binary Names:** `rbee-keeper` (CLI), `rbee-keeper-gui` (GUI)  
 **LOC:** ~450 lines (CLI) + ~1,948 lines (GUI + docs)
 
@@ -58,11 +58,12 @@ rbee-keeper is designed to work cross-platform:
 **DO NOT OVER-ENGINEER THIS BINARY!**
 
 ```
-User → rbee-keeper (CLI) → queen-rbee (HTTP API) → Everything else
+User → rbee-keeper (CLI) → queen-rbee (HTTP API)               inference: the queen chooses the worker
+                         → rbee-hive of the machine (HTTP API)  models and workers
 ```
 
 ## What rbee-keeper IS:
-- ✅ A simple HTTP client that talks to queen-rbee
+- ✅ A simple HTTP client that talks to queen-rbee, and to rbee-hive for models and workers
 - ✅ CLI argument parser (clap)
 - ✅ Queen lifecycle manager (auto-start if needed)
 - ✅ SSE stream consumer (prints events to stdout)
@@ -294,17 +295,14 @@ rbee-keeper does NOT use SSH. Only queen-rbee uses SSH to manage remote hives.
 # ❌ BANNED (old architecture violation)
 rbee hive models download llama-7b --host gpu-0  # Direct SSH to hive
 
-# ✅ CORRECT (via queen-rbee)
-rbee infer --node gpu-0 --model llama-7b --prompt "test"  # Queen handles SSH
+# ✅ CORRECT (HTTP to the hive of that machine)
+rbee model --hive gpu-0 download llama-7b
 ```
-
-### ❌ NO Direct Hive Communication
-
-All hive operations go through queen-rbee HTTP API.
 
 ### ❌ NO Orchestration Logic
 
-rbee-keeper submits requests. queen-rbee makes ALL orchestration decisions.
+rbee-keeper submits requests. queen-rbee chooses the worker for an inference. The operations for models and workers go
+straight to the hive of the machine named with `--hive`, also when no queen runs.
 
 ### ❌ NO Daemon Mode
 
@@ -350,8 +348,6 @@ tokio = { version = "1", features = ["rt-multi-thread"] }
 
 **Architecture Fixes:**
 - ❌ Removed `ssh.rs` (14 LOC) - SSH is banned
-- ❌ Removed `commands/hive.rs` (84 LOC) - Direct hive access is banned
-- ✅ All operations now via queen-rbee HTTP API
 
 ---
 
@@ -378,8 +374,7 @@ cargo build --release
 ### Architecture Compliance
 
 - [ ] No SSH code in binary or crates
-- [ ] No direct hive communication
-- [ ] All operations via queen-rbee HTTP API
+- [ ] Inference via queen-rbee HTTP API, models and workers via the HTTP API of the machine's hive
 - [ ] Queen lifecycle properly managed (start if needed, shutdown if started by keeper)
 
 ---
@@ -413,4 +408,4 @@ cargo build --release
 2. Create `src/main.rs` entry point
 3. Wire up dependencies
 4. Test queen lifecycle management
-5. Verify all commands work via queen-rbee API
+5. Verify all commands work

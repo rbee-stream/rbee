@@ -1,10 +1,12 @@
-//! queen-rbee: chooses a worker for each inference, and passes the other work on to the hives
+//! queen-rbee: chooses a worker for each inference
 
 mod http;
+mod inference;
 mod job_router;
 mod machines;
+mod placement;
 
-pub use job_router::QueenState;
+pub use inference::QueenState;
 pub use machines::Machines;
 
 use anyhow::Result;
@@ -25,7 +27,7 @@ const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// The command line of queen-rbee
 #[derive(Parser, Debug)]
 #[command(name = "queen-rbee")]
-#[command(about = "rbee Orchestrator Daemon - Job scheduling and hive management")]
+#[command(about = "rbee queen: chooses a worker for each inference, and offers the OpenAI API")]
 #[command(version)]
 pub struct Args {
     /// HTTP server port (can also be set via QUEEN_PORT env var)

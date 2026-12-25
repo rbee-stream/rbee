@@ -6,13 +6,10 @@
 members = [
     # Binaries
     "bin/00_rbee_keeper",         # CLI and desktop app
-    "bin/10_queen_rbee",          # Scheduler daemon (port 7833)
+    "bin/10_queen_rbee",          # Chooses a worker for each inference (port 7833)
     "bin/20_rbee_hive",           # Per-machine worker manager (port 7835)
     "bin/30_llm_worker_rbee",     # LLM inference worker
     "bin/31_sd_worker_rbee",      # Stable Diffusion worker
-
-    # Queen crates
-    "bin/15_queen_rbee_crates/scheduler",
 
     # Hive crates
     "bin/25_rbee_hive_crates/artifact-catalog",

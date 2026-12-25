@@ -1,5 +1,6 @@
 //! A worker with an engine that needs no model: it repeats the last message. Used by tools/e2e.sh and the tests of the
-//! worker and the hive. The words in its model file say how the load goes, and some prompts how the answer does.
+//! worker and the hive. The words in its model file say how the load goes or that it never answers, and some prompts how
+//! the answer does.
 
 use anyhow::{bail, Context, Result};
 use llm_worker_rbee::common::SamplingConfig;
@@ -10,10 +11,30 @@ use std::time::{Duration, Instant};
 
 struct Echo {
     device: usize,
+    /// It fails to give a first token
+    fault: Option<Fault>,
+}
+
+#[derive(Clone, Copy)]
+enum Fault {
+    /// The worker crashes
+    Mortal,
+    /// It says nothing until it is cancelled
+    Silent,
 }
 
 impl Engine for Echo {
     fn answer(&mut self, input: Input, _: &SamplingConfig, ctx: &JobCtx, progress: &Progress) -> Result<InferReport> {
+        match self.fault {
+            Some(Fault::Mortal) => std::process::abort(),
+            Some(Fault::Silent) => {
+                while !ctx.cancel.is_cancelled() {
+                    std::thread::sleep(Duration::from_millis(10));
+                }
+                bail!("Cancelled")
+            }
+            None => {}
+        }
         let text = match input {
             Input::Prompt { prompt } => prompt,
             Input::Messages { messages } => messages.last().map(|m| m.content.clone()).unwrap_or_default(),
@@ -64,10 +85,13 @@ fn main() {
     llm_worker_rbee::run_with(Backend::Cpu, |args, progress| {
         let model = std::fs::read_to_string(&args.model).with_context(|| format!("no model file at {}", args.model))?;
         let mut words = model.split_whitespace();
+        let mut fault = None;
         while let Some(word) = words.next() {
             match word {
                 "broken" => bail!("The model is broken"),
                 "endless" => block(),
+                "mortal" => fault = Some(Fault::Mortal),
+                "silent" => fault = Some(Fault::Silent),
                 // SAFETY: SIG_IGN runs no code of this process.
                 "deaf" => unsafe {
                     libc::signal(libc::SIGTERM, libc::SIG_IGN);
@@ -84,6 +108,6 @@ fn main() {
                 other => bail!("The fake worker does not know '{other}'"),
             }
         }
-        Ok(Echo { device: args.device })
+        Ok(Echo { device: args.device, fault })
     })
 }

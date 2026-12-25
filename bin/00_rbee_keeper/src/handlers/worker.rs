@@ -4,9 +4,9 @@
 
 use anyhow::Result;
 use clap::Subcommand;
-use rbee_contract::{Backend, HiveOperation, QueenRequest};
+use rbee_contract::{Backend, HiveOperation};
 
-use crate::job_client::{hive_operation_client, run_job};
+use crate::job_client::run_on_hive;
 
 #[derive(Subcommand)]
 pub enum WorkerAction {
@@ -91,7 +91,5 @@ pub async fn handle_worker(hive_id: String, action: WorkerAction) -> Result<()> 
         WorkerAction::Stop { worker_id } => HiveOperation::WorkerStop { worker_id },
     };
 
-    // Through the queen when it runs (it knows remote hives), else straight to the hive
-    let client = hive_operation_client(&hive_id)?;
-    run_job(&client, QueenRequest::Hive { hive_id, operation }).await
+    run_on_hive(&hive_id, operation).await
 }

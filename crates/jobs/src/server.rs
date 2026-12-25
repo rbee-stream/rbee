@@ -322,7 +322,7 @@ fn end_of(
 ) -> Vec<JobEvent> {
     let error = match outcome {
         Ok(Ok(value)) => return vec![JobEvent::Result { value }, JobEvent::Done],
-        Ok(Err(error)) if stopping && !left_running(&error) => stopped_before_done(),
+        Ok(Err(_)) if stopping => stopped_before_done(),
         Ok(Err(error)) if cancelled && !ended_elsewhere(&error) => {
             return vec![JobEvent::Cancelled]
         }
@@ -345,10 +345,6 @@ fn end_of(
 /// work was cancelled.
 fn ended_elsewhere(error: &anyhow::Error) -> bool {
     error.downcast_ref::<ClientError>().is_some_and(|error| *error != ClientError::Cancelled)
-}
-
-fn left_running(error: &anyhow::Error) -> bool {
-    matches!(error.downcast_ref(), Some(ClientError::LeftRunning { .. }))
 }
 
 /// The error with its whole chain, and the code of the [`JobError`] or [`ClientError`] in it

@@ -10,9 +10,9 @@ const DEFAULT_TEST_MODEL: &str = "TheBloke/TinyLlama-1.1B-Chat-v1.0-GGUF:tinylla
 
 use anyhow::Result;
 use clap::Subcommand;
-use rbee_contract::{HiveOperation, QueenRequest};
+use rbee_contract::HiveOperation;
 
-use crate::job_client::{hive_operation_client, run_job};
+use crate::job_client::run_on_hive;
 
 #[derive(Subcommand)]
 pub enum ModelAction {
@@ -63,7 +63,5 @@ pub async fn handle_model(hive_id: String, action: ModelAction) -> Result<()> {
         ModelAction::Remove { id } => HiveOperation::ModelDelete { id: or_default(id) },
     };
 
-    // Through the queen when it runs (it knows remote hives), else straight to the hive
-    let client = hive_operation_client(&hive_id)?;
-    run_job(&client, QueenRequest::Hive { hive_id, operation }).await
+    run_on_hive(&hive_id, operation).await
 }

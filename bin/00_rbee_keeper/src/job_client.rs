@@ -1,12 +1,13 @@
-//! Runs operations on queen-rbee, or on a hive when no queen is running
+//! Runs an inference through queen-rbee, and the operations for models and workers on the hive of their machine
 //!
 //! Results and generated text go to stdout, everything meant for people to stderr. The result of an inference only
 //! tells how its text ended, so it goes to stderr too.
 
 use anyhow::Result;
-use rbee_contract::{JobEvent, QueenRequest};
+use rbee_contract::{HiveOperation, JobEvent, QueenRequest};
 use rbee_daemon::{machines, Address, QUEEN};
 use rbee_jobs::{Cancel, JobClient, RemoteJob};
+use serde::Serialize;
 use std::future::Future;
 use std::io::Write;
 
@@ -22,20 +23,24 @@ pub fn queen_client() -> Result<JobClient> {
     Ok(client(local_address(&QUEEN)?, "queen".to_string(), "rbee queen install".to_string()))
 }
 
-/// Where to send a hive operation: the queen, which forwards it to the hive of the named machine, or that hive itself
-/// when no queen is running.
-pub fn hive_operation_client(hive_id: &str) -> Result<JobClient> {
-    if let Ok(queen) = queen_client() {
-        return Ok(queen);
-    }
-    let address = machines::find(machines::load(&queen_settings()?)?, hive_id)?.address()?;
-    Ok(client(address, format!("hive '{hive_id}'"), format!("rbee hive install {hive_id}")))
+/// Client for the hive of the machine that the list calls `name`
+fn hive_client(name: &str) -> Result<JobClient> {
+    let address = machines::find(machines::load(&queen_settings()?)?, name)?.address()?;
+    Ok(client(address, format!("hive '{name}'"), format!("rbee hive install {name}")))
 }
 
-/// Run an operation to its end and print what comes back. Ctrl+C cancels it.
-pub async fn run_job(client: &JobClient, request: QueenRequest) -> Result<()> {
-    let gives_text = matches!(request, QueenRequest::Infer { .. });
-    let job = client.start(&request).await?;
+/// Run an operation on the hive of a machine and print what comes back. Ctrl+C cancels it.
+pub(crate) async fn run_on_hive(name: &str, operation: HiveOperation) -> Result<()> {
+    run_job(&hive_client(name)?, &operation, false).await
+}
+
+/// Let the queen answer and print the text. Ctrl+C cancels it.
+pub(crate) async fn run_on_queen(request: QueenRequest) -> Result<()> {
+    run_job(&queen_client()?, &request, true).await
+}
+
+async fn run_job(client: &JobClient, operation: &impl Serialize, gives_text: bool) -> Result<()> {
+    let job = client.start(operation).await?;
     let interrupt = async {
         let _ = tokio::signal::ctrl_c().await;
     };
@@ -113,14 +118,9 @@ pub(crate) mod tests {
         client(Address { url, token: None }, "queen".into(), "".into())
     }
 
-    /// An operation that gives no text
-    fn list() -> QueenRequest {
-        QueenRequest::Hive { hive_id: "localhost".into(), operation: rbee_contract::HiveOperation::ModelList }
-    }
-
     /// What the keeper prints on stdout and stderr, and its outcome, for a job with this `work`
     async fn printed<F>(
-        request: QueenRequest,
+        gives_text: bool,
         work: fn(JobCtx) -> F,
         interrupt: impl Future<Output = ()>,
     ) -> (String, String, Result<()>)
@@ -129,12 +129,11 @@ pub(crate) mod tests {
     {
         let jobs = Jobs::default();
         let starter = jobs.clone();
-        let routes = routes(jobs, move |_: QueenRequest| starter.start(Policy::ToEnd, work));
+        let routes = routes(jobs, move |_: Value| starter.start(Policy::ToEnd, work));
         let client = serve(routes).await;
 
         let (mut out, mut err) = (Vec::new(), Vec::new());
-        let gives_text = matches!(request, QueenRequest::Infer { .. });
-        let job = client.start(&request).await.unwrap();
+        let job = client.start(&json!({})).await.unwrap();
         let outcome = follow(job, gives_text, interrupt, &mut out, &mut err).await;
         (String::from_utf8(out).unwrap(), String::from_utf8(err).unwrap(), outcome)
     }
@@ -147,7 +146,7 @@ pub(crate) mod tests {
             ctx.token(" world");
             Ok(json!({"id": 1}))
         };
-        let (out, err, outcome) = printed(list(), work, std::future::pending()).await;
+        let (out, err, outcome) = printed(false, work, std::future::pending()).await;
         assert_eq!(out, "Hello, world\n{\n  \"id\": 1\n}\n");
         assert_eq!(err, "Downloading (50%)\n");
         outcome.unwrap();
@@ -155,12 +154,11 @@ pub(crate) mod tests {
 
     #[tokio::test]
     async fn an_answer_is_only_its_text_on_stdout() {
-        let request = json!({"operation": "infer", "model": "m", "prompt": "p"});
         let work = |ctx: JobCtx| async move {
             ctx.token("Hello");
             Ok(json!({"finish": "length"}))
         };
-        let (out, err, _) = printed(serde_json::from_value(request).unwrap(), work, std::future::pending()).await;
+        let (out, err, _) = printed(true, work, std::future::pending()).await;
         assert_eq!(out, "Hello\n");
         assert!(err.contains("length"), "{err}");
     }
@@ -171,7 +169,7 @@ pub(crate) mod tests {
             ctx.token("partial");
             Err(JobError::new(ErrorCode::NotFound, "no such model").into())
         };
-        let (out, _, outcome) = printed(list(), work, std::future::pending()).await;
+        let (out, _, outcome) = printed(false, work, std::future::pending()).await;
         assert_eq!(out, "partial\n");
         assert_eq!(outcome.unwrap_err().to_string(), "no such model");
     }
@@ -182,7 +180,7 @@ pub(crate) mod tests {
             ctx.cancel.cancelled().await;
             anyhow::bail!("stopped")
         };
-        let (_, err, outcome) = printed(list(), work, std::future::ready(())).await;
+        let (_, err, outcome) = printed(false, work, std::future::ready(())).await;
         assert!(err.contains("Cancelling"), "{err}");
         assert_eq!(outcome.unwrap_err().to_string(), "Cancelled");
     }
@@ -194,7 +192,7 @@ pub(crate) mod tests {
             ctx.cancel.cancelled().await;
             Ok(json!(null))
         };
-        let (_, err, outcome) = printed(list(), work, std::future::ready(())).await;
+        let (_, err, outcome) = printed(false, work, std::future::ready(())).await;
         assert!(err.contains("already done"), "{err}");
         outcome.unwrap();
     }

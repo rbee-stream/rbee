@@ -150,7 +150,8 @@ pub async fn serve(
     stopping: CancellationToken,
 ) -> Result<()> {
     let listener = listener.tap_io(|connection| {
-        if let Err(error) = notice_lost_callers(connection) {
+        // Without it a token can wait until a caller far away confirmed the one before.
+        if let Err(error) = connection.set_nodelay(true).and_then(|()| notice_lost_callers(connection)) {
             tracing::debug!("Could not set the options of a connection: {error}");
         }
     });

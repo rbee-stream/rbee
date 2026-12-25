@@ -3,7 +3,7 @@
 use anyhow::Result;
 use futures::{pin_mut, StreamExt};
 use rbee_contract::{ErrorCode, JobError, MachineState, MachineStatus, QueenSnapshot};
-use rbee_daemon::{machines::find, Address, Machine};
+use rbee_daemon::{Address, Machine};
 use rbee_jobs::{ClientError, JobClient};
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
@@ -53,17 +53,11 @@ impl Machines {
         snapshot(&self.known.borrow())
     }
 
-    /// Client for the hive of a machine that is on the list now, also when it was not reached yet: the request to it
-    /// then tells why.
-    pub(crate) fn client(&self, name: &str) -> Result<JobClient, JobError> {
-        let list = (self.load)().map_err(|error| JobError::new(ErrorCode::Internal, format!("{error:#}")))?;
-        self.client_of(&find(list, name)?)
-    }
-
     /// Client for the hive of a machine that the queen follows
-    pub(crate) fn followed_client(&self, name: &str) -> Result<JobClient, JobError> {
-        let list = self.known.borrow().values().map(|known| known.machine.clone()).collect();
-        self.client_of(&find(list, name)?)
+    pub(crate) fn client(&self, name: &str) -> Result<JobClient, JobError> {
+        let known = self.known.borrow();
+        let gone = || JobError::new(ErrorCode::Unavailable, format!("'{name}' is no longer on the list of machines"));
+        self.client_of(&known.get(name).ok_or_else(gone)?.machine)
     }
 
     fn client_of(&self, machine: &Machine) -> Result<JobClient, JobError> {

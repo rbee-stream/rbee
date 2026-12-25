@@ -24,7 +24,7 @@ export function InstallHiveCard() {
   const { data: hosts = [], error: unread, refetch } = useSshHosts()
   const last = useLastInstall()
   const [chosen, setChosen] = useState<string>()
-  // The choice stays until its install worked.
+  // The choice stays until its install worked, or its error is forgotten.
   const host = chosen ?? (last && last.status !== 'success' ? last.name : '')
   const { install, busy } = useInstall(host)
   const installing = last?.status === 'pending'

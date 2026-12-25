@@ -1,5 +1,5 @@
 // Dark Mode Polish Showcase for Input/Select
-import type { Meta, StoryObj } from '@storybook/nextjs'
+import type { Meta, StoryObj } from '@storybook/react-vite'
 import { Button } from '../Button/Button'
 import { Input } from '../Input/Input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../Select/Select'

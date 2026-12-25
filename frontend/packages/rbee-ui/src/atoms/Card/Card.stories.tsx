@@ -1,5 +1,5 @@
 // Created by: TEAM-007
-import type { Meta, StoryObj } from '@storybook/nextjs'
+import type { Meta, StoryObj } from '@storybook/react-vite'
 import { Globe, Shield } from 'lucide-react'
 import { IconCardHeader } from '../../molecules/IconCardHeader/IconCardHeader'
 import { Button } from '../Button/Button'

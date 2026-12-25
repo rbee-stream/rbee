@@ -1,9 +1,9 @@
 import {
   type HiveSnapshot,
   type JobOutcome,
+  LostConnectionError,
   needsPairing,
   type OnProgress,
-  OtherVersionError,
   subscribe,
 } from '@rbee/client'
 import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -29,12 +29,12 @@ export const useInstalledWorkers = () => useSnapshot('installed')
 
 /**
  * Whether the hive answers (null until that is known), and what keeps this page from it: this browser is not paired, or
- * the hive was updated. Keeps the state of the hive up to date.
+ * the hive answers with an error. Keeps the state of the hive up to date.
  */
 export function useConnection() {
   const client = useQueryClient()
   const [connected, setConnected] = useState<boolean | null>(null)
-  const [error, setError] = useState<unknown>()
+  const [error, setError] = useState<Error>()
 
   useEffect(
     () =>
@@ -51,7 +51,7 @@ export function useConnection() {
   return {
     connected,
     unpaired: needsPairing(error),
-    otherVersion: error instanceof OtherVersionError ? error.message : undefined,
+    refusal: error instanceof LostConnectionError ? undefined : error?.message,
   }
 }
 

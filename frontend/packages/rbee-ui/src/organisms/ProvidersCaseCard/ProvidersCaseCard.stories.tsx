@@ -1,4 +1,4 @@
-import type { Meta, StoryObj } from '@storybook/nextjs'
+import type { Meta, StoryObj } from '@storybook/react-vite'
 import { Cpu, Gamepad2, Monitor, Server } from 'lucide-react'
 import { ProvidersCaseCard } from './ProvidersCaseCard'
 

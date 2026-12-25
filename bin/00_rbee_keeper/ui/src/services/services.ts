@@ -1,7 +1,7 @@
 // The queen and the hives: how the window asks for their state and gives them commands
 
 import {
-  type Mutation,
+  type MutationFilters,
   type QueryClient,
   type QueryKey,
   useIsMutating,
@@ -67,7 +67,14 @@ export const unwrap = async <T>(command: Promise<Result<T, string>>): Promise<T>
 
 /** The machines on the list, of which this one is always one. Asks none of them. */
 export function useMachines() {
-  return useQuery({ queryKey: MACHINES, queryFn: () => unwrap(commands.machineList()) })
+  return useQuery({
+    queryKey: MACHINES,
+    // When it fails, the last list stays beside the error.
+    queryFn: () => unwrap(commands.machineList()),
+    // The address of the hive on this machine changes when that is started or stopped from a terminal. Without a list,
+    // asking again would make the error come and go.
+    refetchInterval: ({ state: { data } }) => (data ? 2000 : false),
+  })
 }
 
 /** The names in the ssh configuration of machines that are not on the list. Asks none of them. */
@@ -78,11 +85,18 @@ export function useSshHosts() {
 // The next two are asked again and again. They keep a failed answer as data, and `select` makes it an error: a query
 // that has only an error forgets it each time it asks again, so its message would come and go.
 
+const runs = (answer?: Result<ServiceState, string>) => answer?.status === 'ok' && answer.data === 'running'
+
 /** Whether a service runs. A hive on another machine is asked over ssh. */
 export function useStatus(service: Service) {
   return useQuery({
     queryKey: [...service.key, 'status'],
-    queryFn: service.status,
+    queryFn: async ({ client, queryKey }) => {
+      const answer = await service.status()
+      // Started or stopped since, as from a terminal: why an earlier command failed is no news any more.
+      if (runs(answer) !== runs(client.getQueryData(queryKey))) forgetErrors(client, service.key)
+      return answer
+    },
     select: resultValue,
     refetchInterval: ({ state: { data } }) => {
       if (data?.status === 'ok' && data.data === 'starting') return 1000
@@ -113,16 +127,32 @@ async function readAgain(client: QueryClient, key: QueryKey) {
   await client.invalidateQueries({ queryKey: key })
 }
 
+/** The newest command that fits `filters`, also of one that another page started */
+function useNewest(filters: MutationFilters) {
+  return useMutationState({
+    filters,
+    select: ({ state: { variables, status, error } }) => ({ variables, status, error }),
+  }).at(-1)
+}
+
+/** Forget the commands of a service that failed. One that still runs stays, also while it asks for the state. */
+function forgetErrors(client: QueryClient, key: QueryKey) {
+  const cache = client.getMutationCache()
+  for (const mutation of cache.findAll({ mutationKey: key, status: 'error' })) cache.remove(mutation)
+}
+
 /** Run a command of a service. Meanwhile it is busy, in every place that shows it. */
 export function useAction({ key }: Service) {
   const client = useQueryClient()
-  const { mutate, error } = useMutation({
+  const { mutate } = useMutation({
     mutationKey: key,
     mutationFn: (command: Command) => unwrap(command()),
+    gcTime: Infinity, // for useNewest
     onSettled: () => readAgain(client, key),
   })
   const busy = useIsMutating({ mutationKey: key }) > 0
-  return { run: (command: Command) => mutate(command), busy, error }
+  const error = useNewest({ mutationKey: key })?.error
+  return { run: (command: Command) => mutate(command), busy, error, forgetError: () => forgetErrors(client, key) }
 }
 
 const INSTALL = 'install'
@@ -134,6 +164,7 @@ export function useInstall(name: string) {
   const { mutate } = useMutation({
     mutationKey: [...key, INSTALL],
     mutationFn: (name: string) => unwrap(commands.hiveInstall(name)),
+    gcTime: Infinity, // for useNewest
     onSettled: () => readAgain(client, key),
   })
   const busy = useIsMutating({ mutationKey: key }) > 0
@@ -142,9 +173,6 @@ export function useInstall(name: string) {
 
 /** The machine and the state of the newest install, also of one that was started before the page was left */
 export function useLastInstall() {
-  const installs = useMutationState({
-    filters: { predicate: ({ options }) => options.mutationKey?.[2] === INSTALL },
-    select: ({ state: { variables, status, error } }: Mutation) => ({ name: variables as string, status, error }),
-  })
-  return installs.at(-1)
+  const last = useNewest({ predicate: ({ options }) => options.mutationKey?.[2] === INSTALL })
+  return last && { ...last, name: last.variables as string }
 }

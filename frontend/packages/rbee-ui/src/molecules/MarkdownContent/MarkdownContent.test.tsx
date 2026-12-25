@@ -44,6 +44,21 @@ describe('MarkdownContent', () => {
     ])
     expect(images.map((img) => img.getAttribute('alt'))).toEqual(['plot', 'logo'])
   })
+
+  it.each([
+    ['assets/dark.png', `${RESOLVE}assets/dark.png`],
+    ['a.png 1x,b.png 2x', `${RESOLVE}a.png 1x,${RESOLVE}b.png 2x`],
+    ['a.png, https://a.b/c,d.png 640w', `${RESOLVE}a.png, https://a.b/c,d.png 640w`],
+  ])('points the pictures of %s at the source repo', (srcset, expected) => {
+    const { container } = render(
+      <MarkdownContent
+        linkBase={BLOB}
+        imageBase={RESOLVE}
+        content={`<picture><source media="(prefers-color-scheme: dark)" srcset="${srcset}"><img src="light.png"></picture>`}
+      />,
+    )
+    expect(container.querySelector('source')?.getAttribute('srcset')).toBe(expected)
+  })
 })
 
 describe('what people write in a README', () => {

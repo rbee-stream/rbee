@@ -1,4 +1,4 @@
-import type { Meta, StoryObj } from '@storybook/nextjs'
+import type { Meta, StoryObj } from '@storybook/react-vite'
 import { FloatingKPICard } from './FloatingKPICard'
 
 const meta: Meta<typeof FloatingKPICard> = {

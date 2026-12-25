@@ -18,7 +18,8 @@ export function PairForm() {
     >
       <Label htmlFor="code">Pairing code</Label>
       <p className="text-sm text-muted-foreground">
-        This hive asks for a token. Enter the code that it printed when it started.
+        This hive asks for a token. Enter its pairing code. To see it, run{' '}
+        <code className="font-mono text-foreground">rbee hive pair-code</code> on that machine.
       </p>
       <div className="flex gap-2">
         <Input

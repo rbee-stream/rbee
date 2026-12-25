@@ -1,7 +1,7 @@
 import {
+  LostConnectionError,
   type MachineStatus,
   needsPairing,
-  OtherVersionError,
   type QueenSnapshot,
   signInToQueen,
   subscribe,
@@ -14,12 +14,12 @@ const QUEEN_URL = window.location.origin
 
 /**
  * The last state the queen sent (null before the first), whether it answers (null until that is known), and what keeps
- * this page from it: the queen asks for its key, or was updated.
+ * this page from it: the queen asks for its key, or answers with an error.
  */
 function useQueenState() {
   const [snapshot, setSnapshot] = useState<QueenSnapshot | null>(null)
   const [connected, setConnected] = useState<boolean | null>(null)
-  const [error, setError] = useState<unknown>()
+  const [error, setError] = useState<Error>()
   useEffect(
     () =>
       subscribe<QueenSnapshot>(QUEEN_URL, setSnapshot, (now, error) => {
@@ -32,12 +32,12 @@ function useQueenState() {
     snapshot,
     connected,
     locked: needsPairing(error),
-    otherVersion: error instanceof OtherVersionError ? error.message : undefined,
+    refusal: error instanceof LostConnectionError ? undefined : error?.message,
   }
 }
 
 export default function App() {
-  const { snapshot, connected, locked, otherVersion } = useQueenState()
+  const { snapshot, connected, locked, refusal } = useQueenState()
   const machines = locked ? undefined : snapshot?.machines
   return (
     <div className="min-h-screen bg-background text-foreground font-sans p-6 space-y-6">
@@ -50,7 +50,7 @@ export default function App() {
       {locked && <KeyForm />}
       {connected === false && !locked && (
         <p role="alert" className="text-sm text-destructive">
-          {otherVersion ??
+          {refusal ??
             (machines
               ? 'Lost the connection to the queen. This is what it sent last. Trying again…'
               : 'The queen does not answer. Trying again…')}

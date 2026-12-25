@@ -1,4 +1,4 @@
-import type { Meta, StoryObj } from '@storybook/nextjs'
+import type { Meta, StoryObj } from '@storybook/react-vite'
 import { Code, FileText, MessageSquare, Search } from 'lucide-react'
 import { UseCaseCard } from './UseCaseCard'
 

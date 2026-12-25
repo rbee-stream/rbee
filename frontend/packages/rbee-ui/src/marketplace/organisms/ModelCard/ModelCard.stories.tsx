@@ -1,5 +1,5 @@
 // TEAM-404: Storybook story for ModelCard
-import type { Meta, StoryObj } from '@storybook/nextjs'
+import type { Meta, StoryObj } from '@storybook/react-vite'
 import { ModelCard } from './ModelCard'
 
 const meta: Meta<typeof ModelCard> = {

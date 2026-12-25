@@ -1,5 +1,5 @@
 import { withThemeByClassName } from '@storybook/addon-themes'
-import type { Preview } from '@storybook/nextjs'
+import type { Preview } from '@storybook/react-vite'
 import './styles.css'
 
 const preview: Preview = {

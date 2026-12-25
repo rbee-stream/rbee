@@ -62,6 +62,19 @@ function rehypeFollowIds(replaced: string[]) {
   }
 }
 
+/** Resolves each address in a srcset, such as `dark.png 1x, dark@2x.png 2x`, which react-markdown leaves alone. */
+function rehypeSrcSet(base: string | undefined) {
+  return (tree: Root) => {
+    visit(tree, 'element', ({ properties }) => {
+      if (typeof properties.srcSet !== 'string') return
+      properties.srcSet = properties.srcSet.replace(
+        /([^\s,](?:\S*[^\s,])?)(\s+[^\s,][^,]*)?/g,
+        (_, url: string, size = '') => resolveContentUrl(url, base) + size,
+      )
+    })
+  }
+}
+
 /** Alt text for an image the author gave none: its file name, as words. */
 function altFromSrc(src: unknown): string {
   if (typeof src !== 'string') return 'Image'
@@ -220,7 +233,7 @@ const OTHERS: Components = {
 export function MarkdownContent({ content, linkBase, imageBase = linkBase }: MarkdownContentProps) {
   // Runs on every URL attribute, including those in raw HTML from rehype-raw.
   const urlTransform: UrlTransform = (url, key) =>
-    defaultUrlTransform(resolveContentUrl(url, key === 'src' || key === 'srcSet' ? imageBase : linkBase))
+    defaultUrlTransform(resolveContentUrl(url, key === 'src' ? imageBase : linkBase))
 
   return (
     <div className="overflow-hidden">
@@ -229,6 +242,7 @@ export function MarkdownContent({ content, linkBase, imageBase = linkBase }: Mar
         rehypePlugins={[
           rehypeRaw,
           [rehypeSanitize, SANITIZE_SCHEMA],
+          [rehypeSrcSet, imageBase],
           rehypeSlug,
           [rehypeFollowIds, Object.keys(OTHERS)],
         ]}

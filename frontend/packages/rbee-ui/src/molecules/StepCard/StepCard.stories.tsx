@@ -1,4 +1,4 @@
-import type { Meta, StoryObj } from '@storybook/nextjs'
+import type { Meta, StoryObj } from '@storybook/react-vite'
 import { Download, Rocket, Settings } from 'lucide-react'
 import { StepCard } from './StepCard'
 

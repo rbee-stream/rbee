@@ -1,4 +1,4 @@
-import type { Meta, StoryObj } from '@storybook/nextjs'
+import type { Meta, StoryObj } from '@storybook/react-vite'
 import { FileIcon, HomeIcon, SettingsIcon, UserIcon } from 'lucide-react'
 import {
   NavigationMenu,

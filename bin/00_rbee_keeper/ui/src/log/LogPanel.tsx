@@ -54,9 +54,7 @@ export function LogPanel({ log: { lines, count }, onClear, onClose }: LogPanelPr
                     {level}
                   </span>
                 </div>
-                <div className="text-foreground whitespace-pre-wrap break-words overflow-wrap-anywhere font-mono leading-relaxed">
-                  {text}
-                </div>
+                <div className="text-foreground whitespace-pre-wrap break-words font-mono leading-relaxed">{text}</div>
               </div>
             ))}
           </div>

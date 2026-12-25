@@ -8,7 +8,7 @@ import { Component } from 'react'
 
 interface Props {
   children: ReactNode
-  fallbackMessage?: string
+  fallbackMessage: string
 }
 
 interface State {
@@ -44,7 +44,7 @@ export class ErrorBoundary extends Component<Props, State> {
           <AlertTitle>Component Error</AlertTitle>
           <AlertDescription>
             <div className="space-y-2">
-              <p>{this.props.fallbackMessage || 'Something went wrong in this component.'}</p>
+              <p>{this.props.fallbackMessage}</p>
               {this.state.error && (
                 <details className="text-xs">
                   <summary className="cursor-pointer font-semibold">Error Details</summary>

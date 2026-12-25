@@ -1,4 +1,4 @@
-import type { Meta, StoryObj } from '@storybook/nextjs'
+import type { Meta, StoryObj } from '@storybook/react-vite'
 import { Cpu, Globe, Lock, Rocket, Shield, Zap } from 'lucide-react'
 import { FeatureListItem } from './FeatureListItem'
 

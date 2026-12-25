@@ -1,4 +1,4 @@
-import type { Meta, StoryObj } from '@storybook/nextjs'
+import type { Meta, StoryObj } from '@storybook/react-vite'
 import { BeeArchitecture } from './BeeArchitecture'
 
 const meta: Meta<typeof BeeArchitecture> = {

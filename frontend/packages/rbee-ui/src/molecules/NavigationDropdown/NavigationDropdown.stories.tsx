@@ -1,5 +1,5 @@
 import { NavigationMenu, NavigationMenuList } from '@rbee/ui/atoms/NavigationMenu'
-import type { Meta, StoryObj } from '@storybook/nextjs'
+import type { Meta, StoryObj } from '@storybook/react-vite'
 import { BookOpen, Building, Code, Rocket, Server } from 'lucide-react'
 import { NavigationDropdown } from './NavigationDropdown'
 

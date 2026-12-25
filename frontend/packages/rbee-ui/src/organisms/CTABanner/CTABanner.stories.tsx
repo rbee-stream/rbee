@@ -1,4 +1,4 @@
-import type { Meta, StoryObj } from '@storybook/nextjs'
+import type { Meta, StoryObj } from '@storybook/react-vite'
 import { CTABanner } from './CTABanner'
 
 const meta: Meta<typeof CTABanner> = {

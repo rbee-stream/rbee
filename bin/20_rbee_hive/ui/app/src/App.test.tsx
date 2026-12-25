@@ -24,6 +24,8 @@ let reachable: boolean
 let protocol: number
 /** The token that the hive asks for, when it does */
 let token: string | null
+/** What the hive answers to every request, when it refuses them */
+let refusal: { error: string; message: string } | null
 
 const sent = (name: string) => operations.filter((o) => o.operation === name)
 const region = (name: string) => within(screen.getByRole('region', { name }))
@@ -36,6 +38,7 @@ beforeEach(() => {
   reachable = true
   protocol = PROTOCOL
   token = null
+  refusal = null
   const stored = new Map<string, string>()
   vi.stubGlobal('localStorage', {
     getItem: (key: string) => stored.get(key) ?? null,
@@ -57,6 +60,7 @@ beforeEach(() => {
           token = 'rbee_1'
           return Response.json({ token })
         }
+        if (refusal) return Response.json(refusal, { status: 403 })
         if (token && new Headers(init.headers).get('authorization') !== `Bearer ${token}`) {
           return Response.json({ error: 'token_required', message: '' }, { status: 401 })
         }
@@ -255,6 +259,7 @@ it('pairs with a hive that asks for a token, and then shows it', async () => {
     fireEvent.click(button(/^Pair$/))
   }
   await screen.findByLabelText('Pairing code')
+  expect(screen.getByText('rbee hive pair-code')).toBeTruthy()
   expect(screen.queryByRole('region', { name: 'Models' })).toBeNull()
   type('AAAA-AAAA')
   expect((await screen.findByRole('alert')).textContent).toContain('pairing code is wrong')
@@ -269,4 +274,11 @@ it('says to load the page again when the hive was updated', async () => {
   protocol = PROTOCOL + 1
   render(<App />)
   expect((await screen.findByRole('alert')).textContent).toContain('Load the page again')
+})
+
+it('says why the hive refuses this page', async () => {
+  refusal = { error: 'host_not_allowed', message: 'This hive does not know the name box.vpn' }
+  render(<App />)
+  expect((await screen.findByRole('alert')).textContent).toContain('does not know the name box.vpn')
+  expect(screen.queryByLabelText('Pairing code')).toBeNull()
 })

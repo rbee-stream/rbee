@@ -13,12 +13,6 @@ export const focusRing =
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background'
 
 /**
- * Variant for elements that need tighter focus (e.g., small icons, compact controls)
- */
-export const focusRingTight =
-  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background'
-
-/**
  * Variant for destructive actions (uses destructive color instead of brand)
  */
 export const focusRingDestructive =
@@ -40,11 +34,3 @@ export const brandLink =
   'focus-visible:ring-offset-[var(--focus-ring-offset)] ' +
   'focus-visible:ring-offset-[var(--background)] ' +
   'transition-colors'
-
-/**
- * Inverse-contrast focus for amber surfaces (opt-in)
- * Use when element bg ~ amber (e.g., Badge accent variant in dark)
- * Swaps ring to white to prevent blending with amber fills
- */
-export const focusInverse =
-  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--background)]'

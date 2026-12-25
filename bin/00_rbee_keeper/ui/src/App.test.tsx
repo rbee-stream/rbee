@@ -189,6 +189,32 @@ it('keeps a machine busy while its hive is installed, also after the page was le
   expect(fake.hiveInstall).toHaveBeenCalledTimes(1)
 })
 
+it('says why an install failed for as long as the page is open', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  let finish = (_: ReturnType<typeof failed>) => {}
+  fake.hiveInstall.mockReturnValue(
+    new Promise((resolve) => {
+      finish = resolve
+    }),
+  )
+  open()
+  let install = await card('Install Hive')
+  await install.findByText('Choose a machine')
+  fireEvent.keyDown(install.getByRole('combobox'), { key: 'ArrowDown' })
+  fireEvent.keyDown(screen.getByRole('option', { name: 'new-pc' }), { key: 'Enter' })
+  fireEvent.click(button(install, 'Install and start'))
+  await install.findByText('Installing')
+  fireEvent.click(screen.getByRole('link', { name: 'Help' }))
+  await screen.findByText('How this app works')
+  fireEvent.click(screen.getByRole('link', { name: 'Services' }))
+  install = await card('Install Hive')
+  finish(failed('no connection'))
+  await install.findByRole('alert')
+  await act(() => vi.advanceTimersByTimeAsync(6 * 60_000))
+  expect(install.getByRole('alert').textContent).toBe('no connection')
+  expect(install.getByRole('combobox').textContent).toBe('new-pc')
+})
+
 it('does not install on a machine whose hive has another command', async () => {
   fake.hiveStop.mockReturnValue(new Promise(() => {}))
   open()
@@ -220,6 +246,114 @@ it('offers to start a service that does not run, in place of its page', async ()
   fireEvent.click(await screen.findByRole('button', { name: 'Start' }))
   expect((await screen.findByRole('alert')).textContent).toBe('the port is taken')
   expect(document.querySelector('iframe')).toBeNull()
+})
+
+it('says on every page why a command failed, also when another page started it', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  let finish = (_: ReturnType<typeof failed>) => {}
+  fake.queenStart.mockReturnValue(
+    new Promise((resolve) => {
+      finish = resolve
+    }),
+  )
+  open('/queen')
+  fireEvent.click(await screen.findByRole('button', { name: 'Start' }))
+  await screen.findByLabelText('Loading')
+  fireEvent.click(screen.getByRole('link', { name: 'Services' }))
+  const queen = await card('Queen')
+  await vi.waitFor(() => expect(button(queen, 'Start').disabled).toBe(true))
+  finish(failed('the port is taken'))
+  await queen.findByRole('alert')
+  await act(() => vi.advanceTimersByTimeAsync(6 * 60_000))
+  expect(queen.getByRole('alert').textContent).toBe('the port is taken')
+  expect((await card('localhost Hive')).queryByRole('alert')).toBeNull()
+})
+
+it('forgets why a start failed when the service is started from a terminal', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  fake.queenStart.mockResolvedValue(failed('the port is taken'))
+  open()
+  const queen = await card('Queen')
+  await queen.findByText('Stopped')
+  fireEvent.click(button(queen, 'Start'))
+  await queen.findByRole('alert')
+  states.queen = 'running'
+  await act(() => vi.advanceTimersByTimeAsync(2500))
+  expect(queen.getByText('Running')).toBeTruthy()
+  expect(queen.queryByRole('alert')).toBeNull()
+  states.queen = 'stopped'
+  await act(() => vi.advanceTimersByTimeAsync(2500))
+  expect(queen.getByText('Stopped')).toBeTruthy()
+  expect(queen.queryByRole('alert')).toBeNull()
+})
+
+it('keeps why a restart failed that stopped the service, until the state is asked for by hand', async () => {
+  fake.hiveRestart.mockImplementation(async () => {
+    states.localhost = 'stopped'
+    return failed('the port is taken')
+  })
+  states.localhost = 'running'
+  open()
+  const hive = await card('localhost Hive')
+  await hive.findByText('Running')
+  fireEvent.keyDown(hive.getAllByRole('button').at(-1) as HTMLElement, { key: 'ArrowDown' })
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Restart' }))
+  expect((await hive.findByRole('alert')).textContent).toBe('the port is taken')
+  fireEvent.click(await hive.findByText('Stopped'))
+  await vi.waitFor(() => expect(hive.queryByRole('alert')).toBeNull())
+})
+
+it('says why the state is not known now, not why an earlier command failed', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  fake.queenStart.mockResolvedValue(failed('the port is taken'))
+  open()
+  const queen = await card('Queen')
+  await queen.findByText('Stopped')
+  fireEvent.click(button(queen, 'Start'))
+  await queen.findByRole('alert')
+  fake.queenStatus.mockResolvedValue(failed('There is no queen-rbee'))
+  await act(() => vi.advanceTimersByTimeAsync(2500))
+  expect(queen.getByRole('alert').textContent).toBe('There is no queen-rbee')
+})
+
+it('keeps the machines when their list can not be read any more, also on a page that opens later', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  open()
+  await card('localhost Hive')
+  fake.machineList.mockResolvedValue(failed('machines.json can not be read'))
+  await act(() => vi.advanceTimersByTimeAsync(2500))
+  fireEvent.click(screen.getByRole('link', { name: 'Help' }))
+  await screen.findByText('How this app works')
+  fireEvent.click(screen.getByRole('link', { name: 'Services' }))
+  await card('localhost Hive')
+  const alert = await screen.findByText('machines.json can not be read')
+  fake.machineList.mockReturnValue(new Promise(() => {}))
+  const asked = fake.machineList.mock.calls.length
+  await act(() => vi.advanceTimersByTimeAsync(2500))
+  expect(fake.machineList.mock.calls.length).toBeGreaterThan(asked)
+  expect(screen.queryByText('machines.json can not be read')).toBe(alert)
+  await card('localhost Hive')
+})
+
+it('says why the page of a service that runs can not be shown', async () => {
+  states.localhost = 'running'
+  fake.hivePage.mockResolvedValue(failed('machines.json can not be read'))
+  open('/hive/localhost')
+  expect((await screen.findByRole('alert')).textContent).toBe('machines.json can not be read')
+  expect(screen.queryByText('localhost Hive does not run.')).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Start' })).toBeNull()
+})
+
+it('shows the address of the hive on this machine when that is started from a terminal', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  open()
+  const hive = await card('localhost Hive')
+  await hive.findByText('This machine')
+  fake.machineList.mockResolvedValue(
+    ok([{ name: 'localhost', url: 'http://127.0.0.1:7835', source: 'local', ssh: null, has_token: false }]),
+  )
+  await act(() => vi.advanceTimersByTimeAsync(2500))
+  expect(hive.getByText('http://127.0.0.1:7835')).toBeTruthy()
 })
 
 it('shows the page of a service that is started from a terminal', async () => {

@@ -6,8 +6,9 @@ import { ServiceActionButton } from './ServiceActionButton'
 
 export function ServiceCard({ service, description }: { service: Service; description: string }) {
   const { data: state, error: unknown, isFetching, refetch } = useStatus(service)
-  const { run, busy, error } = useAction(service)
-  const shown = error ?? unknown
+  const { run, busy, error, forgetError } = useAction(service)
+  // The state was asked for after the command.
+  const shown = unknown ?? error
 
   return (
     <Card role="region" aria-label={service.title} className="w-80 min-h-80 max-w-sm flex flex-col">
@@ -17,7 +18,10 @@ export function ServiceCard({ service, description }: { service: Service; descri
         <CardAction>
           <StatusBadge
             status={(!unknown && state) || 'unknown'}
-            onClick={() => refetch()}
+            onClick={() => {
+              forgetError()
+              refetch()
+            }}
             // On this machine it is asked for all the time, which would make the badge flicker.
             isLoading={busy || (isFetching && !service.local)}
           />

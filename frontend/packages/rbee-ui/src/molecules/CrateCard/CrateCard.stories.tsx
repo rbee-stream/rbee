@@ -1,4 +1,4 @@
-import type { Meta, StoryObj } from '@storybook/nextjs'
+import type { Meta, StoryObj } from '@storybook/react-vite'
 import { CrateCard } from './CrateCard'
 
 const meta: Meta<typeof CrateCard> = {

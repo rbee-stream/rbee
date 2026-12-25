@@ -1,5 +1,5 @@
 // Created by: TEAM-007
-import type { Meta, StoryObj } from '@storybook/nextjs'
+import type { Meta, StoryObj } from '@storybook/react-vite'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from './Accordion'
 
 const meta: Meta<typeof Accordion> = {

@@ -1,4 +1,4 @@
-import type { Meta, StoryObj } from '@storybook/nextjs'
+import type { Meta, StoryObj } from '@storybook/react-vite'
 import { PulseBadge } from './PulseBadge'
 
 const meta: Meta<typeof PulseBadge> = {

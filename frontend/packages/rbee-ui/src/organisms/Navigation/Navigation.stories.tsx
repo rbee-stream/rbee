@@ -1,4 +1,4 @@
-import type { Meta, StoryObj } from '@storybook/nextjs'
+import type { Meta, StoryObj } from '@storybook/react-vite'
 import { Building, Code, Server } from 'lucide-react'
 import { Navigation } from './Navigation'
 import type { NavigationConfig } from './types'

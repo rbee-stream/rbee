@@ -6,9 +6,7 @@ export function ErrorAlert({ error }: { error: Error }) {
   return (
     <Alert variant="destructive">
       <AlertCircle className="h-4 w-4" />
-      <AlertDescription className="whitespace-pre-wrap break-words overflow-wrap-anywhere">
-        {error.message}
-      </AlertDescription>
+      <AlertDescription className="whitespace-pre-wrap break-words">{error.message}</AlertDescription>
     </Alert>
   )
 }

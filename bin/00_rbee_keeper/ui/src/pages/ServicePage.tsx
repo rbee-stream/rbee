@@ -32,17 +32,21 @@ function ServiceView({ service }: { service: Service }) {
     )
   }
 
-  const reason = error ?? status.error
+  // The page of a service that runs can still fail, as when the list of machines can not be read.
+  const running = status.isSuccess && status.data === 'running'
+  const reason = running ? page.error : (status.error ?? error)
   return (
     <div className="flex items-center justify-center h-full">
       <div className="max-w-md space-y-4 p-4">
-        <p>{service.title} does not run.</p>
+        {!running && <p>{service.title} does not run.</p>}
         {reason && <ErrorAlert error={reason} />}
         <div className="flex gap-2">
-          <Button onClick={() => run(service.start)} size="sm">
-            <PlayCircle className="h-4 w-4 mr-2" />
-            Start
-          </Button>
+          {!running && (
+            <Button onClick={() => run(service.start)} size="sm">
+              <PlayCircle className="h-4 w-4 mr-2" />
+              Start
+            </Button>
+          )}
           <Button variant="outline" size="sm" asChild>
             <Link to="/">Go to Services</Link>
           </Button>

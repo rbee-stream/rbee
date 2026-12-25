@@ -4,7 +4,7 @@
 
 interface StatusBadgeProps {
   status: 'running' | 'starting' | 'stopped' | 'unknown'
-  onClick?: () => void
+  onClick: () => void
   isLoading?: boolean
 }
 
@@ -34,24 +34,17 @@ export function StatusBadge({ status, onClick, isLoading = false }: StatusBadgeP
     unknown: 'Unknown',
   }
 
-  const Component = onClick ? 'button' : 'span'
-  const buttonProps = onClick
-    ? {
-        onClick,
-        disabled: isLoading,
-        className: `${styles[status]} ${
-          !isLoading ? 'hover:bg-opacity-20 cursor-pointer active:scale-95' : 'opacity-50 cursor-not-allowed'
-        }`,
-        type: 'button' as const,
-      }
-    : {
-        className: styles[status],
-      }
-
   return (
-    <Component {...buttonProps}>
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={isLoading}
+      className={`${styles[status]} ${
+        !isLoading ? 'hover:opacity-80 cursor-pointer active:scale-95' : 'opacity-50 cursor-not-allowed'
+      }`}
+    >
       <span className={`${dotStyles[status]} ${isLoading ? 'animate-pulse' : ''}`} />
       {labels[status]}
-    </Component>
+    </button>
   )
 }

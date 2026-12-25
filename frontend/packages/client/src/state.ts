@@ -20,13 +20,13 @@ const pause = (ms: number, signal: AbortSignal) =>
  * Follow the state of the hive or queen at `baseUrl` until the returned function is called, connecting again after a
  * loss. Each event is the whole state.
  * `onConnection(true)` means open and data seen within 30 s; the last snapshot stays valid as the last known state.
- * `error` is why it does not connect, when something answers: see `needsPairing` and `OtherVersionError`. It connects by
- * itself once that is solved.
+ * `error` is why it does not connect: a `LostConnectionError`, or what an answer says (see `needsPairing` and
+ * `OtherVersionError`). There is none when the stream ended. It connects by itself once that is solved.
  */
 export function subscribe<Snapshot extends HiveSnapshot | QueenSnapshot>(
   baseUrl: string,
   onSnapshot: (snapshot: Snapshot) => void,
-  onConnection: (connected: boolean, error?: unknown) => void,
+  onConnection: (connected: boolean, error?: Error) => void,
 ): () => void {
   const stop = new AbortController()
 
@@ -51,9 +51,9 @@ export function subscribe<Snapshot extends HiveSnapshot | QueenSnapshot>(
 
   const run = async () => {
     while (!stop.signal.aborted) {
-      const error = await follow().catch((error: unknown) => error)
+      const error = await follow().catch((error: Error) => error)
       if (stop.signal.aborted) return
-      onConnection(false, error)
+      onConnection(false, error ?? undefined)
       await pause(RETRY_MS, stop.signal)
     }
   }

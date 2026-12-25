@@ -1,4 +1,4 @@
-import type { Meta, StoryObj } from '@storybook/nextjs'
+import type { Meta, StoryObj } from '@storybook/react-vite'
 import { GPUListItem } from './GPUListItem'
 
 const meta: Meta<typeof GPUListItem> = {

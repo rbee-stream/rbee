@@ -31,38 +31,7 @@ import { BlogHeading } from '@rbee/ui/molecules'
 
 ---
 
-### 2. BlogSection
-
-Wrapper component for blog content sections with consistent spacing.
-
-**Features:**
-- Consistent vertical spacing
-- Optional prose styling
-- Semantic section elements
-- Anchor link support
-
-**Usage:**
-```tsx
-import { BlogSection, BlogHeading } from '@rbee/ui/molecules'
-
-<BlogSection>
-  <BlogHeading level="h2">Introduction</BlogHeading>
-  <p>Some content...</p>
-</BlogSection>
-
-{/* For custom components, use noProse */}
-<BlogSection noProse>
-  <StatsGrid stats={[...]} />
-</BlogSection>
-```
-
-**Props:**
-- `noProse`: Remove prose styling for custom components (default: `false`)
-- `id`: Optional section ID for anchor links
-
----
-
-### 3. BlogList
+### 2. BlogList
 
 Styled list component with multiple variants for different use cases.
 
@@ -134,7 +103,7 @@ import { BlogList } from '@rbee/ui/molecules'
 
 ---
 
-### 4. BlogDefinitionList
+### 3. BlogDefinitionList
 
 Styled definition list for term/definition pairs, perfect for technical documentation.
 
@@ -186,7 +155,6 @@ import { BlogDefinitionList } from '@rbee/ui/molecules'
 ```tsx
 import { 
   BlogHeading, 
-  BlogSection, 
   BlogList,
   CodeBlock,
   StatsGrid,
@@ -204,7 +172,7 @@ export default function BlogPost() {
         <p>Some introductory text...</p>
 
         {/* Stats section */}
-        <BlogSection noProse>
+        <div className="not-prose">
           <StatsGrid
             variant="pills"
             columns={3}
@@ -214,7 +182,7 @@ export default function BlogPost() {
               { value: '100%', label: 'Data privacy' },
             ]}
           />
-        </BlogSection>
+        </div>
 
         {/* Subsection with list */}
         <BlogHeading level="h3">Key Benefits</BlogHeading>
@@ -252,7 +220,7 @@ export default function BlogPost() {
 
         {/* Feature cards */}
         <BlogHeading level="h2">Features</BlogHeading>
-        <BlogSection noProse>
+        <div className="not-prose">
           <div className="grid md:grid-cols-3 gap-4">
             <FeatureInfoCard
               icon={<Rocket />}
@@ -263,7 +231,7 @@ export default function BlogPost() {
             />
             {/* More cards... */}
           </div>
-        </BlogSection>
+        </div>
 
         {/* Callout */}
         <BlogCallout variant="tip" title="Pro Tip">
@@ -325,10 +293,9 @@ export default function BlogPost() {
 ## Best Practices
 
 1. **Use BlogHeading for all headings** - Don't use raw `<h2>`, `<h3>`, etc.
-2. **Wrap custom components in BlogSection with noProse** - Prevents prose styles from affecting them
-3. **Use BlogList for all lists** - Choose the right variant for the content
-4. **Keep prose wrapper** - Use `<div className="prose prose-lg dark:prose-invert max-w-none">` for the main content
-5. **Use not-prose for components** - Wrap custom components in `<div className="not-prose">`
+2. **Use BlogList for all lists** - Choose the right variant for the content
+3. **Keep prose wrapper** - Use `<div className="prose prose-lg dark:prose-invert max-w-none">` for the main content
+4. **Use not-prose for components** - Wrap custom components in `<div className="not-prose">`
 
 ---
 
@@ -339,11 +306,11 @@ Article
 └── prose wrapper
     ├── BlogHeading (h2)
     ├── <p> (regular prose)
-    ├── BlogSection (noProse)
+    ├── not-prose wrapper
     │   └── StatsGrid
     ├── BlogHeading (h3)
     ├── BlogList (pros)
-    ├── BlogSection (noProse)
+    ├── not-prose wrapper
     │   └── CodeBlock
     └── BlogCallout
 ```

@@ -1,37 +1,33 @@
-//! The clients for the queen and for the hives, and the jobs that they start there
+//! The clients for queen and hives, and the jobs that they start there
 
 use anyhow::Result;
 use rbee_contract::JobEvent;
-use rbee_daemon::machines::{update_command, LOCALHOST};
-use rbee_daemon::{Address, HIVE, QUEEN};
+use rbee_daemon::machines::update_command;
+use rbee_daemon::{Address, HIVE};
 use rbee_jobs::JobClient;
 use serde::{de::DeserializeOwned, Serialize};
 use std::future::Future;
 
-use crate::{hives, queen, Tell};
+use crate::{hives, Tell};
 
-fn client(Address { url, token }: Address, name: String, update: String) -> JobClient {
+/// Client for the queen or hive at an address. `update` is the command that updates it.
+pub fn client(Address { url, token }: Address, name: String, update: String) -> JobClient {
     JobClient { http: JobClient::http(), base_url: url, token, name, update }
 }
 
-/// Client for the queen of this machine. An error when it does not run.
-pub(crate) fn queen_client() -> Result<JobClient> {
-    Ok(client(queen::address()?, "queen".to_string(), update_command(LOCALHOST, &QUEEN)))
-}
-
 /// Client for the hive of a machine on the list
-pub(crate) fn hive_client(name: &str) -> Result<JobClient> {
+pub fn hive_client(name: &str) -> Result<JobClient> {
     let name = &hives::own_name(name)?;
     Ok(client(hives::address(name)?, format!("hive '{name}'"), update_command(name, &HIVE)))
 }
 
 /// The result of a job that needs no patience
-pub(crate) async fn result<T: DeserializeOwned>(client: &JobClient, operation: &impl Serialize) -> Result<T> {
+pub async fn result<T: DeserializeOwned>(client: &JobClient, operation: &impl Serialize) -> Result<T> {
     Ok(client.start(operation).await?.finish(|_| ()).await?)
 }
 
 /// The result of a job that tells what it does, and is cancelled when `cancelled` completes
-pub(crate) async fn follow<T: DeserializeOwned>(
+pub async fn follow<T: DeserializeOwned>(
     client: &JobClient,
     operation: &impl Serialize,
     cancelled: impl Future<Output = ()>,
@@ -50,29 +46,12 @@ fn tell_progress(event: JobEvent, tell: Tell<'_>) {
 }
 
 #[cfg(test)]
-pub(crate) mod tests {
+mod tests {
     use super::*;
+    use crate::testing::working;
     use rbee_contract::{ErrorCode, JobError};
-    use rbee_jobs::{protocol_layer, routes, JobCtx, Jobs, Policy};
-    use serde_json::{json, Value};
-
-    /// Client for a queen or hive with these routes
-    pub(crate) async fn serve(routes: axum::Router) -> JobClient {
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let url = format!("http://{}", listener.local_addr().unwrap());
-        tokio::spawn(async move { axum::serve(listener, routes.layer(protocol_layer())).await.unwrap() });
-        client(Address { url, token: None }, "queen".into(), String::new())
-    }
-
-    /// Client for a queen or hive whose jobs do this `work`
-    pub(crate) async fn working<F>(work: fn(JobCtx) -> F) -> JobClient
-    where
-        F: Future<Output = Result<Value>> + Send + 'static,
-    {
-        let jobs = Jobs::default();
-        let starter = jobs.clone();
-        serve(routes(jobs, move |_: Value| starter.start(Policy::ToEnd, work))).await
-    }
+    use rbee_jobs::JobCtx;
+    use serde_json::json;
 
     #[tokio::test]
     async fn the_caller_gets_the_result_and_hears_the_progress() {

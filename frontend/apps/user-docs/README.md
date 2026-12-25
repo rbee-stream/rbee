@@ -1,6 +1,6 @@
 # User docs
 
-The site docs.rbee.stream: eight pages in `app/**/page.md`, made with Next.js and Nextra into static files, and served by a
+The site docs.rbee.stream: nine pages in `app/**/page.md`, made with Next.js and Nextra into static files, and served by a
 Cloudflare Worker (`worker.ts`) that also gives each page as Markdown.
 
 ```bash

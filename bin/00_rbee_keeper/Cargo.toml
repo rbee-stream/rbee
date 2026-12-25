@@ -13,13 +13,12 @@ default = ["gui"]
 # The desktop app (Tauri). Without it rbee is a plain CLI that needs no GTK or
 # WebKit to build or run: what servers and the release tarballs use.
 gui = [
-    "dep:glob",
     "dep:specta",
     "dep:tauri",
     "dep:tauri-build",
     "dep:tauri-specta",
     "dep:tracing",
-    "rbee-contract/ts",
+    "rbee-control/ts",
 ]
 # The desktop app as it is installed: with its page (ui/dist) inside. Without this the window
 # opens the dev server of that page. `cargo tauri build` sets the feature of tauri by itself.
@@ -32,9 +31,9 @@ workspace = true
 anyhow = "1.0"
 clap = { version = "4", features = ["derive"] }
 futures = "0.3"
-glob = { version = "0.3", optional = true } # Include lines of the ssh configuration
 nix = { version = "0.29", features = ["term"] } # Hides a token while it is typed
 rbee-contract = { path = "../../crates/contract" }
+rbee-control = { path = "../../crates/control" }
 rbee-daemon = { path = "../../crates/daemon" }
 rbee-jobs = { path = "../../crates/jobs" }
 serde = { version = "1.0", features = ["derive"] }
@@ -52,6 +51,7 @@ tauri-build = { version = "2", features = [], optional = true }
 [dev-dependencies]
 axum = { workspace = true }
 queen-rbee = { path = "../10_queen_rbee" } # Its commands, for the docs
+rbee-control = { path = "../../crates/control", features = ["testing"] }
 rbee-hive = { path = "../20_rbee_hive" } # The same
 specta-typescript = "=0.0.9"
 tempfile = "3.8"

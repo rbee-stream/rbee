@@ -7,7 +7,7 @@ use tauri_specta::{collect_commands, collect_events, Builder, Event};
 use tracing_subscriber::layer::{Context, Layer, SubscriberExt};
 use tracing_subscriber::util::SubscriberInitExt;
 
-use crate::hives::{self, ListedMachine};
+use rbee_control::hives::{self, ListedMachine};
 use crate::queen;
 
 /// The commands and events of the window. The bindings for its page are made from the same list.

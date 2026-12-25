@@ -49,7 +49,7 @@ rbee worker list
 rbee worker stop <id>
 ```
 
-Point any OpenAI client at the queen:
+Point any OpenAI client at the queen, or let an [AI assistant](https://docs.rbee.stream/mcp) control your machines:
 
 ```bash
 curl http://localhost:7833/v1/chat/completions --json '{

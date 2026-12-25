@@ -3,8 +3,8 @@
 # it something through the queen's OpenAI API and with the keeper, also after a restart of the queen, and stop all.
 # Once without secrets, once with only the token file, once with the secrets in only the environment of the start, and
 # once with a hive on "another machine": a second loopback address with its own HOME, which a fake ssh reaches. Then a
-# queen with two hives whose workers and hives fail in the middle of an answer. Needs no model, GPU, systemd or
-# internet, and leaves the user's own rbee alone.
+# queen with two hives whose workers and hives fail in the middle of an answer, and one that an MCP client controls.
+# Needs no model, GPU, systemd or internet, and leaves the user's own rbee alone.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -381,6 +381,91 @@ pids=()
 echo "e2e with failures in the middle of an answer: passed"
 )
 
+# All that a person does with the keeper, done by an MCP client of the queen: a hive on another machine, a worker there, an
+# answer, and the end of both.
+mcp() (
+home="$(mktemp -d)"
+add_fakes
+pids=()
+started=()
+trap stop EXIT
+hive_home="$home/remote"
+mkdir -p "$home/.ssh" "$hive_home/.config/rbee" "$hive_home/.local/bin"
+echo "Host gpu" > "$home/.ssh/config"
+add_model "$hive_home" fake-model
+read -r queen_port hive_port < <(free_ports 2)
+echo "HIVE_PORT=$hive_port" > "$hive_home/.config/rbee/hive.env"
+ln -s "$programs/rbee-hive" "$hive_home/.local/bin/rbee-hive"
+started+=("queen stop" "hive stop gpu")
+settings=(QUEEN_PORT="$queen_port" RBEE_API_KEY=made-up-key RUST_LOG=trace)
+keeper queen start > "$home/job.log" 2>&1
+settings=()
+
+expect "the MCP server without the key" 401 "$(status_of "http://127.0.0.1:$queen_port/v1/mcp" --json '{}')"
+tool() { # the tool, its arguments as JSON
+  curl -sS --max-time 60 "http://127.0.0.1:$queen_port/v1/mcp" -H "Authorization: Bearer made-up-key" \
+    -H "Accept: application/json, text/event-stream" -H "MCP-Protocol-Version: 2025-11-25" \
+    --json '{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "'"$1"'", "arguments": '"${2:-{\}}"'}}' |
+    python3 -c '
+import json, sys
+data = [line[5:] for line in sys.stdin if line.startswith("data:") and line[5:].strip()]
+answer = json.loads(data[-1])
+if "error" in answer: sys.exit(print(answer["error"]["message"]) or 1)
+result = answer["result"]
+print("\n".join(part["text"] for part in result["content"]))
+sys.exit(result.get("isError", False))'
+}
+refused() { # what, text, tool, arguments
+  if tool "$3" "$4" > "$home/job.log"; then
+    echo "$1 was not refused" >&2
+    exit 1
+  fi
+  grep -qF -- "$2" "$home/job.log"
+}
+gpu='{"machine": "gpu"}'
+expect "the machines that ssh knows" '["gpu"]' "$(tool ssh_machines)"
+expect "the hive before its start" '{"state":"stopped"}' "$(tool hive_status "$gpu")"
+refused "a machine that ssh does not reach" "Cannot connect to 'nowhere'" start_hive '{"machine": "nowhere"}'
+tool start_hive "$gpu" | grep -qF "\"url\":\"http://127.0.0.2:$hive_port\""
+tool status | grep -qF '"name":"gpu"'
+expect "the machines that are new to rbee" '[]' "$(tool ssh_machines)"
+refused "a machine that is there already" "is on the list already" add_machine '{"machine": "gpu", "url": "http://127.0.0.9:1"}'
+refused "a model that is not there" "e2e/none" start_worker '{"machine": "gpu", "model": "e2e/none"}'
+refused "a kind of device that does not exist" "unknown variant" start_worker '{"machine": "gpu", "model": "e2e/fake-model", "backend": "tpu"}'
+id="$(tool start_worker '{"machine": "gpu", "model": "e2e/fake-model", "backend": "cpu"}' |
+  python3 -c 'import json, sys; print(json.load(sys.stdin)["worker_id"])')"
+at_queen() { tool status | grep -qF "\"id\":\"$1\""; }
+wait_for "the worker in the queen's list" at_queen "$id"
+expect "the answer" "You said: a-question-for-nobody-else" \
+  "$(tool ask '{"model": "e2e/fake-model", "prompt": "a-question-for-nobody-else", "machine": "gpu"}')"
+[[ "$(tool pairing_code "$gpu")" =~ ^[A-Z0-9]{4}-[A-Z0-9]{4}$ ]]
+tool restart_hive "$gpu" > /dev/null
+new_id() { # The worker that the hive started again has another one.
+  id="$(tool status | python3 -c '
+import json, sys
+print(*(w["id"] for m in json.load(sys.stdin)["machines"] if "snapshot" in m for w in m["snapshot"]["workers"]))')"
+  [ -n "$id" ]
+}
+wait_for "the worker after a restart of its hive" new_id
+expect "the end of the worker" Done "$(tool stop_worker '{"machine": "gpu", "worker_id": "'"$id"'"}')"
+expect "the end of the model" Done "$(tool delete_model '{"machine": "gpu", "model": "e2e/fake-model"}')"
+if [ -e "$hive_home/.cache/rbee/models/e2e-fake-model-fake.gguf" ]; then
+  echo "the deleted model is still there" >&2
+  exit 1
+fi
+expect "the end of the hive" Done "$(tool stop_hive "$gpu")"
+tool uninstall_hive "$gpu" > /dev/null
+if keeper hive list | grep -qF gpu || [ -e "$hive_home/.local/bin/rbee-hive" ]; then
+  echo "the uninstalled hive is still there" >&2
+  exit 1
+fi
+keeper queen stop
+expect_no "the log" "a-question-for-nobody-else" "$home/.local/state/rbee/queen.log"
+started=()
+echo "e2e over MCP: passed"
+)
+
 for secrets in none file env remote; do run "$secrets"; done
 failures
+mcp
 echo "e2e passed"

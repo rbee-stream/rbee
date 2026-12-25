@@ -7,17 +7,17 @@ use std::future::Future;
 use crate::job::{self, hive_client};
 use crate::Tell;
 
-pub(crate) async fn list(machine: &str) -> Result<ModelList> {
+pub async fn list(machine: &str) -> Result<ModelList> {
     job::result(&hive_client(machine)?, &HiveOperation::ModelList).await
 }
 
 /// The model that `id` means there
-pub(crate) async fn get(machine: &str, id: &str) -> Result<ModelInfo> {
+pub async fn get(machine: &str, id: &str) -> Result<ModelInfo> {
     pick(list(machine).await?, id, machine)
 }
 
 /// Download a model. The download ends when `cancelled` completes.
-pub(crate) async fn download(
+pub async fn download(
     machine: &str,
     model: String,
     cancelled: impl Future<Output = ()>,
@@ -26,7 +26,7 @@ pub(crate) async fn download(
     job::follow(&hive_client(machine)?, &HiveOperation::ModelDownload { model }, cancelled, tell).await
 }
 
-pub(crate) async fn remove(machine: &str, id: String) -> Result<()> {
+pub async fn remove(machine: &str, id: String) -> Result<()> {
     job::result(&hive_client(machine)?, &HiveOperation::ModelDelete { id }).await
 }
 

@@ -22,6 +22,7 @@ tokio = { workspace = true, features = ["full"] }
 tokio-util = "0.7"
 reqwest = { workspace = true }
 rust-embed = "8.5" # The web page
+rmcp = { version = "3.17", default-features = false, features = ["server", "macros", "transport-streamable-http-server"] }
 
 # CLI
 clap = { version = "4", features = ["derive"] }
@@ -38,10 +39,12 @@ async-stream = "0.3" # TEAM-288: For async stream! macro in heartbeat_stream
 # Error handling
 anyhow = "1.0"
 tracing = "0.1"  # TEAM-364: For logging in cleanup task
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 
 # Internal dependencies
 rbee-jobs = { path = "../../crates/jobs" }
 rbee-daemon = { path = "../../crates/daemon" }
+rbee-control = { path = "../../crates/control" }
 # TEAM-290: DELETED rbee-config dependency (file-based config deprecated)
 rbee-contract = { path = "../../crates/contract" }
 # TEAM-284: DELETED daemon-sync, ssh-client, and rbee-heartbeat (replaced by contracts)

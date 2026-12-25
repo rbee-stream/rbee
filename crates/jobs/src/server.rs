@@ -223,7 +223,7 @@ impl Jobs {
     }
 
     /// The events of a job after the first `after`, each with its number, until its end. `None` for an unknown job.
-    pub(crate) fn events(
+    pub fn events(
         &self,
         id: &str,
         after: usize,

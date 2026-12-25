@@ -8,7 +8,7 @@ use std::path::Path;
 const DEPTH: usize = 16;
 
 /// The names in ~/.ssh/config, in the order of the file
-pub(crate) fn ssh_hosts() -> Result<Vec<String>> {
+pub fn ssh_hosts() -> Result<Vec<String>> {
     names_in(&std::env::home_dir().context("HOME is not set")?)
 }
 

@@ -17,6 +17,8 @@ members = [
     "crates/jobs",
     # What queen and hive share
     "crates/daemon",
+    # What can be done with the machines, for keeper and queen
+    "crates/control",
 ]
 
 # TEAM-488: Exclude external dependencies (they have their own workspaces)

@@ -37,7 +37,7 @@ fn meant<'a>(machines: &'a [Machine], name: &str) -> Result<Option<&'a Machine>>
 }
 
 /// The name on the list of the machine that is meant with `name`. One that is not there keeps the name.
-pub(crate) fn own_name(name: &str) -> Result<String> {
+pub fn own_name(name: &str) -> Result<String> {
     // Always on the list, and its hive can be asked and stopped also when the list can not be read.
     if name == LOCALHOST {
         return Ok(name.to_string());
@@ -51,7 +51,7 @@ fn listed(name: &str) -> Result<Option<Machine>> {
 }
 
 /// Where the hive of a machine answers, and with which token. An error when it does not run on this machine.
-pub(crate) fn address(name: &str) -> Result<Address> {
+pub fn address(name: &str) -> Result<Address> {
     Ok(machines::find(machines()?, name)?.address?)
 }
 
@@ -69,16 +69,16 @@ fn target(name: &str) -> Result<Target> {
 
 /// A hive that runs and can be reached from here
 #[derive(Debug, PartialEq, Serialize)]
-pub(crate) struct Running {
-    pub(crate) url: String,
+pub struct Running {
+    pub url: String,
     /// With which a browser gets a token
-    pub(crate) code: String,
+    pub code: String,
     /// The file, or the command that shows it
-    pub(crate) log: Option<String>,
+    pub log: Option<String>,
 }
 
 /// Start the hive of a machine. Another machine is first made to listen for this one, and is on the list after that.
-pub(crate) async fn start(name: &str, tell: Tell<'_>) -> Result<Running> {
+pub async fn start(name: &str, tell: Tell<'_>) -> Result<Running> {
     let name = &own_name(name)?;
     tell(&format!("Starting the hive on '{name}'"));
     check_name(name)?;
@@ -94,7 +94,7 @@ fn check_name(name: &str) -> Result<()> {
 }
 
 /// Start the hive of a machine again. `None` for one that is not on the list, so that its address is not known here.
-pub(crate) async fn restart(name: &str, tell: Tell<'_>) -> Result<Option<Running>> {
+pub async fn restart(name: &str, tell: Tell<'_>) -> Result<Option<Running>> {
     let name = &own_name(name)?;
     tell(&format!("Starting the hive on '{name}' again"));
     if listed(name)?.is_some() {
@@ -189,19 +189,19 @@ async fn running(name: &str) -> Result<Running> {
 }
 
 /// Tells what the hive said.
-pub(crate) async fn stop(name: &str, tell: Tell<'_>) -> Result<()> {
+pub async fn stop(name: &str, tell: Tell<'_>) -> Result<()> {
     let name = &own_name(name)?;
     tell(daemon::run(&HIVE, name, &target(name)?, &["stop"]).await?.err.trim());
     Ok(())
 }
 
-pub(crate) async fn status(name: &str) -> Result<Status> {
+pub async fn status(name: &str) -> Result<Status> {
     let name = &own_name(name)?;
     daemon::status(&HIVE, name, &target(name)?).await
 }
 
 /// The code with which a browser gets a token of its own from the hive of a machine
-pub(crate) async fn pairing_code(name: &str) -> Result<String> {
+pub async fn pairing_code(name: &str) -> Result<String> {
     Ok(hive_client(name)?.get::<PairCode>("/v1/pair/code").await?.code)
 }
 
@@ -222,7 +222,7 @@ esac"#;
 
 /// Install the hive of this version, or the one in the file `binary`, on another machine. One that ran is started again
 /// with it. Returns the installed version, and whether the hive runs now.
-pub(crate) async fn install(name: &str, binary: Option<&Path>, tell: Tell<'_>) -> Result<(String, bool)> {
+pub async fn install(name: &str, binary: Option<&Path>, tell: Tell<'_>) -> Result<(String, bool)> {
     let name = &own_name(name)?;
     let (version, runs) = put_program(name, binary, tell).await?;
     if runs {
@@ -232,7 +232,7 @@ pub(crate) async fn install(name: &str, binary: Option<&Path>, tell: Tell<'_>) -
 }
 
 /// [`install`] a hive and let it run with that program. The machine is on the list after that.
-pub(crate) async fn install_and_start(name: &str, binary: Option<&Path>, tell: Tell<'_>) -> Result<Running> {
+pub async fn install_and_start(name: &str, binary: Option<&Path>, tell: Tell<'_>) -> Result<Running> {
     let name = &own_name(name)?;
     check_name(name)?;
     let (version, runs) = put_program(name, binary, tell).await?;
@@ -259,7 +259,7 @@ async fn put_program(name: &str, binary: Option<&Path>, tell: Tell<'_>) -> Resul
         }
         None => {
             // A mirror that is set here is meant for the other machine too.
-            let mirror = quote(&std::env::var("RBEE_RELEASE_URL").unwrap_or_default());
+            let mirror = quote(queen_settings()?.get("RBEE_RELEASE_URL").unwrap_or_default());
             let script = format!("VERSION={} RBEE_RELEASE_URL={mirror} exec sh -s", env!("CARGO_PKG_VERSION"));
             target.script(&script, INSTALLER).await?
         }
@@ -281,7 +281,7 @@ done"#;
 
 /// Stop the hive of a machine, remove its program, and take the machine off the list. Returns the paths that stay there.
 /// An error when there is a program that something else installed.
-pub(crate) async fn uninstall(name: &str, tell: Tell<'_>) -> Result<Vec<String>> {
+pub async fn uninstall(name: &str, tell: Tell<'_>) -> Result<Vec<String>> {
     let name = &own_name(name)?;
     let queen = queen_settings()?;
     let on_list = name != LOCALHOST && listed(name)?.is_some();
@@ -318,12 +318,12 @@ pub(crate) async fn uninstall(name: &str, tell: Tell<'_>) -> Result<Vec<String>>
 }
 
 /// Put a machine on the list, or change it. Returns whether it was there.
-pub(crate) fn add(name: &str, url: &str, ssh: Option<String>, token: Option<String>) -> Result<bool> {
+pub fn add(name: &str, url: &str, ssh: Option<String>, token: Option<String>) -> Result<bool> {
     machines::add(&queen_settings()?, name, url, ssh, token)
 }
 
 /// Take a machine off the list. Returns the name that it had there.
-pub(crate) fn remove(name: &str) -> Result<String> {
+pub fn remove(name: &str) -> Result<String> {
     let name = own_name(name)?;
     machines::remove(&queen_settings()?, &name)?;
     Ok(name)
@@ -331,15 +331,15 @@ pub(crate) fn remove(name: &str) -> Result<String> {
 
 /// A machine on the list, without its secret
 #[derive(Debug, PartialEq, Serialize)]
-#[cfg_attr(feature = "gui", derive(specta::Type))]
-pub(crate) struct ListedMachine {
-    pub(crate) name: String,
+#[cfg_attr(feature = "ts", derive(specta::Type))]
+pub struct ListedMachine {
+    pub name: String,
     /// Address of its hive. `None` for this machine when its hive does not run
-    pub(crate) url: Option<String>,
+    pub url: Option<String>,
     /// Its name for ssh
-    pub(crate) ssh: Option<String>,
-    pub(crate) has_token: bool,
-    pub(crate) source: MachineSource,
+    pub ssh: Option<String>,
+    pub has_token: bool,
+    pub source: MachineSource,
 }
 
 impl From<Machine> for ListedMachine {
@@ -351,20 +351,18 @@ impl From<Machine> for ListedMachine {
 }
 
 /// The names in the ssh configuration of machines that are not on the list
-#[cfg(feature = "gui")]
-pub(crate) fn unlisted_hosts() -> Result<Vec<String>> {
+pub fn unlisted_hosts() -> Result<Vec<String>> {
     Ok(unlisted(crate::ssh_hosts::ssh_hosts()?, &machines()?))
 }
 
 /// The `hosts` that are none of these machines
-#[cfg(feature = "gui")]
 fn unlisted(mut hosts: Vec<String>, machines: &[Machine]) -> Vec<String> {
     hosts.retain(|host| matches!(meant(machines, host), Ok(None)));
     hosts
 }
 
 /// The machines whose hives the queen and `rbee` use, of which this one is always one
-pub(crate) fn list() -> Result<Vec<ListedMachine>> {
+pub fn list() -> Result<Vec<ListedMachine>> {
     Ok(machines()?.into_iter().map(ListedMachine::from).collect())
 }
 
@@ -381,7 +379,6 @@ mod tests {
         assert_eq!(left, programs.split(' ').filter(|program| *program != HIVE.program).collect::<Vec<_>>());
     }
 
-    #[cfg(feature = "gui")]
     #[test]
     fn a_machine_that_is_listed_under_another_name_is_not_offered_again() {
         let machine = |name: &str, ssh: Option<&str>| Machine {

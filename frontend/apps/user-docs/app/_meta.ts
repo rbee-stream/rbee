@@ -4,6 +4,7 @@ export default {
   'another-machine': 'Add another machine',
   'command-line': 'Command line',
   'openai-api': 'OpenAI API',
+  mcp: 'AI assistants (MCP)',
   'hive-api': 'Hive API and pairing',
   settings: 'Settings and security',
   problems: 'Problems and logs',

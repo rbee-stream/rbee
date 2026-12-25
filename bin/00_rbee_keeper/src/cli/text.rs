@@ -6,7 +6,7 @@ use rbee_contract::{
 };
 use rbee_daemon::Status;
 
-use crate::hives::{ListedMachine, Running};
+use rbee_control::hives::{ListedMachine, Running};
 
 /// Columns as wide as their longest text, two spaces apart
 fn table(rows: impl IntoIterator<Item = Vec<String>>) -> String {

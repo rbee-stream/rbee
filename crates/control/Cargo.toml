@@ -1,0 +1,31 @@
+[package]
+name = "rbee-control"
+version.workspace = true
+edition = "2021"
+license = "GPL-3.0-or-later"
+description = "What can be done with the machines, their hives, models and workers, for the keeper and for the MCP server of the queen"
+
+[features]
+# For the bindings of the desktop app
+ts = ["dep:specta", "rbee-contract/ts"]
+# A queen or hive for tests
+testing = ["dep:axum"]
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow = { workspace = true }
+axum = { workspace = true, optional = true }
+glob = "0.3" # Include lines of the ssh configuration
+rbee-contract = { path = "../contract" }
+rbee-daemon = { path = "../daemon" }
+rbee-jobs = { path = "../jobs" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+specta = { version = "=2.0.0-rc.22", features = ["derive"], optional = true }
+tokio = { workspace = true }
+
+[dev-dependencies]
+rbee-control = { path = ".", features = ["testing"] }
+tempfile = "3.8"

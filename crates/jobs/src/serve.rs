@@ -1,7 +1,7 @@
 //! What every program that runs jobs does from its start to its end
 
 use anyhow::Result;
-use axum::serve::{Listener, ListenerExt};
+use axum::serve::{ListenerExt, TapIo};
 use axum::Router;
 use socket2::{SockRef, TcpKeepalive};
 use std::future::IntoFuture;
@@ -54,8 +54,10 @@ pub fn stop_on_signals(stopping: CancellationToken) -> Result<()> {
     Ok(())
 }
 
-/// Answers on `port`. After `close` it takes no new connection and ends when the open answers have, see [`drain`].
+/// Answers on `port`. A route gets the address of the caller as [`ConnectInfo`](axum::extract::ConnectInfo). After
+/// `close` it takes no new connection and ends when the open answers have, see [`drain`].
 pub fn serve(port: TcpListener, app: Router, close: CancellationToken) -> JoinHandle<io::Result<()>> {
+    let app = app.into_make_service_with_connect_info::<SocketAddr>();
     let server = axum::serve(connections(port), app).with_graceful_shutdown(close.cancelled_owned());
     tokio::spawn(server.into_future())
 }
@@ -71,7 +73,7 @@ pub async fn drain(server: &mut JoinHandle<io::Result<()>>) -> Result<()> {
     }
 }
 
-fn connections(port: TcpListener) -> impl Listener<Io = TcpStream, Addr = SocketAddr> {
+fn connections(port: TcpListener) -> TapIo<TcpListener, fn(&mut TcpStream)> {
     port.tap_io(|connection| {
         // Without it a token can wait until the caller confirmed the one before.
         if let Err(error) = connection.set_nodelay(true).and_then(|()| notice_lost_callers(connection)) {
@@ -93,6 +95,7 @@ fn notice_lost_callers(connection: &TcpStream) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use axum::serve::Listener;
 
     #[tokio::test]
     async fn a_token_does_not_wait_for_the_one_before() {

@@ -46,6 +46,7 @@ Give a file with a secret the mode 600: `chmod 600 ~/.config/rbee/hive.env`.
 | `RBEE_TRUSTED_HOSTS` | More names of this machine, such as that of a proxy | |
 | `RBEE_HIVES` | [Machines](/another-machine#without-rbee) as `name=address`, with commas | |
 | `RBEE_TOKEN` | What the queen shows to the hives in `RBEE_HIVES` | |
+| `RBEE_RELEASE_URL` | An address from which hives are installed on other machines in place of GitHub | |
 | `RUST_LOG` | How much goes to the log | `info` |
 
 `RBEE_STATE_DIR` moves the folder `~/.local/state/rbee` of both. It works only in the environment, must be the same for every
@@ -55,7 +56,8 @@ program, and can not go together with a systemd unit.
 
 Both programs listen on `127.0.0.1` by default, where only this machine reaches them. There:
 
-- **Every program and every account on this machine** may use them, without a secret, as long as you set none.
+- **Every program and every account on this machine** may use them, without a secret, as long as you set none. Through the
+  [MCP server](/mcp) of the queen that is also the control of your other machines, over your own ssh.
 - **Websites** may not. rbee.stream can use the hive after [pairing](/hive-api#pair-a-browser). Other sites are refused, unless
   you put them in `RBEE_ALLOWED_ORIGINS`; then they need a token too.
 
@@ -74,10 +76,10 @@ hive.
 
 | Secret | Who shows it | What it allows |
 |---|---|---|
-| `RBEE_API_KEY` of the queen | Your programs, as API key | Everything at the queen: use the models of all machines, and see the machines and their workers |
+| `RBEE_API_KEY` of the queen | Your programs, as API key | Use the models of all machines, and see the machines and their workers. On the machine of the queen also its [MCP server](/mcp), which controls all of them |
 | `RBEE_TOKEN` of a hive | The queen and `rbee` | Everything at that hive: use, download and delete models, and start and stop workers |
 
-They are separate, so a program that uses your models can not change your machines. Give each its own value. `rbee-hive share` makes
+They are separate, so a program on another machine that uses your models can not change your machines. Give each its own value. `rbee-hive share` makes
 a token for you, and `rbee hive start NAME` does that on another machine and keeps the token in `~/.config/rbee/machines.json`. A
 long random text also works:
 
@@ -111,6 +113,8 @@ without a secret everyone who reaches the proxy may use it. The program can stay
 
 - pass on the `Host` and `Authorization` headers
 - not buffer answers, which come as a stream
+- not pass on `/v1/mcp` of the queen. To the queen the proxy is a program on its own machine, so with it everyone who has the key
+  could control your machines
 
 A program that has a secret takes any name in `Host`. One without a secret takes only an IP address, `localhost`, the name of the
 machine (also with `.local`), the names by which containers reach it (`host.docker.internal` and `host.containers.internal`), and

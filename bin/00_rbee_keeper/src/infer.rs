@@ -7,7 +7,7 @@ use std::future::Future;
 use std::io;
 use tokio::sync::Notify;
 
-use crate::job;
+use crate::queen;
 
 /// Let the queen answer. `on_text` gets each piece of the answer. The work ends when `cancelled` completes, or when
 /// `on_text` fails, which is an error.
@@ -16,7 +16,7 @@ pub(crate) async fn infer(
     cancelled: impl Future<Output = ()>,
     on_text: impl FnMut(&str) -> io::Result<()>,
 ) -> Result<InferReport> {
-    infer_with(&job::queen_client()?, request, cancelled, on_text).await
+    infer_with(&queen::client()?, request, cancelled, on_text).await
 }
 
 pub(crate) async fn infer_with(

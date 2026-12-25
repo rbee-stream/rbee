@@ -5,13 +5,14 @@ What the programs are, who owns what, and how they talk. For use, see the [docum
 ## Processes
 
 ```
-rbee, OpenAI clients ──> queen-rbee :7833 ──> rbee-hive :7835 (one per machine) ──> workers (one per model and device)
-rbee, rbee.stream ─────────────────────────> rbee-hive
+rbee, OpenAI clients, AI assistants ──> queen-rbee :7833 ──> rbee-hive :7835 (one per machine) ──> workers (one per model and device)
+rbee, rbee.stream ─────────────────────────────────────────> rbee-hive
 ```
 
 - **`rbee`** (the keeper) is the command line and the desktop app. It serves nothing. Inference goes to the queen; commands for
   models and workers go straight to the hive of their machine.
-- **`queen-rbee`** follows the state of every hive on its list, chooses a worker for each inference and has the OpenAI API.
+- **`queen-rbee`** follows the state of every hive on its list, chooses a worker for each inference and has the OpenAI API. Its MCP
+  server lets an AI assistant do what a person does with `rbee`.
 - **`rbee-hive`** runs once per account and machine. It owns the models, the worker programs and the running workers.
 - **`llm-worker-rbee-<backend>`** is a child of the hive. It listens on `127.0.0.1`, on a port that the hive chose, has one model,
   and ends when the hive ends.
@@ -25,6 +26,7 @@ Calls go one way, as the arrows do. A hive does not know the queen.
 | `crates/contract` | All that crosses a process: operations, results, events, error codes, state, model ids, the released builds |
 | `crates/jobs` | How a job runs, its three routes, the client for them, and what each program that runs jobs shares: log, signals, connections, refusals, drain |
 | `crates/daemon` | What queen and hive share: settings, access rule, instance record, list of machines, start and stop |
+| `crates/control` | What can be done with the machines, over ssh and at their hives. The keeper and the MCP server of the queen call the same functions |
 | `bin/00_rbee_keeper` | `rbee` |
 | `bin/10_queen_rbee`, `bin/20_rbee_hive`, `bin/30_llm_worker_rbee` | The programs with those names |
 | `bin/31_sd_worker_rbee` | A worker for images. Parked: it only has to compile |
@@ -39,7 +41,7 @@ No program depends on another one, except that the tests of the keeper read the 
 
 | Thing | Owner | Where |
 |---|---|---|
-| List of machines | keeper writes; queen and keeper read | `~/.config/rbee/machines.json`, plus `RBEE_HIVES` |
+| List of machines | `crates/control` writes, in the keeper and the queen; both read | `~/.config/rbee/machines.json`, plus `RBEE_HIVES` |
 | Settings of a daemon | the user | flag, environment, `~/.config/rbee/{queen,hive}.env`, default |
 | Whether and where a daemon runs | that daemon | a file in `~/.local/state/rbee` that it keeps locked while it lives; the kernel tells who has the lock |
 | Models | hive | a folder each in `~/.cache/rbee/models` |
@@ -72,6 +74,9 @@ have a token. A program needs the secret when there is one; without one, the nam
 rebinding. A daemon that listens beyond loopback does not start without a secret. That a caller comes from loopback proves nothing,
 because a proxy does too.
 
+The MCP server of the queen asks more, because it can start programs on every machine that ssh reaches: the caller must come from
+loopback, call it by a name of loopback, and be no website, besides the secret when there is one.
+
 Each secret has one use: `RBEE_API_KEY` for the queen, `RBEE_TOKEN` for a hive, a token per paired browser, and a random one between
 the hive and each worker. See [Settings and security](https://docs.rbee.stream/settings).
 
@@ -82,6 +87,8 @@ the hive and each worker. See [Settings and security](https://docs.rbee.stream/s
 - **Another machine.** `rbee hive install NAME` runs `install.sh` there over ssh. `rbee hive start NAME` runs `rbee-hive share` there,
   which makes the token, and then `rbee-hive start`; it puts the machine on the list and tests its address. The queen sees that the
   list changed.
+- **An AI assistant.** Each tool of `/v1/mcp` that changes something is a job of the queen. A call waits 45 seconds for it at most and
+  then answers with its id, because clients give up on a call. When the client ends the call before that, the job is cancelled.
 - **Start a worker.** The hive finds the model, chooses a device, gets the worker program, picks a port and starts the child. The
   worker answers `/health` with 503 while it loads.
 - **Inference.** The queen takes the ready worker with the fewest requests and starts a job at its hive, which starts one at the

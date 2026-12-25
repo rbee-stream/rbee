@@ -3,12 +3,11 @@
 use anyhow::{bail, Context, Result};
 use futures::{pin_mut, StreamExt};
 use rbee_contract::QueenSnapshot;
-use rbee_daemon::machines::LOCALHOST;
+use rbee_control::{daemon, Target, Tell};
+use rbee_daemon::machines::{update_command, LOCALHOST};
 use rbee_daemon::{Address, Status, QUEEN};
 use rbee_jobs::JobClient;
 
-use crate::target::Target;
-use crate::{daemon, job, Tell};
 
 /// Start the queen in the background, or with systemd when that has a unit for it.
 pub(crate) async fn start(tell: Tell<'_>) -> Result<Status> {
@@ -47,9 +46,14 @@ pub(crate) fn address() -> Result<Address> {
     rbee_daemon::local(&state_dir, &QUEEN)
 }
 
+/// Client for the queen. An error when it does not run.
+pub(crate) fn client() -> Result<JobClient> {
+    Ok(rbee_control::client(address()?, QUEEN.name.to_string(), update_command(LOCALHOST, &QUEEN)))
+}
+
 /// The machines as the queen sees them now, and their workers
 pub(crate) async fn machines() -> Result<QueenSnapshot> {
-    snapshot(&job::queen_client()?).await
+    snapshot(&client()?).await
 }
 
 async fn snapshot(queen: &JobClient) -> Result<QueenSnapshot> {
@@ -62,7 +66,7 @@ async fn snapshot(queen: &JobClient) -> Result<QueenSnapshot> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::job::tests::serve;
+    use rbee_control::testing::serve;
     use axum::{response::sse::Event, routing::get, Router};
     use rbee_contract::{MachineSource, MachineState, MachineStatus};
     use std::convert::Infallible;

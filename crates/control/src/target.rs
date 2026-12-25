@@ -7,7 +7,7 @@ use tokio::io::AsyncWriteExt;
 use tokio::process::Command;
 
 /// Exit code of a shell for a program that it does not find, and of [`Target::run`]
-pub(crate) const NOT_FOUND: i32 = 127;
+pub const NOT_FOUND: i32 = 127;
 /// Of ssh. The last two end a connection that is lost after 30 s, also while a command says nothing.
 const SSH_OPTIONS: [&str; 4] =
     ["BatchMode=yes", "ConnectTimeout=10", "ServerAliveInterval=10", "ServerAliveCountMax=3"];
@@ -15,7 +15,7 @@ const SSH_OPTIONS: [&str; 4] =
 const NO_CONNECTION: i32 = 255;
 
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) enum Target {
+pub enum Target {
     Local,
     /// By its name for ssh
     Ssh(String),
@@ -23,22 +23,22 @@ pub(crate) enum Target {
 
 /// What a command that ended left behind
 #[derive(Debug, Clone)]
-pub(crate) struct Done {
-    pub(crate) code: i32,
-    pub(crate) out: String,
-    pub(crate) err: String,
+pub struct Done {
+    pub code: i32,
+    pub out: String,
+    pub err: String,
 }
 
 impl Done {
     /// Why it failed, in its own words
-    pub(crate) fn reason(&self) -> &str {
+    pub fn reason(&self) -> &str {
         let err = self.err.trim();
         err.strip_prefix("Error: ").unwrap_or(err)
     }
 }
 
 impl Target {
-    pub(crate) fn ssh(alias: &str) -> Result<Self> {
+    pub fn ssh(alias: &str) -> Result<Self> {
         // ssh would take it as an option.
         if alias.is_empty() || alias.starts_with('-') {
             bail!("'{alias}' is not a name for ssh");
@@ -49,7 +49,7 @@ impl Target {
     /// Run a program and give it `input`. The rbee programs of this machine are beside this one or in ~/.local/bin, and
     /// those of another one in ~/.local/bin or on its PATH. An error when it could not be started; its exit code is for
     /// the caller.
-    pub(crate) async fn run(&self, program: &str, args: &[&str], input: &[u8]) -> Result<Done> {
+    pub async fn run(&self, program: &str, args: &[&str], input: &[u8]) -> Result<Done> {
         match self {
             Self::Local => {
                 let places = local_places(program)?;
@@ -65,7 +65,7 @@ impl Target {
     }
 
     /// Where the program is that [`Target::run`] would run
-    pub(crate) async fn place(&self, program: &str) -> Result<Option<String>> {
+    pub async fn place(&self, program: &str) -> Result<Option<String>> {
         match self {
             Self::Local => {
                 let place = local_places(program)?.into_iter().find(|path| path.is_file());
@@ -79,7 +79,7 @@ impl Target {
     }
 
     /// Run a script for sh and give it `input`.
-    pub(crate) async fn script(&self, script: &str, input: &[u8]) -> Result<Done> {
+    pub async fn script(&self, script: &str, input: &[u8]) -> Result<Done> {
         match self {
             Self::Local => run(Command::new("sh").args(["-c", script]), input).await,
             Self::Ssh(alias) => run_over_ssh(alias, "sh", &["-c", script], input).await,
@@ -98,7 +98,7 @@ async fn run_over_ssh(alias: &str, program: &str, args: &[&str], input: &[u8]) -
 }
 
 /// The address that ssh uses for a machine. This does not connect to it.
-pub(crate) async fn ssh_hostname(alias: &str) -> Result<String> {
+pub async fn ssh_hostname(alias: &str) -> Result<String> {
     let done = run(Command::new("ssh").args(["-G", "--", alias]), b"").await?;
     let hostname = done.out.lines().find_map(|line| line.strip_prefix("hostname "));
     hostname.map(str::to_string).with_context(|| format!("ssh does not tell the address of '{alias}': {}", done.err.trim()))
@@ -116,7 +116,7 @@ fn shell_command(program: &str, args: &[&str]) -> String {
     format!(r#"env PATH="$HOME/.local/bin:$PATH" {words}"#)
 }
 
-pub(crate) fn quote(word: &str) -> String {
+pub fn quote(word: &str) -> String {
     format!("'{}'", word.replace('\'', r"'\''"))
 }
 

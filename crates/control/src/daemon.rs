@@ -7,7 +7,7 @@ use rbee_daemon::{Daemon, Status, OTHER_SETTINGS, STOPPED};
 use crate::target::{Done, Target, NOT_FOUND};
 
 /// Run one command of a daemon. An error when its program is not there or fails.
-pub(crate) async fn run(daemon: &Daemon, machine: &str, target: &Target, args: &[&str]) -> Result<Done> {
+pub async fn run(daemon: &Daemon, machine: &str, target: &Target, args: &[&str]) -> Result<Done> {
     succeeded(daemon, machine, target.run(daemon.program, args, b"").await?)
 }
 
@@ -24,7 +24,7 @@ fn succeeded(daemon: &Daemon, machine: &str, done: Done) -> Result<Done> {
 }
 
 /// Whether and where a daemon runs. An error when its program is not there.
-pub(crate) async fn status(daemon: &Daemon, machine: &str, target: &Target) -> Result<Status> {
+pub async fn status(daemon: &Daemon, machine: &str, target: &Target) -> Result<Status> {
     let done = target.run(daemon.program, &["status"], b"").await?;
     let done = if done.code == STOPPED { done } else { succeeded(daemon, machine, done)? };
     serde_json::from_str(&done.out).with_context(|| format!("{} on '{machine}' gave no status", daemon.program))

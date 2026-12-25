@@ -19,6 +19,7 @@ use rbee_daemon::{Access, Command, RunArgs, Settings, Source, QUEEN};
 use rbee_jobs::Jobs;
 use std::collections::HashMap;
 use tokio_util::sync::CancellationToken;
+use tracing_subscriber::EnvFilter;
 
 /// The command line of queen-rbee
 #[derive(Parser, Debug)]
@@ -45,7 +46,9 @@ pub async fn main(args: Args, env: HashMap<String, String>) -> Result<i32> {
 /// Runs the queen until it is told to stop.
 async fn run(args: RunArgs, env: HashMap<String, String>) -> Result<()> {
     let source = Source::read(&QUEEN, env.clone())?;
-    rbee_jobs::log_to_stderr(source.parse("RUST_LOG")?);
+    let filter = source.parse("RUST_LOG")?.unwrap_or_else(|| EnvFilter::new("info"));
+    // It logs each call, and with `trace` what is asked.
+    rbee_jobs::log_to_stderr(Some(filter.add_directive("rmcp=warn".parse()?)));
     let settings = Settings::read(&QUEEN, &source, args.port)?;
     let machines = Machines::follow(move || rbee_daemon::machines::load(&Source::read(&QUEEN, env.clone())?))?;
 
@@ -65,11 +68,13 @@ struct Page;
 pub fn app(settings: &Settings, state: QueenState, jobs: Jobs) -> Router {
     let access = Access::new(&QUEEN, settings, None);
     let (starter, job_state) = (jobs.clone(), state.clone());
+    let mcp = http::mcp_server(access.clone(), state.clone(), jobs.clone());
     let routes = Router::new()
         .route("/v1/state/stream", get(http::handle_state_stream))
         .route("/v1/models", get(http::handle_list_models))
         .route("/v1/chat/completions", post(http::handle_chat_completions))
         .with_state(state)
+        .route("/v1/mcp", mcp)
         .merge(rbee_jobs::routes(jobs, move |request| job_router::accept(&starter, &job_state, request)));
     rbee_daemon::app::<Page>(routes, access)
 }

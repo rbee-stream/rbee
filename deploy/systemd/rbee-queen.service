@@ -21,6 +21,8 @@ RestartSec=5
 RestartPreventExitStatus=4
 # The answers that run get time to end
 TimeoutStopSec=30
+# A hive without a unit that an MCP client started goes on
+KillMode=process
 
 [Install]
 WantedBy=default.target

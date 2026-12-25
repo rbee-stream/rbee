@@ -15,6 +15,7 @@ use rbee_daemon::{Address, Machine, Settings};
 use rbee_jobs::{protocol_layer, routes, Cancel, ClientError, JobClient, JobCtx, Jobs, Policy, RemoteJob};
 use serde_json::{json, Value};
 use std::convert::Infallible;
+use std::net::SocketAddr;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::net::{TcpListener, TcpStream};
@@ -104,6 +105,7 @@ async fn serve(router: Router) -> String {
     let addr = listener.local_addr().unwrap();
     // A small packet must not wait for the acknowledgement of the last one: a paused clock runs away in the meantime.
     let listener = listener.tap_io(|connection| connection.set_nodelay(true).unwrap());
+    let router = router.into_make_service_with_connect_info::<SocketAddr>();
     tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
     format!("http://{addr}")
 }
@@ -688,4 +690,126 @@ async fn a_stop_of_the_queen_ends_all_streams_and_the_work_of_its_workers() {
     let QueenSnapshot { machines } = serde_json::from_str(state).unwrap();
     let MachineState::Online { version, snapshot } = &machines[0].state else { panic!("{machines:?}") };
     assert_eq!((machines[0].name.as_str(), version.as_str(), snapshot.workers.len()), ("a", env!("CARGO_PKG_VERSION"), 2));
+}
+
+/// The answer to an MCP request as a client of the version sends it
+async fn mcp(queen: &JobClient, version: &str, method: &str, mut params: Value) -> Vec<Value> {
+    if version == "2026-07-28" {
+        params["_meta"]["io.modelcontextprotocol/protocolVersion"] = json!(version);
+        params["_meta"]["io.modelcontextprotocol/clientInfo"] = json!({"name": "test", "version": "1"});
+        params["_meta"]["io.modelcontextprotocol/clientCapabilities"] = json!({});
+    }
+    let mut request = queen
+        .http
+        .post(format!("{}/v1/mcp", queen.base_url))
+        .header("accept", "application/json, text/event-stream")
+        .header("mcp-protocol-version", version)
+        .header("mcp-method", method);
+    if let Some(name) = params["name"].as_str() {
+        request = request.header("mcp-name", name);
+    }
+    let body = json!({"jsonrpc": "2.0", "id": 1, "method": method, "params": params});
+    let answer = request.json(&body).send().await.unwrap();
+    let status = answer.status();
+    let text = answer.text().await.unwrap();
+    assert_eq!(status, 200, "{text}");
+    if let Ok(answer) = serde_json::from_str(&text) {
+        return vec![answer];
+    }
+    let data = text.lines().filter_map(|line| line.strip_prefix("data:")).map(str::trim).filter(|data| !data.is_empty());
+    data.map(|data| serde_json::from_str(data).unwrap()).collect()
+}
+
+/// The text that a tool gives, and whether that is an error
+async fn call_tool(queen: &JobClient, version: &str, name: &str, arguments: Value) -> (String, bool) {
+    let answers = mcp(queen, version, "tools/call", json!({"name": name, "arguments": arguments})).await;
+    let result = &answers.last().unwrap()["result"];
+    let content = result["content"].as_array().unwrap_or_else(|| panic!("{answers:?}"));
+    let texts: Vec<&str> = content.iter().map(|part| part["text"].as_str().unwrap()).collect();
+    (texts.join("\n"), result["isError"].as_bool().unwrap_or(false))
+}
+
+const MCP_VERSIONS: [&str; 3] = ["2025-06-18", "2025-11-25", "2026-07-28"];
+
+#[tokio::test]
+async fn an_mcp_client_of_each_version_sees_the_machines_and_asks_a_model() {
+    let (queen, [hive]) = setup([HELLO_WORLD]).await;
+    for (number, version) in (1..).zip(MCP_VERSIONS) {
+        let tools = mcp(&queen, version, "tools/list", json!({})).await;
+        let tools = tools.last().unwrap()["result"]["tools"].as_array().unwrap();
+        assert!(tools.iter().any(|tool| tool["name"] == "install_hive"), "{version}: {tools:?}");
+        let (state, _) = call_tool(&queen, version, "status", json!({})).await;
+        let state: QueenSnapshot = serde_json::from_str(&state).unwrap();
+        assert!(matches!(&state.machines[0].state, MachineState::Online { snapshot, .. } if snapshot.workers[0].id == WORKER));
+
+        let question = json!({"model": MODEL, "prompt": "Say hello", "system": "Be brief", "max_tokens": 9});
+        assert_eq!(call_tool(&queen, version, "ask", question).await, ("Hello, world".into(), false), "{version}");
+        let requests = hive.requests.lock().unwrap();
+        assert_eq!(requests.len(), number);
+        let message = |role, content: &str| ChatMessage { role, content: content.into() };
+        let messages = vec![message(Role::System, "Be brief"), message(Role::User, "Say hello")];
+        assert_eq!(requests[number - 1].input, Input::Messages { messages });
+        assert_eq!(requests[number - 1].sampling, Sampling { max_tokens: Some(9), ..Default::default() });
+    }
+    for version in &MCP_VERSIONS[..2] {
+        let hello = json!({"protocolVersion": version, "capabilities": {}, "clientInfo": {"name": "test", "version": "1"}});
+        let answer = mcp(&queen, version, "initialize", hello).await;
+        assert_eq!(answer.last().unwrap()["result"]["protocolVersion"], **version);
+    }
+}
+
+#[tokio::test]
+async fn an_mcp_client_hears_why_a_tool_failed_and_that_an_answer_was_cut_off() {
+    let (queen, [_hive]) = setup([Answer(&["Hel"], Then::Ends(Finish::Length))]).await;
+    let ask = |model: &str| call_tool(&queen, MCP_VERSIONS[2], "ask", json!({"model": model, "prompt": "Hi"}));
+    let (text, failed) = ask(MODEL).await;
+    assert!(text.starts_with("Hel\n(Cut off after 3 tokens.") && !failed, "{text}");
+    let (text, failed) = ask("no-model").await;
+    assert!(text.contains("no-model") && failed, "{text}");
+    let (text, failed) = call_tool(&queen, MCP_VERSIONS[2], "wait_for_job", json!({"job_id": "job-0"})).await;
+    assert!(text.contains("job-0") && failed, "{text}");
+}
+
+#[tokio::test]
+async fn an_mcp_call_does_not_wait_for_ever_and_its_job_can_be_followed_and_cancelled() {
+    let (queen, [hive]) = setup([Answer(&["partial"], Then::Waits)]).await;
+    // The clock can not be paused all the time: the server's keep-alive follows the real one.
+    let call = async |name, arguments| {
+        let later = async {
+            // In steps, so that no stream counts as silent
+            for _ in 0..10 {
+                tokio::time::sleep(Duration::from_millis(50)).await;
+                tokio::time::pause();
+                tokio::time::advance(Duration::from_secs(5)).await;
+                tokio::time::resume();
+            }
+        };
+        tokio::join!(call_tool(&queen, MCP_VERSIONS[1], name, arguments), later).0
+    };
+    let (text, failed) = call("ask", json!({"model": MODEL, "prompt": "Hi"})).await;
+    assert!(text.starts_with("This goes on.") && !failed, "{text}");
+    let id = text.split_whitespace().find(|word| word.starts_with("job-")).unwrap();
+    assert_eq!(call("wait_for_job", json!({"job_id": id})).await, (text.clone(), false));
+    assert!(!hive.cancelled.is_cancelled());
+    let end = call_tool(&queen, MCP_VERSIONS[1], "cancel_job", json!({"job_id": id})).await;
+    assert_eq!(end, ("Cancelled".into(), true));
+    hive.until_cancelled().await;
+}
+
+#[tokio::test]
+async fn an_mcp_client_that_goes_away_stops_its_work() {
+    for version in MCP_VERSIONS {
+        let (queen, [hive]) = setup([Answer(&["partial"], Then::Waits)]).await;
+        let call = call_tool(&queen, version, "ask", json!({"model": MODEL, "prompt": "Hi"}));
+        let asked = async {
+            while hive.asked() == 0 {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+        };
+        tokio::select! {
+            answer = call => panic!("{answer:?}"),
+            () = asked => {}
+        }
+        hive.until_cancelled().await;
+    }
 }

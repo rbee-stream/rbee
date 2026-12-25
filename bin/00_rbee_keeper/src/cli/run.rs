@@ -14,7 +14,8 @@ use tokio::signal::unix::{signal, SignalKind};
 
 use super::text;
 use super::{Command, HiveAction, ModelAction, QueenAction, WorkerAction};
-use crate::{hives, infer, models, queen, workers, Tell};
+use crate::{infer, queen};
+use rbee_control::{hives, models, workers, Tell};
 
 #[tokio::main]
 pub(crate) async fn run(command: Command, json: bool) -> Result<ExitCode> {
@@ -273,7 +274,7 @@ fn first_line(mut input: impl BufRead) -> Result<Option<String>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::job::tests::working;
+    use rbee_control::testing::working;
     use rbee_contract::{Backend, HiveSnapshot, MachineSource, MachineState, MachineStatus, WorkerInfo, WorkerKind};
     use rbee_contract::{ErrorCode, JobError, WorkerState};
     use rbee_jobs::JobCtx;

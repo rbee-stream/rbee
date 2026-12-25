@@ -1,13 +1,14 @@
 //! The access rule on the real routes of the queen
 
 use axum::body::{to_bytes, Body};
+use axum::extract::ConnectInfo;
 use axum::http::{HeaderMap, Request, StatusCode};
 use axum::Router;
 use queen_rbee::{app, Machines, QueenState};
 use rbee_daemon::Settings;
 use rbee_jobs::Jobs;
 use serde_json::Value;
-use std::net::Ipv4Addr;
+use std::net::{Ipv4Addr, SocketAddr};
 use tokio_util::sync::CancellationToken;
 use tower::ServiceExt;
 
@@ -50,9 +51,10 @@ const SITE: (&str, &str) = ("origin", "https://rbee.stream");
 const SECRET: (&str, &str) = ("authorization", "Bearer made-up");
 
 /// All routes, and one that does not exist: the rule comes before the choice of a route
-const ROUTES: [(&str, &str); 7] = [
+const ROUTES: [(&str, &str); 8] = [
     ("GET", "/v1/state/stream"),
     ("GET", "/v1/models"),
+    ("POST", "/v1/mcp"),
     ("POST", "/v1/chat/completions"),
     ("POST", "/v1/jobs"),
     ("GET", "/v1/jobs/none/stream"),
@@ -60,6 +62,7 @@ const ROUTES: [(&str, &str); 7] = [
     ("GET", "/v1/anything"),
 ];
 const DATA: &str = "/v1/models";
+const MCP: &str = "/v1/mcp";
 
 fn queen(token: Option<&str>) -> Router {
     let machines = Machines::follow(|| Ok(vec![])).unwrap();
@@ -89,7 +92,8 @@ async fn with_a_token_no_route_is_open_and_no_header_opens_one() {
         assert_eq!(refusal(answer), (403, "origin_not_allowed".into()), "{method} {path}");
         for headers in [&[SECRET][..], &[SECRET, ("origin", "tauri://localhost")], &[SECRET, SITE]] {
             let (status, ..) = ask(&queen, method, path, headers, "").await;
-            assert!(!matches!(status.as_u16(), 401 | 403), "{method} {path} {headers:?}: {status}");
+            // The MCP server also asks where the caller is.
+            assert!(!matches!(status.as_u16(), 401 | 403) || path == MCP, "{method} {path} {headers:?}: {status}");
         }
     }
 }
@@ -147,4 +151,40 @@ async fn an_unknown_route_is_told_as_json() {
     let queen = queen(None);
     let answer = ask(&queen, "POST", "/v1/embeddings", &[], "{}").await;
     assert_eq!(refusal(answer), (404, "not_found".into()));
+}
+
+#[tokio::test]
+async fn only_programs_on_this_computer_reach_the_mcp_server() {
+    let list = r#"{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}"#;
+    let accept = ("accept", "application/json, text/event-stream");
+    for token in [None, Some("made-up")] {
+        let queen = queen(token);
+        let from = |address: &str| {
+            let address: SocketAddr = address.parse().unwrap();
+            queen.clone().layer(axum::Extension(ConnectInfo(address)))
+        };
+        for (address, headers, expected) in [
+            ("127.0.0.1:5", &[][..], 200),
+            ("[::1]:5", &[], 200),
+            // As a queen that listens on [::] sees it
+            ("[::ffff:127.0.0.1]:5", &[], 200),
+            ("192.168.1.9:5", &[], 403),
+            ("192.168.1.9:5", &[("host", "192.168.1.5:7833")], 403),
+            // A proxy on this computer
+            ("127.0.0.1:5", &[("host", "daemon.example")], 403),
+            ("127.0.0.1:5", &[SITE], 403),
+            ("127.0.0.1:5", &[("origin", "https://my.example")], 403),
+        ] {
+            let headers = [&[SECRET, accept], headers].concat();
+            // A website without a token of the queen does not get this far.
+            if token.is_none() && headers.iter().any(|(name, _)| *name == "origin") {
+                continue;
+            }
+            let (status, _, body) = ask(&from(address), "POST", MCP, &headers, list).await;
+            assert_eq!(status, expected, "{address} {headers:?}: {body}");
+        }
+    }
+    // Nobody told where this one is from.
+    let answer = ask(&queen(None), "POST", MCP, &[accept], list).await;
+    assert_eq!(refusal(answer), (403, "host_not_allowed".into()));
 }

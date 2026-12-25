@@ -97,9 +97,10 @@ pub static QUEEN: Daemon = Daemon {
         "RBEE_TRUSTED_HOSTS",
         "RBEE_HIVES",
         "RBEE_TOKEN",
+        "RBEE_RELEASE_URL",
         "RUST_LOG",
     ],
-    read_again: &["RBEE_HIVES", "RBEE_TOKEN"],
+    read_again: &["RBEE_HIVES", "RBEE_TOKEN", "RBEE_RELEASE_URL"],
     start_limit: Duration::from_secs(30),
     stop_limit: Duration::from_secs(30),
 };

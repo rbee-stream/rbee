@@ -17,7 +17,7 @@ target="$(realpath "${CARGO_TARGET_DIR:-target}")/debug"
 programs="$(mktemp -d "$target/e2e.XXXXXX")"
 trap 'rm -rf "$programs"' EXIT
 worker="$programs/llm-worker-rbee-cpu"
-ln "$target"/{rbee-keeper,queen-rbee,rbee-hive} "$programs"
+ln "$target"/{rbee,queen-rbee,rbee-hive} "$programs"
 ln "$target/examples/fake_worker" "$worker"
 
 # Each run is a subshell with its own $home, and with $pids of the daemons it started itself. $started has the
@@ -65,7 +65,7 @@ daemon() { # with exec, so that $! is the daemon and not a shell around it
   exec env -i PATH="$PATH" HOME="$home" QUEEN_PORT="$queen_port" "${@:2}" "$programs/$1"
 }
 settings=() # The environment that the keeper gets, and with it a daemon that it starts
-keeper() { env -i PATH="$home/bin:$PATH" HOME="$home" "${settings[@]}" timeout 60 "$programs/rbee-keeper" "$@"; }
+keeper() { env -i PATH="$home/bin:$PATH" HOME="$home" "${settings[@]}" timeout 60 "$programs/rbee" "$@"; }
 status_of() { curl -sS -o /dev/null -w '%{http_code}' "$@"; }
 expect() { # what, expected, found
   if [ "$2" != "$3" ]; then
@@ -135,7 +135,7 @@ serves_model() { curl -fsS "${queen_key[@]}" "$queen/v1/models" | grep -F "\"$mo
 start() { # what the keeper is told
   started+=("$1 stop ${3:-}")
   settings=("${daemons_env[@]}")
-  keeper "$@" 2> "$home/job.log"
+  keeper "$@" > "$home/job.log" 2>&1
   settings=()
 }
 exit_code() { local code=0; "$@" > /dev/null 2>&1 || code=$?; echo "$code"; }
@@ -166,7 +166,7 @@ expect "the hive without its token" "$([ "$1" = none ] && echo 200 || echo 401)"
 expect "the queen without its key" "$([ "$1" = env ] && echo 401 || echo 200)" "$(status_of "$queen/v1/models")"
 
 keeper worker spawn --hive "$hive_id" --model hf:e2e/fake-model --worker cpu > "$home/job.log"
-id="$(sed -n 's/.*"worker_id": "\([^"]*\)".*/\1/p' "$home/job.log")"
+id="$(cat "$home/job.log")"
 wait_for "the worker in the queen's list" serves_model
 
 # A queen that starts later than the hive finds it too.
@@ -180,7 +180,6 @@ answer="$(curl -fsS --max-time 30 "${queen_key[@]}" "$queen/v1/chat/completions"
 expect "the answer" "You said: Hello, rbee" "$answer"
 expect "the answer of the command line" "You said: Hello" \
   "$(keeper infer --model e2e/fake-model --hive "$hive_id" --worker-id "$id" Hello 2> "$home/job.log")"
-grep -q completion_tokens "$home/job.log"
 if keeper infer --model e2e/fake-model --worker-id cpu9-0000 Hello 2> "$home/job.log"; then
   echo "a worker that does not exist answered" >&2
   exit 1
@@ -251,7 +250,7 @@ add_hive a 127.0.0.2 "$port_a"
 add_hive b 127.0.0.3 "$port_b"
 
 ready_at() { # machine, model: whether the queen knows it
-  keeper status 2> /dev/null | python3 -c '
+  keeper status --json 2> /dev/null | python3 -c '
 import json, sys
 machines = json.load(sys.stdin)["machines"]
 workers = [w for m in machines if m["name"] == sys.argv[1] and m["state"] == "online" for w in m["snapshot"]["workers"]]
@@ -262,7 +261,7 @@ spawn() { # machine, model
   wait_for "the worker for $2 on $1" ready_at "$1" "$2"
 }
 active() { # how many answers the worker for this model on "a" works on
-  keeper worker list --hive a | python3 -c '
+  keeper worker list --hive a --json | python3 -c '
 import json, sys
 print(*(w["active"] for w in json.load(sys.stdin)["workers"] if w["model"] == f"e2e/{sys.argv[1]}:fake.gguf"))' "$1"
 }
@@ -318,11 +317,16 @@ spawn a good
 curl -sN --max-time 1 "$chat" --json "$(body good "for ever")" > "$home/chat" || true
 grep -q '"content":"You"' "$home/chat"
 wait_for "the end of the work for a chat client that is gone" is_active good 0
-env -i PATH="$PATH" HOME="$home" timeout -s INT 1 "$programs/rbee-keeper" infer --model e2e/good "for ever" \
+env -i PATH="$PATH" HOME="$home" timeout -s INT 1 "$programs/rbee" infer --model e2e/good "for ever" \
   > "$home/cli" 2> "$home/cli-errors" || true
 grep -q "^You" "$home/cli"
 grep -q "Error: Cancelled" "$home/cli-errors"
 wait_for "the end of the work for a command that is gone" is_active good 0
+code=0
+keeper infer --model e2e/good "for ever" 2> "$home/cli-errors" | head -c 3 > "$home/cli" || code=$?
+expect "the exit code of a command whose reader is gone" 1 "$code"
+expect "what that reader took" You "$(cat "$home/cli")"
+wait_for "the end of the work for a reader that is gone" is_active good 0
 
 # The hive gets a SIGTERM while both clients wait for their first token.
 spawn a silent

@@ -9,7 +9,7 @@ import {
   spawnWorker,
   stopWorker,
 } from './hive'
-import { type HivePairingError, needsPairing } from './http'
+import { authHeaders, type HivePairingError, needsPairing, takeTokenFromAddress } from './http'
 import { eventStream, type FakeHive, fakeHive, fixture, jobStream } from './testing'
 
 const resultStream = (value: unknown) => eventStream({ type: 'result', value }) + jobStream('done')
@@ -53,6 +53,36 @@ describe('normalizeHiveUrl', () => {
     ['', null],
   ])('%j is %j', (input, url) => {
     expect(normalizeHiveUrl(input)).toBe(url)
+  })
+})
+
+describe('the token in the address of a page', () => {
+  it('is used for its own hive in this tab, until a pairing gives another', async () => {
+    hive = await fakeHive((res) => res.end('{"token":"new"}'))
+    const origin = hive.url
+    const session: Record<string, string> = {}
+    const replaceState = vi.fn()
+    vi.stubGlobal('window', {
+      localStorage: window.localStorage,
+      sessionStorage: {
+        getItem: (key: string) => session[key] ?? null,
+        setItem: (key: string, value: string) => {
+          session[key] = value
+        },
+      },
+      location: { origin, pathname: '/', search: '?tab=1', hash: '#token=a%2Bb' },
+      history: { replaceState },
+    })
+    stored[TOKENS] = JSON.stringify({ [origin]: 'old' })
+
+    takeTokenFromAddress()
+    expect(replaceState).toHaveBeenCalledWith(null, '', '/?tab=1')
+    expect(authHeaders(origin)).toEqual({ Authorization: 'Bearer a+b' })
+    expect(authHeaders('http://other:7835')).toEqual({})
+    expect(stored[TOKENS]).not.toContain('a+b')
+
+    await pairHive(origin, 'ABCD-EFGH')
+    expect(authHeaders(origin)).toEqual({ Authorization: 'Bearer new' })
   })
 })
 

@@ -1,0 +1,141 @@
+// The queen and the hives: how the window asks for their state and gives them commands
+
+import { getIframeUrl } from '@rbee/shared-config'
+import {
+  type Mutation,
+  type QueryKey,
+  useIsMutating,
+  useMutation,
+  useMutationState,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
+import { commands, type Page, type Result, type ServiceState } from '@/generated/bindings'
+
+export const LOCALHOST = 'localhost'
+
+type Command<T = unknown> = () => Promise<Result<T, string>>
+
+export interface Service {
+  title: string
+  /** Of all that is known about this service, and of its commands */
+  key: QueryKey
+  status: Command<ServiceState>
+  /** Where its web page is, and the token for that */
+  page: Command<Page>
+  /** For one on this machine: which it is. It has a page only while it runs. */
+  local?: 'queen' | 'hive'
+  start: Command
+  stop: Command
+  restart?: Command
+  uninstall?: Command
+}
+
+export const queen: Service = {
+  title: 'Queen',
+  key: ['queen'],
+  status: commands.queenStatus,
+  page: commands.queenPage,
+  local: 'queen',
+  start: commands.queenStart,
+  stop: commands.queenStop,
+}
+
+export function hive(name: string): Service {
+  return {
+    title: `${name} Hive`,
+    key: ['hive', name],
+    status: () => commands.hiveStatus(name),
+    page: () => commands.hivePage(name),
+    ...(name === LOCALHOST ? { local: 'hive' as const } : {}),
+    start: () => commands.hiveStart(name),
+    stop: () => commands.hiveStop(name),
+    restart: () => commands.hiveRestart(name),
+    uninstall: () => commands.hiveUninstall(name),
+  }
+}
+
+const MACHINES = ['machines']
+
+/** The value of a command. Throws its error. */
+export async function unwrap<T>(command: Promise<Result<T, string>>): Promise<T> {
+  const result = await command
+  if (result.status === 'error') throw new Error(result.error)
+  return result.data
+}
+
+/** The machines on the list, of which this one is always one. Asks none of them. */
+export function useMachines() {
+  return useQuery({ queryKey: MACHINES, queryFn: () => unwrap(commands.machineList()) })
+}
+
+/** The names in the ssh configuration of machines that are not on the list. Asks none of them. */
+export function useSshHosts() {
+  return useQuery({ queryKey: [...MACHINES, 'ssh-hosts'], queryFn: () => unwrap(commands.sshHosts()) })
+}
+
+/** Whether a service runs. A hive on another machine is asked over ssh. */
+export function useStatus(service: Service) {
+  return useQuery({
+    queryKey: [...service.key, 'status'],
+    queryFn: () => unwrap(service.status()),
+    refetchInterval: ({ state }) => (state.data === 'starting' ? 1000 : false),
+  })
+}
+
+/** Where the page of a service is. Known without asking the service. An error when it does not run on this machine. */
+export function usePage(service: Service) {
+  return useQuery({
+    queryKey: [...service.key, 'page'],
+    queryFn: async () => {
+      const page = await unwrap(service.page())
+      // In development its Vite server has the page.
+      return import.meta.env.DEV && service.local ? { ...page, url: getIframeUrl(service.local, true) } : page
+    },
+    // It can be started from a terminal too.
+    refetchInterval: ({ state }) => (state.status === 'error' ? 1000 : false),
+  })
+}
+
+/** Run a command of a service. Meanwhile it is busy, in every place that shows it. */
+export function useAction({ key }: Service) {
+  const client = useQueryClient()
+  const { mutate, error } = useMutation({
+    mutationKey: key,
+    mutationFn: (command: Command) => unwrap(command()),
+    // Also after an error: a command can do a part of its work.
+    onSettled: async () => {
+      await client.invalidateQueries({ queryKey: MACHINES })
+      await client.invalidateQueries({ queryKey: key })
+    },
+  })
+  const busy = useIsMutating({ mutationKey: key }) > 0
+  return { run: (command: Command) => mutate(command), busy, error }
+}
+
+const INSTALL = 'install'
+
+/** Install a hive on a machine and start it, which puts the machine on the list. Meanwhile that hive is busy. */
+export function useInstall(name: string) {
+  const client = useQueryClient()
+  const { key } = hive(name)
+  const { mutate } = useMutation({
+    mutationKey: [...key, INSTALL],
+    mutationFn: (name: string) => unwrap(commands.hiveInstall(name)),
+    onSettled: async () => {
+      await client.invalidateQueries({ queryKey: MACHINES })
+      await client.invalidateQueries({ queryKey: key })
+    },
+  })
+  const busy = useIsMutating({ mutationKey: key }) > 0
+  return { install: () => mutate(name), busy }
+}
+
+/** The machine and the state of the newest install, also of one that was started before the page was left */
+export function useLastInstall() {
+  const installs = useMutationState({
+    filters: { predicate: ({ options }) => options.mutationKey?.[2] === INSTALL },
+    select: ({ state: { variables, status, error } }: Mutation) => ({ name: variables as string, status, error }),
+  })
+  return installs.at(-1)
+}

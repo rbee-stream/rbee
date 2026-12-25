@@ -16,7 +16,7 @@ Complete configuration reference for `rbee-hive`, the worker management daemon t
 | `rbee-hive share [--bind ADDRESS]` | Lets the hive listen for other machines from its next start on. Makes a token when there is none, and prints port, address and token as JSON |
 | `rbee-hive share --show` | Prints the same and changes nothing |
 
-`rbee hive start`, `stop`, `restart` and `status` do the same. One hive runs per account: a `start` with other settings than
+`rbee hive start`, `stop`, `restart` and `status` do the same, but print JSON only with `--json`. One hive runs per account: a `start` with other settings than
 those of the one that runs is an error, and `restart` applies them. A hive that `start` put in the background writes its log to
 `~/.local/state/rbee/hive.log`; with systemd it is in the journal, `journalctl --user -u rbee-hive`.
 

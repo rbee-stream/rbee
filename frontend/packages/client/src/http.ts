@@ -2,40 +2,56 @@
 //
 // A hive obeys a website only after pairing: the hive prints a one-time code, the user types it on
 // the site, and POST /v1/pair returns a bearer token, kept per machine URL in localStorage. A queen gives no
-// tokens: its page asks for the queen's own key.
+// tokens: its page asks for the queen's own key. The desktop app gives a page its token in the address
+// (`#token=...`), which is kept for the tab only.
 // Protocol: bin/20_rbee_hive/BROWSER_PAIRING.md.
 
 const TOKENS_KEY = 'rbee.hiveTokens.v1'
 
-function readTokens(): Record<string, string> {
+type Where = 'localStorage' | 'sessionStorage'
+
+function readTokens(where: Where): Record<string, string> {
   try {
-    const parsed = JSON.parse(window.localStorage.getItem(TOKENS_KEY) ?? '{}') as unknown
+    const parsed = JSON.parse(window[where].getItem(TOKENS_KEY) ?? '{}') as unknown
     return parsed && typeof parsed === 'object' ? (parsed as Record<string, string>) : {}
   } catch {
     return {}
   }
 }
 
-function writeTokens(tokens: Record<string, string>) {
+function writeTokens(where: Where, tokens: Record<string, string>) {
   try {
-    window.localStorage.setItem(TOKENS_KEY, JSON.stringify(tokens))
+    window[where].setItem(TOKENS_KEY, JSON.stringify(tokens))
   } catch {
     // Storage blocked (private mode): the user pairs again next visit.
   }
 }
 
+/** Take the token of this page's own hive or queen out of its address. */
+export function takeTokenFromAddress() {
+  const { origin, pathname, search, hash } = window.location
+  const token = new URLSearchParams(hash.slice(1)).get('token')
+  if (!token) return
+  writeTokens('sessionStorage', { ...readTokens('sessionStorage'), [origin]: token })
+  window.history.replaceState(null, '', pathname + search)
+}
+
 export function setHiveToken(hiveUrl: string, token: string) {
-  writeTokens({ ...readTokens(), [hiveUrl]: token })
+  forgetHiveToken(hiveUrl)
+  writeTokens('localStorage', { ...readTokens('localStorage'), [hiveUrl]: token })
 }
 
 export function forgetHiveToken(hiveUrl: string) {
-  const tokens = readTokens()
-  delete tokens[hiveUrl]
-  writeTokens(tokens)
+  for (const where of ['localStorage', 'sessionStorage'] as const) {
+    const tokens = readTokens(where)
+    if (!(hiveUrl in tokens)) continue
+    delete tokens[hiveUrl]
+    writeTokens(where, tokens)
+  }
 }
 
 export function authHeaders(hiveUrl: string): Record<string, string> {
-  const token = readTokens()[hiveUrl]
+  const token = readTokens('sessionStorage')[hiveUrl] ?? readTokens('localStorage')[hiveUrl]
   return token ? { Authorization: `Bearer ${token}` } : {}
 }
 

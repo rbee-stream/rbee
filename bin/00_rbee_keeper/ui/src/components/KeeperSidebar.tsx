@@ -1,22 +1,15 @@
-// TEAM-295: Navigation sidebar for Bee Keeper app
-// Based on AppSidebar from queen-rbee UI
-// TEAM-339: Simplified to work with react-resizable-panels (removed fixed-width Sidebar wrapper)
-// TEAM-340: Added Queen navigation item with iframe page
-
 import { ThemeToggle } from '@rbee/ui/molecules'
-import { CrownIcon, ExternalLinkIcon, HelpCircleIcon, HomeIcon, ServerIcon, SettingsIcon } from 'lucide-react'
+import { useQuery } from '@tanstack/react-query'
+import { getVersion } from '@tauri-apps/api/app'
+import { CrownIcon, HelpCircleIcon, HomeIcon, ServerIcon } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
-import { commands } from '@/generated/bindings'
-import { useMachines } from '@/store/hiveQueries'
+import { useMachines } from '@/services/services'
+import { OpenLink } from './OpenLink'
 
 export function KeeperSidebar() {
   const location = useLocation()
   const { data: machines = [] } = useMachines()
-
-  const openMarketplace = async () => {
-    const result = await commands.openUrl('https://rbee.stream')
-    if (result.status === 'error') console.error('Failed to open https://rbee.stream:', result.error)
-  }
+  const { data: version } = useQuery({ queryKey: ['version'], queryFn: getVersion, staleTime: Infinity })
 
   const mainNavigation = [
     {
@@ -34,12 +27,6 @@ export function KeeperSidebar() {
   ]
 
   const secondaryNavigation = [
-    {
-      title: 'Settings',
-      href: '/settings',
-      icon: SettingsIcon,
-      tooltip: 'Configuration',
-    },
     {
       title: 'Help',
       href: '/help',
@@ -83,15 +70,7 @@ export function KeeperSidebar() {
             <h3 className="text-xs font-semibold font-serif text-muted-foreground uppercase tracking-wider px-2">
               Marketplace
             </h3>
-            <button
-              type="button"
-              onClick={openMarketplace}
-              title="Browse models and workers on rbee.stream"
-              className="flex w-full items-center gap-3 px-3 py-2 rounded-md text-sm font-medium transition-colors text-foreground hover:bg-muted"
-            >
-              <ExternalLinkIcon className="w-4 h-4 flex-shrink-0" />
-              <span className="truncate">rbee.stream</span>
-            </button>
+            <OpenLink url="https://rbee.stream" title="Browse models and workers on rbee.stream" />
           </div>
 
           {/* Hives section */}
@@ -152,7 +131,7 @@ export function KeeperSidebar() {
       {/* Footer */}
       <div className="border-t border-border p-4">
         <div className="flex items-center justify-between">
-          <span className="text-xs text-muted-foreground font-mono">v0.1.0</span>
+          <span className="text-xs text-muted-foreground font-mono">{version && `v${version}`}</span>
           <ThemeToggle />
         </div>
       </div>

@@ -122,20 +122,19 @@ curl -X POST http://localhost:7833/v1/chat/completions \\
 
 You should get a streaming response with the model's answer.
 
-## Step 6: Open the keeper GUI (optional)
+## Step 6: Open the desktop app (optional)
 
-For a visual interface, start the keeper:
+An `rbee` that was [built with the desktop app](/getting-started/installation) opens its window when it gets no command:
 
 ```bash
-rbee-keeper
+rbee
 ```
 
-The keeper GUI will open and automatically connect to your local queen. You'll see:
+There you can:
 
-- Your hive with GPU information
-- Active workers and their status
-- Real-time GPU utilization
-- A chat interface to interact with models
+- Start and stop the queen and the hives
+- Open the page of the queen, with all machines and their workers
+- Open the page of a hive, with its devices, models and workers
 
 ## Verify your setup
 

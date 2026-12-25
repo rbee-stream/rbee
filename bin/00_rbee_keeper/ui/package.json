@@ -15,17 +15,11 @@
     "@rbee/ui": "workspace:*",
     "@tanstack/react-query": "^5.90.7",
     "@tauri-apps/api": "^2.9.0",
-    "class-variance-authority": "^0.7.1",
-    "clsx": "^2.1.1",
-    "immer": "^10.2.0",
     "lucide-react": "^0.553.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "react-resizable-panels": "^3.0.6",
-    "react-router-dom": "^7.9.5",
-    "tailwind-merge": "^3.4.0",
-    "tailwindcss-animate": "^1.0.7",
-    "zustand": "^5.0.8"
+    "react-router-dom": "^7.9.5"
   },
   "devDependencies": {
     "@repo/tailwind-config": "workspace:*",

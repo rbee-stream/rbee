@@ -1,6 +1,6 @@
 export { RELEASED_BUILDS } from './generated'
 export type { HiveSnapshot, InstalledWorker, MachineStatus, QueenSnapshot, WorkerInfo } from './generated'
 export * from './hive'
-export { HivePairingError, type HivePairingReason, needsPairing } from './http'
+export { HivePairingError, type HivePairingReason, needsPairing, takeTokenFromAddress } from './http'
 export { cancelJob, followJob, type JobOutcome, type OnProgress, runJob } from './jobs'
 export { signInToQueen, subscribe } from './state'

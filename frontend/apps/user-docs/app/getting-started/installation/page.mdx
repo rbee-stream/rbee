@@ -108,12 +108,16 @@ git -c url."https://github.com/".insteadOf="git@github.com:" \
 cargo build --release -p rbee-keeper --no-default-features
 cargo build --release -p queen-rbee -p rbee-hive
 
-# 3. Install them (rbee-keeper is the `rbee` command)
-install -m 755 target/release/rbee-keeper ~/.local/bin/rbee
-install -m 755 target/release/queen-rbee target/release/rbee-hive ~/.local/bin/
+# 3. Install them
+install -m 755 target/release/rbee target/release/queen-rbee target/release/rbee-hive ~/.local/bin/
 ```
 
-Drop `--no-default-features` to build `rbee-keeper` with the desktop app.
+For an `rbee` with the desktop app:
+
+```bash
+pnpm install && pnpm exec turbo run build --filter=@rbee/keeper-ui
+cargo build --release -p rbee-keeper --features packaged
+```
 
 **Build time:** 5-15 minutes depending on your machine.
 

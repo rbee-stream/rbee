@@ -1,0 +1,21 @@
+import state from '@rbee/client/fixtures/queen_state.json'
+import { screen } from '@testing-library/react'
+import { expect, it, vi } from 'vitest'
+
+it('uses the token that the desktop app puts in its address, and clears that', async () => {
+  vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} })
+  const sent: (string | null)[] = []
+  vi.stubGlobal('fetch', async (_: string, init: RequestInit = {}) => {
+    sent.push(new Headers(init.headers).get('authorization'))
+    // The state, and nothing that ends the stream
+    const data = new TextEncoder().encode(`data: ${JSON.stringify(state)}\n\n`)
+    return new Response(new ReadableStream({ start: (stream) => stream.enqueue(data) }))
+  })
+  document.body.innerHTML = '<div id="root"></div>'
+  window.history.replaceState(null, '', '/?tab=1#token=a%2Bb%2Fc')
+
+  await import('./main')
+  expect(window.location.href).toBe(`${window.location.origin}/?tab=1`)
+  expect(await screen.findByRole('region', { name: 'gpu' })).toBeTruthy()
+  expect(new Set(sent)).toEqual(new Set(['Bearer a+b/c']))
+})

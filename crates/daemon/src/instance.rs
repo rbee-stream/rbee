@@ -192,7 +192,7 @@ pub fn local(state_dir: &Path, daemon: &Daemon) -> Result<Address> {
     match read(state_dir, daemon)? {
         State::Running { record, .. } => Ok(Address { url: record.url(), token: record.settings.token }),
         State::Starting { .. } => bail!("The {} on this machine is still starting", daemon.name),
-        State::Stopped => bail!("The {} does not run on this machine", daemon.name),
+        State::Stopped => bail!("The {0} does not run. Start it with: rbee {0} start", daemon.name),
     }
 }
 

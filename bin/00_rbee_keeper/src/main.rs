@@ -1,143 +1,57 @@
-//! rbee-keeper: the command line, and the desktop app when it is started without a command
+//! `rbee`: the command line, and the desktop app when it is started without a command.
 //!
-//! An inference goes to queen-rbee, which chooses the worker. The operations for models and workers go to the hive of
-//! the machine they are for.
+//! Both call the same functions in `queen`, `hives`, `models`, `workers` and `infer`. These give a result or an error,
+//! tell a callback what goes on, and print nothing.
 
-use rbee_keeper::{cli, handlers};
+mod cli;
+mod daemon;
+#[cfg(feature = "gui")]
+mod desktop;
+mod hives;
+mod infer;
+mod job;
+mod models;
+mod queen;
+#[cfg(feature = "gui")]
+mod ssh_hosts;
+mod target;
+mod workers;
 
-use anyhow::Result;
 use clap::Parser;
 use std::process::ExitCode;
-use rbee_contract::{InferRequest, Input, Sampling};
+use tracing_subscriber::EnvFilter;
 
-use cli::{Cli, Commands};
-use handlers::{
-    handle_hive_lifecycle, handle_infer, handle_model, handle_queen, handle_status, handle_worker,
-};
+/// Gets text for people about work that goes on.
+type Tell<'a> = &'a mut (dyn FnMut(&str) + Send);
 
-#[tokio::main]
-async fn main() -> Result<ExitCode> {
-    let cli = Cli::parse();
-
-    // With no subcommand, open the desktop app; a CLI-only build prints help instead.
-    if cli.command.is_none() {
-        #[cfg(feature = "gui")]
-        launch_gui();
-        #[cfg(not(feature = "gui"))]
-        {
-            use clap::CommandFactory;
-            Cli::command().print_help()?;
-        }
-        return Ok(ExitCode::SUCCESS);
-    }
-
-    handle_command(cli).await
+/// What goes to the log: as `RUST_LOG` says, or else from this level
+fn log_filter(level: &str) -> EnvFilter {
+    EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new(level))
 }
 
-// Launch Tauri GUI (synchronous, blocks until window closes)
-// Narration events stream to React sidebar via Tauri events
-//
-// NOTE: Desktop entry integration
-// - This function is called when rbee-keeper is launched with no arguments
-// - Desktop entry: ~/.local/share/applications/rbee-dev.desktop
-// - Flow: Desktop entry → ./rbee → rbee-keeper (no args) → launch_gui()
-// - Status: ⚠️ NOT WORKING YET from desktop entry (GUI doesn't appear)
-// - Works fine when launched directly: ./rbee
-// - Possible issues: Display environment, Wayland/X11, permissions
-// - See: DESKTOP_ENTRY.md for debugging
-#[cfg(feature = "gui")]
-fn launch_gui() {
-    use rbee_keeper::tauri_commands::*;
-
-    // Mac compat - Log what we're trying to load
-    #[cfg(debug_assertions)]
-    eprintln!("🚀 Launching Tauri GUI in DEBUG mode");
-    #[cfg(debug_assertions)]
-    eprintln!("   Expected dev URL: http://localhost:5173");
-    #[cfg(not(debug_assertions))]
-    eprintln!("🚀 Launching Tauri GUI in RELEASE mode");
-
-    tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![
-            machine_list,
-            ssh_hosts,
-            ssh_open_config,
-            open_url,
-            queen_status,
-            queen_start,
-            queen_stop,
-            hive_status,
-            hive_start,
-            hive_stop,
-            hive_install,
-            hive_uninstall,
-        ])
-        .setup(|app| {
-            // Initialize tracing with Tauri event streaming
-            // Events emitted on "narration" channel for React sidebar
-            rbee_keeper::init_gui_tracing(app.handle().clone());
-
-            // Open DevTools in debug mode
-            #[cfg(debug_assertions)]
-            {
-                use tauri::Manager;
-                if let Some((_label, window)) = app.webview_windows().iter().next() {
-                    window.open_devtools();
-                    eprintln!("🔍 DevTools opened");
-                }
-            }
-
-            Ok(())
-        })
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
-}
-
-async fn handle_command(cli: Cli) -> Result<ExitCode> {
-    // ============================================================
-    // CLI tracing setup (stderr only)
-    // ============================================================
-    rbee_keeper::init_cli_tracing();
-
-    // ============================================================================
-    // COMMAND ROUTING
-    // ============================================================================
-    //
-    // For each CLI command, delegate to the appropriate handler module.
-    // All business logic lives in the handlers/ directory.
-    //
-    // Pattern:
-    //   1. Extract CLI arguments
-    //   2. Call handler::handle_xxx()
-    //   3. Handler sends it to the queen or to a hive
-    // ============================================================================
-
-    // Command is now Option, unwrap it here since we checked is_some earlier
-    let command = cli.command.expect("Command should be Some if we reach here");
-
+fn main() -> anyhow::Result<ExitCode> {
+    let cli::Cli { json, command } = cli::Cli::parse();
     match command {
-        Commands::Queen { action } => return handle_queen(action).await,
-        Commands::Hive { action } => return handle_hive_lifecycle(action).await,
-        Commands::Status => handle_status().await?,
-        Commands::Worker { hive_id, action } => handle_worker(hive_id, action).await?,
-        Commands::Model { hive_id, action } => handle_model(hive_id, action).await?,
-        Commands::Infer {
-            hive_id,
-            model,
-            prompt,
-            max_tokens,
-            temperature,
-            top_p,
-            top_k,
-            worker_id,
-        } => {
-            let request = InferRequest {
-                model,
-                input: Input::Prompt { prompt },
-                sampling: Sampling { max_tokens, temperature, top_p, top_k, ..Default::default() },
-            };
-            handle_infer(request, hive_id, worker_id).await?
+        Some(command) => cli::run(command, json),
+        #[cfg(feature = "gui")]
+        None => desktop::run().map(|()| ExitCode::SUCCESS),
+        #[cfg(not(feature = "gui"))]
+        None => {
+            <cli::Cli as clap::CommandFactory>::command().print_help()?;
+            Ok(ExitCode::SUCCESS)
         }
     }
-    Ok(ExitCode::SUCCESS)
+}
+
+/// Fails when a file of this crate does not have this text. With `UPDATE_BINDINGS` it gets it.
+#[cfg(test)]
+fn check_file(path: &str, expected: &str) {
+    let full = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(path);
+    if std::env::var_os("UPDATE_BINDINGS").is_some() {
+        std::fs::write(&full, expected).unwrap();
+    }
+    assert!(
+        std::fs::read_to_string(&full).unwrap_or_default() == expected,
+        "{path} is out of date; run: UPDATE_BINDINGS=1 cargo test -p rbee-keeper"
+    );
 }

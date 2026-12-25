@@ -1,70 +1,61 @@
 // Starts or stops the queen or a hive, with the rarer commands in its menu
 
 import { Button, DropdownMenuItem, SplitButton } from '@rbee/ui/atoms'
-import { Download, Play, Square, Trash2 } from 'lucide-react'
+import { Play, RotateCw, Square, Trash2 } from 'lucide-react'
+import type { ServiceState } from '@/generated/bindings'
+import type { Service } from '@/services/services'
 
 interface ServiceActionButtonProps {
-  isInstalled: boolean
-  isRunning: boolean
-  isExecuting: boolean
-  actions: {
-    start: () => void
-    stop: () => void
-    install?: () => void
-    uninstall?: () => void
-  }
+  service: Service
+  /** `undefined` when it is not known */
+  state: ServiceState | undefined
+  busy: boolean
+  run: (command: Service['start']) => void
 }
 
-export function ServiceActionButton({ isInstalled, isRunning, isExecuting, actions }: ServiceActionButtonProps) {
-  const { start, stop, install, uninstall } = actions
-
-  const mainAction = !isInstalled
-    ? {
-        action: install,
-        icon: <Download className="h-4 w-4" />,
-        label: 'Install and start',
-        variant: 'default' as const,
-      }
-    : isRunning
-      ? { action: stop, icon: <Square className="h-4 w-4" />, label: 'Stop', variant: 'destructive' as const }
-      : { action: start, icon: <Play className="h-4 w-4" />, label: 'Start', variant: 'default' as const }
-
+export function ServiceActionButton({ service, state, busy, run }: ServiceActionButtonProps) {
+  const { start, stop, restart, uninstall } = service
+  const main =
+    state === 'running' || state === 'starting'
+      ? { command: stop, icon: <Square className="h-4 w-4" />, label: 'Stop', variant: 'destructive' as const }
+      : { command: start, icon: <Play className="h-4 w-4" />, label: 'Start', variant: 'default' as const }
   const button = {
-    variant: mainAction.variant,
-    onClick: () => mainAction.action?.(),
-    disabled: isExecuting || !mainAction.action,
+    variant: main.variant,
+    onClick: () => run(main.command),
+    disabled: busy,
     className: 'w-full',
   }
 
-  if (!isInstalled || !uninstall) {
+  if (!restart && !uninstall) {
     return (
       <Button {...button}>
-        {mainAction.icon}
-        {mainAction.label}
+        {main.icon}
+        {main.label}
       </Button>
     )
   }
   return (
     <SplitButton
       {...button}
-      icon={mainAction.icon}
+      icon={main.icon}
       dropdownContent={
-        <DropdownMenuItem onClick={uninstall} variant="destructive">
-          <Trash2 className="mr-2 h-4 w-4" />
-          Uninstall
-        </DropdownMenuItem>
+        <>
+          {restart && (
+            <DropdownMenuItem onClick={() => run(restart)}>
+              <RotateCw className="mr-2 h-4 w-4" />
+              Restart
+            </DropdownMenuItem>
+          )}
+          {uninstall && (
+            <DropdownMenuItem onClick={() => run(uninstall)} variant="destructive">
+              <Trash2 className="mr-2 h-4 w-4" />
+              Uninstall
+            </DropdownMenuItem>
+          )}
+        </>
       }
     >
-      {mainAction.label}
+      {main.label}
     </SplitButton>
-  )
-}
-
-/** For what the app can not install itself */
-export function InstallHint() {
-  return (
-    <p className="text-xs text-muted-foreground">
-      Not installed. Install it with: <code className="font-mono">curl -fsSL https://rbee.stream/install | sh</code>
-    </p>
   )
 }

@@ -3,7 +3,7 @@
 // TEAM-338: Made clickable button to manually refresh status
 
 interface StatusBadgeProps {
-  status: 'running' | 'stopped' | 'unknown'
+  status: 'running' | 'starting' | 'stopped' | 'unknown'
   onClick?: () => void
   isLoading?: boolean
 }
@@ -12,6 +12,8 @@ export function StatusBadge({ status, onClick, isLoading = false }: StatusBadgeP
   const styles = {
     running:
       'inline-flex items-center rounded-full px-2 py-1 text-xs font-medium bg-green-500/10 text-green-500 transition-colors',
+    starting:
+      'inline-flex items-center rounded-full px-2 py-1 text-xs font-medium bg-yellow-500/10 text-yellow-500 transition-colors',
     stopped:
       'inline-flex items-center rounded-full px-2 py-1 text-xs font-medium bg-red-500/10 text-red-500 transition-colors',
     unknown:
@@ -20,12 +22,14 @@ export function StatusBadge({ status, onClick, isLoading = false }: StatusBadgeP
 
   const dotStyles = {
     running: 'mr-1.5 h-1.5 w-1.5 rounded-full bg-green-500',
+    starting: 'mr-1.5 h-1.5 w-1.5 rounded-full bg-yellow-500',
     stopped: 'mr-1.5 h-1.5 w-1.5 rounded-full bg-red-500',
     unknown: 'mr-1.5 h-1.5 w-1.5 rounded-full bg-gray-500',
   }
 
   const labels = {
     running: 'Running',
+    starting: 'Starting',
     stopped: 'Stopped',
     unknown: 'Unknown',
   }

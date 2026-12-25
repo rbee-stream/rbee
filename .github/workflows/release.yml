@@ -85,8 +85,7 @@ jobs:
         run: |
           name="rbee-${{ matrix.platform }}-${{ matrix.arch }}"
           mkdir -p "dist/$name"
-          cp target/release/rbee-keeper "dist/$name/rbee"
-          cp target/release/queen-rbee target/release/rbee-hive "dist/$name/"
+          cp target/release/rbee target/release/queen-rbee target/release/rbee-hive "dist/$name/"
           cp LICENSE README.md "dist/$name/"
           "dist/$name/rbee" --version
           tar -czf "dist/$name.tar.gz" -C "dist/$name" .

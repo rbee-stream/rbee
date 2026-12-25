@@ -43,6 +43,7 @@ rbee worker spawn --model Qwen/Qwen2.5-0.5B-Instruct-GGUF --worker cpu   # or cu
 rbee infer --model Qwen/Qwen2.5-0.5B-Instruct-GGUF "Hello"
 
 rbee status                     # the machines, whether the queen reaches them, and their workers
+rbee status --json              # every command can print its result as JSON
 rbee worker list
 rbee worker stop <id>
 ```
@@ -63,7 +64,7 @@ The queen and the hive have the same commands. Both keep running when you close 
 ```bash
 rbee queen stop
 rbee queen restart              # with the settings of now
-rbee queen status               # address, log and more as JSON; exit code 3 when it does not run
+rbee queen status               # address, log and more; exit code 3 when it does not run
 rbee hive pair-code             # the code for the browser again
 ```
 
@@ -129,8 +130,7 @@ pnpm install && pnpm --filter @rbee/queen-rbee-ui --filter @rbee/rbee-hive-ui bu
 
 cargo build --release -p rbee-keeper --no-default-features
 cargo build --release -p queen-rbee -p rbee-hive
-install -m 755 target/release/rbee-keeper ~/.local/bin/rbee
-install -m 755 target/release/{queen-rbee,rbee-hive} ~/.local/bin/
+install -m 755 target/release/{rbee,queen-rbee,rbee-hive} ~/.local/bin/
 ```
 
 A worker is a build of its own for each kind of device. The hive takes the one beside it, when that is of the same version:
@@ -140,8 +140,14 @@ cargo build --release -p llm-worker-rbee --no-default-features --features cuda -
 install -m 755 target/release/llm-worker-rbee-cuda ~/.local/bin/
 ```
 
-`rbee-keeper` without `--no-default-features` also has the desktop app, and needs GTK and WebKit
-(`libwebkit2gtk-4.1-dev` on Debian and Ubuntu). To bring your build to another machine:
+For an `rbee` with the desktop app, which needs GTK and WebKit (`libwebkit2gtk-4.1-dev` on Debian and Ubuntu):
+
+```bash
+pnpm exec turbo run build --filter=@rbee/keeper-ui
+cargo build --release -p rbee-keeper --features packaged
+```
+
+To bring your build to another machine:
 `rbee hive install gaming-pc --binary target/release/rbee-hive`.
 
 `tools/e2e.sh` runs all programs together with a fake model. See [CONTRIBUTING.md](CONTRIBUTING.md).

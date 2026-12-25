@@ -1,21 +1,12 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "rbee-keeper",
+  "productName": "rbee",
   "identifier": "com.rbee.keeper",
   "build": {
-    "frontendDist": "../ui/dist",
+    "frontendDist": "ui/dist",
     "devUrl": "http://localhost:7843",
-    "beforeDevCommand": "cargo tauri-typegen generate && cd ../ui && npm run dev",
-    "beforeBuildCommand": "cargo tauri-typegen generate && cd ../ui && npm run build"
-  },
-  "plugins": {
-    "tauri-typegen": {
-      "project_path": ".",
-      "output_path": "./ui/src/generated",
-      "validation_library": "none",
-      "verbose": false,
-      "visualize_deps": false
-    }
+    "beforeDevCommand": "pnpm -w run dev:keeper",
+    "beforeBuildCommand": "pnpm -w exec turbo run build --filter=@rbee/keeper-ui"
   },
   "bundle": {
     "active": true,
@@ -38,33 +29,36 @@
         "label": "main",
         "fullscreen": false,
         "resizable": true,
-        "title": "rbee Keeper",
+        "title": "rbee",
         "width": 960,
         "height": 1080,
         "minWidth": 600,
         "minHeight": 800,
         "decorations": false,
-        "transparent": false,
-        "url": "http://localhost:7843"
+        "transparent": false
       }
     ],
     "security": {
-      "csp": null,
+      "csp": {
+        "default-src": "'self'",
+        "script-src": "'self'",
+        "style-src": "'self' 'unsafe-inline' https://fonts.googleapis.com",
+        "img-src": "'self' data:",
+        "font-src": "'self' data: https://fonts.gstatic.com https://cdn.jsdelivr.net",
+        "connect-src": "'self' ipc: http://ipc.localhost http: https:",
+        "frame-src": "http: https:"
+      },
       "capabilities": [
         {
           "identifier": "main-capability",
           "description": "Main window capabilities",
           "windows": ["main"],
-          "remote": {
-            "urls": ["http://localhost:7843"]
-          },
           "permissions": [
             "core:default",
-            "core:event:allow-listen",
-            "core:event:allow-emit",
-            "core:window:allow-create",
-            "core:webview:allow-create-webview",
-            "core:webview:allow-internal-toggle-devtools"
+            "core:window:allow-close",
+            "core:window:allow-minimize",
+            "core:window:allow-toggle-maximize",
+            "core:window:allow-start-dragging"
           ]
         }
       ]

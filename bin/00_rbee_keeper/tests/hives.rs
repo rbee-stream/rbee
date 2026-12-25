@@ -60,7 +60,7 @@ impl Test {
         for path in ["bin", "home", "box/.local/bin"] {
             std::fs::create_dir_all(test.path(path)).unwrap();
         }
-        std::fs::hard_link(env!("CARGO_BIN_EXE_rbee-keeper"), test.path("bin/rbee")).unwrap();
+        std::fs::hard_link(env!("CARGO_BIN_EXE_rbee"), test.path("bin/rbee")).unwrap();
         test.write("port", &test.port.to_string());
         test.write("token", "made-up");
         test.program("bin/ssh", SSH);
@@ -102,7 +102,7 @@ impl Test {
 
     /// What the list has for "box"
     fn listed(&self) -> serde_json::Value {
-        let list: serde_json::Value = serde_json::from_str(&self.rbee(&["hive", "list"]).out).unwrap();
+        let list: serde_json::Value = serde_json::from_str(&self.rbee(&["hive", "list", "--json"]).out).unwrap();
         list.as_array().unwrap().iter().find(|machine| machine["name"] == "box").cloned().unwrap_or_default()
     }
 }
@@ -138,13 +138,15 @@ fn a_start_on_another_machine_puts_it_on_the_list_and_tells_its_code() {
     assert_eq!(said.code, 0, "{}", said.err);
     let url = format!("http://127.0.0.2:{}", test.port);
     for part in [url.as_str(), "ABCD-EFGH", "hive.log"] {
-        assert!(said.err.contains(part), "{part} is not in {}", said.err);
+        assert_eq!((said.out.matches(part).count(), said.err.contains(part)), (1, false), "{part} in {}", said.out);
     }
+    let json: serde_json::Value = serde_json::from_str(&test.rbee(&["hive", "start", "box", "--json"]).out).unwrap();
+    assert_eq!((&json["url"], &json["code"]), (&url.clone().into(), &"ABCD-EFGH".into()));
     let listed = test.listed();
     assert_eq!((&listed["url"], &listed["ssh"], &listed["has_token"]), (&url.into(), &"box".into(), &true.into()));
 
     // Only the list and the header have the token.
-    assert!(!test.read("ssh.log").contains("made-up") && !said.err.contains("made-up"));
+    assert!(!test.read("ssh.log").contains("made-up") && !(said.err + &said.out).contains("made-up"));
     let machines = test.path("home/.config/rbee/machines.json");
     assert_eq!(std::fs::metadata(machines).unwrap().permissions().mode() & 0o777, 0o600);
     let options = "-o\nBatchMode=yes\n-o\nConnectTimeout=10\n-o\nServerAliveInterval=10\n-o\nServerAliveCountMax=3\n--\nbox\n";
@@ -291,6 +293,27 @@ fn a_code_that_can_not_be_had_is_an_error_of_its_own() {
     assert_eq!(said.out, "");
 }
 
+#[test]
+fn without_a_queen_the_command_that_starts_it_is_named_and_nothing_starts() {
+    let test = Test::new();
+    test.program("bin/queen-rbee", "#!/bin/sh\necho \"$*\" >> \"$HOME/queen.log\"\n");
+    for command in [&["status"][..], &["infer", "--model", "m", "Hello"]] {
+        let said = test.rbee(command);
+        assert!(said.code == 1 && said.err.contains("rbee queen start"), "{}", said.err);
+        assert_eq!(said.out, "");
+    }
+    assert_eq!(test.read("home/queen.log"), "");
+}
+
+#[test]
+fn a_queen_that_does_not_start_is_an_error_with_its_reason() {
+    let test = Test::new();
+    test.program("bin/queen-rbee", "#!/bin/sh\necho 'Error: the port is taken' >&2; exit 1\n");
+    let said = test.rbee(&["queen", "start"]);
+    assert!(said.code == 1 && said.err.contains("the port is taken"), "{}", said.err);
+    assert_eq!(said.out, "");
+}
+
 /// A release for this platform, whose programs are scripts
 fn release(test: &Test) {
     std::fs::create_dir_all(test.path("release")).unwrap();
@@ -311,7 +334,7 @@ fn an_install_starts_a_hive_that_ran_again_and_keeps_its_settings() {
     let test = Test::new();
     release(&test);
     let said = test.rbee(&["hive", "install", "box"]);
-    assert!(said.code == 0 && said.err.contains("9.9.9"), "{}", said.err);
+    assert!(said.code == 0 && said.out.contains("9.9.9"), "{}", said.err);
     assert!(!test.read("box/hive.log").contains("restart"));
 
     assert_eq!(test.rbee(&["hive", "start", "box"]).code, 0);
@@ -325,7 +348,7 @@ fn an_install_starts_a_hive_that_ran_again_and_keeps_its_settings() {
     test.program("mine", &HIVE.replace("|| echo 1.2.3", "|| echo 7.7.7"));
     let mine = test.path("mine").display().to_string();
     let said = test.rbee(&["hive", "install", "box", "--binary", &mine]);
-    assert!(said.code == 0 && said.err.contains("7.7.7"), "{}", said.err);
+    assert!(said.code == 0 && said.out.contains("7.7.7"), "{}", said.err);
     test.write("mine", "no program");
     let said = test.rbee(&["hive", "install", "box", "--binary", &mine]);
     assert!(said.code == 1 && said.err.contains("no rbee-hive that runs"), "{}", said.err);
@@ -339,6 +362,46 @@ fn an_install_starts_a_hive_that_ran_again_and_keeps_its_settings() {
 }
 
 #[test]
+fn an_install_that_starts_the_hive_works_whatever_ran_there() {
+    let install = ["hive", "install", "box", "--start"];
+    // Nothing, or a hive that only its own machine reaches: `start` refuses that one, because its settings change.
+    for runs in [false, true] {
+        let test = Test::new();
+        release(&test);
+        if runs {
+            test.write("box/runs", "");
+            test.write("box/other", "");
+        }
+        let said = test.rbee(&install);
+        assert!(said.code == 0 && said.out.contains("ABCD-EFGH"), "{}", said.err);
+        assert_eq!(test.listed()["url"], format!("http://127.0.0.2:{}", test.port));
+        assert!(test.read("box/hive.log").contains("share\n"));
+
+        // One on the list keeps its settings.
+        test.write("box/hive.log", "");
+        assert_eq!(test.rbee(&install).code, 0);
+        assert!(test.read("box/hive.log").contains("share --show\nrestart\n"), "{}", test.read("box/hive.log"));
+    }
+
+    // One in RBEE_HIVES can not be put in the file.
+    let test = Test::new();
+    release(&test);
+    std::fs::create_dir_all(test.path("home/.config/rbee")).unwrap();
+    let settings = format!("RBEE_HIVES=box=http://127.0.0.3:{}\nRBEE_TOKEN=made-up\n", test.port);
+    test.write("home/.config/rbee/queen.env", &settings);
+    for command in ["start", "restart"] {
+        let said = test.rbee(&install);
+        assert!(said.code == 0 && said.out.contains("127.0.0.3"), "{}", said.err);
+        assert!(test.read("box/hive.log").ends_with(&format!("{command}\nstatus\n")), "{}", test.read("box/hive.log"));
+        assert!(!test.path("home/.config/rbee/machines.json").exists());
+    }
+
+    // Nothing is installed under a name that the list can not have.
+    let said = test.rbee(&["hive", "install", "a,b", "--start"]);
+    assert!(said.code == 1 && said.err.contains("not a name for a machine"), "{}", said.err);
+}
+
+#[test]
 fn an_uninstall_leaves_only_data_and_names_it() {
     let test = Test::new();
     assert_eq!(test.rbee(&["hive", "start", "box"]).code, 0);
@@ -346,7 +409,7 @@ fn an_uninstall_leaves_only_data_and_names_it() {
     assert_eq!(said.code, 0, "{}", said.err);
     assert!(!test.path("box/runs").exists() && !test.path("box/.local/bin/rbee-hive").exists());
     for left in ["box/.config/rbee", "box/.local/state/rbee"] {
-        assert!(said.err.contains(&test.path(left).display().to_string()), "{}", said.err);
+        assert!(said.out.contains(&test.path(left).display().to_string()), "{}", said.out);
     }
     assert!(test.listed().is_null());
 }

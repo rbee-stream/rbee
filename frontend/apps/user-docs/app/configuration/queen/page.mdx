@@ -14,7 +14,7 @@ Complete configuration reference for `queen-rbee`, the orchestrator daemon that 
 | `queen-rbee restart` | Stops it and starts it with the settings of now |
 | `queen-rbee status` | Prints whether and where it runs, and where its log is, as JSON. The exit code is 0 when it runs and 3 when not |
 
-`rbee queen start`, `stop`, `restart` and `status` do the same. One queen runs per account: a `start` with other settings than
+`rbee queen start`, `stop`, `restart` and `status` do the same, but print JSON only with `--json`. One queen runs per account: a `start` with other settings than
 those of the one that runs is an error, and `restart` applies them. A queen that `start` put in the background writes its log to
 `~/.local/state/rbee/queen.log`; with systemd it is in the journal, `journalctl --user -u rbee-queen`.
 

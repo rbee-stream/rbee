@@ -1,4 +1,4 @@
-// Puts a hive on another machine. Suggests the names in the ssh configuration; none is contacted until one is chosen.
+// Puts a hive on another machine, or another version of it. None is contacted until one is chosen.
 
 import {
   Button,
@@ -8,41 +8,38 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
-  DropdownMenuItem,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-  SplitButton,
 } from '@rbee/ui/atoms'
-import { Download, FileEdit, RefreshCw } from 'lucide-react'
+import { Download, RefreshCw } from 'lucide-react'
 import { useState } from 'react'
-import { commands } from '@/generated/bindings'
-import { useCommandStore } from '../../store/commandStore'
-import { useHiveActions, useMachines, useSshHosts } from '../../store/hiveQueries'
+import { LOCALHOST, useInstall, useLastInstall, useMachines, useSshHosts } from '@/services/services'
+import { ErrorAlert } from '../ErrorAlert'
 
 export function InstallHiveCard() {
   const { data: machines = [] } = useMachines()
-  const { data: hosts = [], error, refetch } = useSshHosts()
-  const { installAndStart } = useHiveActions()
-  const { isExecuting } = useCommandStore()
-  const [chosen, setChosen] = useState('')
+  const { data: hosts = [], error: unread, refetch } = useSshHosts()
+  const last = useLastInstall()
+  const [chosen, setChosen] = useState<string>()
+  // The choice stays until its install worked.
+  const host = chosen ?? (last && last.status !== 'success' ? last.name : '')
+  const { install, busy } = useInstall(host)
+  const installing = last?.status === 'pending'
 
-  const available = hosts.filter((host) => !machines.some((machine) => machine.name === host))
-  // After the install it is on the list, and no longer here.
-  const host = available.includes(chosen) ? chosen : ''
-
-  const openSshConfig = async () => {
-    const result = await commands.sshOpenConfig()
-    if (result.status === 'error') console.error('Failed to open SSH config:', result.error)
-  }
+  const names = new Set([...hosts, ...machines.map(({ name }) => name)])
+  names.delete(LOCALHOST)
+  const error = (last?.name === host && last.error) || unread
 
   return (
-    <Card className="w-80 h-80 max-w-sm flex flex-col">
+    <Card role="region" aria-label="Install Hive" className="w-80 min-h-80 max-w-sm flex flex-col">
       <CardHeader>
         <CardTitle>Install Hive</CardTitle>
-        <CardDescription>Install and start a hive on another machine, over ssh</CardDescription>
+        <CardDescription>
+          Install and start a hive on another machine, over ssh. A hive that is there gets the version of this app
+        </CardDescription>
         <CardAction>
           <Button variant="ghost" size="icon" onClick={() => refetch()} className="h-8 w-8" aria-label="Refresh">
             <RefreshCw className="h-4 w-4" />
@@ -56,36 +53,31 @@ export function InstallHiveCard() {
             <label htmlFor="install-target" className="text-sm font-medium text-foreground">
               Machine
             </label>
-            <Select value={host} onValueChange={setChosen}>
+            <Select value={host} onValueChange={setChosen} disabled={installing}>
               <SelectTrigger id="install-target" className="w-full">
-                <SelectValue
-                  placeholder={available.length > 0 ? 'Choose a machine' : 'No other machine in ~/.ssh/config'}
-                />
+                <SelectValue placeholder={names.size > 0 ? 'Choose a machine' : 'No other machine in ~/.ssh/config'} />
               </SelectTrigger>
               <SelectContent>
-                {available.map((name) => (
+                {[...names].map((name) => (
                   <SelectItem key={name} value={name}>
                     {name}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
-            {error && <p className="text-xs text-destructive">{error.message}</p>}
           </div>
-          <SplitButton
-            onClick={() => installAndStart(host)}
-            icon={<Download className="h-4 w-4" />}
-            disabled={isExecuting || host === ''}
+          {error && <ErrorAlert error={error} />}
+          <Button
+            onClick={() => {
+              install()
+              setChosen(undefined)
+            }}
+            disabled={installing || busy || host === ''}
             className="w-full"
-            dropdownContent={
-              <DropdownMenuItem onClick={openSshConfig}>
-                <FileEdit className="mr-2 h-4 w-4" />
-                Edit SSH Config
-              </DropdownMenuItem>
-            }
           >
-            Install and start
-          </SplitButton>
+            <Download className="h-4 w-4" />
+            {installing ? 'Installing' : 'Install and start'}
+          </Button>
         </div>
       </CardContent>
     </Card>

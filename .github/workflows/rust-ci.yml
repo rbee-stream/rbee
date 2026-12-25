@@ -49,5 +49,5 @@ jobs:
         run: tools/e2e.sh
 
       # What the release tarballs ship: the CLI without the desktop app.
-      - name: Check the CLI-only rbee-keeper
+      - name: Check rbee without the desktop app
         run: cargo check -p rbee-keeper --no-default-features

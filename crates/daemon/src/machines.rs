@@ -32,7 +32,8 @@ pub struct Machine {
 impl Machine {
     /// Where its hive answers. An error when that does not run.
     pub fn address(&self) -> Result<Address, JobError> {
-        let stopped = || JobError::new(ErrorCode::Unavailable, "The hive does not run on this machine");
+        let message = "The hive does not run on this machine. Start it with: rbee hive start";
+        let stopped = || JobError::new(ErrorCode::Unavailable, message);
         Ok(Address { url: self.url.clone().ok_or_else(stopped)?, token: self.token.clone() })
     }
 

@@ -5,49 +5,7 @@
 
 
 export const commands = {
-async machineList() : Promise<Result<ListedMachine[], string>> {
-    try {
-    return { status: "ok", data: await TAURI_INVOKE("machine_list") };
-} catch (e) {
-    if(e instanceof Error) throw e;
-    else return { status: "error", error: e  as any };
-}
-},
-/**
- * The names in the ssh configuration. No machine is contacted for this.
- */
-async sshHosts() : Promise<Result<string[], string>> {
-    try {
-    return { status: "ok", data: await TAURI_INVOKE("ssh_hosts") };
-} catch (e) {
-    if(e instanceof Error) throw e;
-    else return { status: "error", error: e  as any };
-}
-},
-/**
- * Open SSH config file in default text editor
- * Opens ~/.ssh/config with system default editor
- */
-async sshOpenConfig() : Promise<Result<string, string>> {
-    try {
-    return { status: "ok", data: await TAURI_INVOKE("ssh_open_config") };
-} catch (e) {
-    if(e instanceof Error) throw e;
-    else return { status: "error", error: e  as any };
-}
-},
-/**
- * Open a web page in the system browser
- */
-async openUrl(url: string) : Promise<Result<null, string>> {
-    try {
-    return { status: "ok", data: await TAURI_INVOKE("open_url", { url }) };
-} catch (e) {
-    if(e instanceof Error) throw e;
-    else return { status: "error", error: e  as any };
-}
-},
-async queenStatus() : Promise<Result<DaemonStatus, string>> {
+async queenStatus() : Promise<Result<ServiceState, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("queen_status") };
 } catch (e) {
@@ -71,7 +29,37 @@ async queenStop() : Promise<Result<null, string>> {
     else return { status: "error", error: e  as any };
 }
 },
-async hiveStatus(name: string) : Promise<Result<DaemonStatus, string>> {
+async queenPage() : Promise<Result<Page, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("queen_page") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * The machines whose hives the queen uses, of which this one is always one. Asks none of them.
+ */
+async machineList() : Promise<Result<ListedMachine[], string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("machine_list") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * The names in the ssh configuration of machines that are not on the list. Asks none of them.
+ */
+async sshHosts() : Promise<Result<string[], string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("ssh_hosts") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async hiveStatus(name: string) : Promise<Result<ServiceState, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("hive_status", { name }) };
 } catch (e) {
@@ -95,6 +83,17 @@ async hiveStop(name: string) : Promise<Result<null, string>> {
     else return { status: "error", error: e  as any };
 }
 },
+async hiveRestart(name: string) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("hive_restart", { name }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Install a hive and let it run, which puts its machine on the list.
+ */
 async hiveInstall(name: string) : Promise<Result<null, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("hive_install", { name }) };
@@ -110,12 +109,47 @@ async hiveUninstall(name: string) : Promise<Result<null, string>> {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
 }
+},
+async hivePage(name: string) : Promise<Result<Page, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("hive_page", { name }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * The code with which a browser can use a hive
+ */
+async hivePairingCode(name: string) : Promise<Result<string, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("hive_pairing_code", { name }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Open a web page in the browser of the system.
+ */
+async openUrl(url: string) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("open_url", { url }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
 }
 }
 
 /** user-defined events **/
 
 
+export const events = __makeEvents__<{
+logLine: LogLine
+}>({
+logLine: "log-line"
+})
 
 /** user-defined constants **/
 
@@ -123,19 +157,55 @@ async hiveUninstall(name: string) : Promise<Result<null, string>> {
 
 /** user-defined types **/
 
-export type DaemonStatus = { is_installed: boolean; is_running: boolean }
 /**
- * A machine on the list of the queen
+ * A machine on the list, without its secret
  */
 export type ListedMachine = { name: string; 
 /**
  * Address of its hive. `None` for this machine when its hive does not run
  */
-url: string | null }
+url: string | null; 
 /**
- * Narration event payload for Tauri frontend
+ * Its name for ssh
  */
-export type NarrationEvent = { level: string; message: string; timestamp: string; action: string | null }
+ssh: string | null; has_token: boolean; source: MachineSource }
+/**
+ * A line of the log
+ */
+export type LogLine = { 
+/**
+ * Milliseconds since 1970
+ */
+time: number; 
+/**
+ * "ERROR", "WARN", "INFO", "DEBUG" or "TRACE"
+ */
+level: string; 
+/**
+ * The part of the program that it is from
+ */
+target: string; text: string }
+/**
+ * Where the list of machines has a machine from
+ */
+export type MachineSource = 
+/**
+ * `rbee hive add`
+ */
+"file" | 
+/**
+ * `RBEE_HIVES`
+ */
+"environment" | 
+/**
+ * The machine of the queen itself
+ */
+"local"
+/**
+ * Where the web page of a queen or hive is, and what its requests must show
+ */
+export type Page = { url: string; token: string | null }
+export type ServiceState = "running" | "starting" | "stopped"
 
 /** tauri-specta globals **/
 

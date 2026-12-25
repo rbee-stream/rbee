@@ -6,9 +6,17 @@ The `rbee` command line, and the desktop app when it is started without a comman
   machine, also when no queen runs.
 - `rbee queen …` and `rbee hive …` run `queen-rbee` and `rbee-hive` with the same command, here or on another machine over
   ssh (`src/target.rs`). Those programs know how to start and stop themselves; see `crates/daemon/src/process.rs`.
-- Results go to stdout, everything meant for people to stderr.
+- The functions in `src/{queen,hives,models,workers,infer}.rs` give a typed result or an error and print nothing. `src/cli`
+  prints for a terminal, `src/desktop.rs` answers the window.
+- A result goes to stdout, as text or with `--json` as JSON. Progress and errors go to stderr.
+- The window shows the pages of the queen and the hives in frames. A page gets its token in the address
+  (`#token=...`), takes it out of there and keeps it for the session.
 
 ```bash
-cargo build -p rbee-keeper --no-default-features   # only the command line, needs no GTK or WebKit
-cargo test -p rbee-keeper                          # also writes ui/src/generated/bindings.ts
+cargo build -p rbee-keeper --no-default-features   # target/debug/rbee: only the command line, needs no GTK or WebKit
+UPDATE_BINDINGS=1 cargo test -p rbee-keeper        # after a change of a command, for bindings.ts and help.txt
+
+pnpm run dev:keeper                                # the page of the window, for the rbee of a plain cargo build
+pnpm exec turbo run build --filter=@rbee/keeper-ui
+cargo build -p rbee-keeper --features packaged     # rbee with that page inside
 ```

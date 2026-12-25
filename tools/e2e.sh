@@ -57,7 +57,7 @@ add_fakes() { # A systemctl without units, and an ssh to the one machine "gpu", 
 if [ "$1" = -G ]; then echo "hostname 127.0.0.2"; exit; fi
 while [ "$1" != -- ]; do shift; done
 [ "$2" = gpu ] || exit 255
-exec env -i PATH="$PATH" HOME="$HOME/remote" sh -c "$3"
+exec env -i PATH="$HOME/bin:/usr/bin:/bin" HOME="$HOME/remote" sh -c "$3"
 SSH
   chmod +x "$home/bin/systemctl" "$home/bin/ssh"
 }

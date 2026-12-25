@@ -1,6 +1,9 @@
+import state from '@rbee/client/fixtures/queen_state.json'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import App from './App'
+
+const MODEL = 'org/broken-GGUF:broken.gguf'
 
 let send: (event: unknown) => void
 let drop: () => void
@@ -22,19 +25,14 @@ beforeEach(() => {
       return Response.json({ error: 'token_required', message: '' }, { status: 401 })
     }
     if (url === `${window.location.origin}/v1/models`) return Response.json({ data: [] })
-    expect(url).toBe(`${window.location.origin}/v1/heartbeats/stream`)
+    expect(url).toBe(`${window.location.origin}/v1/state/stream`)
     return new Response(
       new ReadableStream({
         start(controller) {
           send = (event) =>
-            controller.enqueue(new TextEncoder().encode(`event: heartbeat\ndata: ${JSON.stringify(event)}\n\n`))
+            controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(event)}\n\n`))
           drop = () => controller.close()
-          send({ type: 'queen', hive_ids: ['gpu', 'mac'], workers_online: 1, hives_online: 2 })
-          send({
-            type: 'hive_telemetry',
-            hive_id: 'gpu',
-            workers: [{ pid: 76, group: 'llm', instance: '8080', model: 'org/repo' }],
-          })
+          send(state)
         },
       }),
     )
@@ -48,19 +46,19 @@ afterEach(() => {
 it('shows the machines and their workers, and drops a machine that left', async () => {
   render(<App />)
   const gpu = within(await screen.findByRole('region', { name: 'gpu' }))
-  expect(await gpu.findByText('org/repo')).toBeTruthy()
-  expect(gpu.getByText('1 worker')).toBeTruthy()
+  expect(await gpu.findByText('cuda0-7f3a · ready')).toBeTruthy()
+  expect(gpu.getByText('3 workers')).toBeTruthy()
   expect(within(screen.getByRole('region', { name: 'mac' })).getByText('0 workers')).toBeTruthy()
-  send({ type: 'queen', hive_ids: ['mac'] })
+  send({ machines: state.machines.slice(1) })
   await vi.waitFor(() => expect(screen.queryByRole('region', { name: 'gpu' })).toBeNull())
 })
 
 it('says that the connection is lost, keeps what it knew, and recovers', async () => {
   render(<App />)
-  await screen.findByText('org/repo')
+  await screen.findByText(MODEL)
   drop()
   expect((await screen.findByRole('alert')).textContent).toContain('Lost the connection to the queen')
-  expect(screen.getByText('org/repo')).toBeTruthy()
+  expect(screen.getByText(MODEL)).toBeTruthy()
   await vi.waitFor(() => expect(screen.getByText('Connected')).toBeTruthy(), 4000)
   expect(screen.queryByRole('alert')).toBeNull()
 })
@@ -82,6 +80,6 @@ it('asks for the key of a queen that has one, and then shows its state', async (
   type('wrong')
   expect((await screen.findByRole('alert')).textContent).toBe('That is not the key of this queen.')
   type('secret')
-  expect(await screen.findByText('org/repo', undefined, { timeout: 4000 })).toBeTruthy()
+  expect(await screen.findByText(MODEL, undefined, { timeout: 4000 })).toBeTruthy()
   expect(screen.queryByLabelText('Key of the queen')).toBeNull()
 })

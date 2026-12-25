@@ -26,11 +26,11 @@ export default function App() {
 }
 
 function HivePage() {
-  const { name, connected, unpaired } = useConnection()
+  const { connected, unpaired } = useConnection()
   return (
     <div className="min-h-screen bg-background text-foreground font-sans p-6 space-y-6">
       <div className="flex items-center gap-4">
-        <h1 className="text-3xl font-bold">{name ? `Hive: ${name}` : 'Hive'}</h1>
+        <h1 className="text-3xl font-bold">Hive</h1>
         <Badge variant={connected === false ? 'destructive' : connected ? 'default' : 'secondary'}>
           {connected === false ? 'Disconnected' : connected ? 'Connected' : 'Connecting…'}
         </Badge>

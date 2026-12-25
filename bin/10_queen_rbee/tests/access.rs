@@ -52,7 +52,7 @@ const SECRET: (&str, &str) = ("authorization", "Bearer made-up");
 /// All routes, and one that does not exist: the rule comes before the choice of a route
 const ROUTES: [(&str, &str); 9] = [
     ("POST", "/v1/hive/ready"),
-    ("GET", "/v1/heartbeats/stream"),
+    ("GET", "/v1/state/stream"),
     ("GET", "/v1/models"),
     ("POST", "/v1/chat/completions"),
     ("POST", "/v1/jobs"),
@@ -103,7 +103,7 @@ async fn only_the_stream_of_a_job_takes_its_token_from_the_address() {
     let status = |method, path| async move { ask(app, method, path, &[], "").await.0.as_u16() };
     assert_eq!(status("GET", "/v1/jobs/none/stream?token=made-up").await, 404);
     assert_eq!(status("GET", "/v1/jobs/none/stream?token=wrong").await, 401);
-    assert_eq!(status("GET", "/v1/heartbeats/stream?token=made-up").await, 401);
+    assert_eq!(status("GET", "/v1/state/stream?token=made-up").await, 401);
     assert_eq!(status("DELETE", "/v1/jobs/none?token=made-up").await, 401);
     assert_eq!(status("POST", "/v1/jobs?token=made-up").await, 401);
 }

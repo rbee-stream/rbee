@@ -28,6 +28,12 @@ export type CatalogWorker = { id: string; name: string; platforms: string; descr
  */
 export type CatalogWorkers = { workers: CatalogWorker[] }
 
+export type ChatMessage = { 
+/**
+ * "system", "user" or "assistant"
+ */
+role: string; content: string }
+
 export type Device = { 
 /**
  * "GPU-0", "CPU-0"
@@ -66,24 +72,27 @@ export type ErrorCode =
  */
 "unavailable" | "internal"
 
-export type HealthStatus = { status: "healthy" }
-
-/**
- * What a hive sends on `/v1/heartbeats/stream`.
- */
-export type HiveEvent = { type: "telemetry"; hive_id: string; hive_info: HiveInfo; timestamp: string; workers: ProcessStats[] }
-
-export type HiveInfo = { 
-/**
- * The name the queen knows it by, or "localhost" for itself
- */
-id: string; hostname: string; port: number; operational_status: OperationalStatus; health_status: HealthStatus; version: string }
-
 export type HiveOperation = { operation: "model_download"; model: string } | { operation: "model_list" } | { operation: "model_get"; id: string } | { operation: "model_delete"; id: string } | 
 /**
- * Without `worker` the hive chooses the backend; without `device` it takes the first of that backend.
+ * Without `worker` the hive chooses the backend; without `device` it takes the first of that backend. The worker
+ * runs until `worker_stop`: the hive starts it again when it starts itself.
  */
-{ operation: "worker_spawn"; model: string; worker?: Backend | null; device?: number | null } | { operation: "worker_process_list" } | { operation: "worker_process_get"; pid: number } | { operation: "worker_process_delete"; pid: number } | { operation: "worker_install"; worker_id: string } | { operation: "worker_list_installed" } | { operation: "worker_installed_get"; worker_id: string } | { operation: "worker_remove"; worker_id: string } | { operation: "worker_catalog_list" } | { operation: "worker_catalog_get"; worker_id: string }
+{ operation: "worker_spawn"; model: string; worker?: Backend | null; device?: number | null } | { operation: "worker_list" } | 
+/**
+ * Also takes a worker that failed off the list.
+ */
+{ operation: "worker_stop"; worker_id: string } | { operation: "infer"; worker_id: string; request: InferRequest } | { operation: "worker_install"; worker_id: string } | { operation: "worker_list_installed" } | { operation: "worker_installed_get"; worker_id: string } | { operation: "worker_remove"; worker_id: string } | { operation: "worker_catalog_list" } | { operation: "worker_catalog_get"; worker_id: string }
+
+/**
+ * What a hive sends on `/v1/state/stream`: all of it at first and after each change.
+ */
+export type HiveSnapshot = { devices: Device[]; workers: WorkerInfo[] }
+
+export type InferRequest = ({ messages: ChatMessage[] } | { prompt: string }) & ({ max_tokens?: number | null; temperature?: number | null; top_p?: number | null; top_k?: number | null; repetition_penalty?: number | null; seed?: number | null; 
+/**
+ * Generation ends before any of these would be output.
+ */
+stop: string[] }) & { model: string }
 
 /**
  * Result of `worker_installed_get`.
@@ -138,6 +147,8 @@ export type JobEvent =
  */
 { type: "token"; text: string } | { type: "result"; value: unknown } | { type: "done" } | ({ type: "failed" } & JobError) | { type: "cancelled" }
 
+export type Machine = { name: string; snapshot: HiveSnapshot }
+
 /**
  * Result of `model_download` and `model_get`.
  */
@@ -159,31 +170,42 @@ export type ModelList = { models: ModelInfo[] }
 export type ModelState = "ready" | "downloading"
 
 /**
- * A hive that answers is ready; no hive ever sent anything else.
+ * What the queen sends on `/v1/state/stream`: all of it at first and after each change.
  */
-export type OperationalStatus = "ready"
+export type QueenSnapshot = { 
+/**
+ * The machines it is connected to, by name
+ */
+machines: Machine[] }
 
 /**
- * A running worker as its hive sees it.
+ * A worker that a hive started.
  */
-export type ProcessStats = { pid: number; 
+export type WorkerInfo = { 
 /**
- * Service group ("llm")
+ * "cuda0-7f3a"
  */
-group: string; 
+id: string; kind: WorkerKind; backend: Backend; 
 /**
- * Port the worker listens on
+ * Number of its device among those of its backend
  */
-instance: string; cpu_pct: number; rss_mb: number; io_r_mb_s: number; io_w_mb_s: number; uptime_s: number; 
+device: number; 
 /**
- * 0.0 when idle
+ * Id of the model it serves
  */
-gpu_util_pct: number; vram_mb: number; total_vram_mb: number; model: string | null }
-
+model: string; state: WorkerState; 
 /**
- * What the queen sends on `/v1/heartbeats/stream`.
+ * Answers it works on, also those that wait for their turn
  */
-export type QueenEvent = { type: "hive_telemetry"; hive_id: string; timestamp: string; workers: ProcessStats[] } | { type: "queen"; workers_online: number; workers_available: number; hives_online: number; hives_available: number; worker_ids: string[]; hive_ids: string[]; timestamp: string }
+active: number; 
+/**
+ * The job that starts it
+ */
+job_id?: string | null; 
+/**
+ * Why it failed
+ */
+reason?: string | null }
 
 /**
  * What a worker does.
@@ -191,27 +213,20 @@ export type QueenEvent = { type: "hive_telemetry"; hive_id: string; timestamp: s
 export type WorkerKind = "llm"
 
 /**
- * Result of `worker_process_get`.
+ * Result of `worker_list`.
  */
-export type WorkerProcess = { 
-/**
- * The id the hive gave the worker
- */
-id: string; pid: number; 
-/**
- * Id of the model it serves
- */
-model: string }
-
-/**
- * Result of `worker_process_list`.
- */
-export type WorkerProcesses = { workers: WorkerProcess[] }
+export type WorkerList = { workers: WorkerInfo[] }
 
 /**
  * Result of `worker_spawn`.
  */
 export type WorkerSpawned = { worker_id: string }
+
+export type WorkerState = "starting" | "ready" | "stopping" | 
+/**
+ * Its process is gone.
+ */
+"failed"
 
 
 export const RELEASED_BUILDS = [

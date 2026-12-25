@@ -11,7 +11,7 @@ and let the hive listen on an address the queen can reach.
 
 ## How It Works
 
-The queen subscribes to each hive's telemetry stream and learns about workers from it. Workers do not contact the queen.
+The queen subscribes to each hive's state stream and learns about workers from it. Workers do not contact the queen.
 
 By default a hive listens on `127.0.0.1` only, so a queen on another machine cannot reach it.
 
@@ -29,7 +29,7 @@ A remote hive needs three things:
 
 - rbee installed on both machines
 - A private network between them (LAN or Tailscale)
-- The hive machine's firewall allows TCP 7835 (hive) and 8080-8099 (workers) from the queen
+- The hive machine's firewall allows TCP 7835 (hive) from the queen
 
 ### Step 1: Create a Shared Token
 
@@ -75,15 +75,14 @@ rbee status`} language="bash" />
       <CodeBlock code={`# On the queen machine: can it reach the hive?
 curl http://192.168.1.101:7835/health
 
-# Does the queen receive its telemetry? "hive_telemetry" events with
-# "hive_id":"gpu" should arrive every few seconds
-curl -N http://localhost:7833/v1/heartbeats/stream`} language="bash" />
+# Is the hive connected to the queen? The state should have a machine "gpu"
+curl -N http://localhost:7833/v1/state/stream`} language="bash" />
 
       **Common Causes:**
 
       1. **Hive missing from `RBEE_HIVES`** - The queen only connects to remote hives listed there
       2. **Hive listens on `127.0.0.1`** - Start it with `RBEE_BIND_ADDR`
-      3. **Firewall blocks port 7835 or 8080-8099** - Open them for the queen
+      3. **Firewall blocks port 7835** - Open it for the queen
       4. **Different `RBEE_TOKEN`** - The hive refuses the queen's requests
     </AccordionContent>
   </AccordionItem>
@@ -93,7 +92,6 @@ curl -N http://localhost:7833/v1/heartbeats/stream`} language="bash" />
     <AccordionContent>
       <CodeBlock code={`# On the hive machine, allow the queen (here 192.168.1.100)
 sudo ufw allow from 192.168.1.100 to any port 7835 proto tcp
-sudo ufw allow from 192.168.1.100 to any port 8080:8099 proto tcp
 
 # Verify
 sudo ufw status`} language="bash" />
@@ -113,7 +111,7 @@ sudo ufw status`} language="bash" />
 │  - Queen (port 7833)                    │
 │  - rbee-keeper (GUI)                    │
 └─────────────────────────────────────────┘
-           ↓ Reads telemetry
+           ↓ Reads state
     ┌──────┴──────┬──────────────┐
     │             │              │
 ┌───▼────┐  ┌────▼─────┐  ┌────▼─────┐
@@ -145,7 +143,7 @@ queen-rbee`} language="bash" />
     href="/getting-started/worker-types"
   />
   <LinkCard
-    title="Heartbeat Architecture"
+    title="Live State"
     description="Understand the monitoring system"
     href="/architecture/heartbeats"
   />

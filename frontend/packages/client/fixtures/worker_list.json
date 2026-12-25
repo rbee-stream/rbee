@@ -1,0 +1,33 @@
+{
+  "workers": [
+    {
+      "id": "cuda0-7f3a",
+      "kind": "llm",
+      "backend": "cuda",
+      "device": 0,
+      "model": "Qwen/Qwen2.5-0.5B-Instruct-GGUF:qwen2.5-0.5b-instruct-q4_k_m.gguf",
+      "state": "ready",
+      "active": 1
+    },
+    {
+      "id": "cpu0-91c4",
+      "kind": "llm",
+      "backend": "cpu",
+      "device": 0,
+      "model": "bartowski/Llama-3.2-3B-Instruct-GGUF:Llama-3.2-3B-Instruct-Q4_K_M.gguf",
+      "state": "starting",
+      "active": 0,
+      "job_id": "job-8a1d3b4e-2f50-4c0b-8b57-0d6f5b2f9a10"
+    },
+    {
+      "id": "cpu0-02be",
+      "kind": "llm",
+      "backend": "cpu",
+      "device": 0,
+      "model": "org/broken-GGUF:broken.gguf",
+      "state": "failed",
+      "active": 0,
+      "reason": "It ended with exit status: 1. The end of its log:\nError: The model is broken"
+    }
+  ]
+}

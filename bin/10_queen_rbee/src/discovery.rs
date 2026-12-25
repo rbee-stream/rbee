@@ -1,4 +1,4 @@
-//! The hives on other machines. The queen follows their telemetry itself, so they never need to reach the queen.
+//! The hives on other machines. The queen follows their state itself, so they never need to reach the queen.
 //! The hive of this machine announces itself with `POST /v1/hive/ready`.
 
 use anyhow::{bail, Result};

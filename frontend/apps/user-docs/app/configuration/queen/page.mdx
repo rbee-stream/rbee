@@ -88,7 +88,7 @@ Queen exposes the following HTTP endpoints:
 ### Hive Management
 
 - `POST /v1/hive/ready` - Hive discovery callback
-- `GET /v1/heartbeats/stream` - Live heartbeat stream (SSE)
+- `GET /v1/state/stream` - The connected hives and their workers (SSE)
 
 ### System
 
@@ -103,7 +103,7 @@ Queen exposes the following HTTP endpoints:
 - **On the same machine:** a hive of the same account finds the queen by itself and calls `POST /v1/hive/ready`.
 - **On other machines:** the queen connects to the hives in `RBEE_HIVES`.
 
-It then follows the telemetry of each hive, and connects again after a loss.
+It then follows the state of each hive, and connects again after a loss.
 
 <Separator />
 
@@ -123,9 +123,8 @@ Queen maintains several in-memory registries:
 let telemetry = Arc::new(TelemetryRegistry::new());
 ```
 
-- Stores hive telemetry data
+- Stores the last state of each hive
 - Tracks worker states
-- Provides real-time heartbeat streams
 
 <Callout variant="warning" title="In-Memory Storage">
 All registries are in-memory. Job and telemetry data is lost on restart. For production, consider implementing persistent storage.

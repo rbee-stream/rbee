@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { applyStateEvent, type Snapshot, signInToQueen, subscribe } from './state'
+import type { HiveSnapshot } from './generated'
+import { signInToQueen, subscribe } from './state'
 import { eventStream, type FakeHive, fakeHive, fixture } from './testing'
 
 let server: FakeHive | undefined
@@ -8,55 +9,30 @@ afterEach(async () => {
   await server?.close()
 })
 
-const worker = { pid: 7, instance: '8080', model: 'org/repo' }
-
-describe('applyStateEvent', () => {
-  it('lists the machines of the queen, with the workers each reported', () => {
-    let state: Snapshot = { machines: [] }
-    state = applyStateEvent(state, { type: 'queen', hive_ids: ['mac', 'gpu'] })
-    state = applyStateEvent(state, { type: 'hive_telemetry', hive_id: 'gpu', workers: [worker] })
-    state = applyStateEvent(state, { type: 'queen', hive_ids: ['mac', 'gpu'] })
-    expect(state.machines).toEqual([
-      { id: 'gpu', workers: [worker] },
-      { id: 'mac', workers: [] },
-    ])
-    state = applyStateEvent(state, { type: 'queen', hive_ids: ['mac'] })
-    expect(state.machines).toEqual([{ id: 'mac', workers: [] }])
-  })
-
-  it('keeps the machines in the same order, whichever event came last', () => {
-    const queen = { type: 'queen' as const, hive_ids: ['gpu', 'Workstation'] }
-    const listed = applyStateEvent({ machines: [] }, queen)
-    const reported = applyStateEvent(listed, { type: 'hive_telemetry', hive_id: 'gpu', workers: [worker] })
-    const ids = [listed, reported, applyStateEvent(reported, queen)].map((state) => state.machines.map((m) => m.id))
-    expect(ids).toEqual([ids[0], ids[0], ids[0]])
-  })
-})
-
-const HEARTBEAT = eventStream(fixture('heartbeat'))
+const STATE = eventStream(fixture('hive_state'))
 
 describe('subscribe', () => {
   it('reads what a hive sends, reports a loss and connects again', async () => {
     server = await fakeHive((res) => {
-      res.write(HEARTBEAT)
+      res.write(STATE)
       if (server?.requests.length === 1) setTimeout(() => res.destroy(), 20)
     })
-    const snapshots: Snapshot[] = []
+    const snapshots: HiveSnapshot[] = []
     const connected: boolean[] = []
     const stop = subscribe(
       server.url,
-      (snapshot) => snapshots.push(snapshot),
+      (snapshot: HiveSnapshot) => snapshots.push(snapshot),
       (now) => connected.at(-1) !== now && connected.push(now),
     )
     await vi.waitFor(() => expect(connected).toEqual([true, false, true]), 4000)
-    const { hive_id, workers } = fixture<{ hive_id: string; workers: unknown[] }>('heartbeat')
-    expect(snapshots[0]).toEqual({ machines: [{ id: hive_id, workers }] })
+    expect(snapshots[0]).toEqual(fixture('hive_state'))
+    expect(server.requests[0]).toContain('/v1/state/stream')
     stop()
   })
 
   it('is not connected after 30 s without a byte', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
-    server = await fakeHive((res) => void res.write(HEARTBEAT))
+    server = await fakeHive((res) => void res.write(STATE))
     const connected: boolean[] = []
     const stop = subscribe(
       server.url,
@@ -80,7 +56,7 @@ describe('subscribe', () => {
     server = await fakeHive((res, req) => {
       if (req.headers.authorization !== 'Bearer key') return void res.writeHead(401).end('{"error":"token_required"}')
       if (req.url === '/v1/models') return void res.end('{"data":[]}')
-      res.write(HEARTBEAT)
+      res.write(STATE)
     })
     const seen: string[] = []
     const stop = subscribe(
@@ -98,7 +74,7 @@ describe('subscribe', () => {
   })
 
   it('stops for good', async () => {
-    server = await fakeHive((res) => void res.write(HEARTBEAT))
+    server = await fakeHive((res) => void res.write(STATE))
     let calls = 0
     const stop = subscribe(
       server.url,

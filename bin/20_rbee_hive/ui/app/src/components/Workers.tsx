@@ -1,4 +1,4 @@
-import { type WorkerProcess, stopWorker } from '@rbee/client'
+import { stopWorker, type WorkerInfo } from '@rbee/client'
 import { Button } from '@rbee/ui/atoms'
 import { HIVE_URL, useChange, useInstalledWorkers, useWorkers } from '../useHive'
 import { Row, Section } from './Section'
@@ -7,26 +7,32 @@ export function Workers() {
   return (
     <Section
       title="Workers"
-      description="Processes that serve a model"
+      description="Programs that serve a model"
       list={useWorkers()}
       empty="No worker is running. Start one from a model."
-      row={(worker) => <RunningWorker key={worker.pid} worker={worker} />}
+      row={(worker) => <RunningWorker key={worker.id} worker={worker} />}
     />
   )
 }
 
-function RunningWorker({ worker }: { worker: WorkerProcess }) {
-  const stop = useChange(() => stopWorker(HIVE_URL, worker.pid))
+function RunningWorker({ worker }: { worker: WorkerInfo }) {
+  const stop = useChange(() => stopWorker(HIVE_URL, worker.id))
+  const [action, busy] = worker.state === 'failed' ? ['Remove', 'Removing…'] : ['Stop', 'Stopping…']
+  const stopping = stop.pending || worker.state === 'stopping'
   return (
-    <Row title={worker.model || worker.id} detail={`${worker.id} · process ${worker.pid}`} error={stop.error}>
+    <Row
+      title={worker.model}
+      detail={`${worker.id} · ${worker.state}`}
+      error={stop.error ?? (worker.reason ? new Error(worker.reason) : null)}
+    >
       <Button
         size="sm"
         variant="outline"
-        disabled={stop.pending}
+        disabled={stopping}
         onClick={() => stop.run()}
-        aria-label={`Stop ${worker.id}`}
+        aria-label={`${action} ${worker.id}`}
       >
-        {stop.pending ? 'Stopping…' : 'Stop'}
+        {stopping ? busy : action}
       </Button>
     </Row>
   )

@@ -461,7 +461,7 @@ over Tailscale. The hive needs a secret, and the queen must know it:
 (umask 077; head -c 32 /dev/urandom | base64 > ~/.config/rbee/token)
 
 # GPU machine: listen on its Tailscale address. The hive reads the token file and asks for it.
-# Workers it spawns listen on the same address and ask for the same token.
+# Its workers listen on 127.0.0.1 only; requests reach them through the hive.
 RBEE_BIND_ADDR=100.64.0.19 rbee-hive
 
 # Queen machine: connect to that hive under the name "gpu", and show it the token
@@ -473,18 +473,16 @@ rbee worker --hive gpu spawn --model Qwen/Qwen2.5-0.5B-Instruct-GGUF --worker cu
 rbee infer --model Qwen/Qwen2.5-0.5B-Instruct-GGUF "Hello"
 ```
 
-The GPU machine's firewall must allow TCP 7835 (hive) and 8080–8099 (workers) from the
-queen. Keep that limited to your tailnet or LAN. A hive or queen that listens beyond its own
+The GPU machine's firewall must allow TCP 7835 (hive) from the queen. Keep that limited to your tailnet or LAN. A hive or queen that listens beyond its own
 machine does not start without a secret. To use the queen from other machines too, set
 `RBEE_BIND_ADDR` and `RBEE_API_KEY` on it.
 
 To run rbee under systemd, use the user units in [`deploy/systemd/`](deploy/systemd/):
-`rbee-queen` on the queen machine, `rbee-hive` (and optionally `rbee-worker@<name>`
-to keep one model loaded) on each GPU machine. Each unit file lists its install
-steps. The queen is light and can start at boot (`loginctl enable-linger $USER` makes
-user units start without a login). Start the hive and workers with
-`systemctl --user start` when you need them instead of enabling them at boot: a
-running worker holds its model in VRAM even when idle.
+`rbee-queen` on the queen machine, `rbee-hive` on each GPU machine. Each unit file lists its install steps. The queen is light and can start at boot (`loginctl enable-linger $USER` makes
+user units start without a login). Start the hive with
+`systemctl --user start` when you need it instead of enabling it at boot: it starts the
+workers again that ran before, and a worker holds its model in VRAM even when idle.
+Stopping the hive stops its workers.
 
 ### IDE Configuration
 ```bash
@@ -602,8 +600,8 @@ This project is **99% AI-generated code** via Character-Driven Development. Six 
 - Read [SECURITY.md](./SECURITY.md) for vulnerability reporting
 - queen-rbee, rbee-hive and the workers listen on `127.0.0.1` by default. There every program
   on the machine may use them; websites may not.
-- To reach a daemon from another machine, set `RBEE_BIND_ADDR` (queen, hive) or
-  `RBEE_WORKER_BIND_ADDR` (workers of a hive). It then also needs a secret, and every request
+- To reach a queen or hive from another machine, set `RBEE_BIND_ADDR`. Workers always listen on
+  `127.0.0.1` and answer only their hive. The daemon then also needs a secret, and every request
   must show it: `RBEE_API_KEY` for the queen, `RBEE_TOKEN` or `~/.config/rbee/token` for a hive.
 - The traffic is not encrypted: use a tailnet, or a proxy with TLS. Set the secret before you
   put a proxy in front.

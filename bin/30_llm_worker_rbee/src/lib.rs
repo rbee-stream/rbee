@@ -6,7 +6,6 @@ pub mod device;
 pub mod engine;
 pub mod http;
 pub mod run;
-pub mod settings;
 pub mod token_output_stream;
 
 pub use run::{run, run_with, serve, Args};

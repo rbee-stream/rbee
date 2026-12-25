@@ -3,17 +3,13 @@
 use crate::types::ScheduleResult;
 use crate::JobScheduler;
 use queen_rbee_telemetry_registry::{InFlightGuard, TelemetryRegistry};
-use rbee_contract::{ErrorCode, InferRequest, JobError, NoSingleModel, WorkerRequest};
+use rbee_contract::{ErrorCode, HiveOperation, InferRequest, JobError, NoSingleModel};
 use rbee_daemon::Peers;
 use rbee_jobs::{ClientError, JobClient, RemoteJob};
 use std::sync::Arc;
-use std::time::Duration;
-
-/// How long a worker may give no token before the request is abandoned
-const IDLE_LIMIT: Duration = Duration::from_secs(120);
 
 /// Picks the worker for a model with the fewest requests in flight (see
-/// [`TelemetryRegistry::find_best_worker_for_model`]) and starts the inference on it.
+/// [`TelemetryRegistry::find_best_worker_for_model`]) and starts the inference on it, through its hive.
 pub struct SimpleScheduler {
     worker_registry: Arc<TelemetryRegistry>,
     http: reqwest::Client,
@@ -32,42 +28,19 @@ impl SimpleScheduler {
         scheduled: ScheduleResult,
         request: InferRequest,
     ) -> Result<(RemoteJob, InFlightGuard), ClientError> {
-        let ScheduleResult { hive_id, worker_id, worker_url, worker_port, .. } = scheduled;
-        let in_flight = self.worker_registry.begin_request(&hive_id, &worker_port.to_string());
-        let hive = self.worker_registry.get_hive(&hive_id);
-        let worker = JobClient {
+        let ScheduleResult { hive_id, hive_url, worker_id, .. } = scheduled;
+        let in_flight = self.worker_registry.begin_request(&hive_id, &worker_id);
+        let hive = JobClient {
             http: self.http.clone(),
-            base_url: worker_url,
-            // A worker asks for the secret of its hive
-            token: hive.and_then(|hive| self.hives.token_for(&hive.hostname)),
-            name: format!("worker '{worker_id}' on hive '{hive_id}'"),
-            update: format!("rbee worker --hive {hive_id} download llm-worker-rbee-<cpu|cuda|metal>, and start it again"),
+            token: self.hives.token_for(&hive_url),
+            base_url: hive_url,
+            name: format!("hive '{hive_id}'"),
+            update: format!("rbee hive install {hive_id}"),
             version: env!("CARGO_PKG_VERSION"),
         };
-        let job = worker.start(&WorkerRequest::Infer(request)).await?;
-        Ok((job.with_event_limit(IDLE_LIMIT), in_flight))
+        let job = hive.start(&HiveOperation::Infer { worker_id, request }).await?;
+        Ok((job, in_flight))
     }
-
-    /// Base URL of a worker, using the host its hive was registered with
-    fn worker_url(&self, hive_id: &str, port: u16) -> String {
-        let host = self
-            .worker_registry
-            .get_hive(hive_id)
-            .and_then(|hive| host_of(&hive.hostname))
-            .unwrap_or_else(|| "localhost".to_string());
-        format!("http://{}:{}", host, port)
-    }
-}
-
-/// Host part of a hive address, which may be a full URL ("http://10.0.0.5:7835") or a bare host
-fn host_of(address: &str) -> Option<String> {
-    if let Ok(url) = url::Url::parse(address) {
-        if let Some(host) = url.host_str() {
-            return Some(host.to_string());
-        }
-    }
-    let host = address.split(':').next().unwrap_or("").trim();
-    (!host.is_empty()).then(|| host.to_string())
 }
 
 #[async_trait::async_trait]
@@ -88,35 +61,10 @@ impl JobScheduler for SimpleScheduler {
             ),
         })?;
 
-        // Hives report a worker's port as its "instance"
-        let worker_port: u16 = worker.instance.parse().map_err(|_| {
-            JobError::new(ErrorCode::Internal, format!("worker reported invalid port '{}'", worker.instance))
+        let hive_url = self.worker_registry.followed_url(&hive_id).ok_or_else(|| {
+            JobError::new(ErrorCode::Unavailable, format!("Hive '{hive_id}' is no longer connected to the queen"))
         })?;
-        let worker_id = format!("{}-{}", worker.group, worker.instance);
-        let worker_url = self.worker_url(&hive_id, worker_port);
-        tracing::info!("Selected worker '{}' on hive '{}' at {} for '{}'", worker_id, hive_id, worker_url, model);
-
-        Ok(ScheduleResult {
-            hive_id,
-            worker_id,
-            worker_url,
-            worker_port,
-            model: worker.model.clone().unwrap_or_else(|| model.to_string()),
-            device: worker.group.clone(),
-        })
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn extracts_host_from_hive_address() {
-        assert_eq!(host_of("http://10.0.0.5:7835").as_deref(), Some("10.0.0.5"));
-        assert_eq!(host_of("http://gaming-pc:7835/").as_deref(), Some("gaming-pc"));
-        assert_eq!(host_of("gaming-pc").as_deref(), Some("gaming-pc"));
-        assert_eq!(host_of("gaming-pc:7835").as_deref(), Some("gaming-pc"));
-        assert_eq!(host_of(""), None);
+        tracing::info!("Selected worker '{}' on hive '{}' for '{}'", worker.id, hive_id, model);
+        Ok(ScheduleResult { hive_id, hive_url, worker_id: worker.id, model: worker.model })
     }
 }

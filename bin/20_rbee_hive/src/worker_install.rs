@@ -493,9 +493,9 @@ mod tests {
         let (end, packaged) = end_of_build(&script, dir.path(), Some(&pid_file)).await;
 
         assert_eq!(end, Some(rbee_jobs::Cancel::Ended(rbee_contract::JobEvent::Cancelled)));
-        let pid = std::fs::read_to_string(&pid_file).unwrap();
-        let state = std::fs::read_to_string(format!("/proc/{}/stat", pid.trim())).unwrap_or_default();
-        assert!(state.is_empty() || state.contains(") Z "), "still runs: {state}");
+        // 1 is: found none. One that has ended and waits for its parent does not count.
+        let running = std::process::Command::new("pgrep").args(["-r", "R,S,D", "-F"]).arg(&pid_file).status().unwrap();
+        assert_eq!(running.code(), Some(1), "still runs");
         assert!(!packaged.exists());
     }
 }

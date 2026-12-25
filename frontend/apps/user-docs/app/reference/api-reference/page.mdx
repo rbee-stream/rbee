@@ -67,7 +67,7 @@ id: 1
 data: {"type":"progress","message":"Starting a cpu worker..."}
 
 id: 2
-data: {"type":"result","value":{"worker_id":"worker-cpu-8080"}}
+data: {"type":"result","value":{"worker_id":"cpu0-91c4"}}
 
 id: 3
 data: {"type":"done"}
@@ -103,20 +103,15 @@ curl -X POST http://localhost:7833/v1/hive/ready \
 
 ---
 
-**GET /v1/heartbeats/stream**
+**GET /v1/state/stream**
 
-Stream live heartbeat events from all hives (SSE).
+The connected hives with their devices and workers: at once, and again after each change (SSE).
 
 ```bash
-curl -N http://localhost:7833/v1/heartbeats/stream
+curl -N http://localhost:7833/v1/state/stream
 ```
 
-**Event Stream:**
-```
-data: {"hive_id":"localhost","status":"healthy","workers":3}
-
-data: {"hive_id":"gpu-server","status":"healthy","workers":5}
-```
+**See:** [Live State](/architecture/heartbeats) for the fields.
 
 ### System
 
@@ -222,108 +217,22 @@ curl http://localhost:7835/v1/capabilities
 }
 ```
 
-### Telemetry
+### State
 
-**GET /v1/heartbeats/stream**
+**GET /v1/state/stream**
 
-Stream hive heartbeat events (SSE).
+The devices and workers of this hive: at once, and again after each change (SSE).
 
 ```bash
-curl -N http://localhost:7835/v1/heartbeats/stream
+curl -N http://localhost:7835/v1/state/stream
 ```
 
 <Separator />
 
-## Worker API (Dynamic Ports)
+## Workers
 
-**Workers use dynamically assigned ports starting from 8080.**
-
-The hive assigns ports automatically when spawning workers. To find a worker's port:
-- Check queen telemetry: `GET /v1/heartbeats/stream`
-- Check hive telemetry: Worker process stats include port
-- Use `ps aux | grep worker` to see command-line args
-
-Examples below use port 8080, but your worker may be on a different port.
-
-### Health & Info
-
-**GET /health**
-
-Worker health check.
-
-```bash
-curl http://localhost:8080/health
-```
-
-**Response:**
-```
-OK
-```
-
----
-
-**GET /info**
-
-Worker information.
-
-```bash
-curl http://localhost:8080/info
-```
-
-**Response:**
-```json
-{
-  "name": "llm-worker-cuda",
-  "version": "0.1.0",
-  "worker_type": "cuda",
-  "model_loaded": "llama-3-8b-q4_k_m",
-  "capabilities": ["text-generation"]
-}
-```
-
-### Inference
-
-**POST /v1/infer**
-
-Run inference on the worker.
-
-```bash
-curl -X POST http://localhost:8080/v1/infer \
-  -H "Content-Type: application/json" \
-  -d '{
-    "prompt": "Once upon a time",
-    "max_tokens": 100,
-    "temperature": 0.7
-  }'
-```
-
-**Response:**
-```json
-{
-  "output": "Once upon a time, in a land far away...",
-  "tokens_generated": 100,
-  "inference_time_ms": 1250
-}
-```
-
-### OpenAI Compatible
-
-**POST /v1/chat/completions**
-
-OpenAI-compatible chat endpoint.
-
-```bash
-curl -X POST http://localhost:8080/v1/chat/completions \
-  -H "Content-Type: application/json" \
-  -d '{
-    "model": "llama-3-8b",
-    "messages": [
-      {"role": "user", "content": "Hello!"}
-    ]
-  }'
-```
-
-**See:** [OpenAI Compatible API](/reference/api-openai-compatible) for full details.
+A worker listens on `127.0.0.1` and answers only its hive. Send requests to the queen, or to the hive with the
+operation [`infer`](/reference/job-operations).
 
 <Separator />
 
@@ -372,7 +281,7 @@ curl -H "Authorization: Bearer $RBEE_API_KEY" \
 ### Connection
 
 ```bash
-curl -N http://localhost:7833/v1/heartbeats/stream
+curl -N http://localhost:7833/v1/state/stream
 ```
 
 **Headers:**
@@ -385,9 +294,7 @@ Connection: keep-alive
 ### Event Format
 
 ```
-data: {"event":"heartbeat","hive_id":"localhost","timestamp":"2025-11-08T15:30:00Z"}
-
-data: {"event":"worker_spawned","worker_id":"worker_123"}
+data: {"machines":[{"name":"localhost","snapshot":{"devices":[],"workers":[]}}]}
 ```
 
 ### Reconnection
@@ -395,7 +302,7 @@ data: {"event":"worker_spawned","worker_id":"worker_123"}
 Clients should implement automatic reconnection with exponential backoff:
 
 ```javascript
-const eventSource = new EventSource('/v1/heartbeats/stream');
+const eventSource = new EventSource('/v1/state/stream');
 
 eventSource.onerror = () => {
   // Reconnect after delay

@@ -116,9 +116,8 @@ impl JobClient {
             cuts: 0,
             cancel_asked: false,
             let_go: false,
-            outlives_stop: false,
+            at_stop: AtStop::Cancel,
             ended: false,
-            event_limit: None,
         };
         job.open().await?;
         Ok(job)
@@ -207,6 +206,13 @@ impl JobClient {
     }
 }
 
+/// What happens to a job there when this program stops while it relays it
+enum AtStop {
+    Cancel,
+    Leave,
+    Await,
+}
+
 /// A job on another program. Dropping it before its end cancels it there, unless a stop of this program left it.
 pub struct RemoteJob {
     client: JobClient,
@@ -218,21 +224,21 @@ pub struct RemoteJob {
     cancel_asked: bool,
     /// The other program answered the cancel, or the job was left running there
     let_go: bool,
-    outlives_stop: bool,
+    at_stop: AtStop,
     ended: bool,
-    event_limit: Option<Duration>,
 }
 
 impl RemoteJob {
-    /// Fail when no event comes for this long, also while the server still sends comments.
-    pub fn with_event_limit(mut self, limit: Duration) -> Self {
-        self.event_limit = Some(limit);
+    /// Leave the job running there when this program stops while it relays it. A cancel still cancels it there.
+    pub fn outliving_a_stop(mut self) -> Self {
+        self.at_stop = AtStop::Leave;
         self
     }
 
-    /// Leave the job running there when this program stops while it relays it. A cancel still cancels it there.
-    pub fn outliving_a_stop(mut self) -> Self {
-        self.outlives_stop = true;
+    /// Follow the job to its end when this program stops while it relays it, because the other program is told to stop
+    /// too and ends the job itself. A cancel still cancels it there.
+    pub fn ending_with_a_stop(mut self) -> Self {
+        self.at_stop = AtStop::Await;
         self
     }
 
@@ -248,16 +254,6 @@ impl RemoteJob {
 
     /// The next event; `None` when the job is done. A job that ended otherwise is an error. A call may be dropped.
     pub async fn next(&mut self) -> Result<Option<JobEvent>, ClientError> {
-        let Some(limit) = self.event_limit else { return self.next_event().await };
-        if let Ok(event) = timeout(limit, self.next_event()).await {
-            return event;
-        }
-        let message =
-            format!("{} did not go on with the job for {} s", self.client.name, limit.as_secs());
-        Err(ClientError::Failed(JobError::new(ErrorCode::Unavailable, message)))
-    }
-
-    async fn next_event(&mut self) -> Result<Option<JobEvent>, ClientError> {
         if self.ended {
             return Ok(None);
         }
@@ -331,7 +327,8 @@ impl RemoteJob {
     }
 
     /// Follow the job as the work of a job here: its events go on unchanged, and a cancel here cancels it there.
-    /// So does a stop of this program, except after [`RemoteJob::outliving_a_stop`].
+    /// So does a stop of this program, except after [`RemoteJob::outliving_a_stop`] and
+    /// [`RemoteJob::ending_with_a_stop`].
     pub async fn relay(mut self, ctx: &JobCtx) -> anyhow::Result<Value> {
         let outcome = self.follow(ctx).await;
         let left = matches!(outcome, Err(ClientError::LeftRunning { .. }));
@@ -346,15 +343,20 @@ impl RemoteJob {
 
     async fn follow(&mut self, ctx: &JobCtx) -> Result<Value, ClientError> {
         let mut result = Value::Null;
+        let mut asked_to_end = false;
         loop {
             let event = tokio::select! {
                 event = self.next() => event?,
-                _ = ctx.cancel.cancelled(), if !self.cancel_asked => {
-                    if self.outlives_stop && ctx.is_stopping() {
-                        self.let_go = true;
-                        return Err(ClientError::LeftRunning { name: self.client.name.clone() });
+                _ = ctx.cancel.cancelled(), if !asked_to_end => {
+                    asked_to_end = true;
+                    match self.at_stop {
+                        AtStop::Leave if ctx.is_stopping() => {
+                            self.let_go = true;
+                            return Err(ClientError::LeftRunning { name: self.client.name.clone() });
+                        }
+                        AtStop::Await if ctx.is_stopping() => {}
+                        _ => drop(self.cancel().await?),
                     }
-                    self.cancel().await?;
                     continue;
                 }
             };

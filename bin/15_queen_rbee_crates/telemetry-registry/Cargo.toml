@@ -15,3 +15,4 @@ path = "src/lib.rs"
 
 [dependencies]
 rbee-contract = { path = "../../../crates/contract" }
+tokio = { version = "1", features = ["sync"] }

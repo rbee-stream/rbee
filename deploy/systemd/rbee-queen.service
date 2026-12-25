@@ -9,8 +9,6 @@
 
 [Unit]
 Description=rbee queen (scheduler and OpenAI-compatible API)
-After=network-online.target
-Wants=network-online.target
 
 [Service]
 EnvironmentFile=%h/.config/rbee/queen.env

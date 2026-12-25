@@ -19,5 +19,4 @@ tracing = "0.1"
 queen-rbee-telemetry-registry = { path = "../telemetry-registry" }
 rbee-contract = { path = "../../../crates/contract" }
 rbee-jobs = { path = "../../../crates/jobs" }
-url = "2.5"
 rbee-daemon = { path = "../../../crates/daemon" }

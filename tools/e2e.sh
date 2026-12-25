@@ -46,10 +46,10 @@ model="e2e/fake-model:fake.gguf"
 folder="$hive_home/.cache/rbee/models/e2e-fake-model-fake.gguf"
 mkdir -p "$folder" "$(dirname "$worker")"
 cp "$target/examples/fake_worker" "$worker"
-echo "not a model" > "$folder/model.gguf"
+: > "$folder/model.gguf" # The fake worker takes its behaviour from this file: ready at once.
 cat > "$folder/metadata.json" <<JSON
 {"artifact": {"id": "$model", "name": "fake-model", "author": null, "source": "Local", "path": "$folder/model.gguf",
-  "size": 12, "status": "Available", "addedAt": "2026-01-01T00:00:00Z", "modelType": "Llm"},
+  "size": 0, "status": "Available", "addedAt": "2026-01-01T00:00:00Z", "modelType": "Llm"},
  "added_at": "2026-01-01T00:00:00Z", "last_accessed": null}
 JSON
 
@@ -119,7 +119,7 @@ expect "the hive without its token" "$([ "$1" = none ] && echo 200 || echo 401)"
 expect "the queen without its key" "$([ "$1" = env ] && echo 401 || echo 200)" "$(status_of "$queen/v1/models")"
 
 operation '{"operation": "worker_spawn", "hive_id": "'$hive_id'", "model": "hf:e2e/fake-model", "worker": "cpu"}'
-grep -q 'worker_id' "$home/job.log"
+id="$(sed -n 's/.*"worker_id":"\([^"]*\)".*/\1/p' "$home/job.log")"
 wait_for "the worker in the queen's list" serves_model
 
 answer="$(curl -fsS --max-time 30 "${queen_key[@]}" "$queen/v1/chat/completions" \
@@ -130,12 +130,12 @@ expect "the answer of the command line" "You said: Hello" \
   "$(keeper infer --model e2e/fake-model Hello 2> "$home/job.log")"
 grep -q completion_tokens "$home/job.log"
 
-pid="$(pgrep -f "$worker")"
-port="$(tr '\0' '\n' < "/proc/$pid/cmdline" | grep -A 1 -x -e --port | tail -n 1)"
+# On this machine only, with a secret that only its hive knows, however the hive is reached.
+port="$(pgrep -af "$worker" | sed 's/.*--port \([0-9]*\).*/\1/')"
 job='{"operation": "infer", "model": "e2e/fake-model", "prompt": "Hello"}'
-expect "the worker without its token" "$([ "$1" = none ] && echo 200 || echo 401)" \
-  "$(status_of "http://$hive_ip:$port/v1/jobs" --json "$job")"
-operation "{\"operation\": \"worker_process_delete\", \"hive_id\": \"$hive_id\", \"pid\": $pid}"
+expect "the worker without its token" 401 "$(status_of "http://127.0.0.1:$port/v1/jobs" --json "$job")"
+keeper worker --hive "$hive_id" list | grep -qF "$id" # through the queen
+keeper worker --hive "$hive_id" stop "$id"
 if pgrep -f "$worker" > /dev/null; then
   echo "the worker still runs" >&2
   exit 1

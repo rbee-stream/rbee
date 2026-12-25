@@ -109,6 +109,8 @@ impl Job {
 #[derive(Clone)]
 pub struct JobCtx {
     job: Arc<Job>,
+    /// Id of the job
+    pub id: String,
     /// Fires when the job is cancelled or the daemon stops. The work must then clean up and return an error.
     pub cancel: CancellationToken,
 }
@@ -129,7 +131,7 @@ impl JobCtx {
     }
 
     /// Whether the daemon stops and nobody asked for a cancel before
-    pub(crate) fn is_stopping(&self) -> bool {
+    pub fn is_stopping(&self) -> bool {
         self.job.log.borrow().stopping
     }
 
@@ -199,7 +201,7 @@ impl Jobs {
         }
         let (jobs, job_id) = (self.clone(), id.clone());
         tokio::spawn(async move {
-            run(&job, work).await;
+            run(&job, &job_id, work).await;
             drop(job);
             jobs.keep_finished(&job_id).await;
         });
@@ -292,13 +294,13 @@ impl Drop for Reader {
     }
 }
 
-async fn run<T, F, W>(job: &Arc<Job>, work: W)
+async fn run<T, F, W>(job: &Arc<Job>, id: &str, work: W)
 where
     T: Serialize,
     F: Future<Output = anyhow::Result<T>>,
     W: FnOnce(JobCtx) -> F,
 {
-    let ctx = JobCtx { job: job.clone(), cancel: job.cancel.clone() };
+    let ctx = JobCtx { job: job.clone(), id: id.to_string(), cancel: job.cancel.clone() };
     let work = async { Ok(serde_json::to_value(work(ctx).await?)?) };
     let outcome = AssertUnwindSafe(work).catch_unwind().await;
     job.log.send_modify(|log| {

@@ -1,8 +1,7 @@
 import capabilities from '@rbee/client/fixtures/capabilities.json'
-import heartbeat from '@rbee/client/fixtures/heartbeat.json'
+import hiveState from '@rbee/client/fixtures/hive_state.json'
 import modelList from '@rbee/client/fixtures/model_list.json'
 import installed from '@rbee/client/fixtures/worker_list_installed.json'
-import processes from '@rbee/client/fixtures/worker_process_list.json'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import App from './App'
@@ -18,7 +17,8 @@ const SPAWN_FAILED = failed('This model is not downloaded on this machine')
 /** The hive behind the page: what each operation streams, and the operations it got. */
 let answers: Record<string, string | Promise<string>>
 let operations: Record<string, unknown>[]
-let dropHeartbeats: () => void
+let send: (state: unknown) => void
+let drop: () => void
 let reachable: boolean
 /** The token that the hive asks for, when it does */
 let token: string | null
@@ -38,7 +38,6 @@ beforeEach(() => {
   })
   answers = {
     model_list: result({ models: [READY] }),
-    worker_process_list: result(processes),
     worker_list_installed: result(installed),
   }
   vi.stubGlobal('fetch', async (url: string, init: RequestInit = {}) => {
@@ -56,12 +55,13 @@ beforeEach(() => {
       return Response.json({ error: 'token_required', message: '' }, { status: 401 })
     }
     if (pathname === '/v1/capabilities') return Response.json(capabilities)
-    if (pathname === '/v1/heartbeats/stream') {
+    if (pathname === '/v1/state/stream') {
       return new Response(
         new ReadableStream({
           start(controller) {
-            controller.enqueue(new TextEncoder().encode(stream(heartbeat)))
-            dropHeartbeats = () => controller.close()
+            send = (state) => controller.enqueue(new TextEncoder().encode(stream(state)))
+            drop = () => controller.close()
+            send(hiveState)
           },
         }),
       )
@@ -81,10 +81,10 @@ afterEach(() => {
 
 it('shows the devices, models, workers and installed workers of the hive', async () => {
   render(<App />)
-  expect(await screen.findByText('Hive: workstation')).toBeTruthy()
   expect(await region('Devices').findByText('GPU-0 · 24 GB GPU memory')).toBeTruthy()
   expect(await region('Models').findByText('0.40 GB')).toBeTruthy()
-  expect(await region('Workers').findByText('worker-cuda-8080 · process 76')).toBeTruthy()
+  expect(await region('Workers').findByText('cuda0-7f3a · ready')).toBeTruthy()
+  expect(region('Workers').getByRole('alert').textContent).toContain('Error: The model is broken')
   expect(await region('Installed workers').findByText('llm-worker-rbee-cuda-0.2.0-linux')).toBeTruthy()
 })
 
@@ -135,10 +135,10 @@ it('reads the models again after one is deleted', async () => {
 
 it('stops a worker', async () => {
   render(<App />)
-  fireEvent.click(await screen.findByRole('button', { name: 'Stop worker-cuda-8080' }))
-  answers.worker_process_list = result({ workers: [] })
+  fireEvent.click(await screen.findByRole('button', { name: 'Stop cpu0-91c4' }))
+  await vi.waitFor(() => expect(sent('worker_stop')).toMatchObject([{ worker_id: 'cpu0-91c4' }]))
+  send({ ...hiveState, workers: [] })
   expect(await screen.findByText(/^No worker is running/)).toBeTruthy()
-  expect(sent('worker_process_delete')).toMatchObject([{ pid: 76 }])
 })
 
 it('downloads the model that is typed in', async () => {
@@ -156,8 +156,8 @@ it('says that the connection is lost and keeps the lists', async () => {
   expect(await screen.findByText('Connected')).toBeTruthy()
   await region('Models').findByText(MODEL)
   reachable = false
-  dropHeartbeats()
-  expect((await screen.findByRole('alert')).textContent).toContain('Lost the connection to this hive')
+  drop()
+  expect(await screen.findByText(/^Lost the connection to this hive/)).toBeTruthy()
   expect(region('Models').getByText(MODEL)).toBeTruthy()
 })
 

@@ -55,8 +55,8 @@ pub(crate) fn routes(worker: Worker, token: String) -> Router {
 fn refusal(request: &Request, expected: &str) -> Option<Response> {
     let (error, message) = match bearer(request.headers()) {
         Some(token) if same_secret(token, expected) => return None,
-        Some(_) => ("invalid_token", "The bearer token is not this worker's RBEE_TOKEN."),
-        None => ("token_required", "This worker requires RBEE_TOKEN as a bearer token."),
+        Some(_) => ("invalid_token", "The bearer token is not this worker's RBEE_WORKER_TOKEN."),
+        None => ("token_required", "This worker requires RBEE_WORKER_TOKEN as a bearer token."),
     };
     tracing::warn!("Refused a request: {error}");
     Some((StatusCode::UNAUTHORIZED, Json(json!({"error": error, "message": message}))).into_response())

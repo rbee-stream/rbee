@@ -12,16 +12,16 @@ mod worker;
 
 pub use hive::{
     CatalogWorker, CatalogWorkers, HiveOperation, InstalledWorker, InstalledWorkers, ModelInfo, ModelList, ModelState,
-    WorkerProcess, WorkerProcesses, WorkerSpawned,
+    WorkerList, WorkerSpawned,
 };
 pub use infer::{ChatMessage, Finish, InferReport, InferRequest, Input, Sampling};
 pub use job::{ErrorCode, JobAccepted, JobError, JobEvent, PROTOCOL};
 pub use model_id::{resolve, InvalidModelId, ModelId, NoSingleModel};
 pub use queen::QueenRequest;
 pub use state::{
-    Capabilities, Device, DeviceType, HealthStatus, HiveEvent, HiveInfo, HiveReady, OperationalStatus, ProcessStats,
-    QueenEvent,
+    Capabilities, Device, DeviceType, HiveReady, HiveSnapshot, Machine, QueenSnapshot, WorkerInfo, WorkerState,
 };
 pub use worker::{
-    Backend, Build, UnknownBackend, WorkerHealth, WorkerKind, WorkerRequest, RELEASED_BUILDS, SUPPORTED_ARCHITECTURES,
+    Backend, Build, UnknownBackend, WorkerHealth, WorkerKind, WorkerRequest, EXIT_PORT_TAKEN, RELEASED_BUILDS,
+    SUPPORTED_ARCHITECTURES,
 };

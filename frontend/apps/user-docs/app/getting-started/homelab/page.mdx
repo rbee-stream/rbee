@@ -142,7 +142,6 @@ rbee hive start --host home-server
 Each hive will:
 - Detect local GPUs/hardware
 - Connect to the queen at your workstation
-- Send heartbeats with capability information
 
 ## Step 6: Verify the colony
 
@@ -259,10 +258,10 @@ rbee hive start --host gaming-pc
 rbee hive uninstall --host gaming-pc
 ```
 
-### List all workers across all hives
+### List the workers of all hives
 
 ```bash
-rbee worker list
+rbee status
 ```
 
 ## Advanced: Load balancing

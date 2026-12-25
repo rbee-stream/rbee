@@ -101,12 +101,12 @@ mod tests {
     }
 
     #[test]
-    fn worker_has_the_process_commands() {
+    fn a_worker_is_started_listed_and_stopped() {
         for args in [
             &["rbee", "worker", "--hive", "gpu", "spawn", "--model", "m", "--worker", "cuda", "--device", "1"][..],
-            &["rbee", "worker", "process", "list"],
-            &["rbee", "worker", "process", "get", "42"],
-            &["rbee", "worker", "process", "delete", "42"],
+            &["rbee", "worker", "list"],
+            &["rbee", "worker", "stop", "cuda1-7f3a"],
+            &["rbee", "worker", "installed"],
         ] {
             assert!(Cli::try_parse_from(args).is_ok(), "{args:?}");
         }

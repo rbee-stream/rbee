@@ -9,7 +9,7 @@ mod settings;
 pub use access::Access;
 pub use instance::{local, local_url, read, state_dir, Address, Instance, Peers, Record, State};
 pub use serve::{app, exit, listen, log_to_stderr, serve, stop_on_signals};
-pub use settings::{check_bind, environment, Settings, Source};
+pub use settings::{environment, Settings, Source};
 
 /// One of the two daemons
 #[derive(Debug, PartialEq, Eq)]

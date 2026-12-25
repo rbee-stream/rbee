@@ -15,14 +15,14 @@ There is one program per backend, each built with its own feature:
 ```bash
 cargo build --release -p llm-worker-rbee --no-default-features --features cuda --bin llm-worker-rbee-cuda
 
-llm-worker-rbee-cuda --worker-id test --model model.gguf --model-ref org/repo:model.gguf --port 8090 --device 0
+llm-worker-rbee-cuda --model model.gguf --model-id org/repo:model.gguf --port 8090 --device 0
 ```
 
 `--stop-with-parent` ends it as soon as its stdin closes. `--version` prints its version and that of the protocol.
 
 ## HTTP
 
-It listens before it loads the model.
+It listens on 127.0.0.1 only, and before it loads the model.
 
 - `GET /health`, open to everybody: 503 `{"state":"loading","idle_ms":…}` while it loads the model, then 200
   `{"state":"ready","busy":…,"idle_ms":…,"model":…,"version":…}`. `idle_ms` is the time since the work last got a step
@@ -36,11 +36,10 @@ At SIGTERM or Ctrl-C the running answer gets 10 seconds to end; one that waits f
 
 | Variable | Meaning |
 | --- | --- |
-| `RBEE_WORKER_BIND_ADDR`, else `RBEE_BIND_ADDR` | Address to listen on, by default 127.0.0.1 |
-| `RBEE_TOKEN` | Secret that callers must show. Needed for an address that is not loopback |
+| `RBEE_WORKER_TOKEN` | Secret that callers must show. A hive gives each of its workers a new one |
 | `RUST_LOG` | What it logs to stderr, by default `info` |
 
-For developers:
+For developers, in the environment of the hive (a worker does not see its `hive.env`):
 
 | Variable | Meaning |
 | --- | --- |

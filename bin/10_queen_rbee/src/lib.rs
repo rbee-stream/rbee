@@ -6,7 +6,7 @@ mod hive_subscriber;
 mod http;
 mod job_router;
 
-pub use hive_subscriber::start_hive_subscription;
+pub use hive_subscriber::HiveSubscriber;
 pub use job_router::QueenState;
 
 use anyhow::Result;
@@ -61,13 +61,13 @@ pub async fn run(args: Args, env: HashMap<String, String>) -> Result<()> {
     let (jobs, stopping) = (Jobs::default(), CancellationToken::new());
     let state = QueenState::new(Arc::new(TelemetryRegistry::new()), hives, stopping.clone());
     for (name, url) in remote_hives {
-        state.follow_hive(name, url);
+        state.subscriber.follow(name, url);
     }
     let app = app(&settings, state, jobs.clone());
 
     rbee_daemon::stop_on_signals(stopping.clone())?;
     tracing::info!("Listening on {}", rbee_daemon::local_url(settings.bind, listener.local_addr()?.port()));
-    rbee_daemon::serve(listener, app, &jobs, stopping).await
+    rbee_daemon::serve(listener, app, &jobs, async {}, stopping).await
 }
 
 #[derive(rust_embed::RustEmbed)]
@@ -82,7 +82,7 @@ pub fn app(settings: &Settings, state: QueenState, jobs: Jobs) -> Router {
     let (starter, job_state) = (jobs.clone(), state.clone());
     let routes = Router::new()
         .route("/v1/hive/ready", post(http::handle_hive_ready))
-        .route("/v1/heartbeats/stream", get(http::handle_heartbeat_stream))
+        .route("/v1/state/stream", get(http::handle_state_stream))
         .route("/v1/models", get(http::handle_list_models))
         .route("/v1/chat/completions", post(http::handle_chat_completions))
         .with_state(state)

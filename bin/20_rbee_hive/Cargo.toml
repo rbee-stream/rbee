@@ -41,8 +41,7 @@ shadow-rs = { version = "0.35", default-features = false }
 rbee-contract = { path = "../../crates/contract" }
 reqwest = { workspace = true }  # TEAM-285: For sending heartbeats to queen
 
-# TEAM-205: Device detection for capabilities endpoint
-rbee-hive-device-detection = { path = "../25_rbee_hive_crates/device-detection" }
+sysinfo = "0.32" # RAM of the machine
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 
@@ -56,12 +55,6 @@ rbee-hive-model-catalog = { path = "../25_rbee_hive_crates/model-catalog" }
 # Model provisioner for downloading models from HuggingFace
 rbee-hive-model-provisioner = { path = "../25_rbee_hive_crates/model-provisioner" }
 
-# TEAM-361: Worker telemetry (GPU, model detection, cgroup monitoring)
-rbee-hive-monitor = { path = "../25_rbee_hive_crates/monitor" }
-
-# Waits until a started worker answers
-health-poll = { path = "../96_lifecycle/health-poll" }
-
 # TEAM-272: Random port allocation
 rand = "0.8"
 
@@ -71,21 +64,13 @@ rbee-hive-artifact-catalog = { path = "../25_rbee_hive_crates/artifact-catalog" 
 # TEAM-274: Worker catalog for binary management
 rbee-hive-worker-catalog = { path = "../25_rbee_hive_crates/worker-catalog" }
 
-# TEAM-XXX: Dynamic port assignment for workers
-port-assigner = { path = "../25_rbee_hive_crates/port-assigner" }
-
-
-
-# TEAM-334: For process management (Unix only)
-[target.'cfg(unix)'.dependencies]
-nix = { version = "0.27", features = ["signal"] }
-
 [build-dependencies]
 shadow-rs = "0.35"
 
 [dev-dependencies]
 tower = { version = "0.5", features = ["util"] }
 tempfile = "3.8"
+futures = "0.3"
 # TEAM-364: Telemetry testing infrastructure
 tokio = { workspace = true, features = ["full", "test-util"] }
 serde_json = "1.0"

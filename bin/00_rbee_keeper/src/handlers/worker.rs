@@ -20,8 +20,7 @@ pub enum WorkerAction {
     /// List installed worker binaries
     /// 
     /// Shows workers that have been downloaded and installed to ~/.cache/rbee/workers/
-    #[command(visible_alias = "ls")]
-    List,
+    Installed,
 
     /// Show details of a specific worker
     /// 
@@ -54,10 +53,7 @@ pub enum WorkerAction {
         worker_id: String,
     },
 
-    /// Spawn a worker process with a model
-    /// 
-    /// Starts a worker process that loads the specified model.
-    /// The worker must already be installed.
+    /// Start a worker with a model
     Spawn {
         /// Model to load
         #[arg(long)]
@@ -70,34 +66,29 @@ pub enum WorkerAction {
         device: u32,
     },
 
-    /// Worker process management (local ps on hive)
-    #[command(subcommand)]
-    Process(WorkerProcessAction),
-}
-
-#[derive(Subcommand)]
-pub enum WorkerProcessAction {
-    /// List worker processes (local ps)
+    /// List the workers that the hive started, with their state
+    #[command(visible_alias = "ls")]
     List,
-    /// Get worker process details by PID
-    Get { pid: u32 },
-    /// Delete (kill) worker process by PID
-    Delete { pid: u32 },
+
+    /// Stop a worker, or forget one that failed
+    Stop {
+        /// Worker from `rbee worker list` (e.g., "cuda0-7f3a")
+        worker_id: String,
+    },
 }
 
 pub async fn handle_worker(hive_id: String, action: WorkerAction) -> Result<()> {
     let operation = match action {
         WorkerAction::Available => HiveOperation::WorkerCatalogList,
-        WorkerAction::List => HiveOperation::WorkerListInstalled,
+        WorkerAction::Installed => HiveOperation::WorkerListInstalled,
         WorkerAction::Get { worker_id } => HiveOperation::WorkerInstalledGet { worker_id },
         WorkerAction::Download { worker_id } => HiveOperation::WorkerInstall { worker_id },
         WorkerAction::Remove { worker_id } => HiveOperation::WorkerRemove { worker_id },
         WorkerAction::Spawn { model, worker, device } => {
             HiveOperation::WorkerSpawn { model, worker: Some(worker), device: Some(device) }
         }
-        WorkerAction::Process(WorkerProcessAction::List) => HiveOperation::WorkerProcessList,
-        WorkerAction::Process(WorkerProcessAction::Get { pid }) => HiveOperation::WorkerProcessGet { pid },
-        WorkerAction::Process(WorkerProcessAction::Delete { pid }) => HiveOperation::WorkerProcessDelete { pid },
+        WorkerAction::List => HiveOperation::WorkerList,
+        WorkerAction::Stop { worker_id } => HiveOperation::WorkerStop { worker_id },
     };
 
     // Through the queen when it runs (it knows remote hives), else straight to the hive

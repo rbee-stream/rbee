@@ -1,45 +1,7 @@
-// Live state of a queen: its machines and their workers, from /v1/heartbeats/stream.
-// A hive serves the same address with only its own telemetry.
-import type { HiveEvent, ProcessStats, QueenEvent } from './generated'
+// The live state of a hive or a queen, from its /v1/state/stream.
+import type { HiveSnapshot, QueenSnapshot } from './generated'
 import { authHeaders, fetchWithTimeout, needsPairing, setHiveToken, throwIfRefused } from './http'
 import { readEvents } from './sse'
-
-export type MachineWorker = Pick<ProcessStats, 'pid' | 'instance' | 'model'>
-
-export interface MachineState {
-  id: string
-  workers: MachineWorker[]
-}
-
-export interface Snapshot {
-  machines: MachineState[]
-}
-
-/** The parts of the events that are used here. */
-type StateEvent =
-  | Pick<Extract<QueenEvent, { type: 'queen' }>, 'type' | 'hive_ids'>
-  | { type: 'hive_telemetry' | HiveEvent['type']; hive_id: string; workers: MachineWorker[] }
-
-const byId = (a: { id: string }, b: { id: string }) => a.id.localeCompare(b.id)
-
-/** The queen's list of hives decides which machines there are; telemetry says what runs on one. */
-export function applyStateEvent(snapshot: Snapshot, event: StateEvent): Snapshot {
-  switch (event.type) {
-    case 'queen': {
-      const known = new Map(snapshot.machines.map((machine) => [machine.id, machine]))
-      const machines = event.hive_ids.map((id) => known.get(id) ?? { id, workers: [] })
-      return { machines: machines.sort(byId) }
-    }
-    case 'telemetry':
-    case 'hive_telemetry': {
-      const others = snapshot.machines.filter((machine) => machine.id !== event.hive_id)
-      const machines = [...others, { id: event.hive_id, workers: event.workers }]
-      return { machines: machines.sort(byId) }
-    }
-    default:
-      return snapshot
-  }
-}
 
 const RETRY_MS = 2000
 
@@ -53,33 +15,31 @@ const pause = (ms: number, signal: AbortSignal) =>
   })
 
 /**
- * Follow the state at `baseUrl` until the returned function is called, connecting again after a loss.
+ * Follow the state of the hive or queen at `baseUrl` until the returned function is called, connecting again after a
+ * loss. Each event is the whole state.
  * `onConnection(true)` means open and data seen within 30 s; the last snapshot stays valid as the last known state.
  * `refused` tells that this browser must first get a token: it connects by itself once there is one.
  */
-export function subscribe(
+export function subscribe<Snapshot extends HiveSnapshot | QueenSnapshot>(
   baseUrl: string,
   onSnapshot: (snapshot: Snapshot) => void,
   onConnection: (connected: boolean, refused: boolean) => void,
 ): () => void {
   const stop = new AbortController()
-  let snapshot: Snapshot = { machines: [] }
 
   const follow = async () => {
     const connection = new AbortController()
     const close = () => connection.abort()
     stop.signal.addEventListener('abort', close)
     try {
-      const url = `${baseUrl}/v1/heartbeats/stream`
+      const url = `${baseUrl}/v1/state/stream`
       const res = await fetchWithTimeout(url, { headers: authHeaders(baseUrl) }, 15_000, connection)
       await throwIfRefused(baseUrl, res, 'State request failed')
       if (!res.body) return
       for await (const data of readEvents(res.body)) {
         if (stop.signal.aborted) return
         onConnection(true, false)
-        if (data === null) continue
-        snapshot = applyStateEvent(snapshot, JSON.parse(data) as QueenEvent | HiveEvent)
-        onSnapshot(snapshot)
+        if (data !== null) onSnapshot(JSON.parse(data) as Snapshot)
       }
     } finally {
       connection.abort()

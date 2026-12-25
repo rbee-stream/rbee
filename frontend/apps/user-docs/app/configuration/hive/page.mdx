@@ -58,7 +58,6 @@ rbee-hive --build-info
 | `HIVE_ID` | `localhost` | Name of this hive |
 | `RBEE_BIND_ADDR` | `127.0.0.1` | IP address to listen on. Any other than loopback needs a secret: without one the hive does not start |
 | `RBEE_TOKEN` | the text of `~/.config/rbee/token` | The secret that callers must show |
-| `RBEE_WORKER_BIND_ADDR` | that of the hive | IP address that the workers listen on. They ask for the same secret |
 | `RBEE_ALLOWED_ORIGINS` | | Websites that may use the hive with a token, besides rbee.stream: `https://a.example,https://b.example` |
 | `RBEE_TRUSTED_HOSTS` | | Extra names under which programs may reach a hive without a secret |
 
@@ -154,9 +153,9 @@ Hive exposes the following HTTP endpoints:
 
 - `GET /v1/capabilities` - Hive capabilities (GPU, CPU, workers)
 
-### Telemetry
+### State
 
-- `GET /v1/heartbeats/stream` - Live heartbeat stream (SSE)
+- `GET /v1/state/stream` - Devices and workers, now and after each change (SSE)
 
 ### System
 
@@ -164,47 +163,13 @@ Hive exposes the following HTTP endpoints:
 
 <Separator />
 
-## Heartbeat System
+## Workers
 
-Hive sends telemetry to Queen via Server-Sent Events (SSE):
+The hive starts workers as child processes. They listen on a free port of `127.0.0.1`, and requests reach them only
+through the hive. They end with the hive, and the next one starts them again, except those you stopped
+(`~/.local/state/rbee/running-workers.json`). Their logs are in `~/.local/state/rbee/workers`.
 
-### Telemetry Broadcaster
-
-```rust
-let _broadcaster_handle = start_telemetry_broadcaster(
-    hive_info.clone(),
-    heartbeat_tx,
-);
-```
-
-**Broadcast Interval:** Every 5 seconds
-
-**Telemetry Data:**
-- Hive ID and hostname
-- Operational status (Ready, Degraded, Offline)
-- Health status (Healthy, Unhealthy)
-- Worker count and states
-- Resource utilization
-
-### SSE Stream
-
-Clients can subscribe to hive heartbeats:
-
-```bash
-curl -N http://localhost:7835/v1/heartbeats/stream
-```
-
-**Event Format:**
-```json
-{
-  "hive_id": "localhost",
-  "hostname": "127.0.0.1",
-  "port": 7835,
-  "operational_status": "Ready",
-  "health_status": "Healthy",
-  "version": "0.1.0"
-}
-```
+`GET /v1/state/stream` tells their state, see [Live State](/architecture/heartbeats).
 
 <Separator />
 
@@ -260,8 +225,8 @@ machine connects to the hive: list the hive in its `RBEE_HIVES`.
     href="/getting-started/remote-hives"
   />
   <LinkCard
-    title="Heartbeat Architecture"
-    description="Telemetry system details"
+    title="Live State"
+    description="Which workers there are"
     href="/architecture/heartbeats"
   />
 </CardGrid>

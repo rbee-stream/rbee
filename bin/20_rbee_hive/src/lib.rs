@@ -8,8 +8,9 @@ mod pairing;
 mod pkgbuild_executor;
 mod pkgbuild_parser;
 mod source_fetcher;
-mod telemetry;
+mod state;
 mod worker_install;
+mod workers;
 
 use anyhow::Result;
 use axum::{routing::get, Json, Router};
@@ -17,8 +18,7 @@ use clap::Parser;
 use job_router::HiveState;
 use operations::worker::WorkerSettings;
 use pairing::Pairing;
-use port_assigner::PortAssigner;
-use rbee_contract::{Capabilities, HealthStatus, HiveEvent, HiveInfo, OperationalStatus};
+use rbee_contract::Capabilities;
 use rbee_daemon::{Access, Settings, Source, HIVE};
 use rbee_hive_model_catalog::ModelCatalog;
 use rbee_hive_model_provisioner::ModelProvisioner;
@@ -26,8 +26,8 @@ use rbee_hive_worker_catalog::WorkerCatalog;
 use rbee_jobs::Jobs;
 use std::collections::HashMap;
 use std::sync::Arc;
-use tokio::sync::broadcast;
 use tokio_util::sync::CancellationToken;
+use workers::Workers;
 
 shadow_rs::shadow!(build);
 
@@ -61,37 +61,32 @@ pub async fn run(args: Args, env: HashMap<String, String>) -> Result<()> {
     let source = Source::read(&HIVE, env)?;
     rbee_daemon::log_to_stderr(&source)?;
     let settings = Settings::read(&HIVE, &source, args.port)?;
-    let workers = WorkerSettings::read(&source, &settings)?;
+    let worker_settings = Arc::new(WorkerSettings::read(&source));
     let id = args.hive_id.or(source.get("HIVE_ID").map(str::to_string)).unwrap_or_else(|| "localhost".into());
 
     let (listener, _instance) = rbee_daemon::listen(&HIVE, &source, &settings, VERSION).await?;
     let port = listener.local_addr()?.port();
     let url = rbee_daemon::local_url(settings.bind, port);
 
+    let (models, programs) = (Arc::new(ModelCatalog::new()?), Arc::new(WorkerCatalog::new()?));
+    let workers = Workers::new(&source.state_dir, models.clone(), programs.clone(), worker_settings.clone())?;
     let hive = HiveState {
-        model_catalog: Arc::new(ModelCatalog::new()?),
+        model_catalog: models,
         model_provisioner: Arc::new(ModelProvisioner::new()?),
-        worker_catalog: Arc::new(WorkerCatalog::new()?),
-        port_assigner: PortAssigner::new(),
-        workers: Arc::new(workers),
+        worker_catalog: programs,
+        settings: worker_settings,
+        workers: workers.clone(),
     };
     let pairing = Arc::new(Pairing::load(id.clone(), source.config_dir.join("hive-tokens.json")));
-    let events = telemetry::start(HiveInfo {
-        id: id.clone(),
-        hostname: "127.0.0.1".to_string(),
-        port,
-        operational_status: OperationalStatus::Ready,
-        health_status: HealthStatus::Healthy,
-        version: VERSION.to_string(),
-    });
     let (jobs, stopping) = (Jobs::default(), CancellationToken::new());
-    let app = app(&settings, hive, pairing.clone(), events, jobs.clone(), stopping.clone());
+    let app = app(&settings, hive, pairing.clone(), jobs.clone(), stopping.clone());
 
     rbee_daemon::stop_on_signals(stopping.clone())?;
     tracing::info!("Listening on {url}");
     pairing.announce_code();
     tokio::spawn(heartbeat::announce(id, url, source.state_dir));
-    rbee_daemon::serve(listener, app, &jobs, stopping).await
+    workers.restore(&jobs);
+    rbee_daemon::serve(listener, app, &jobs, workers.shutdown(), stopping).await
 }
 
 #[derive(rust_embed::RustEmbed)]
@@ -103,16 +98,16 @@ fn app(
     settings: &Settings,
     hive: HiveState,
     pairing: Arc<Pairing>,
-    events: broadcast::Sender<HiveEvent>,
     jobs: Jobs,
     stopping: CancellationToken,
 ) -> Router {
     let paired = pairing.clone();
     let access = Access::new(&HIVE, settings, move |token| paired.verify(token));
     let starter = jobs.clone();
+    let workers = hive.workers.clone();
     let routes = Router::new()
-        .route("/v1/capabilities", get(|| async { Json(Capabilities { devices: devices::detect() }) }))
-        .merge(telemetry::routes(events, stopping.clone()))
+        .route("/v1/capabilities", get(|| async move { Json(Capabilities { devices: workers.devices().await }) }))
+        .merge(state::routes(hive.workers.clone(), stopping.clone()))
         .merge(rbee_jobs::routes(jobs, move |operation| job_router::accept(&starter, &hive, operation)))
         .merge(pairing::routes(pairing, access.clone()));
     rbee_daemon::app::<Page>(routes, access, VERSION, stopping)

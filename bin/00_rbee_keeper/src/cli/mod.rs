@@ -9,4 +9,4 @@ pub use commands::{Cli, Commands};
 pub use crate::handlers::hive_lifecycle::HiveLifecycleAction;
 pub use crate::handlers::model::ModelAction;
 pub use crate::handlers::queen::QueenAction;
-pub use crate::handlers::worker::{WorkerAction, WorkerProcessAction};
+pub use crate::handlers::worker::WorkerAction;

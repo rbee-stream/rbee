@@ -1,64 +1,16 @@
 # queen-rbee-telemetry-registry
 
-**TEAM-284**: Hive registry for queen-rbee
-
-## Purpose
-
-Tracks hive state in RAM while its telemetry stream is connected. It also holds the workers that the hives report.
-
-## Architecture
-
-```text
-Queen → GET /v1/heartbeats/stream on the hive → TelemetryRegistry
-```
-
-## Usage
+Which hives the queen follows, and the last snapshot of each one whose state stream is connected.
 
 ```rust
-use queen_rbee_telemetry_registry::TelemetryRegistry;
-use rbee_contract::{HealthStatus, HiveInfo, OperationalStatus};
-
 let registry = TelemetryRegistry::new();
+registry.follow_hive("gpu", "http://10.0.0.5:7835");
 
-// The queen opened the hive's stream
-let hive = HiveInfo {
-    id: "localhost".to_string(),
-    hostname: "127.0.0.1".to_string(),
-    port: 9200,
-    operational_status: OperationalStatus::Ready,
-    health_status: HealthStatus::Healthy,
-    version: "0.1.0".to_string(),
-};
+registry.update_hive("gpu", snapshot); // each event of GET /v1/state/stream on the hive
+let (hive, worker) = registry.find_best_worker_for_model("org/repo")?; // only workers that are ready
+let _request = registry.begin_request(&hive, &worker.id); // counts until it is dropped
 
-registry.register_hive(hive);
-
-// Query hives
-let online = registry.list_online_hives();
-let count = registry.count_online();
-
-// The stream broke
-registry.remove_hive("localhost");
+registry.remove_hive("gpu"); // the stream broke
 ```
 
-## API
-
-### Core Operations
-- `new()` - Create empty registry
-- `follow_hive(id, url)` - Remember where a hive is, before it is connected
-- `followed_url(id)` - URL of a hive, connected or not
-- `register_hive(hive)` - Add a hive when its stream is open
-- `get_hive(id)` - Get hive by ID
-- `remove_hive(id)` - Remove a hive and its workers when its stream breaks
-
-### Queries
-- `followed_hives()` - Names of all hives, connected or not
-- `list_online_hives()` - Connected hives
-- `count_online()` - Count of online hives
-- `count_available()` - The same count
-
-## Thread Safety
-
-Uses `RwLock` for concurrent access:
-- Multiple readers can access simultaneously
-- Writers get exclusive access
-- No deadlocks or race conditions
+`online()` gives the snapshots of the connected hives and tells each change.

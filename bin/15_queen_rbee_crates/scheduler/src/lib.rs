@@ -80,7 +80,7 @@ pub trait JobScheduler: Send + Sync {
     ///
     /// # Returns
     ///
-    /// * `Ok(ScheduleResult)` - Worker selected, contains worker_id and URL
+    /// * `Ok(ScheduleResult)` - Worker selected, contains worker_id and its hive
     /// * `Err(JobError)` - No workers available or scheduling failed
     async fn schedule(&self, request: &InferRequest) -> Result<ScheduleResult, JobError>;
 }

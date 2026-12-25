@@ -29,13 +29,10 @@ pub(crate) fn client_at(Address { url, token }: Address, hive_id: &str, http: re
 
 /// A hive as registered (RBEE_HIVES or the hive's ready callback), or the hive of this machine for "localhost"
 fn hive_address(hive_id: &str, registry: &TelemetryRegistry, hives: &Peers) -> Result<Address, JobError> {
-    if let Some(hive) = registry.get_hive(hive_id) {
-        return Ok(Address { token: hives.token_for(&hive.hostname), url: hive.hostname });
-    }
-    if hive_id == "localhost" {
+    if hive_id == "localhost" && !registry.is_online(hive_id) {
         return hives.local().map_err(|error| JobError::new(ErrorCode::Unavailable, format!("{error:#}")));
     }
-    // Not connected: the request to it tells why, for instance that it is of another version.
+    // The request to one that is not connected tells why, for instance that it is of another version.
     if let Some(url) = registry.followed_url(hive_id) {
         return Ok(Address { token: hives.token_for(&url), url });
     }

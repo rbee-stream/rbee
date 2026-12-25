@@ -1,6 +1,6 @@
 //! The worker as a program, with the fake engine of examples/fake_worker.rs
 
-use rbee_contract::{InferReport, PROTOCOL};
+use rbee_contract::{InferReport, EXIT_PORT_TAKEN, PROTOCOL};
 use rbee_jobs::{JobClient, RemoteJob};
 use serde_json::json;
 use std::process::{Output, Stdio};
@@ -29,7 +29,7 @@ fn start(model: &str, port: u16, change: impl FnOnce(&mut Command)) -> Worker {
     let file = folder.path().join("model.gguf");
     std::fs::write(&file, model).unwrap();
     let mut program = program();
-    program.args(["--worker-id", "w", "--model-ref", "hf:a/b:c.gguf", "--port", &port.to_string(), "--model"]).arg(file);
+    program.args(["--model-id", "a/b:c.gguf", "--port", &port.to_string(), "--model"]).arg(file);
     change(&mut program);
     let client = JobClient {
         http: JobClient::http(),
@@ -90,7 +90,7 @@ async fn a_broken_model_ends_the_program_with_the_reason() {
 async fn a_taken_port_ends_the_program_before_it_loads() {
     let taken = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let output = start("endless", taken.local_addr().unwrap().port(), |_| {}).end().await;
-    assert_eq!(output.status.code(), Some(1));
+    assert_eq!(output.status.code(), Some(EXIT_PORT_TAKEN));
     assert!(stderr(&output).contains("Could not listen on 127.0.0.1:"), "{}", stderr(&output));
 }
 

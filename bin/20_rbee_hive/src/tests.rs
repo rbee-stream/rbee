@@ -48,7 +48,7 @@ const SECRET: (&str, &str) = ("authorization", "Bearer made-up");
 /// All routes, and one that does not exist: the rule comes before the choice of a route
 const ROUTES: [(&str, &str); 9] = [
     ("GET", "/v1/capabilities"),
-    ("GET", "/v1/heartbeats/stream"),
+    ("GET", "/v1/state/stream"),
     ("POST", "/v1/jobs"),
     ("GET", "/v1/jobs/none/stream"),
     ("DELETE", "/v1/jobs/none"),
@@ -69,8 +69,7 @@ fn hive(token: Option<&str>) -> Hive {
     let dir = tempfile::tempdir().unwrap();
     let pairing = Arc::new(Pairing::load("localhost".into(), dir.path().join("hive-tokens.json")));
     let state = HiveState::in_folder(dir.path());
-    let (events, _) = broadcast::channel(1);
-    let app = app(&settings(token), state, pairing.clone(), events, Jobs::default(), CancellationToken::new());
+    let app = app(&settings(token), state, pairing.clone(), Jobs::default(), CancellationToken::new());
     Hive { app, pairing, _dir: dir }
 }
 
@@ -111,7 +110,7 @@ async fn only_the_stream_of_a_job_takes_its_token_from_the_address() {
     let status = |method, path| async move { ask(app, method, path, &[], "").await.0.as_u16() };
     assert_eq!(status("GET", "/v1/jobs/none/stream?token=made-up").await, 404);
     assert_eq!(status("GET", "/v1/jobs/none/stream?token=wrong").await, 401);
-    assert_eq!(status("GET", "/v1/heartbeats/stream?token=made-up").await, 401);
+    assert_eq!(status("GET", "/v1/state/stream?token=made-up").await, 401);
     assert_eq!(status("DELETE", "/v1/jobs/none?token=made-up").await, 401);
     assert_eq!(status("POST", "/v1/jobs?token=made-up").await, 401);
 }
@@ -208,7 +207,7 @@ async fn a_website_pairs_and_then_uses_the_hive() {
         let paired = [SITE, ("authorization", bearer.as_str())];
 
         assert_eq!(ask(app, "GET", DATA, &paired, "").await.0, 200);
-        assert_eq!(ask(app, "GET", "/v1/heartbeats/stream", &paired, "").await.0, 200);
+        assert_eq!(ask(app, "GET", "/v1/state/stream", &paired, "").await.0, 200);
         let through_proxy = [paired[0], paired[1], ("host", "gpu.proxy.example")];
         assert_eq!(ask(app, "GET", DATA, &through_proxy, "").await.0, 200);
         let stream = format!("/v1/jobs/none/stream?token={token}");

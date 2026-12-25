@@ -14,8 +14,8 @@
 - ✅ **Consistency:** Matches queen/worker patterns
 
 **Simplification:**
-- ✅ **Queen reads worker state from the hive** - `GET /v1/heartbeats/stream`; workers do not contact the queen
-- ✅ **Queen is single source of truth** for worker state
+- ✅ **The hive owns its workers** - they are its child processes and end with it; the next hive starts them again
+- ✅ **Queen reads worker state from the hive** - `GET /v1/state/stream`; requests reach a worker only through the hive
 - ✅ **Simpler architecture** - No state aggregation
 
 **See:** `bin/.plan/TEAM_261_SIMPLIFICATION_AUDIT.md` for details
@@ -54,9 +54,7 @@ The hive job server (`POST /v1/jobs` + SSE streaming) is consumed by **three dis
 - rbee-hive-crates/worker-registry
 - rbee-hive-crates/model-catalog
 - rbee-hive-crates/model-provisioner
-- rbee-hive-crates/monitor
 - rbee-hive-crates/download-tracker
-- rbee-hive-crates/device-detection
 - rbee-hive-crates/vram-checker
 - rbee-hive-crates/worker-catalog
 

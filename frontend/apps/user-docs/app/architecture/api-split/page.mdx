@@ -34,7 +34,7 @@ This separation keeps concerns clean:
       name: 'Infer',
       type: 'operation',
       required: false,
-      description: 'Schedule inference request (Queen routes directly to worker)'
+      description: 'Choose a ready worker and send the request to its hive'
     }
   ]}
 />
@@ -61,11 +61,11 @@ This separation keeps concerns clean:
 **Flow:**
 1. Queen checks worker registry for available worker
 2. If no worker: sends `WorkerSpawn` job to hive (internal), waits for heartbeat
-3. Queen routes request **DIRECTLY** to worker (bypassing hive)
+3. Queen sends the request to the hive of the worker, which passes it on
 4. Queen relays SSE stream back to client
 
 <Callout variant="warning" title="Critical">
-Inference NEVER goes through hive. Queen routes directly to worker.
+A worker listens on 127.0.0.1 only and takes requests only from its hive.
 </Callout>
 
 ### OpenAI-Compatible Endpoints
@@ -93,10 +93,10 @@ Queen also provides OpenAI-compatible endpoints:
       description: 'Get model details'
     },
     {
-      name: 'GET /v1/heartbeats/stream',
+      name: 'GET /v1/state/stream',
       type: 'endpoint',
       required: false,
-      description: 'SSE stream of all heartbeat events'
+      description: 'SSE stream of the connected hives and their workers'
     }
   ]}
 />
@@ -115,25 +115,25 @@ Queen also provides OpenAI-compatible endpoints:
       name: 'WorkerSpawn',
       type: 'operation',
       required: false,
-      description: 'Spawn a new worker process'
+      description: 'Start a worker with a model'
     },
     {
-      name: 'WorkerProcessList',
+      name: 'WorkerList',
       type: 'operation',
       required: false,
-      description: 'List all worker processes on this hive'
+      description: 'List the workers of this hive'
     },
     {
-      name: 'WorkerProcessGet',
+      name: 'WorkerStop',
       type: 'operation',
       required: false,
-      description: 'Get details of a specific worker'
+      description: 'Stop a worker'
     },
     {
-      name: 'WorkerProcessDelete',
+      name: 'Infer',
       type: 'operation',
       required: false,
-      description: 'Kill a worker process'
+      description: 'Let one worker answer. The queen uses this for the worker it chose'
     }
   ]}
 />
@@ -155,7 +155,7 @@ Queen also provides OpenAI-compatible endpoints:
 <CodeBlock code={`curl -X POST http://localhost:7835/v1/jobs \\
   -H "Content-Type: application/json" \\
   -d '{
-    "operation": "worker_process_list",
+    "operation": "worker_list",
     "hive_id": "localhost"
   }'`} language="bash" />
 
@@ -222,7 +222,7 @@ rbee-keeper CLI
   │   └─ Infer
   │
   └─→ Hive Job Server (http://localhost:7835/v1/jobs)
-      ├─ WorkerSpawn, WorkerProcessList, WorkerProcessGet, WorkerProcessDelete
+      ├─ WorkerSpawn, WorkerList, WorkerStop
       └─ ModelDownload, ModelList, ModelGet, ModelDelete
 ```
 
@@ -235,8 +235,7 @@ rbee-keeper talks directly to queen AND hive. There is no proxying.
 ```
 rbee-keeper GUI
   ├─→ Queen Web UI (iframe: http://localhost:7833/)
-  ├─→ Hive Web UI (iframe: http://localhost:7835/)
-  └─→ Worker Web UI (iframe: http://localhost:8080/)
+  └─→ Hive Web UI (iframe: http://localhost:7835/)
 ```
 
 **Direct SDK access** - GUI opens web UIs in iframes, uses SDK directly.
@@ -244,14 +243,12 @@ rbee-keeper GUI
 ### Inference Flow
 
 ```
-Client → Queen (scheduling) → Worker (DIRECT)
-      ↘ Hive (internal: spawn worker if needed)
+Client → Queen (chooses a worker) → Hive of the worker → Worker
 ```
 
 <Callout variant="error" title="Critical">
-- Hive is NEVER in the inference path
-- Queen routes directly to worker
-- Hive only used for worker lifecycle (internal queen operation)
+- The queen reaches a worker only through its hive
+- No worker port is open to the network
 </Callout>
 
 ---
@@ -262,7 +259,7 @@ Client → Queen (scheduling) → Worker (DIRECT)
 - ✅ Running inference
 - ✅ Checking system status
 - ✅ Using OpenAI-compatible API
-- ✅ Monitoring heartbeats
+- ✅ Following the live state
 
 ### Use Hive (7835) when:
 - ✅ Managing workers manually
@@ -291,11 +288,11 @@ Client → Queen (scheduling) → Worker (DIRECT)
       description: 'Hive job server for worker/model management'
     },
     {
-      name: '9000+',
+      name: 'any',
       type: 'port',
       required: false,
       default: 'Workers',
-      description: 'Worker inference servers (9001, 9002, 9003, ...)'
+      description: 'A free port on 127.0.0.1, for the hive only'
     }
   ]}
 />
@@ -326,7 +323,7 @@ curl -X POST http://localhost:7833/v1/jobs \\
 # 1. Checks worker registry
 # 2. If no worker: sends WorkerSpawn to hive (internal)
 # 3. Waits for worker heartbeat
-# 4. Routes inference directly to worker`} language="bash" />
+# 4. Sends the request to the hive of the worker`} language="bash" />
 
 ---
 
@@ -344,7 +341,7 @@ curl -X POST http://localhost:7833/v1/jobs \\
     href="/reference/job-operations"
   />
   <LinkCard
-    title="Heartbeat Architecture"
+    title="Live State"
     description="How monitoring works"
     href="/architecture/heartbeats"
   />

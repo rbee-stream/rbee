@@ -89,32 +89,15 @@ ps aux --sort=-%mem | head
 - Leave 1GB VRAM free for OS
 - Use swap only as emergency buffer
 
-### CPU Allocation
-
-**Single worker:**
-```bash
-# Dedicate 4 cores to worker
-taskset -c 0-3 llm-worker-cpu --port 8080
-```
-
-**Multiple workers:**
-```bash
-# Worker 1: cores 0-3
-taskset -c 0-3 llm-worker-cpu --port 8080 &
-
-# Worker 2: cores 4-7
-taskset -c 4-7 llm-worker-cpu --port 8081 &
-```
-
 <Separator />
 
 ## Monitoring
 
-### Real-Time Telemetry
+### Live State
 
-**Watch heartbeat stream:**
+**Watch the workers:**
 ```bash
-curl -N http://localhost:7833/v1/heartbeats/stream
+curl -N http://localhost:7833/v1/state/stream
 ```
 
 **Monitor job progress:**
@@ -248,9 +231,7 @@ PRAGMA temp_store = MEMORY;
 **Tokens per second:**
 ```bash
 # Run inference and measure
-time echo "Tell me a story" | curl -X POST \
-  http://localhost:8080/v1/infer \
-  -d @- | wc -w
+time rbee infer --model org/repo "Tell me a story" | wc -w
 ```
 
 ### Measure Latency
@@ -258,9 +239,7 @@ time echo "Tell me a story" | curl -X POST \
 **Time to first token:**
 ```bash
 # Measure TTFT
-time curl -N http://localhost:8080/v1/infer \
-  -d '{"prompt": "Hello"}' \
-  | head -n 1
+time rbee infer --model org/repo --max-tokens 1 "Hello"
 ```
 
 ### Load Testing
@@ -298,8 +277,8 @@ ab -n 100 -c 10 -p request.json \
     href="/getting-started/worker-types"
   />
   <LinkCard
-    title="Heartbeat Architecture"
-    description="Telemetry system"
+    title="Live State"
+    description="Which workers there are"
     href="/architecture/heartbeats"
   />
   <LinkCard

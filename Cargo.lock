@@ -1515,12 +1515,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "env_home"
-version = "0.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c7f84e12ccf0a7ddc17a6c41c93326024c42920d7ee630d04950e6926645c0fe"
-
-[[package]]
 name = "equivalent"
 version = "1.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3609,17 +3603,6 @@ checksum = "650eef8c711430f1a879fdd01d4745a7deea475becfb90269c06775983bbf086"
 
 [[package]]
 name = "nix"
-version = "0.27.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2eb04e9c688eff1c89d72b407f168cf79bb9e867a9d3323ed6c01519eb9cc053"
-dependencies = [
- "bitflags 2.13.2",
- "cfg-if",
- "libc",
-]
-
-[[package]]
-name = "nix"
 version = "0.29.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "71e2746dc3a24dd78b3cfcb7be93368c6de9963d30f43a6a73998a9cf4b17b46"
@@ -4256,10 +4239,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "port-assigner"
-version = "0.1.0"
-
-[[package]]
 name = "portable-atomic"
 version = "1.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4376,7 +4355,6 @@ dependencies = [
  "tokio-util",
  "tower",
  "tracing",
- "url",
  "uuid",
 ]
 
@@ -4391,7 +4369,6 @@ dependencies = [
  "rbee-jobs",
  "reqwest 0.12.28",
  "tracing",
- "url",
 ]
 
 [[package]]
@@ -4399,6 +4376,7 @@ name = "queen-rbee-telemetry-registry"
 version = "0.1.0"
 dependencies = [
  "rbee-contract",
+ "tokio",
 ]
 
 [[package]]
@@ -4646,7 +4624,7 @@ dependencies = [
  "anyhow",
  "axum 0.8.9",
  "mime_guess",
- "nix 0.29.0",
+ "nix",
  "rbee-contract",
  "rbee-jobs",
  "rust-embed",
@@ -4671,18 +4649,14 @@ dependencies = [
  "axum 0.8.9",
  "chrono",
  "clap",
- "health-poll",
+ "futures",
  "libc",
- "nix 0.27.1",
- "port-assigner",
  "rand 0.8.8",
  "rbee-contract",
  "rbee-daemon",
  "rbee-hive-artifact-catalog",
- "rbee-hive-device-detection",
  "rbee-hive-model-catalog",
  "rbee-hive-model-provisioner",
- "rbee-hive-monitor",
  "rbee-hive-worker-catalog",
  "rbee-jobs",
  "reqwest 0.12.28",
@@ -4691,6 +4665,7 @@ dependencies = [
  "serde_json",
  "sha2 0.10.9",
  "shadow-rs",
+ "sysinfo",
  "tempfile",
  "thiserror 1.0.69",
  "tokio",
@@ -4711,19 +4686,6 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
-]
-
-[[package]]
-name = "rbee-hive-device-detection"
-version = "0.1.0"
-dependencies = [
- "num_cpus",
- "serde",
- "serde_json",
- "sysinfo",
- "thiserror 1.0.69",
- "tracing",
- "which",
 ]
 
 [[package]]
@@ -4749,19 +4711,6 @@ dependencies = [
  "rbee-jobs",
  "tempfile",
  "tokio",
-]
-
-[[package]]
-name = "rbee-hive-monitor"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "libc",
- "nix 0.29.0",
- "rbee-contract",
- "rbee-hive-monitor",
- "tokio",
- "tracing",
 ]
 
 [[package]]
@@ -7327,18 +7276,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "which"
-version = "7.0.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "24d643ce3fd3e5b54854602a080f34fb10ab75e0b813ee32d00ca2b44fa74762"
-dependencies = [
- "either",
- "env_home",
- "rustix",
- "winsafe",
-]
-
-[[package]]
 name = "whoami"
 version = "1.6.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7904,12 +7841,6 @@ dependencies = [
  "cfg-if",
  "windows-sys 0.61.2",
 ]
-
-[[package]]
-name = "winsafe"
-version = "0.0.19"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d135d17ab770252ad95e9a872d365cf3090e3be864a34ab46f48555993efc904"
 
 [[package]]
 name = "wit-bindgen"

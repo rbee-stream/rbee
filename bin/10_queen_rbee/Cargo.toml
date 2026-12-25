@@ -50,7 +50,6 @@ queen-rbee-telemetry-registry = { path = "../15_queen_rbee_crates/telemetry-regi
 rbee-contract = { path = "../../crates/contract" }
 queen-rbee-scheduler = { path = "../15_queen_rbee_crates/scheduler" }  # TEAM-275: Job scheduler
 # TEAM-284: DELETED daemon-sync, ssh-client, and rbee-heartbeat (replaced by contracts)
-url = "2.5"  # TEAM-366: URL validation for discovery edge cases
 
 [build-dependencies]
 shadow-rs = "0.35"

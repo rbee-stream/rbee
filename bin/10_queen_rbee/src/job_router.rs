@@ -2,29 +2,28 @@
 
 use queen_rbee_scheduler::{JobScheduler, SimpleScheduler};
 use queen_rbee_telemetry_registry::TelemetryRegistry;
-use rbee_contract::{JobError, ProcessStats, QueenEvent, QueenRequest};
+use rbee_contract::{JobError, QueenRequest, WorkerInfo};
 use rbee_daemon::Peers;
 use rbee_jobs::{JobClient, Jobs, Policy};
 use serde_json::{json, Value};
 use std::sync::Arc;
-use tokio::sync::broadcast;
 use tokio_util::sync::CancellationToken;
 
-use crate::{hive_forwarder, start_hive_subscription};
+use crate::{hive_forwarder, HiveSubscriber};
 
 /// What the operations work with
 #[derive(Clone)]
 pub struct QueenState {
     /// Runtime registry for live hive/worker state
     pub(crate) hive_registry: Arc<TelemetryRegistry>,
+    /// Keeps that registry up to date
+    pub(crate) subscriber: HiveSubscriber,
     /// Chooses the worker of an inference
     pub(crate) scheduler: Arc<SimpleScheduler>,
     /// Client for the hives
     pub(crate) http: reqwest::Client,
     /// The secrets of the hives
     pub(crate) hives: Peers,
-    /// What the readers of `/v1/heartbeats/stream` get, besides the queen's own state
-    pub(crate) events: broadcast::Sender<QueenEvent>,
     /// Fires when the queen must stop
     pub(crate) stopping: CancellationToken,
 }
@@ -34,14 +33,14 @@ impl QueenState {
     pub fn new(hive_registry: Arc<TelemetryRegistry>, hives: Peers, stopping: CancellationToken) -> Self {
         let http = JobClient::http();
         let scheduler = Arc::new(SimpleScheduler::new(hive_registry.clone(), http.clone(), hives.clone()));
-        let (events, _) = broadcast::channel(100);
-        Self { hive_registry, scheduler, http, hives, events, stopping }
+        let subscriber = HiveSubscriber::new(http.clone(), hives.clone(), hive_registry.clone());
+        Self { hive_registry, subscriber, scheduler, http, hives, stopping }
     }
 
-    /// Follow the telemetry of the hive at `url` from now on.
-    pub(crate) fn follow_hive(&self, name: String, url: String) {
-        let Self { http, hives, hive_registry, events, .. } = self.clone();
-        start_hive_subscription(http, hives, url, name, hive_registry, events);
+    /// The workers of all connected hives, with the name of their hive
+    pub(crate) fn workers(&self) -> Vec<(String, WorkerInfo)> {
+        let hives = self.hive_registry.online().borrow().clone();
+        hives.into_iter().flat_map(|(hive, snapshot)| snapshot.workers.into_iter().map(move |w| (hive.clone(), w))).collect()
     }
 }
 
@@ -51,10 +50,10 @@ pub(crate) fn accept(jobs: &Jobs, state: &QueenState, request: QueenRequest) -> 
     match request {
         QueenRequest::Status => {
             jobs.start(Policy::ToEnd, |ctx| async move {
-                let workers = state.hive_registry.list_online_workers();
+                let workers = state.workers();
                 if workers.is_empty() {
                     ctx.progress(
-                        "No online workers found.\n\n\
+                        "No workers found.\n\n\
                          Workers appear here once their hive is connected to the queen.\n\n\
                          To spawn a worker:\n\n  \
                          rbee worker spawn --model <model> --worker <cpu|cuda|metal>",
@@ -76,17 +75,16 @@ pub(crate) fn accept(jobs: &Jobs, state: &QueenState, request: QueenRequest) -> 
     }
 }
 
-/// The running workers, one row each
-fn status(workers: &[ProcessStats]) -> Vec<Value> {
-    let row = |worker: &ProcessStats| {
+/// The workers, one row each
+fn status(workers: &[(String, WorkerInfo)]) -> Vec<Value> {
+    let row = |(hive, worker): &(String, WorkerInfo)| {
         json!({
-            "worker_id": format!("{}-{}", worker.group, worker.instance),
-            "model": worker.model.as_deref().unwrap_or("unknown"),
-            "device": worker.group,
-            "port": worker.instance.parse::<u16>().unwrap_or(0),
-            "status": if worker.gpu_util_pct == 0.0 { "idle" } else { "busy" },
-            "gpu_util": format!("{:.1}%", worker.gpu_util_pct),
-            "vram_mb": worker.vram_mb,
+            "hive": hive,
+            "worker_id": worker.id,
+            "model": worker.model,
+            "device": format!("{}:{}", worker.backend, worker.device),
+            "state": worker.state,
+            "active": worker.active,
         })
     };
     workers.iter().map(row).collect()

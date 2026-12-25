@@ -19,9 +19,8 @@ curl http://localhost:7833/health
 # Check Hive
 curl http://localhost:7835/health
 
-# Check Worker (if running - port assigned dynamically by hive)
-# Example: curl http://localhost:8080/health
-# Use 'ps aux | grep worker' to find actual port
+# Check the workers and why one failed
+rbee worker list
 ```
 
 ### Check Service Status
@@ -31,7 +30,7 @@ curl http://localhost:7835/health
 ps aux | grep -E "(queen-rbee|rbee-hive)"
 
 # Check listening ports
-ss -tlnp | grep -E "(7833|7835|8080|8081|8082)"
+ss -tlnp | grep -E "(7833|7835)"
 
 # Check systemd services
 sudo systemctl status queen-rbee
@@ -80,7 +79,7 @@ sudo systemctl status rbee-hive
 
 ### Hive Can't Connect to Queen
 
-**Symptom:** Hive starts but doesn't appear in Queen's telemetry
+**Symptom:** Hive starts but doesn't appear in the Queen's state
 
 **Solutions:**
 
@@ -141,14 +140,6 @@ sudo systemctl status rbee-hive
    
    # Download model first
    # (Use Hive API to download model)
-   ```
-
-4. **Port already in use**
-   ```bash
-   # Workers use dynamic ports (8080-9999)
-   # Hive automatically assigns available ports
-   # Check what's using a specific port
-   lsof -i :8080
    ```
 
 ### Worker Crashes After Spawn
@@ -363,7 +354,7 @@ sudo systemctl status rbee-hive
 2. **Test SSE directly**
    ```bash
    # Bypass proxy
-   curl -N http://localhost:7833/v1/heartbeats/stream
+   curl -N http://localhost:7833/v1/state/stream
    ```
 
 3. **Check firewall**
@@ -470,8 +461,8 @@ systemctl status queen-rbee rbee-hive
 sudo journalctl -u queen-rbee -n 100
 sudo journalctl -u rbee-hive -n 100
 
-# Network (workers use dynamic ports 8080+)
-ss -tlnp | grep -E "(7833|7835|8080|8081|8082)"
+# Network
+ss -tlnp | grep -E "(7833|7835)"
 
 # GPU (if applicable)
 nvidia-smi

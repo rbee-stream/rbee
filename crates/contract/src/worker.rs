@@ -9,6 +9,9 @@ pub enum WorkerRequest {
     Infer(InferRequest),
 }
 
+/// Exit code of a worker whose port was taken before it could listen. Its hive tries another one.
+pub const EXIT_PORT_TAKEN: i32 = 98;
+
 /// Answer to a worker's `GET /health`: with status 503 while it loads its model, and 200 after.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "state", rename_all = "snake_case")]

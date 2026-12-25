@@ -67,12 +67,12 @@ fn a_wrong_request_names_what_is_wrong() {
 #[test]
 fn each_daemon_takes_only_its_own_requests() {
     let infer = json!({"operation": "infer", "hive_id": "localhost", "model": MODEL, "prompt": "Hi"});
-    assert!(error::<HiveOperation>(infer).contains("unknown variant `infer`"));
+    assert!(error::<HiveOperation>(infer).contains("missing field `worker_id`"));
     assert!(error::<WorkerRequest>(json!({"operation": "model_list"})).contains("unknown variant `model_list`"));
 }
 
 #[test]
-fn an_inference_keeps_its_settings_from_queen_to_worker() {
+fn an_inference_keeps_its_settings_from_queen_to_hive_to_worker() {
     let body = json!({
         "operation": "infer", "hive_id": "localhost", "model": MODEL, "prompt": "Hi",
         "max_tokens": 20, "temperature": 0.5, "top_p": 0.25, "top_k": 40, "repetition_penalty": 1.5, "seed": 7,
@@ -85,7 +85,13 @@ fn an_inference_keeps_its_settings_from_queen_to_worker() {
     assert_eq!(request.input, Input::Prompt { prompt: "Hi".into() });
     let mut sent = body;
     sent.as_object_mut().unwrap().remove("hive_id");
-    assert_eq!(serde_json::to_value(WorkerRequest::Infer(request)).unwrap(), sent);
+    assert_eq!(serde_json::to_value(WorkerRequest::Infer(request.clone())).unwrap(), sent);
+
+    let operation = HiveOperation::Infer { worker_id: "cpu0-1a2b".into(), request };
+    sent.as_object_mut().unwrap().remove("operation");
+    let sent = json!({"operation": "infer", "worker_id": "cpu0-1a2b", "request": sent});
+    assert_eq!(serde_json::to_value(&operation).unwrap(), sent);
+    assert_eq!(serde_json::from_value::<HiveOperation>(sent).unwrap(), operation);
 }
 
 #[test]

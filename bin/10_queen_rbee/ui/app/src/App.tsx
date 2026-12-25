@@ -1,4 +1,4 @@
-import { type MachineState, type Snapshot, signInToQueen, subscribe } from '@rbee/client'
+import { type Machine, type QueenSnapshot, signInToQueen, subscribe } from '@rbee/client'
 import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Input, Label } from '@rbee/ui/atoms'
 import { type FormEvent, useEffect, useState } from 'react'
 
@@ -10,12 +10,12 @@ const QUEEN_URL = window.location.origin
  * refuses because it asks for its key.
  */
 function useQueenState() {
-  const [snapshot, setSnapshot] = useState<Snapshot | null>(null)
+  const [snapshot, setSnapshot] = useState<QueenSnapshot | null>(null)
   const [connected, setConnected] = useState<boolean | null>(null)
   const [locked, setLocked] = useState(false)
   useEffect(
     () =>
-      subscribe(QUEEN_URL, setSnapshot, (now, refused) => {
+      subscribe<QueenSnapshot>(QUEEN_URL, setSnapshot, (now, refused) => {
         setConnected(now)
         setLocked(refused)
       }),
@@ -46,7 +46,7 @@ export default function App() {
       {machines?.length === 0 && <p className="text-muted-foreground">No machine is connected to this queen.</p>}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
         {machines?.map((machine) => (
-          <Machine key={machine.id} machine={machine} />
+          <MachineCard key={machine.name} machine={machine} />
         ))}
       </div>
     </div>
@@ -92,21 +92,23 @@ function KeyForm() {
   )
 }
 
-function Machine({ machine: { id, workers } }: { machine: MachineState }) {
+function MachineCard({ machine }: { machine: Machine }) {
+  const { name, snapshot } = machine
+  const { workers } = snapshot
   return (
-    <Card role="region" aria-label={id}>
+    <Card role="region" aria-label={name}>
       <CardHeader>
-        <CardTitle>{id}</CardTitle>
+        <CardTitle>{name}</CardTitle>
         <CardDescription>{workers.length === 1 ? '1 worker' : `${workers.length} workers`}</CardDescription>
       </CardHeader>
       {workers.length > 0 && (
         <CardContent>
           <ul className="divide-y divide-border rounded-md border border-border">
             {workers.map((worker) => (
-              <li key={worker.pid} className="p-3">
-                <div className="truncate text-sm font-medium">{worker.model ?? 'Unknown model'}</div>
+              <li key={worker.id} className="p-3">
+                <div className="truncate text-sm font-medium">{worker.model}</div>
                 <div className="text-xs text-muted-foreground">
-                  port {worker.instance} · process {worker.pid}
+                  {worker.id} · {worker.state}
                 </div>
               </li>
             ))}

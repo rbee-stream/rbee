@@ -1,13 +1,14 @@
 import {
   getDevices,
+  type HiveSnapshot,
   type JobOutcome,
   listInstalledWorkers,
   listModels,
-  listWorkers,
   type OnProgress,
   subscribe,
+  type WorkerInfo,
 } from '@rbee/client'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 
 /** The hive serves this page. */
@@ -22,21 +23,19 @@ export const useModels = () =>
     refetchInterval: ({ state }) => (state.data?.some((model) => model.state === 'downloading') ? 3000 : false),
   })
 
-// A worker can stop by itself.
-export const useWorkers = () =>
-  useQuery({ queryKey: ['workers'], queryFn: () => listWorkers(HIVE_URL), refetchInterval: 10_000 })
+// Filled by `useConnection`: the hive tells each change of its workers.
+export const useWorkers = () => useQuery<WorkerInfo[]>({ queryKey: ['workers'], queryFn: skipToken })
 
 export const useInstalledWorkers = () =>
   useQuery({ queryKey: ['installed'], queryFn: () => listInstalledWorkers(HIVE_URL) })
 
 /**
- * The hive's name, whether it answers (null until that is known), and whether it refuses because this browser is not
- * paired. The lists are read again after a loss.
+ * Whether the hive answers (null until that is known), and whether it refuses because this browser is not paired. Keeps
+ * the workers up to date, and reads the lists again after a loss.
  */
 export function useConnection() {
   const client = useQueryClient()
   const lost = useRef(false)
-  const [name, setName] = useState<string | null>(null)
   const [connected, setConnected] = useState<boolean | null>(null)
   const [unpaired, setUnpaired] = useState(false)
 
@@ -44,7 +43,7 @@ export function useConnection() {
     () =>
       subscribe(
         HIVE_URL,
-        (snapshot) => setName(snapshot.machines[0]?.id ?? null),
+        ({ workers }: HiveSnapshot) => client.setQueryData(['workers'], workers),
         (now, refused) => {
           setConnected(now)
           setUnpaired(refused)
@@ -54,7 +53,7 @@ export function useConnection() {
       ),
     [client],
   )
-  return { name, connected, unpaired }
+  return { connected, unpaired }
 }
 
 /** One change of the hive at a time, sent once. All lists are read again when it ended, however it ended. */

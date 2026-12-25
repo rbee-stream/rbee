@@ -21,8 +21,7 @@ Queen's job API handles ONLY orchestration operations (Status, Infer). Worker/Mo
 
 ┌─────────────────────────────────────────────────────┐
 │ Hive Job API (Port 7835)                            │
-│  - WorkerSpawn, WorkerProcessList, WorkerProcessGet │
-│  - WorkerProcessDelete                              │
+│  - WorkerSpawn, WorkerList, WorkerStop, Infer       │
 │  - ModelDownload, ModelList, ModelGet, ModelDelete  │
 └─────────────────────────────────────────────────────┘
 ```
@@ -51,7 +50,7 @@ Query live status of all hives and workers from registries.
 
 <TerminalWindow title="Status Output">
 {`id: 1
-data: {"type":"result","value":[{"worker_id":"llm-8080","model":"org/repo:model.gguf","device":"llm","port":8080,"status":"idle","gpu_util":"0.0%","vram_mb":0}]}
+data: {"type":"result","value":[{"hive":"localhost","worker_id":"cpu0-91c4","model":"org/repo:model.gguf","device":"cpu:0","state":"ready","active":0}]}
 
 id: 2
 data: {"type":"done"}`}
@@ -169,7 +168,7 @@ data: {"type":"done"}`}
 
 1. Queen checks worker registry for available worker
 2. If no worker: Queen internally sends `WorkerSpawn` to hive, waits for heartbeat
-3. Queen routes request DIRECTLY to worker (bypassing hive)
+3. Queen sends the request to the hive of the worker, which passes it on. A worker takes requests only from its hive
 4. Queen relays SSE stream back to client
 
 <Callout variant="info" title="Automatic Worker Provisioning">
@@ -190,7 +189,7 @@ These operations are NOT available through Queen's API. Connect directly to Hive
 
 #### WorkerSpawn
 
-Spawn a new worker process on the hive.
+Start a worker with a model. The job ends when the worker is ready or has failed.
 
 ```bash
 curl -X POST http://localhost:7835/v1/jobs \
@@ -248,10 +247,10 @@ curl -X POST http://localhost:7835/v1/jobs \
 data: {"type":"progress","message":"Starting a cpu worker..."}
 
 id: 2
-data: {"type":"progress","message":"Waiting for worker 'worker-cpu-8080' to load the model"}
+data: {"type":"progress","message":"Worker 'cpu0-91c4' is still loading 'org/repo:model.gguf'"}
 
 id: 3
-data: {"type":"result","value":{"worker_id":"worker-cpu-8080"}}
+data: {"type":"result","value":{"worker_id":"cpu0-91c4"}}
 
 id: 4
 data: {"type":"done"}`}
@@ -259,24 +258,21 @@ data: {"type":"done"}`}
 
 ---
 
-#### WorkerProcessList
+#### WorkerList
 
-List all running worker processes on the hive.
+List the workers of the hive, also those that start or failed.
 
 ```bash
 curl -X POST http://localhost:7835/v1/jobs \
   -H "Content-Type: application/json" \
-  -d '{
-    "operation": "worker_process_list",
-    "hive_id": "localhost"
-  }'
+  -d '{ "operation": "worker_list" }'
 ```
 
 **Response:**
 
 <TerminalWindow title="Worker List">
 {`id: 1
-data: {"type":"result","value":{"workers":[{"id":"worker-cpu-8080","pid":1234,"model":"org/repo:model.gguf"}]}}
+data: {"type":"result","value":{"workers":[{"id":"cpu0-91c4","kind":"llm","backend":"cpu","device":0,"model":"org/repo:model.gguf","state":"ready","active":0}]}}
 
 id: 2
 data: {"type":"done"}`}
@@ -284,42 +280,28 @@ data: {"type":"done"}`}
 
 ---
 
-#### WorkerProcessGet
+#### WorkerStop
 
-Get details of a specific worker process.
+Stop a worker and wait until its process has ended. A worker that is ready gets 15 seconds to finish. A worker that
+failed is taken off the list.
 
 ```bash
 curl -X POST http://localhost:7835/v1/jobs \
   -H "Content-Type: application/json" \
-  -d '{
-    "operation": "worker_process_get",
-    "hive_id": "localhost",
-    "worker_id": "worker-123"
-  }'
+  -d '{ "operation": "worker_stop", "worker_id": "cpu0-91c4" }'
 ```
 
 ---
 
-#### WorkerProcessDelete
+#### Infer
 
-Kill a worker process (SIGTERM → SIGKILL).
+Let one worker answer. The queen uses this for the worker it chose.
 
 ```bash
 curl -X POST http://localhost:7835/v1/jobs \
   -H "Content-Type: application/json" \
-  -d '{
-    "operation": "worker_process_delete",
-    "hive_id": "localhost",
-    "worker_id": "worker-123"
-  }'
+  -d '{ "operation": "infer", "worker_id": "cpu0-91c4", "request": { "model": "org/repo:model.gguf", "prompt": "Hello" } }'
 ```
-
-**Response:**
-
-<TerminalWindow title="Worker Delete">
-{`id: 1
-data: {"type":"done"}`}
-</TerminalWindow>
 
 <Separator />
 
@@ -471,7 +453,7 @@ curl -X POST http://localhost:7833/v1/jobs \
 # 1. Checks worker registry
 # 2. If no worker: sends WorkerSpawn to hive (internal)
 # 3. Waits for worker heartbeat
-# 4. Routes inference directly to worker
+# 4. Sends the request to the hive of the worker
 ```
 
 <Callout variant="success" title="Recommended Approach">
@@ -564,25 +546,25 @@ Parse SSE events and handle based on the `type` field.
       name: 'WorkerSpawn',
       type: 'operation',
       required: false,
-      description: 'Spawn new worker process'
+      description: 'Start a worker with a model'
     },
     {
-      name: 'WorkerProcessList',
+      name: 'WorkerList',
       type: 'operation',
       required: false,
-      description: 'List all running workers'
+      description: 'List the workers of the hive'
     },
     {
-      name: 'WorkerProcessGet',
+      name: 'WorkerStop',
       type: 'operation',
       required: false,
-      description: 'Get worker details'
+      description: 'Stop a worker'
     },
     {
-      name: 'WorkerProcessDelete',
+      name: 'Infer',
       type: 'operation',
       required: false,
-      description: 'Kill worker process'
+      description: 'Let one worker answer'
     }
   ]}
 />

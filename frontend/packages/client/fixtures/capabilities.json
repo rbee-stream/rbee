@@ -6,6 +6,7 @@
       "device_type": "gpu",
       "backend": "cuda",
       "index": 0,
+      "uuid": "GPU-5a1f3c52-8a0e-4a37-9d6b-0c4f7f1e2a90",
       "vram_gb": 24,
       "compute_capability": "8.6"
     },

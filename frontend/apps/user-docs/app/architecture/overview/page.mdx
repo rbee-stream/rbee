@@ -86,18 +86,17 @@ A hive is a daemon that runs on each machine and hosts workers.
 - Detect and report GPU capabilities
 - Spawn and manage worker processes
 - Download and cache models
-- Send heartbeats to queen with telemetry
+- Tell the queen the state of its workers
 
 **Key features:**
 - GPU detection (NVIDIA, AMD, Apple Silicon)
 - Worker process lifecycle management
 - Model catalog and download management
 - Resource monitoring (GPU utilization, VRAM, temperature)
-- Automatic worker restart on crash
+- Starts its workers again after a restart of the hive
 
 **Technology:**
 - Built with Rust
-- Uses systemd cgroups for resource isolation
 - nvidia-smi integration for GPU monitoring
 
 **Runs on:** Every machine with GPUs you want to use
@@ -147,10 +146,9 @@ User (Keeper) → Queen → Hive → Downloads from HuggingFace
 ### 3. Worker spawn
 
 ```
-User (Keeper) → Queen → Hive → Spawns worker process
+User (Keeper) → Queen → Hive → Starts a worker as its child process
                               → Worker loads model into GPU
-                              → Worker registers with hive
-                              → Hive reports to queen
+                              → Hive tells the queen that it is ready
 ```
 
 ### 4. Inference request
@@ -166,9 +164,8 @@ Client → Queen → Finds worker with model
 ### 5. Monitoring
 
 ```
-Worker → Hive (every 1s) → GPU metrics
-Hive → Queen (every 1s) → Heartbeat with all worker metrics
-Queen → Keeper (SSE) → Real-time updates in GUI
+Hive → Queen (SSE) → State of its workers, after each change
+Queen → Page (SSE) → State of all connected hives
 ```
 
 ## Data flow
@@ -339,7 +336,6 @@ rbee hive start --host existing-hive
 
 **Worker isolation:**
 - Each worker runs in separate process
-- systemd cgroups for resource limits
 - No shared memory between workers
 
 **Network isolation:**

@@ -1,0 +1,498 @@
+//! The rules for workers, with real processes: examples/fake_worker.rs of the worker. The words in a model file say how
+//! it loads. The limits are short, so a second here is minutes for a user.
+
+use super::*;
+use crate::job_router::{accept, HiveState};
+use futures::StreamExt;
+use rbee_contract::{HiveSnapshot, InferReport, JobEvent, WorkerList};
+use rbee_hive_artifact_catalog::ArtifactCatalog;
+use rbee_hive_model_catalog::ModelEntry;
+use rbee_hive_worker_catalog::{Platform, WorkerBinary};
+use rbee_jobs::{Cancel, ClientError, RemoteJob};
+use serde_json::json;
+use std::collections::{BTreeMap, BTreeSet};
+
+const SHORT: Limits = Limits {
+    look_starting: Duration::from_millis(20),
+    look_ready: Duration::from_millis(20),
+    stuck: Duration::from_millis(1500),
+    stop: Duration::from_millis(1500),
+    still: Duration::from_secs(10),
+};
+
+/// Two cards, numbered by slot
+const NVIDIA_SMI: &str = "#!/bin/sh
+echo '0, GPU-aaaa, T4, 16384, 7.5'
+echo '1, GPU-bbbb, NVIDIA GeForce RTX 3090, 24576, 8.6'
+";
+
+fn fake_worker() -> PathBuf {
+    let test = std::env::current_exe().unwrap();
+    let mut paths = test.ancestors().map(|folder| folder.join("examples/fake_worker"));
+    paths.find(|path| path.is_file()).expect("first: cargo build -p llm-worker-rbee --example fake_worker")
+}
+
+fn id_of_model(name: &str) -> String {
+    format!("org/{name}:a.gguf")
+}
+
+fn cpu(name: &str) -> Spec {
+    Spec { model: id_of_model(name), backend: Backend::Cpu, device: 0 }
+}
+
+struct Hive {
+    workers: Workers,
+    models: Arc<ModelCatalog>,
+    jobs: Jobs,
+    client: JobClient,
+}
+
+impl Hive {
+    /// A hive that keeps everything in `folder`
+    async fn new(folder: &Path) -> Self {
+        use std::os::unix::fs::PermissionsExt;
+        let program = folder.join("nvidia-smi");
+        if !program.exists() {
+            std::fs::write(&program, NVIDIA_SMI).unwrap();
+            std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        let mut state = HiveState::in_folder(folder);
+        for backend in [Backend::Cpu, Backend::Cuda] {
+            let id = format!("fake-{backend}");
+            let binary = WorkerBinary::new(id, backend, Platform::current(), fake_worker(), 1, "test".into());
+            // There already for the second hive in a folder
+            let _ = state.worker_catalog.add(binary);
+        }
+        state.workers.limits = SHORT;
+        let (workers, models, jobs) = (state.workers.clone(), state.model_catalog.clone(), Jobs::default());
+
+        let starter = jobs.clone();
+        let routes = rbee_jobs::routes(jobs.clone(), move |operation| accept(&starter, &state, operation));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let client = JobClient {
+            http: JobClient::http(),
+            base_url: format!("http://{}", listener.local_addr().unwrap()),
+            token: None,
+            name: "hive".into(),
+            update: "update".into(),
+            version: "test",
+        };
+        let router = routes.layer(rbee_jobs::protocol_layer("test"));
+        tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
+        Self { workers, models, jobs, client }
+    }
+
+    async fn start(&self, operation: Value) -> RemoteJob {
+        self.client.start(&operation).await.unwrap()
+    }
+
+    /// Start a worker for the model org/`name`, whose file has the text `load`.
+    async fn load(&self, name: &str, load: &str) -> RemoteJob {
+        let path = self.workers.logs.with_file_name(format!("{name}.gguf"));
+        std::fs::write(&path, load).unwrap();
+        let id = id_of_model(name);
+        let _ = self.models.add(ModelEntry::new(id.clone(), id, path, 1));
+        self.start(json!({"operation": "worker_spawn", "model": format!("org/{name}"), "worker": "cpu"})).await
+    }
+
+    /// The id of a worker that is ready
+    async fn ready(&self, name: &str, load: &str) -> String {
+        id_of(self.load(name, load).await).await
+    }
+
+    async fn stop(&self, id: &str) -> Result<(), ClientError> {
+        self.start(json!({"operation": "worker_stop", "worker_id": id})).await.finish(|_| ()).await
+    }
+
+    async fn ask(&self, id: &str, prompt: &str) -> RemoteJob {
+        let model = self.infos().into_iter().find(|worker| worker.id == id).unwrap().model;
+        let request = json!({"model": model, "prompt": prompt});
+        self.start(json!({"operation": "infer", "worker_id": id, "request": request})).await
+    }
+
+    /// The whole answer
+    async fn answer(&self, id: &str, prompt: &str) -> String {
+        let mut text = String::new();
+        let read = |event| {
+            if let JobEvent::Token { text: token } = event {
+                text.push_str(&token);
+            }
+        };
+        self.ask(id, prompt).await.finish::<InferReport>(read).await.unwrap();
+        text
+    }
+
+    fn infos(&self) -> Vec<WorkerInfo> {
+        self.workers.changes().workers()
+    }
+
+    fn listed(&self) -> Vec<Spec> {
+        let text = std::fs::read_to_string(&self.workers.list().path).unwrap_or_else(|_| "[]".into());
+        serde_json::from_str(&text).unwrap()
+    }
+
+    /// Wait until the only worker is in this state.
+    async fn until(&self, state: WorkerState) -> WorkerInfo {
+        let mut changes = self.workers.changes();
+        let found = async {
+            loop {
+                match &changes.workers()[..] {
+                    [worker] if worker.state == state => return worker.clone(),
+                    _ => changes.next().await,
+                }
+            }
+        };
+        timeout(Duration::from_secs(20), found).await.unwrap_or_else(|_| panic!("not {state:?}: {:?}", self.infos()))
+    }
+}
+
+async fn id_of(job: RemoteJob) -> String {
+    timeout(Duration::from_secs(20), job.finish::<WorkerSpawned>(|_| ())).await.unwrap().unwrap().worker_id
+}
+
+async fn failure(job: RemoteJob) -> JobError {
+    match timeout(Duration::from_secs(20), job.finish::<Value>(|_| ())).await.unwrap() {
+        Err(ClientError::Failed(error)) => error,
+        other => panic!("{other:?}"),
+    }
+}
+
+/// Process ids of the workers whose model is in `folder`
+async fn processes(folder: &Path) -> Vec<i32> {
+    let path = format!("{}.*--stop-with-parent", folder.display());
+    let output = Command::new("pgrep").args(["-f", &path]).output().await.unwrap();
+    String::from_utf8(output.stdout).unwrap().lines().map(|line| line.parse().unwrap()).collect()
+}
+
+async fn until_a_process(folder: &Path) {
+    while processes(folder).await.is_empty() {
+        sleep(Duration::from_millis(20)).await;
+    }
+}
+
+#[tokio::test]
+async fn a_worker_is_starting_and_then_ready_and_ends_with_a_stop() {
+    let folder = tempfile::tempdir().unwrap();
+    let hive = Hive::new(folder.path()).await;
+    let job = hive.load("a", "reading 500").await;
+
+    let worker = hive.until(WorkerState::Starting).await;
+    assert!(worker.id.starts_with("cpu0-") && worker.id.len() == "cpu0-7f3a".len(), "{}", worker.id);
+    assert!(worker.job_id.as_deref().is_some_and(|job| job.starts_with("job-")));
+    let error = failure(hive.ask(&worker.id, "Hello").await).await;
+    assert_eq!((error.code, error.message), (ErrorCode::Unavailable, format!("Worker '{}' is still starting", worker.id)));
+    assert_eq!(hive.listed(), []);
+
+    let id = id_of(job).await;
+    let ready = WorkerInfo { state: WorkerState::Ready, job_id: None, ..worker };
+    assert_eq!(hive.infos(), std::slice::from_ref(&ready));
+    assert_eq!(hive.listed(), [cpu("a")]);
+    assert_eq!(hive.answer(&id, "Hello").await, "You said: Hello");
+
+    let mut answer = hive.ask(&id, "for ever").await;
+    answer.next().await.unwrap();
+    assert_eq!(hive.infos()[0].active, 1);
+    answer.cancel().await.unwrap();
+    assert_eq!(hive.infos()[0].active, 0);
+
+    hive.stop(&id).await.unwrap();
+    assert_eq!((hive.infos(), hive.listed(), processes(folder.path()).await), (vec![], vec![], vec![]));
+}
+
+#[tokio::test]
+async fn a_worker_that_ends_at_once_failed_with_the_end_of_its_log() {
+    let folder = tempfile::tempdir().unwrap();
+    let hive = Hive::new(folder.path()).await;
+    let since = Instant::now();
+    let error = failure(hive.load("a", "broken").await).await;
+    assert!(since.elapsed() < Duration::from_secs(2), "{:?}", since.elapsed());
+    assert!(error.message.contains("exit status: 1") && error.message.contains("The model is broken"), "{error}");
+    let failed = hive.until(WorkerState::Failed).await;
+    assert!(error.message.ends_with(failed.reason.as_deref().unwrap()));
+    assert_eq!((failed.job_id, hive.listed()), (None, vec![]));
+    assert_eq!(failure(hive.ask(&failed.id, "Hello").await).await.code, ErrorCode::Unavailable);
+
+    // The same again takes its place, another does not.
+    let other = hive.ready("b", "").await;
+    let ids = |hive: &Hive| hive.infos().into_iter().map(|worker| worker.id).collect::<Vec<_>>();
+    assert_eq!(ids(&hive), [failed.id, other.clone()]);
+    let again = hive.ready("a", "").await;
+    assert_eq!(ids(&hive), [other.clone(), again.clone()]);
+
+    // A stop takes one that failed off the list.
+    signal(processes(folder.path()).await, libc::SIGKILL);
+    let mut changes = hive.workers.changes();
+    while !changes.workers().iter().all(|worker| worker.state == WorkerState::Failed) {
+        timeout(Duration::from_secs(5), changes.next()).await.unwrap();
+    }
+    assert!(hive.infos()[0].reason.as_deref().unwrap().contains("signal: 9"));
+    hive.stop(&other).await.unwrap();
+    assert_eq!((ids(&hive), hive.listed()), (vec![again], vec![cpu("a")]));
+}
+
+fn signal(pids: Vec<i32>, signal: i32) {
+    for pid in pids {
+        // SAFETY: a signal to a worker that this test started.
+        unsafe { libc::kill(pid, signal) };
+    }
+}
+
+#[tokio::test]
+async fn only_a_worker_that_gets_no_step_further_is_stuck() {
+    let folder = tempfile::tempdir().unwrap();
+    let hive = Hive::new(folder.path()).await;
+    // Longer than the limit, but it goes on reading
+    let id = hive.ready("slow", "reading 3000").await;
+
+    let mut answer = hive.ask(&id, "for ever").await;
+    let since = Instant::now();
+    while since.elapsed() < SHORT.stuck * 2 {
+        assert!(answer.next().await.unwrap().is_some());
+    }
+    answer.cancel().await.unwrap();
+    sleep(SHORT.stuck * 2).await;
+    assert_eq!(hive.infos()[0].state, WorkerState::Ready);
+
+    // Its engine stands still, while it goes on to answer over HTTP.
+    let error = failure(hive.ask(&id, "block").await).await;
+    assert_eq!(error.code, ErrorCode::Unavailable);
+    let failed = hive.until(WorkerState::Failed).await;
+    assert!(failed.reason.as_deref().unwrap().contains("stuck"), "{failed:?}");
+    assert_eq!((processes(folder.path()).await, failed.active), (vec![], 0));
+
+    hive.stop(&id).await.unwrap();
+    let error = failure(hive.load("endless", "endless").await).await;
+    assert!(error.message.contains("stuck"), "{error}");
+    assert!(processes(folder.path()).await.is_empty());
+}
+
+/// It answers nothing at all.
+#[tokio::test]
+async fn a_worker_that_is_frozen_is_stuck() {
+    let folder = tempfile::tempdir().unwrap();
+    let hive = Hive::new(folder.path()).await;
+    hive.ready("a", "").await;
+    signal(processes(folder.path()).await, libc::SIGSTOP);
+    // The question that is under way has its own limit of 5 s.
+    let failed = hive.until(WorkerState::Failed).await;
+    assert!(failed.reason.unwrap().contains("stuck"));
+    assert!(processes(folder.path()).await.is_empty());
+}
+
+#[tokio::test]
+async fn a_cancelled_start_leaves_no_process() {
+    for load in ["endless", "deaf endless"] {
+        let folder = tempfile::tempdir().unwrap();
+        let hive = Hive::new(folder.path()).await;
+        // By a cancel of the job, and by a stop of the worker
+        for stop in [false, true] {
+            let mut job = hive.load(if stop { "a" } else { "b" }, load).await;
+            until_a_process(folder.path()).await;
+            sleep(Duration::from_millis(300)).await;
+            let since = Instant::now();
+            if stop {
+                hive.stop(&hive.infos()[0].id).await.unwrap();
+            } else {
+                assert!(matches!(job.cancel().await, Ok(Cancel::Ended(JobEvent::Cancelled))));
+            }
+            assert!(since.elapsed() < SHORT.stop, "{:?}", since.elapsed());
+            assert_eq!((hive.infos(), hive.listed(), processes(folder.path()).await), (vec![], vec![], vec![]));
+            assert!(job.finish::<Value>(|_| ()).await.is_err());
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_stop_ends_a_worker_that_does_not_listen_and_no_other() {
+    let folder = tempfile::tempdir().unwrap();
+    let hive = Hive::new(folder.path()).await;
+    let (first, second) = tokio::join!(hive.load("a", "deaf"), hive.load("b", ""));
+    let (first, second) = tokio::join!(id_of(first), id_of(second));
+    let urls: BTreeSet<String> =
+        hive.workers.table.borrow().iter().map(|worker| worker.address.clone().unwrap().url).collect();
+    assert_eq!((urls.len(), processes(folder.path()).await.len()), (2, 2));
+
+    let since = Instant::now();
+    hive.stop(&first).await.unwrap();
+    assert!(since.elapsed() >= SHORT.stop);
+    assert_eq!(processes(folder.path()).await.len(), 1);
+    assert_eq!((hive.infos().len(), hive.listed()), (1, vec![cpu("b")]));
+    assert_eq!(hive.answer(&second, "Hello").await, "You said: Hello");
+}
+
+#[tokio::test]
+async fn an_answer_whose_worker_dies_fails_once() {
+    let folder = tempfile::tempdir().unwrap();
+    let hive = Hive::new(folder.path()).await;
+    let id = hive.ready("a", "").await;
+    let mut events = Vec::new();
+    let outcome = hive.ask(&id, "die").await.finish::<Value>(|event| events.push(event)).await;
+    let Err(ClientError::Failed(error)) = outcome else { panic!("{outcome:?}") };
+    assert_eq!(error.code, ErrorCode::Unavailable);
+    assert_eq!(events, [JobEvent::Token { text: "You".into() }]);
+    assert!(hive.until(WorkerState::Failed).await.reason.unwrap().contains("signal"));
+    // It crashed, but the user still wants it.
+    assert_eq!(hive.listed(), [cpu("a")]);
+}
+
+#[tokio::test]
+async fn the_next_hive_starts_what_the_user_did_not_stop() {
+    let folder = tempfile::tempdir().unwrap();
+    let hive = Hive::new(folder.path()).await;
+    let (a, _b, _c) = (hive.ready("a", "").await, hive.ready("b", "deaf").await, hive.ready("c", "deaf").await);
+    hive.stop(&a).await.unwrap();
+    let mut answer = hive.ask(&hive.infos()[0].id, "for a second").await;
+    answer.next().await.unwrap();
+
+    // Both do not listen; one after the other would take twice as long.
+    let since = Instant::now();
+    tokio::join!(hive.jobs.shutdown(), hive.workers.clone().shutdown());
+    assert!(since.elapsed() < SHORT.stop * 2, "{:?}", since.elapsed());
+    assert!(processes(folder.path()).await.is_empty());
+    assert_eq!(answer.finish::<InferReport>(|_| ()).await.unwrap().completion_tokens, 10);
+    assert_eq!(hive.listed(), [cpu("b"), cpu("c")]);
+
+    std::fs::write(folder.path().join("state/c.gguf"), "broken").unwrap();
+    for _ in 0..2 {
+        let hive = Hive::new(folder.path()).await;
+        hive.workers.restore(&hive.jobs);
+        let mut changes = hive.workers.changes();
+        let states = loop {
+            let workers = changes.workers();
+            if workers.len() == 2 && workers.iter().all(|worker| worker.state != WorkerState::Starting) {
+                break workers.into_iter().map(|worker| (worker.model, worker.state)).collect::<BTreeMap<_, _>>();
+            }
+            timeout(Duration::from_secs(20), changes.next()).await.unwrap();
+        };
+        assert_eq!(states[&id_of_model("b")], WorkerState::Ready);
+        assert_eq!(states[&id_of_model("c")], WorkerState::Failed);
+        assert_eq!(hive.listed(), [cpu("b"), cpu("c")]);
+        tokio::join!(hive.jobs.shutdown(), hive.workers.clone().shutdown());
+    }
+}
+
+#[tokio::test]
+async fn a_cancel_keeps_a_worker_of_the_last_hive_in_the_list() {
+    let folder = tempfile::tempdir().unwrap();
+    let hive = Hive::new(folder.path()).await;
+    hive.ready("a", "").await;
+    tokio::join!(hive.jobs.shutdown(), hive.workers.clone().shutdown());
+
+    std::fs::write(folder.path().join("state/a.gguf"), "endless").unwrap();
+    let hive = Hive::new(folder.path()).await;
+    hive.workers.restore(&hive.jobs);
+    let job = hive.until(WorkerState::Starting).await.job_id.unwrap();
+    until_a_process(folder.path()).await;
+    assert_eq!(hive.jobs.cancel(&job).await, Some(Cancel::Ended(JobEvent::Cancelled)));
+    let failed = hive.until(WorkerState::Failed).await;
+    assert_eq!((failed.reason.as_deref(), hive.listed()), (Some("Its start was cancelled"), vec![cpu("a")]));
+    assert!(processes(folder.path()).await.is_empty());
+    hive.stop(&failed.id).await.unwrap();
+    assert_eq!((hive.infos(), hive.listed()), (vec![], vec![]));
+}
+
+#[tokio::test]
+async fn a_cuda_worker_sees_only_its_own_card() {
+    let folder = tempfile::tempdir().unwrap();
+    let hive = Hive::new(folder.path()).await;
+    let cpu = hive.ready("a", "").await;
+    let spawn = json!({"operation": "worker_spawn", "model": "org/a", "worker": "cuda", "device": 1});
+    let cuda = id_of(hive.start(spawn).await).await;
+    assert!(cuda.starts_with("cuda1-"), "{cuda}");
+    let place = hive.answer(&cuda, "where").await;
+    // /made/up comes from the settings of the hive.
+    assert!(place.starts_with("You said: 0 GPU-bbbb /made/up"), "{place}");
+    assert!(!hive.answer(&cpu, "where").await.contains("GPU-"));
+
+    let missing = json!({"operation": "worker_spawn", "model": "org/a", "worker": "cuda", "device": 2});
+    assert_eq!(failure(hive.start(missing).await).await.code, ErrorCode::InvalidRequest);
+}
+
+#[tokio::test]
+async fn a_taken_port_is_tried_again_and_not_for_ever() {
+    use std::os::unix::fs::PermissionsExt;
+    let folder = tempfile::tempdir().unwrap();
+    let hive = Hive::new(folder.path()).await;
+    let program = folder.path().join("worker");
+    let count = folder.path().join("count");
+    let use_program = |taken: u32| {
+        let _ = std::fs::remove_file(&count);
+        let script = format!(
+            "#!/bin/sh\necho x >> '{count}'\n[ $(wc -l < '{count}') -gt {taken} ] || exit {EXIT_PORT_TAKEN}\nexec '{fake}' \"$@\"\n",
+            count = count.display(),
+            fake = fake_worker().display(),
+        );
+        std::fs::write(&program, script).unwrap();
+        std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let _ = hive.workers.programs.remove("fake-cpu");
+        let binary = WorkerBinary::new("fake-cpu".into(), Backend::Cpu, Platform::current(), program.clone(), 1, "test".into());
+        hive.workers.programs.add(binary).unwrap();
+    };
+    use_program(PORT_TRIES - 1);
+    hive.ready("a", "").await;
+    use_program(PORT_TRIES);
+    let error = failure(hive.load("b", "").await).await;
+    assert!(error.message.contains("Its port was taken"), "{error}");
+}
+
+/// The state stream of a hive
+async fn snapshots(hive: &Hive, stopping: &CancellationToken) -> impl futures::Stream<Item = HiveSnapshot> + Unpin {
+    let routes = crate::state::routes(hive.workers.clone(), stopping.clone());
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}/v1/state/stream", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, routes).await.unwrap() });
+    let events = rbee_jobs::sse_events(reqwest::get(url).await.unwrap());
+    Box::pin(events.map(|event| serde_json::from_str(&event.unwrap().data).unwrap()))
+}
+
+#[tokio::test]
+async fn the_state_stream_tells_of_a_card_that_comes_up_late() {
+    let folder = tempfile::tempdir().unwrap();
+    let hive = Hive::new(folder.path()).await;
+    let (driver, away) = (folder.path().join("nvidia-smi"), folder.path().join("away"));
+    std::fs::rename(&driver, &away).unwrap();
+    let stopping = CancellationToken::new();
+    let mut snapshots = snapshots(&hive, &stopping).await;
+    let mut next = async || timeout(Duration::from_secs(20), snapshots.next()).await.unwrap().unwrap();
+    assert_eq!(next().await.devices.len(), 1);
+
+    std::fs::rename(&away, &driver).unwrap();
+    hive.workers.devices().await;
+    assert_eq!(next().await.devices.len(), 3);
+    let _job = hive.load("a", "").await;
+    let snapshot = next().await;
+    assert_eq!((snapshot.devices.len(), snapshot.workers.len()), (3, 1));
+}
+
+#[tokio::test]
+async fn the_state_stream_tells_each_change() {
+    let folder = tempfile::tempdir().unwrap();
+    let hive = Hive::new(folder.path()).await;
+    let stopping = CancellationToken::new();
+    let mut snapshots = snapshots(&hive, &stopping).await;
+
+    let mut states = Vec::new();
+    let mut work = None;
+    loop {
+        let snapshot = timeout(Duration::from_secs(20), snapshots.next()).await.unwrap().unwrap();
+        assert_eq!(snapshot.devices.len(), 3);
+        match (&snapshot.workers[..], &work) {
+            ([], None) => work = Some(hive.load("a", "").await),
+            ([], Some(_)) => break,
+            ([worker], _) => {
+                states.push(worker.state);
+                if worker.state == WorkerState::Ready {
+                    work = Some(hive.start(json!({"operation": "worker_stop", "worker_id": worker.id})).await);
+                }
+            }
+            _ => panic!("{snapshot:?}"),
+        }
+    }
+    assert_eq!(states, [WorkerState::Starting, WorkerState::Ready, WorkerState::Stopping]);
+    let list = hive.start(json!({"operation": "worker_list"})).await.finish::<WorkerList>(|_| ()).await.unwrap();
+    assert_eq!(list.workers, []);
+
+    // Its readers do not hold up the end of the hive.
+    stopping.cancel();
+    assert!(timeout(Duration::from_secs(5), snapshots.next()).await.unwrap().is_none());
+}

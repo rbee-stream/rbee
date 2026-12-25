@@ -143,11 +143,8 @@ mod tests {
 
     /// Processes with `text` in their command line
     fn processes_with(text: &str) -> Vec<String> {
-        let command_line = |entry: std::io::Result<std::fs::DirEntry>| {
-            let line = std::fs::read(entry.ok()?.path().join("cmdline")).ok()?;
-            Some(String::from_utf8_lossy(&line).replace('\0', " "))
-        };
-        std::fs::read_dir("/proc").unwrap().filter_map(command_line).filter(|line| line.contains(text)).collect()
+        let output = std::process::Command::new("pgrep").args(["-af", text]).output().unwrap();
+        String::from_utf8(output.stdout).unwrap().lines().map(str::to_string).collect()
     }
 
     #[tokio::test]

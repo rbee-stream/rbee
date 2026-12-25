@@ -45,16 +45,7 @@ This document is the **single source of truth** for all port assignments in the 
 **Notes:**
 - Dev ports are Vite dev servers
 - Prod ports serve embedded UI from backend
-- Workers are dynamically assigned ports by hive (starting from 7855)
-
----
-
-### Known drift (not yet reconciled)
-
-The queen listens on `QUEEN_PORT` (7833) and the hive on `HIVE_PORT` (7835), see `crates/daemon`. This still
-disagrees with this file and should be fixed separately:
-
-- `port-assigner` hands workers 8080-9999, not 7855-7899.
+- A worker gets any free port, on 127.0.0.1 only
 
 ---
 
@@ -96,17 +87,9 @@ disagrees with this file and should be fixed separately:
 
 ---
 
-### Workers (Dynamic Ports)
+### Workers
 
-| Worker Type | Dev Port | Prod Port | Description |
-|-------------|----------|-----------|-------------|
-| **llm-worker** | 7855 - 7899 | Dynamic | LLM inference worker |
-| **sd-worker** | 7855 - 7899 | Dynamic | Stable Diffusion worker |
-
-**Notes:**
-- Production ports are **dynamically assigned** by hive (starting from 7855)
-- Dev ports are fixed for local development
-- Query hive for actual worker URLs in production
+A worker gets any free port, on 127.0.0.1 only. Requests reach it through its hive.
 
 ---
 
@@ -120,7 +103,6 @@ disagrees with this file and should be fixed separately:
 | 6006-6007 | Storybooks |
 | 7822-7825 | Frontend apps (Nextjs) |
 | 7833-7835 | Backend services (queen 7833, hive 7835) |
-| 7855-7899 | Dynamic worker assignments (production) |
 | 7811 | Hono Cloudflare Workers dev |
 
 ---
@@ -143,7 +125,7 @@ disagrees with this file and should be fixed separately:
 |---------|-----|------|
 | **Queen API** | http://localhost:7833 | Backend |
 | **Hive API** | http://localhost:7835 | Backend |
-| **Workers** | Dynamic (7855-7899) | Backend |
+| **Workers** | Any free port of 127.0.0.1, for the hive only | Backend |
 
 ---
 
@@ -221,7 +203,6 @@ kill -9 $(lsof -t -i:PORT_NUMBER)
 
 - **5173**: Vite default port (used by keeper)
 - **3000**: Next.js default (NOT USED - we use 7822)
-- **8080**: Common dev port (used by hive for workers)
 
 ---
 

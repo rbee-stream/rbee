@@ -116,7 +116,7 @@ impl Settings {
                 .map(|token| token.trim().to_string())
                 .filter(|token| !token.is_empty());
         }
-        check_bind(daemon, source, "RBEE_BIND_ADDR", bind, token.is_some())?;
+        check_bind(daemon, source, bind, token.is_some())?;
 
         let allowed_origins =
             source.list("RBEE_ALLOWED_ORIGINS").map(origin_of).collect::<Result<_>>()?;
@@ -126,14 +126,8 @@ impl Settings {
     }
 }
 
-/// Fails when `bind`, the value of the setting `name`, opens a port to the network that asks for no secret.
-pub fn check_bind(
-    daemon: &Daemon,
-    source: &Source,
-    name: &str,
-    bind: IpAddr,
-    has_token: bool,
-) -> Result<()> {
+/// Fails when `bind` opens a port to the network that asks for no secret.
+fn check_bind(daemon: &Daemon, source: &Source, bind: IpAddr, has_token: bool) -> Result<()> {
     if bind.is_loopback() || has_token {
         return Ok(());
     }
@@ -144,7 +138,7 @@ pub fn check_bind(
         ""
     };
     bail!(
-        "{name}={bind} opens this {} to the network, so it needs a secret: set {token_var} too.{hint}",
+        "RBEE_BIND_ADDR={bind} opens this {} to the network, so it needs a secret: set {token_var} too.{hint}",
         daemon.name
     )
 }

@@ -89,7 +89,7 @@ async fn loading(token: &str) -> Worker {
         version: "test",
     };
     let stopping = CancellationToken::new();
-    let ended = tokio::spawn(serve(listener, format!("hf:{MODEL}"), token.into(), loader, stopping.clone()));
+    let ended = tokio::spawn(serve(listener, MODEL.to_string(), token.into(), loader, stopping.clone()));
     Worker { client, load, seen, stopping, ended }
 }
 
@@ -278,7 +278,7 @@ async fn a_wrong_request_or_token_is_refused_with_its_reason() {
 
     let client = &worker.client;
     for (token, reason) in
-        [(None, "requires RBEE_TOKEN"), (Some("wrong".to_string()), "not this worker's RBEE_TOKEN")]
+        [(None, "requires RBEE_WORKER_TOKEN"), (Some("wrong".to_string()), "not this worker's RBEE_WORKER_TOKEN")]
     {
         let stranger = JobClient { token, ..client.clone() };
         let (status, message) = refused(stranger.start(&infer("hello")).await.err().unwrap());

@@ -17,7 +17,7 @@ use axum::{
 };
 use futures::{pin_mut, Stream, StreamExt};
 use queen_rbee_scheduler::{JobScheduler, ScheduleResult, SimpleScheduler};
-use rbee_contract::{ChatMessage, ErrorCode, InferRequest, Input, JobError, JobEvent, Sampling};
+use rbee_contract::{ChatMessage, ErrorCode, InferRequest, Input, JobError, JobEvent, Sampling, WorkerState};
 use rbee_jobs::ClientError;
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -74,7 +74,7 @@ impl Stop {
 /// `GET /v1/models` - models served by at least one online worker
 pub(crate) async fn handle_list_models(State(state): State<QueenState>) -> Json<Value> {
     let models: BTreeSet<String> =
-        state.hive_registry.get_all_workers().into_iter().filter_map(|w| w.model).collect();
+        state.workers().into_iter().filter(|(_, w)| w.state == WorkerState::Ready).map(|(_, w)| w.model).collect();
     Json(json!({
         "object": "list",
         "data": models

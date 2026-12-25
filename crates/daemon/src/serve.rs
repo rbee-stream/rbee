@@ -1,4 +1,5 @@
 use crate::access::{frame_ancestors, guard, is_api};
+use crate::instance::AlreadyRuns;
 use crate::{Access, Daemon, Instance, Record, Settings, Source};
 use anyhow::{Context, Result};
 use axum::{
@@ -14,7 +15,7 @@ use rbee_contract::{ErrorCode, JobError};
 use rbee_jobs::{protocol_layer, refusal, Jobs};
 use rust_embed::RustEmbed;
 use socket2::{SockRef, TcpKeepalive};
-use std::future::IntoFuture;
+use std::future::{Future, IntoFuture};
 use std::io::{IsTerminal, Write};
 use std::net::SocketAddr;
 use std::process::exit as exit_process;
@@ -32,6 +33,8 @@ const LOST_AFTER: Duration = Duration::from_secs(30);
 const KEEPALIVE: Duration = Duration::from_secs(10);
 /// How long a stop waits for open answers after the jobs have ended
 const DRAIN: Duration = Duration::from_secs(5);
+/// The units in deploy/systemd do not start a daemon again after this one
+const EXIT_ALREADY_RUNS: i32 = 4;
 
 /// Writes the log to stderr. `RUST_LOG` chooses what.
 pub fn log_to_stderr(source: &Source) -> Result<()> {
@@ -137,12 +140,13 @@ pub fn stop_on_signals(stopping: CancellationToken) -> Result<()> {
     Ok(())
 }
 
-/// Serves until `stopping` fires, and then until the jobs have ended and their readers know. Streams that are not of
-/// a job must end by themselves at `stopping`.
+/// Serves until `stopping` fires, and then until the jobs have ended and their readers know. `cleanup` runs together
+/// with the end of the jobs. Streams that are not of a job must end by themselves at `stopping`.
 pub async fn serve(
     listener: TcpListener,
     app: Router,
     jobs: &Jobs,
+    cleanup: impl Future<Output = ()>,
     stopping: CancellationToken,
 ) -> Result<()> {
     let listener = listener.tap_io(|connection| {
@@ -156,7 +160,7 @@ pub async fn serve(
         ended = &mut server => return Ok(ended??),
         _ = stopping.cancelled() => tracing::info!("Stopping"),
     }
-    jobs.shutdown().await;
+    tokio::join!(jobs.shutdown(), cleanup);
     match timeout(DRAIN, &mut server).await {
         Ok(ended) => Ok(ended??),
         Err(_) => {
@@ -180,7 +184,7 @@ fn notice_lost_callers(connection: &TcpStream) -> std::io::Result<()> {
 pub fn exit(result: Result<()>) -> ! {
     if let Err(error) = result {
         let _ = writeln!(std::io::stderr(), "Error: {error:#}");
-        exit_process(1)
+        exit_process(if error.is::<AlreadyRuns>() { EXIT_ALREADY_RUNS } else { 1 })
     }
     exit_process(0)
 }

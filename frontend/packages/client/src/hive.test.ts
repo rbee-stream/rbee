@@ -4,7 +4,6 @@ import {
   getDevices,
   listInstalledWorkers,
   listModels,
-  listWorkers,
   normalizeHiveUrl,
   pairHive,
   spawnWorker,
@@ -80,22 +79,19 @@ describe('workers', () => {
   })
 
   it('come from the result of the job', async () => {
-    hive = await fakeHive((res) => res.end(resultStream(fixture('worker_process_list'))))
-    expect({ workers: await listWorkers(hive.url) }).toEqual(fixture('worker_process_list'))
-    await hive.close()
     hive = await fakeHive((res) => res.end(resultStream(fixture('worker_list_installed'))))
     expect({ workers: await listInstalledWorkers(hive.url) }).toEqual(fixture('worker_list_installed'))
   })
 
   it('may be none', async () => {
     hive = await fakeHive((res) => res.end(resultStream({ workers: [] })))
-    expect(await listWorkers(hive.url)).toEqual([])
+    expect(await listInstalledWorkers(hive.url)).toEqual([])
   })
 
-  it('are stopped by process id', async () => {
+  it('are stopped by name', async () => {
     hive = await fakeHive((res) => res.end(jobStream('done')))
-    await stopWorker(hive.url, 76)
-    expect(hive.posted).toEqual([{ operation: 'worker_process_delete', pid: 76 }])
+    await stopWorker(hive.url, 'cpu0-02be')
+    expect(hive.posted).toEqual([{ operation: 'worker_stop', worker_id: 'cpu0-02be' }])
   })
 })
 

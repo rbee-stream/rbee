@@ -106,20 +106,6 @@ async fn a_dropped_job_is_cancelled() {
     assert_eq!(events, [("1".to_string(), JobEvent::Cancelled)]);
 }
 
-#[tokio::test(start_paused = true)]
-async fn an_event_limit_ends_a_job_that_only_keeps_its_stream_alive() {
-    let jobs = Jobs::default();
-    let client = waiting_daemon(&jobs).await;
-    let limit = Duration::from_secs(120);
-    let mut job = client.start(&json!({})).await.unwrap().with_event_limit(limit);
-    assert_eq!(job.next().await.unwrap(), Some(token("started")));
-
-    let since = Instant::now();
-    let ClientError::Failed(error) = job.next().await.unwrap_err() else { panic!("not failed") };
-    assert_eq!(error.code, ErrorCode::Unavailable);
-    assert!(since.elapsed() >= limit && since.elapsed() < limit * 2, "{:?}", since.elapsed());
-}
-
 #[tokio::test]
 async fn cancelling_a_job_cancels_the_job_it_waits_for() {
     let jobs_b = Jobs::default();
@@ -188,6 +174,35 @@ async fn a_stop_leaves_a_job_running_elsewhere_only_when_it_may() {
         let goes_on = !events_so_far(&b, &ids.recv().await.unwrap()).await.iter().any(JobEvent::is_end);
         assert_eq!(goes_on, may_outlive && stop);
     }
+}
+
+/// The other program is told to stop at the same time, and lets the job go on for a while.
+#[tokio::test]
+async fn a_stop_waits_for_a_job_that_ends_with_it() {
+    let there = Jobs::default();
+    let starter = there.clone();
+    let b = daemon(&there, move |_| {
+        starter.start(Policy::ToEnd, |ctx| async move {
+            ctx.token("started");
+            let cancelled = tokio::time::timeout(Duration::from_millis(500), ctx.cancel.cancelled()).await;
+            anyhow::ensure!(cancelled.is_err(), "cancelled");
+            ctx.token("the rest");
+            Ok("whole")
+        })
+    })
+    .await;
+    let jobs = Jobs::default();
+    let here = daemon(&jobs, |_| unreachable!()).await;
+    let work = |ctx: rbee_jobs::JobCtx| async move {
+        b.start(&json!({})).await?.ending_with_a_stop().relay(&ctx).await
+    };
+    let id = jobs.start(Policy::ToEnd, work).unwrap();
+    while events_so_far(&here, &id).await.is_empty() {}
+
+    jobs.shutdown().await;
+    let events: Vec<_> = stream_of(&here, &id, 0).await.into_iter().map(|(_, event)| event).collect();
+    let whole = JobEvent::Result { value: json!("whole") };
+    assert_eq!(events, [token("started"), token("the rest"), whole, JobEvent::Done]);
 }
 
 /// A job here that waits for one on `there`, cancelled after the first token: the answer to that cancel, and its events
@@ -276,7 +291,7 @@ async fn a_cancel_that_is_refused_or_cut_is_not_reported_as_cancelled() {
     assert!(error.message.contains("may still run there: Could not reach"), "{error:?}");
 
     let (there, _) = job_that_goes_on(|mut connection| async move {
-        let refusal = "HTTP/1.1 503 X\r\nx-rbee-protocol: 2\r\ncontent-length: 4\r\n\r\nbusy";
+        let refusal = "HTTP/1.1 503 X\r\nx-rbee-protocol: 3\r\ncontent-length: 4\r\n\r\nbusy";
         send(&mut connection, refusal).await;
     })
     .await;

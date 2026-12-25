@@ -1,67 +1,31 @@
-//! Hive registry implementation
-//!
-//! Thread-safe registry for tracking hive state
+//! What the queen knows of the hives that it follows
 
-use rbee_contract::{resolve, HiveInfo, NoSingleModel, ProcessStats};
-use std::collections::HashMap;
+use rbee_contract::{resolve, HiveSnapshot, NoSingleModel, WorkerInfo, WorkerState};
+use std::collections::{BTreeMap, HashMap};
 use std::sync::{Arc, Mutex, RwLock};
+use tokio::sync::watch;
 
-/// Telemetry registry
-///
-///
-/// Stores hives that have active SSE connections.
-/// No timestamps, no timeouts - connection state IS the source of truth.
-///
-/// Thread-safe registry using RwLock for concurrent access.
-///
-/// # Example
-///
-/// ```
-/// use queen_rbee_telemetry_registry::TelemetryRegistry;
-/// use rbee_contract::{HealthStatus, HiveInfo, OperationalStatus};
-///
-/// let registry = TelemetryRegistry::new();
-///
-/// // Register hive when SSE connection opens
-/// let hive = HiveInfo {
-///     id: "localhost".to_string(),
-///     hostname: "127.0.0.1".to_string(),
-///     port: 9200,
-///     operational_status: OperationalStatus::Ready,
-///     health_status: HealthStatus::Healthy,
-///     version: "0.1.0".to_string(),
-/// };
-///
-/// registry.register_hive(hive);
-///
-/// // Remove hive when SSE connection closes
-/// registry.remove_hive("localhost");
-/// ```
+/// The hives that the queen follows, and the last snapshot of each one that is connected
+#[derive(Default)]
 pub struct TelemetryRegistry {
-    // If it's in the map, it's online (has active connection)
-    hives: RwLock<HashMap<String, HiveInfo>>,
-
     /// URL of each hive that the queen follows, also while it is not connected
     followed: RwLock<HashMap<String, String>>,
-
-    // Worker telemetry storage (hive_id -> workers)
-    workers: RwLock<HashMap<String, Vec<ProcessStats>>>,
-
-    /// Requests currently being served, keyed by `"{hive_id}/{port}"`
-    in_flight: Arc<Mutex<HashMap<String, usize>>>,
+    online: watch::Sender<BTreeMap<String, HiveSnapshot>>,
+    /// Requests of this queen that a worker serves now, by hive and worker. A hive tells its count only later.
+    in_flight: Arc<Mutex<HashMap<(String, String), u32>>>,
 }
 
 /// Decrements a worker's in-flight count when dropped
 pub struct InFlightGuard {
-    key: String,
-    in_flight: Arc<Mutex<HashMap<String, usize>>>,
+    key: (String, String),
+    in_flight: Arc<Mutex<HashMap<(String, String), u32>>>,
 }
 
 impl Drop for InFlightGuard {
     fn drop(&mut self) {
         let mut map = self.in_flight.lock().unwrap();
         if let Some(n) = map.get_mut(&self.key) {
-            *n = n.saturating_sub(1);
+            *n -= 1;
             if *n == 0 {
                 map.remove(&self.key);
             }
@@ -72,12 +36,7 @@ impl Drop for InFlightGuard {
 impl TelemetryRegistry {
     /// Create a new empty registry
     pub fn new() -> Self {
-        Self {
-            hives: RwLock::new(HashMap::new()),
-            followed: RwLock::new(HashMap::new()),
-            workers: RwLock::new(HashMap::new()),
-            in_flight: Arc::new(Mutex::new(HashMap::new())),
-        }
+        Self::default()
     }
 
     /// Remember where a hive is, before it is connected
@@ -97,304 +56,128 @@ impl TelemetryRegistry {
         names
     }
 
-    /// Register hive when SSE connection opens
-    ///
-    /// Call this when Queen establishes SSE connection to hive.
-    pub fn register_hive(&self, hive_info: HiveInfo) {
-        let mut hives = self.hives.write().unwrap();
-        hives.insert(hive_info.id.clone(), hive_info);
+    /// Keep what a connected hive told last
+    pub fn update_hive(&self, hive_id: &str, snapshot: HiveSnapshot) {
+        self.online.send_modify(|hives| {
+            hives.insert(hive_id.to_string(), snapshot);
+        });
     }
 
-    /// Get hive by ID
-    pub fn get_hive(&self, hive_id: &str) -> Option<HiveInfo> {
-        let hives = self.hives.read().unwrap();
-        hives.get(hive_id).cloned()
+    /// Forget a hive that is no longer connected, so that its workers can not be scheduled
+    pub fn remove_hive(&self, hive_id: &str) {
+        self.online.send_if_modified(|hives| hives.remove(hive_id).is_some());
     }
 
-    ///
-    /// Call this immediately when connection fails/closes.
-    /// No timeout needed - connection state is the source of truth.
-    ///
-    /// Returns true if hive was removed, false if not found.
-    /// Remove a hive and its workers, so they can no longer be scheduled
-    pub fn remove_hive(&self, hive_id: &str) -> bool {
-        self.workers.write().unwrap().remove(hive_id);
-        let mut hives = self.hives.write().unwrap();
-        hives.remove(hive_id).is_some()
+    /// Whether a hive is connected
+    pub fn is_online(&self, hive_id: &str) -> bool {
+        self.online.borrow().contains_key(hive_id)
     }
 
-    /// List all online hives
-    ///
-    /// Returns all hives with active SSE connections.
-    /// If it's in the map, it's online.
-    pub fn list_online_hives(&self) -> Vec<HiveInfo> {
-        let hives = self.hives.read().unwrap();
-        hives.values().cloned().collect()
+    /// The connected hives by name, and a sign of each change
+    pub fn online(&self) -> watch::Receiver<BTreeMap<String, HiveSnapshot>> {
+        self.online.subscribe()
     }
 
-    /// Get count of online hives
-    ///
-    /// Returns number of hives with active SSE connections.
-    /// No filtering needed - if it's in the map, it's online.
-    pub fn count_online(&self) -> usize {
-        let hives = self.hives.read().unwrap();
-        hives.len()
-    }
-
-    /// Get count of available hives (same as online for SSE connections)
-    pub fn count_available(&self) -> usize {
-        self.count_online()
-    }
-
-    // Worker telemetry methods
-
-    /// Store workers for a hive
-    pub fn update_workers(&self, hive_id: &str, workers: Vec<ProcessStats>) {
-        let mut map = self.workers.write().unwrap();
-        map.insert(hive_id.to_string(), workers);
-    }
-
-    /// Get workers for a hive
-    pub fn get_workers(&self, hive_id: &str) -> Option<Vec<ProcessStats>> {
-        let map = self.workers.read().unwrap();
-        map.get(hive_id).cloned()
-    }
-
-    /// Get all workers across all hives
-    pub fn get_all_workers(&self) -> Vec<ProcessStats> {
-        let map = self.workers.read().unwrap();
-        map.values().flatten().cloned().collect()
-    }
-
-    /// Find idle workers (gpu_util_pct == 0.0)
-    pub fn find_idle_workers(&self) -> Vec<ProcessStats> {
-        self.get_all_workers().into_iter().filter(|w| w.gpu_util_pct == 0.0).collect()
-    }
-
-    /// Find workers with specific model loaded
-    pub fn find_workers_with_model(&self, model: &str) -> Vec<ProcessStats> {
-        self.get_all_workers().into_iter().filter(|w| w.model.as_deref() == Some(model)).collect()
-    }
-
-    /// Find workers with available VRAM capacity
-    pub fn find_workers_with_capacity(&self, required_vram_mb: u64) -> Vec<ProcessStats> {
-        self.get_all_workers()
-            .into_iter()
-            .filter(|w| {
-                // Use worker's actual total VRAM (queried from nvidia-smi)
-                // Falls back to 24GB if not available
-                let total_vram = if w.total_vram_mb > 0 { w.total_vram_mb } else { 24576 };
-                w.vram_mb + required_vram_mb < total_vram
-            })
-            .collect()
-    }
-
-    /// Pick a worker serving the model that `query` means, returning its hive id and stats.
-    ///
-    /// Prefers the worker with the fewest requests in flight, then one whose GPU
-    /// was idle at the last telemetry sample.
-    pub fn find_best_worker_for_model(&self, query: &str) -> Result<(String, ProcessStats), NoSingleModel> {
-        let workers = self.workers.read().unwrap();
-        let model = resolve(query, workers.values().flatten().filter_map(|w| w.model.as_deref()))?;
+    /// Pick the ready worker with the fewest requests that serves the model `query` means, and tell its hive.
+    pub fn find_best_worker_for_model(&self, query: &str) -> Result<(String, WorkerInfo), NoSingleModel> {
+        let hives = self.online.borrow();
+        let ready = || {
+            let workers = hives.iter().flat_map(|(hive, snapshot)| snapshot.workers.iter().map(move |w| (hive, w)));
+            workers.filter(|(_, worker)| worker.state == WorkerState::Ready)
+        };
+        let model = resolve(query, ready().map(|(_, worker)| worker.model.as_str()))?;
         let in_flight = self.in_flight.lock().unwrap();
-        workers
-            .iter()
-            .flat_map(|(hive_id, ws)| ws.iter().map(move |w| (hive_id, w)))
-            .filter(|(_, w)| w.model.as_deref() == Some(model))
-            .min_by_key(|(hive_id, w)| {
-                let busy = in_flight.get(&worker_key(hive_id, &w.instance)).copied().unwrap_or(0);
-                (busy, w.gpu_util_pct > 0.0)
+        ready()
+            .filter(|(_, worker)| worker.model == model)
+            .min_by_key(|(hive, worker)| {
+                let ours = in_flight.get(&((*hive).clone(), worker.id.clone())).copied().unwrap_or(0);
+                ours.max(worker.active)
             })
-            .map(|(hive_id, w)| (hive_id.clone(), w.clone()))
+            .map(|(hive, worker)| (hive.clone(), worker.clone()))
             .ok_or(NoSingleModel::NotFound)
     }
 
     /// Count a request against a worker until the returned guard is dropped
-    pub fn begin_request(&self, hive_id: &str, instance: &str) -> InFlightGuard {
-        let key = worker_key(hive_id, instance);
+    pub fn begin_request(&self, hive_id: &str, worker_id: &str) -> InFlightGuard {
+        let key = (hive_id.to_string(), worker_id.to_string());
         *self.in_flight.lock().unwrap().entry(key.clone()).or_insert(0) += 1;
         InFlightGuard { key, in_flight: self.in_flight.clone() }
-    }
-
-    pub fn list_online_workers(&self) -> Vec<ProcessStats> {
-        self.get_all_workers()
-    }
-}
-
-fn worker_key(hive_id: &str, instance: &str) -> String {
-    format!("{hive_id}/{instance}")
-}
-
-impl Default for TelemetryRegistry {
-    fn default() -> Self {
-        Self::new()
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rbee_contract::{HealthStatus, OperationalStatus};
+    use rbee_contract::{Backend, WorkerKind};
 
-    fn create_hive(id: &str) -> HiveInfo {
-        HiveInfo {
-            id: id.to_string(),
-            hostname: "localhost".to_string(),
-            port: 9200,
-            operational_status: OperationalStatus::Ready,
-            health_status: HealthStatus::Healthy,
-            version: "0.1.0".to_string(),
+    fn worker(id: &str, model: &str, active: u32) -> WorkerInfo {
+        WorkerInfo {
+            id: id.into(),
+            kind: WorkerKind::Llm,
+            backend: Backend::Cpu,
+            device: 0,
+            model: model.into(),
+            state: WorkerState::Ready,
+            active,
+            job_id: None,
+            reason: None,
         }
     }
 
-    #[test]
-    fn registry_new() {
+    fn registry(hives: &[(&str, Vec<WorkerInfo>)]) -> TelemetryRegistry {
         let registry = TelemetryRegistry::new();
-        assert_eq!(registry.list_online_hives().len(), 0);
-    }
-
-    #[test]
-    fn registry_update_hive() {
-        let registry = TelemetryRegistry::new();
-        let hive = create_hive("hive-1");
-
-        registry.register_hive(hive);
-
-        assert_eq!(registry.list_online_hives().len(), 1);
-        assert!(registry.get_hive("hive-1").is_some());
-    }
-
-    #[test]
-    fn registry_get_hive() {
-        let registry = TelemetryRegistry::new();
-        let hive = create_hive("hive-1");
-        registry.register_hive(hive);
-
-        let retrieved = registry.get_hive("hive-1").unwrap();
-        assert_eq!(retrieved.id, "hive-1");
-        assert_eq!(retrieved.port, 9200);
-    }
-
-    #[test]
-    fn registry_remove_hive() {
-        let registry = TelemetryRegistry::new();
-        let hive = create_hive("hive-1");
-        registry.register_hive(hive);
-
-        assert!(registry.remove_hive("hive-1"));
-        assert!(!registry.remove_hive("hive-1")); // Already removed
-        assert_eq!(registry.list_online_hives().len(), 0);
-    }
-
-    #[test]
-    fn registry_list_online_hives() {
-        let registry = TelemetryRegistry::new();
-
-        let hive1 = create_hive("hive-1");
-        registry.register_hive(hive1);
-
-        let hive2 = create_hive("hive-2");
-        registry.register_hive(hive2);
-
-        let online = registry.list_online_hives();
-        assert_eq!(online.len(), 2); // Both hives are in the map, so both are online
-        let ids: Vec<String> = online.iter().map(|h| h.id.clone()).collect();
-        assert!(ids.contains(&"hive-1".to_string()));
-        assert!(ids.contains(&"hive-2".to_string()));
-    }
-
-    #[test]
-    fn registry_count_online() {
-        let registry = TelemetryRegistry::new();
-
-        let hive1 = create_hive("hive-1");
-        let hive2 = create_hive("hive-2");
-
-        registry.register_hive(hive1);
-        registry.register_hive(hive2);
-
-        assert_eq!(registry.count_online(), 2);
-    }
-
-    #[test]
-    fn registry_cleanup_stale() {
-        let registry = TelemetryRegistry::new();
-
-        // Add recent hive
-        let hive1 = create_hive("hive-1");
-        registry.register_hive(hive1);
-
-        // Add old hive (simulate stale)
-        let hive2 = create_hive("hive-2");
-        registry.register_hive(hive2);
-
-        // Note: cleanup_stale method doesn't exist, just remove stale hive manually
-        let removed = registry.remove_hive("hive-2");
-        assert!(removed);
-        assert_eq!(registry.list_online_hives().len(), 1);
-    }
-
-    fn worker(port: &str, model: &str, gpu_util_pct: f64) -> ProcessStats {
-        ProcessStats {
-            pid: 1,
-            group: "llm".into(),
-            instance: port.into(),
-            cpu_pct: 0.0,
-            rss_mb: 0,
-            io_r_mb_s: 0.0,
-            io_w_mb_s: 0.0,
-            uptime_s: 0,
-            gpu_util_pct,
-            vram_mb: 0,
-            total_vram_mb: 0,
-            model: Some(model.into()),
+        for (hive, workers) in hives {
+            registry.update_hive(hive, HiveSnapshot { devices: vec![], workers: workers.clone() });
         }
+        registry
+    }
+
+    fn best(registry: &TelemetryRegistry, model: &str) -> Result<(String, String), NoSingleModel> {
+        registry.find_best_worker_for_model(model).map(|(hive, worker)| (hive, worker.id))
+    }
+
+    fn found(hive: &str, worker: &str) -> Result<(String, String), NoSingleModel> {
+        Ok((hive.into(), worker.into()))
     }
 
     #[test]
-    fn best_worker_prefers_fewest_in_flight_then_idle_gpu() {
-        let registry = TelemetryRegistry::new();
-        registry.update_workers("a", vec![worker("8080", "llama", 0.0), worker("8081", "other", 0.0)]);
-        registry.update_workers("b", vec![worker("8090", "llama", 50.0)]);
+    fn the_best_worker_has_the_fewest_requests() {
+        // Ids are unique only within a hive.
+        let registry = registry(&[
+            ("a", vec![worker("w", "llama", 0), worker("x", "other", 0)]),
+            ("b", vec![worker("w", "llama", 1)]),
+        ]);
+        assert_eq!(best(&registry, "llama"), found("a", "w"));
+        // Ours, of which the hive did not tell yet
+        let requests = [registry.begin_request("a", "w"), registry.begin_request("a", "w")];
+        assert_eq!(best(&registry, "llama"), found("b", "w"));
+        drop(requests);
+        assert_eq!(best(&registry, "llama"), found("a", "w"));
+        assert_eq!(best(&registry, "missing"), Err(NoSingleModel::NotFound));
+    }
 
-        let (hive, w) = registry.find_best_worker_for_model("llama").unwrap();
-        assert_eq!((hive.as_str(), w.instance.as_str()), ("a", "8080"));
-
-        // With a request in flight on a/8080, the busy-GPU worker on b wins.
-        let guard = registry.begin_request("a", "8080");
-        let (hive, w) = registry.find_best_worker_for_model("llama").unwrap();
-        assert_eq!((hive.as_str(), w.instance.as_str()), ("b", "8090"));
-
-        drop(guard);
-        let (hive, _) = registry.find_best_worker_for_model("llama").unwrap();
-        assert_eq!(hive, "a");
-
-        assert_eq!(registry.find_best_worker_for_model("missing"), Err(NoSingleModel::NotFound));
+    #[test]
+    fn only_a_ready_worker_of_a_connected_hive_is_found() {
+        for state in [WorkerState::Starting, WorkerState::Stopping, WorkerState::Failed] {
+            let registry = registry(&[("a", vec![WorkerInfo { state, ..worker("w", "llama", 0) }])]);
+            assert_eq!(best(&registry, "llama"), Err(NoSingleModel::NotFound), "{state:?}");
+        }
+        let registry = registry(&[("a", vec![worker("w", "llama", 0)])]);
+        registry.remove_hive("a");
+        assert_eq!(best(&registry, "llama"), Err(NoSingleModel::NotFound));
+        assert!(!registry.is_online("a"));
     }
 
     #[test]
     fn a_repository_finds_the_worker_of_its_only_running_file() {
-        let registry = TelemetryRegistry::new();
-        registry.update_workers("a", vec![worker("8080", "org/repo:q4.gguf", 0.0), worker("8081", "org/repo:q4.gguf", 0.0)]);
-        assert!(registry.find_best_worker_for_model("org/repo").is_ok());
-        assert!(registry.find_best_worker_for_model("hf:org/repo:q4.gguf").is_ok());
+        let registry = registry(&[("a", vec![worker("w", "org/repo:q4.gguf", 0), worker("x", "org/repo:q4.gguf", 0)])]);
+        assert!(best(&registry, "org/repo").is_ok());
+        assert!(best(&registry, "hf:org/repo:q4.gguf").is_ok());
 
-        registry.update_workers("b", vec![worker("8080", "org/repo:q8.gguf", 0.0)]);
+        let q8 = HiveSnapshot { devices: vec![], workers: vec![worker("w", "org/repo:q8.gguf", 0)] };
+        registry.update_hive("b", q8);
         let files = vec!["org/repo:q4.gguf".to_string(), "org/repo:q8.gguf".to_string()];
-        assert_eq!(registry.find_best_worker_for_model("org/repo"), Err(NoSingleModel::Several(files)));
-        assert_eq!(registry.find_best_worker_for_model("org/repo:q8.gguf").unwrap().0, "b");
+        assert_eq!(best(&registry, "org/repo"), Err(NoSingleModel::Several(files)));
+        assert_eq!(best(&registry, "org/repo:q8.gguf"), found("b", "w"));
     }
-
-    #[test]
-    fn removing_a_hive_drops_its_workers() {
-        let registry = TelemetryRegistry::new();
-        registry.register_hive(create_hive("a"));
-        registry.update_workers("a", vec![worker("8080", "llama", 0.0)]);
-
-        registry.remove_hive("a");
-
-        assert!(registry.find_best_worker_for_model("llama").is_err());
-        assert!(registry.get_all_workers().is_empty());
-    }
-
 }

@@ -8,8 +8,6 @@ import type {
   InstalledWorkers,
   ModelInfo,
   ModelList,
-  WorkerProcess,
-  WorkerProcesses,
 } from './generated'
 import { authHeaders, fetchWithTimeout, forgetHiveToken, setHiveToken, throwIfRefused } from './http'
 import { type JobOutcome, type OnProgress, runJob } from './jobs'
@@ -141,12 +139,9 @@ export function spawnWorker(hiveUrl: string, model: string, onProgress?: OnProgr
   return runJob(hiveUrl, { operation: 'worker_spawn', model }, onProgress)
 }
 
-export async function listWorkers(hiveUrl: string): Promise<WorkerProcess[]> {
-  return ((await resultOf(hiveUrl, { operation: 'worker_process_list' })) as WorkerProcesses).workers
-}
-
-export async function stopWorker(hiveUrl: string, pid: number): Promise<void> {
-  await resultOf(hiveUrl, { operation: 'worker_process_delete', pid })
+/** Stop a worker, or forget one that failed. */
+export async function stopWorker(hiveUrl: string, id: string): Promise<void> {
+  await resultOf(hiveUrl, { operation: 'worker_stop', worker_id: id })
 }
 
 export async function listInstalledWorkers(hiveUrl: string): Promise<InstalledWorker[]> {

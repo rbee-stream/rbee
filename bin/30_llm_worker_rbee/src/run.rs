@@ -3,13 +3,13 @@
 use crate::backend::CandleInferenceBackend;
 use crate::engine::{self, Engine, Progress, Queue};
 use crate::http::{routes, Worker};
-use crate::settings::Settings;
 use anyhow::{anyhow, Context, Result};
 use clap::Parser;
-use rbee_contract::{Backend, PROTOCOL};
+use rbee_contract::{Backend, EXIT_PORT_TAKEN, PROTOCOL};
 use rbee_jobs::Jobs;
 use std::future::IntoFuture;
-use std::io::{IsTerminal, Write};
+use std::io::{ErrorKind, IsTerminal, Write};
+use std::net::Ipv4Addr;
 use std::time::Duration;
 use tokio::net::TcpListener;
 use tokio::signal::unix::{signal, SignalKind};
@@ -26,19 +26,15 @@ const DRAIN: Duration = Duration::from_secs(5);
 #[derive(Parser, Debug)]
 #[command(version = version())]
 pub struct Args {
-    /// Name of this worker at its hive
-    #[arg(long)]
-    pub worker_id: String,
-
     /// Model file (.gguf), or a folder with safetensors
     #[arg(long)]
     pub model: String,
 
     /// Id of the model, which requests must ask for: org/repo:file.gguf
     #[arg(long)]
-    pub model_ref: String,
+    pub model_id: String,
 
-    /// Port to listen on
+    /// Port to listen on, at 127.0.0.1
     #[arg(long)]
     pub port: u16,
 
@@ -71,7 +67,9 @@ pub fn run_with<E: Engine>(
         Ok(()) => leave(0),
         Err(error) => {
             let _ = writeln!(std::io::stderr(), "Error: {error:#}");
-            leave(1)
+            let port_taken =
+                error.downcast_ref::<std::io::Error>().is_some_and(|error| error.kind() == ErrorKind::AddrInUse);
+            leave(if port_taken { EXIT_PORT_TAKEN } else { 1 })
         }
     }
 }
@@ -95,9 +93,9 @@ fn start<E: Engine>(
             leave(0)
         });
     }
-    let settings = Settings::from_env(args.port)?;
-    if settings.token.is_empty() {
-        tracing::info!("No RBEE_TOKEN set: requests are not authenticated");
+    let token = std::env::var("RBEE_WORKER_TOKEN").unwrap_or_default();
+    if token.is_empty() {
+        tracing::info!("No RBEE_WORKER_TOKEN set: requests are not authenticated");
     }
     tracing::debug!(?args, "Starting");
 
@@ -105,12 +103,13 @@ fn start<E: Engine>(
     runtime.block_on(async {
         let stopping = CancellationToken::new();
         stop_on_signals(stopping.clone())?;
-        let listener = TcpListener::bind(settings.addr)
+        let address = (Ipv4Addr::LOCALHOST, args.port);
+        let listener = TcpListener::bind(address)
             .await
-            .with_context(|| format!("Could not listen on {}", settings.addr))?;
-        tracing::info!("Listening on {}, loading {} on {backend} {}", settings.addr, args.model, args.device);
-        let model = args.model_ref.clone();
-        serve(listener, model, settings.token, move |progress| load(&args, progress), stopping).await
+            .with_context(|| format!("Could not listen on {}:{}", address.0, address.1))?;
+        tracing::info!("Listening on port {}, loading {} on {backend} {}", args.port, args.model, args.device);
+        let model = args.model_id.clone();
+        serve(listener, model, token, move |progress| load(&args, progress), stopping).await
     })
 }
 
@@ -156,7 +155,6 @@ pub async fn serve<E: Engine>(
     let mut failure = engine::start(load, progress.clone(), requests)?;
 
     let jobs = Jobs::default();
-    let model = model.strip_prefix("hf:").unwrap_or(&model).to_string();
     let worker =
         Worker { model, progress: progress.clone(), queue, jobs: jobs.clone(), stopping: stopping.clone() };
     // Callers can cancel, read their answer and get a reason for a refusal until the last answer has ended.

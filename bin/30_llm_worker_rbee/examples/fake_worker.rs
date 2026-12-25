@@ -1,14 +1,16 @@
-//! A worker with an engine that needs no model: it repeats the last message. Used by tools/e2e.sh and
-//! tests/program.rs. The text of its model file says how the load goes, and some prompts how the answer does.
+//! A worker with an engine that needs no model: it repeats the last message. Used by tools/e2e.sh and the tests of the
+//! worker and the hive. The words in its model file say how the load goes, and some prompts how the answer does.
 
 use anyhow::{bail, Context, Result};
 use llm_worker_rbee::common::SamplingConfig;
 use llm_worker_rbee::engine::{Engine, Progress};
 use rbee_contract::{Backend, Finish, InferReport, Input};
 use rbee_jobs::JobCtx;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
-struct Echo;
+struct Echo {
+    device: usize,
+}
 
 impl Engine for Echo {
     fn answer(&mut self, input: Input, _: &SamplingConfig, ctx: &JobCtx, progress: &Progress) -> Result<InferReport> {
@@ -21,6 +23,7 @@ impl Engine for Echo {
             "for ever" => (u32::MAX, 100),
             _ => (3, 0),
         };
+        let text = if text == "where" { self.place() } else { text };
         let words = ["You", " said: ", &text];
         for index in 0..count {
             if ctx.cancel.is_cancelled() {
@@ -29,20 +32,58 @@ impl Engine for Echo {
             std::thread::sleep(Duration::from_millis(pause));
             ctx.token(*words.get(index as usize).unwrap_or(&"."));
             progress.mark();
+            match text.as_str() {
+                "block" => block(),
+                "die" => {
+                    // Time for the token to reach the reader
+                    std::thread::sleep(Duration::from_millis(300));
+                    std::process::abort()
+                }
+                _ => {}
+            }
         }
         Ok(InferReport { finish: Finish::Stop, prompt_tokens: 1, completion_tokens: count })
     }
 }
 
+impl Echo {
+    /// Where it was told to compute
+    fn place(&self) -> String {
+        let var = |name| std::env::var(name).unwrap_or_default();
+        format!("{} {} {}", self.device, var("CUDA_VISIBLE_DEVICES"), var("LD_LIBRARY_PATH"))
+    }
+}
+
+fn block() -> ! {
+    loop {
+        std::thread::park();
+    }
+}
+
 fn main() {
-    llm_worker_rbee::run_with(Backend::Cpu, |args, _| {
+    llm_worker_rbee::run_with(Backend::Cpu, |args, progress| {
         let model = std::fs::read_to_string(&args.model).with_context(|| format!("no model file at {}", args.model))?;
-        match model.trim() {
-            "broken" => bail!("The model is broken"),
-            "endless" => loop {
-                std::thread::park();
-            },
-            _ => Ok(Echo),
+        let mut words = model.split_whitespace();
+        while let Some(word) = words.next() {
+            match word {
+                "broken" => bail!("The model is broken"),
+                "endless" => block(),
+                // SAFETY: SIG_IGN runs no code of this process.
+                "deaf" => unsafe {
+                    libc::signal(libc::SIGTERM, libc::SIG_IGN);
+                },
+                // Reads for so many milliseconds
+                "reading" => {
+                    let time = Duration::from_millis(words.next().context("no time")?.parse()?);
+                    let start = Instant::now();
+                    while start.elapsed() < time {
+                        std::thread::sleep(Duration::from_millis(10));
+                        progress.mark();
+                    }
+                }
+                other => bail!("The fake worker does not know '{other}'"),
+            }
         }
+        Ok(Echo { device: args.device })
     })
 }

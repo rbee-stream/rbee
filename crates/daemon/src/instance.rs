@@ -119,7 +119,7 @@ impl Instance {
             .with_context(|| path.display().to_string())?;
         match fcntl(file.as_raw_fd(), FcntlArg::F_SETLK(&whole_file())) {
             Ok(_) => {}
-            Err(Errno::EAGAIN | Errno::EACCES) => bail!(already_runs(state_dir, daemon)),
+            Err(Errno::EAGAIN | Errno::EACCES) => bail!(AlreadyRuns(already_runs(state_dir, daemon))),
             Err(error) => {
                 return Err(error).with_context(|| format!("Could not lock {}", path.display()))
             }
@@ -141,6 +141,18 @@ impl Instance {
         write(&mut self.file).with_context(|| self.path.display().to_string())
     }
 }
+
+/// Why this process can not be the daemon: another one is
+#[derive(Debug)]
+pub(crate) struct AlreadyRuns(String);
+
+impl std::fmt::Display for AlreadyRuns {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for AlreadyRuns {}
 
 fn already_runs(state_dir: &Path, daemon: &Daemon) -> String {
     let program = daemon.program;

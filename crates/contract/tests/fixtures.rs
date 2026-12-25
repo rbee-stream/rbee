@@ -1,8 +1,8 @@
 //! The TypeScript client is tested against the same files.
 
 use rbee_contract::{
-    Capabilities, ErrorCode, HiveEvent, InstalledWorkers, JobAccepted, JobError, JobEvent, ModelInfo, ModelList,
-    WorkerProcesses, WorkerSpawned,
+    Capabilities, ErrorCode, HiveSnapshot, InstalledWorkers, JobAccepted, JobError, JobEvent, ModelInfo, ModelList,
+    QueenSnapshot, WorkerList, WorkerSpawned,
 };
 use serde::{de::DeserializeOwned, Serialize};
 use serde_json::{json, Value};
@@ -20,12 +20,13 @@ fn assert_same<T: DeserializeOwned + Serialize>(json: Value) {
 #[test]
 fn results_are_what_the_client_expects() {
     assert_same::<Capabilities>(fixture("capabilities"));
-    assert_same::<HiveEvent>(fixture("heartbeat"));
+    assert_same::<HiveSnapshot>(fixture("hive_state"));
     assert_same::<JobAccepted>(fixture("job_accepted"));
     assert_same::<ModelInfo>(fixture("model_download"));
     assert_same::<ModelList>(fixture("model_list"));
     assert_same::<InstalledWorkers>(fixture("worker_list_installed"));
-    assert_same::<WorkerProcesses>(fixture("worker_process_list"));
+    assert_same::<QueenSnapshot>(fixture("queen_state"));
+    assert_same::<WorkerList>(fixture("worker_list"));
     assert_same::<WorkerSpawned>(fixture("worker_spawn"));
 }
 

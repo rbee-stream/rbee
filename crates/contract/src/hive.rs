@@ -1,4 +1,4 @@
-use crate::Backend;
+use crate::{Backend, InferRequest, WorkerInfo};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -16,7 +16,8 @@ pub enum HiveOperation {
     ModelDelete {
         id: String,
     },
-    /// Without `worker` the hive chooses the backend; without `device` it takes the first of that backend.
+    /// Without `worker` the hive chooses the backend; without `device` it takes the first of that backend. The worker
+    /// runs until `worker_stop`: the hive starts it again when it starts itself.
     WorkerSpawn {
         model: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -24,12 +25,14 @@ pub enum HiveOperation {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         device: Option<u32>,
     },
-    WorkerProcessList,
-    WorkerProcessGet {
-        pid: u32,
+    WorkerList,
+    /// Also takes a worker that failed off the list.
+    WorkerStop {
+        worker_id: String,
     },
-    WorkerProcessDelete {
-        pid: u32,
+    Infer {
+        worker_id: String,
+        request: InferRequest,
     },
     WorkerInstall {
         worker_id: String,
@@ -87,22 +90,11 @@ pub struct WorkerSpawned {
     pub worker_id: String,
 }
 
-/// Result of `worker_process_list`.
+/// Result of `worker_list`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(specta::Type))]
-pub struct WorkerProcesses {
-    pub workers: Vec<WorkerProcess>,
-}
-
-/// Result of `worker_process_get`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "ts", derive(specta::Type))]
-pub struct WorkerProcess {
-    /// The id the hive gave the worker
-    pub id: String,
-    pub pid: u32,
-    /// Id of the model it serves
-    pub model: String,
+pub struct WorkerList {
+    pub workers: Vec<WorkerInfo>,
 }
 
 /// Result of `worker_list_installed`.

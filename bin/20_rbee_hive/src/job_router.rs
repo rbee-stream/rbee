@@ -2,10 +2,11 @@
 
 use crate::operations::model;
 use crate::operations::worker::{self, WorkerSettings};
-use rbee_contract::{HiveOperation, JobError};
+use rbee_contract::{HiveOperation, JobError, WorkerList};
 use rbee_hive_model_catalog::ModelCatalog;
 use rbee_hive_model_provisioner::ModelProvisioner;
 use rbee_hive_worker_catalog::WorkerCatalog;
+use crate::workers::Workers;
 use rbee_jobs::{JobCtx, Jobs, Policy};
 use serde_json::{to_value, Value};
 use std::sync::Arc;
@@ -16,56 +17,62 @@ pub(crate) struct HiveState {
     pub(crate) model_catalog: Arc<ModelCatalog>,
     pub(crate) model_provisioner: Arc<ModelProvisioner>,
     pub(crate) worker_catalog: Arc<WorkerCatalog>,
-    pub(crate) port_assigner: port_assigner::PortAssigner,
-    pub(crate) workers: Arc<WorkerSettings>,
+    pub(crate) settings: Arc<WorkerSettings>,
+    pub(crate) workers: Workers,
 }
 
 #[cfg(test)]
 impl HiveState {
     /// A hive that keeps everything in `dir`
     pub(crate) fn in_folder(dir: &std::path::Path) -> Self {
-        let workers = WorkerSettings {
-            bind: std::net::Ipv4Addr::LOCALHOST.into(),
-            token: None,
+        let settings = Arc::new(WorkerSettings {
             catalog_url: "http://127.0.0.1:1".into(),
             from_source: false,
-            path: String::new(),
-        };
+            path: dir.display().to_string(),
+            library_path: "/made/up".into(),
+            log: None,
+        });
+        let models = Arc::new(ModelCatalog::with_dir(dir.join("models")).unwrap());
+        let programs = Arc::new(WorkerCatalog::with_dir(dir.join("workers")).unwrap());
         Self {
-            model_catalog: Arc::new(ModelCatalog::with_dir(dir.join("models")).unwrap()),
+            workers: Workers::new(&dir.join("state"), models.clone(), programs.clone(), settings.clone()).unwrap(),
+            model_catalog: models,
             model_provisioner: Arc::new(ModelProvisioner::with_cache_dir(dir.join("cache")).unwrap()),
-            worker_catalog: Arc::new(WorkerCatalog::with_dir(dir.join("workers")).unwrap()),
-            port_assigner: port_assigner::PortAssigner::new(),
-            workers: Arc::new(workers),
+            worker_catalog: programs,
+            settings,
         }
     }
 }
 
-/// Start the job for `operation`. It goes on when its reader leaves.
+/// Start the job for `operation`. Only an answer needs its reader.
 pub(crate) fn accept(jobs: &Jobs, hive: &HiveState, operation: HiveOperation) -> Result<String, JobError> {
     let hive = hive.clone();
-    jobs.start(Policy::ToEnd, move |job| run(operation, hive, job))
+    let policy = match operation {
+        HiveOperation::Infer { .. } => Policy::WhileWatched,
+        _ => Policy::ToEnd,
+    };
+    jobs.start(policy, move |job| run(operation, hive, job))
 }
 
 async fn run(operation: HiveOperation, hive: HiveState, job: JobCtx) -> anyhow::Result<Value> {
-    let HiveState { model_catalog: models, model_provisioner: provisioner, worker_catalog, port_assigner, workers } = hive;
+    let HiveState { model_catalog: models, model_provisioner: provisioner, worker_catalog, settings, workers } = hive;
     Ok(match operation {
         HiveOperation::ModelDownload { model } => to_value(model::download(&model, &models, &provisioner, &job).await?)?,
         HiveOperation::ModelList => to_value(model::list(&models))?,
         HiveOperation::ModelGet { id } => to_value(model::get(&id, &models)?)?,
         HiveOperation::ModelDelete { id } => to_value(model::delete(&id, &models)?)?,
         HiveOperation::WorkerSpawn { model, worker, device } => {
-            to_value(worker::spawn(&model, worker, device, &workers, worker_catalog, &models, &port_assigner, &job).await?)?
+            to_value(workers.spawn(&model, worker, device, &job).await?)?
         }
-        HiveOperation::WorkerProcessList => to_value(worker::process_list().await?)?,
-        HiveOperation::WorkerProcessGet { pid } => to_value(worker::process_get(pid).await?)?,
-        HiveOperation::WorkerProcessDelete { pid } => to_value(worker::process_delete(pid).await?)?,
-        HiveOperation::WorkerInstall { worker_id } => to_value(worker::install(&worker_id, &workers, worker_catalog, &job).await?)?,
+        HiveOperation::WorkerList => to_value(WorkerList { workers: workers.changes().workers() })?,
+        HiveOperation::WorkerStop { worker_id } => to_value(workers.stop(&worker_id).await?)?,
+        HiveOperation::Infer { worker_id, request } => workers.infer(&worker_id, request, &job).await?,
+        HiveOperation::WorkerInstall { worker_id } => to_value(worker::install(&worker_id, &settings, worker_catalog, &job).await?)?,
         HiveOperation::WorkerListInstalled => to_value(worker::list_installed(&worker_catalog))?,
         HiveOperation::WorkerInstalledGet { worker_id } => to_value(worker::installed_get(&worker_id, &worker_catalog)?)?,
         HiveOperation::WorkerRemove { worker_id } => to_value(worker::remove(&worker_id, &worker_catalog)?)?,
-        HiveOperation::WorkerCatalogList => to_value(worker::catalog_list(&workers).await?)?,
-        HiveOperation::WorkerCatalogGet { worker_id } => worker::catalog_get(&worker_id, &workers).await?,
+        HiveOperation::WorkerCatalogList => to_value(worker::catalog_list(&settings).await?)?,
+        HiveOperation::WorkerCatalogGet { worker_id } => worker::catalog_get(&worker_id, &settings).await?,
     })
 }
 
@@ -103,6 +110,8 @@ mod tests {
         assert_eq!(models.models, []);
         let workers: InstalledWorkers = result(&client, json!({"operation": "worker_list_installed"})).await.unwrap();
         assert_eq!(workers.workers, []);
+        let running: WorkerList = result(&client, json!({"operation": "worker_list"})).await.unwrap();
+        assert_eq!(running.workers, []);
 
         let code = |error: ClientError| match error {
             ClientError::Failed(error) => error.code,
@@ -113,8 +122,13 @@ mod tests {
             (json!({"operation": "model_delete", "id": "org/repo:a.gguf"}), ErrorCode::NotFound),
             (json!({"operation": "model_download", "model": "https://x"}), ErrorCode::InvalidRequest),
             (json!({"operation": "worker_remove", "worker_id": "w"}), ErrorCode::NotFound),
-            (json!({"operation": "worker_process_get", "pid": 1}), ErrorCode::NotFound),
-            (json!({"operation": "worker_process_delete", "pid": 1}), ErrorCode::InvalidRequest),
+            (json!({"operation": "worker_spawn", "model": "org/repo", "worker": "cpu"}), ErrorCode::NotFound),
+            (json!({"operation": "worker_spawn", "model": "org/repo", "device": 7}), ErrorCode::InvalidRequest),
+            (json!({"operation": "worker_stop", "worker_id": "cpu0-1a2b"}), ErrorCode::NotFound),
+            (
+                json!({"operation": "infer", "worker_id": "cpu0-1a2b", "request": {"model": "m", "prompt": "Hi"}}),
+                ErrorCode::NotFound,
+            ),
         ] {
             assert_eq!(code(result::<Value>(&client, operation.clone()).await.unwrap_err()), expected, "{operation}");
         }

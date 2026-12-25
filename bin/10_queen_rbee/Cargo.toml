@@ -20,7 +20,7 @@ workspace = true
 axum = { workspace = true }
 tokio = { workspace = true, features = ["full"] }
 tokio-util = "0.7"
-reqwest = "0.12"
+reqwest = { workspace = true }
 rust-embed = "8.5" # The web page
 
 # CLI

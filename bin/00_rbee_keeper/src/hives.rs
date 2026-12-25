@@ -258,8 +258,10 @@ async fn put_program(name: &str, binary: Option<&Path>, tell: Tell<'_>) -> Resul
             target.script(INSTALL_BINARY, &program).await?
         }
         None => {
-            let script = concat!("VERSION=", env!("CARGO_PKG_VERSION"), " exec sh -s");
-            target.script(script, INSTALLER).await?
+            // A mirror that is set here is meant for the other machine too.
+            let mirror = quote(&std::env::var("RBEE_RELEASE_URL").unwrap_or_default());
+            let script = format!("VERSION={} RBEE_RELEASE_URL={mirror} exec sh -s", env!("CARGO_PKG_VERSION"));
+            target.script(&script, INSTALLER).await?
         }
     };
     if done.code != 0 {

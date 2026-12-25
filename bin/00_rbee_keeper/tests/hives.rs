@@ -13,7 +13,7 @@ printf '%s\n' "$@" >> "$TEST/ssh.log"
 if [ "$1" = "-G" ]; then echo "user me"; echo "hostname 127.0.0.2"; exit 0; fi
 while [ "$1" != "--" ]; do shift; done
 [ "$2" = "box" ] || { echo "ssh: Could not resolve hostname $2" >&2; exit 255; }
-exec env -i HOME="$TEST/box" TEST="$TEST" PATH="$TEST/bin:/usr/bin:/bin" RBEE_RELEASE_URL="$RBEE_RELEASE_URL" sh -c "$3"
+exec env -i HOME="$TEST/box" TEST="$TEST" PATH="$TEST/bin:/usr/bin:/bin" sh -c "$3"
 "#;
 
 /// A hive in shell, which "runs" while the file `runs` is there. Its web server is the one of the test.

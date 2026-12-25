@@ -72,8 +72,10 @@ for bin in $BINARIES; do
   say "  installed $INSTALL_DIR/$bin"
 done
 
+version="$("$INSTALL_DIR/rbee" --version)" || fail "$INSTALL_DIR/rbee does not run on this machine"
+
 say ""
-say "rbee stream $("$INSTALL_DIR/rbee" --version 2>/dev/null | awk '{print $NF}') is installed."
+say "rbee stream ${version##* } is installed."
 
 case ":$PATH:" in
   *":$INSTALL_DIR:"*) ;;

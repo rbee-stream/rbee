@@ -269,7 +269,6 @@ impl Worker {
             token: None,
             name: "worker".into(),
             update: "update".into(),
-            version: "test",
         };
         let load = move |progress: &_| CandleInferenceBackend::load(file.path(), Backend::Cpu, 0, context, progress);
         let stopping = CancellationToken::new();

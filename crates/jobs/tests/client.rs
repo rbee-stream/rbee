@@ -419,7 +419,7 @@ async fn a_refusal_shows_what_the_server_said() {
                 (axum::http::StatusCode::UNAUTHORIZED, body)
             },
         ))
-        .layer(rbee_jobs::protocol_layer("0.2.0"));
+        .layer(rbee_jobs::protocol_layer());
     let error = client(serve(app).await).start(&json!({})).await.err().unwrap();
     let message = "This hive requires RBEE_TOKEN as a bearer token.";
     assert_eq!(
@@ -482,7 +482,7 @@ async fn every_request_has_the_number_of_the_protocol() {
 
 #[tokio::test]
 async fn a_program_of_another_version_is_named_before_its_answer_is_read() {
-    let versions = "and this program 0.2.0; they do not understand each other.";
+    let versions = concat!("and this program ", env!("CARGO_PKG_VERSION"), "; they do not understand each other.");
     let older = "HTTP/1.1 404 X\r\nx-rbee-protocol: 0\r\nx-rbee-version: 0.0.9\r\ncontent-length: 0\r\n\r\n";
     let message = format!("hive 'pc' is version 0.0.9 {versions} Update it with: rbee hive install pc");
     assert_eq!(answer_with(older).await.to_string(), message);

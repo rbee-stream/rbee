@@ -205,6 +205,18 @@ pub fn write_private(path: &Path, text: &str) -> Result<()> {
     write().with_context(|| format!("Could not write {}", path.display()))
 }
 
+/// Waits until no other program has the lock on this file, which is made when it is not there. The lock is held as long
+/// as the file is open.
+pub(crate) fn lock_file(path: &Path) -> Result<File> {
+    let lock = || {
+        std::fs::create_dir_all(path.parent().expect("it is in a folder"))?;
+        let file = File::create(path)?;
+        file.lock()?;
+        std::io::Result::Ok(file)
+    };
+    lock().with_context(|| format!("Could not lock {}", path.display()))
+}
+
 /// The KEY=value lines of a file that systemd can read as EnvironmentFile
 fn parse_env_file(text: &str) -> Result<HashMap<String, String>> {
     let mut values = HashMap::new();
@@ -290,7 +302,13 @@ fn origin_of(text: &str) -> Result<String> {
         !scheme.is_empty() && !host.is_empty() && !host.contains(['/', '*', '?', '#', '@'])
     });
     ensure!(valid, "RBEE_ALLOWED_ORIGINS: {text} is not an origin like https://app.example");
-    Ok(origin)
+    // A browser leaves out the port that the scheme has anyway.
+    let port = match origin.split_once("://") {
+        Some(("http", _)) => ":80",
+        Some(("https", _)) => ":443",
+        _ => "",
+    };
+    Ok(origin.strip_suffix(port).unwrap_or(&origin).to_string())
 }
 
 #[cfg(test)]
@@ -395,11 +413,11 @@ mod tests {
     #[test]
     fn the_lists_are_split_and_written_as_a_browser_does() {
         let lists = [
-            ("RBEE_ALLOWED_ORIGINS", "https://A.example/, http://b:80"),
+            ("RBEE_ALLOWED_ORIGINS", "https://A.example/, http://b:80, https://c:443/, http://d:443, https://e:80, http://f:8080"),
             ("RBEE_TRUSTED_HOSTS", "Hive.Example"),
         ];
         let hive = settings(&HIVE, &[], &lists, None).unwrap();
-        assert_eq!(hive.allowed_origins, ["https://a.example", "http://b:80"]);
+        assert_eq!(hive.allowed_origins, ["https://a.example", "http://b", "https://c", "http://d:443", "https://e:80", "http://f:8080"]);
         assert_eq!(hive.trusted_hosts, ["hive.example"]);
     }
 }

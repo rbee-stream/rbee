@@ -13,7 +13,7 @@ pub(crate) async fn list(machine: &str) -> Result<ModelList> {
 
 /// The model that `id` means there
 pub(crate) async fn get(machine: &str, id: &str) -> Result<ModelInfo> {
-    pick(list(machine).await?, id)
+    pick(list(machine).await?, id, machine)
 }
 
 /// Download a model. The download ends when `cancelled` completes.
@@ -30,12 +30,12 @@ pub(crate) async fn remove(machine: &str, id: String) -> Result<()> {
     job::result(&hive_client(machine)?, &HiveOperation::ModelDelete { id }).await
 }
 
-fn pick(models: ModelList, id: &str) -> Result<ModelInfo> {
+fn pick(models: ModelList, id: &str, machine: &str) -> Result<ModelInfo> {
     let found = match resolve(id, models.models.iter().map(|model| model.id.as_str())) {
         Ok(found) => found.to_string(),
-        Err(NoSingleModel::NotFound) => bail!("Model '{id}' is not on this machine"),
+        Err(NoSingleModel::NotFound) => bail!("Model '{id}' is not on '{machine}'"),
         Err(NoSingleModel::Several(files)) => {
-            bail!("Several files of '{id}' are on this machine. Ask for one of: {}", files.join(", "))
+            bail!("Several files of '{id}' are on '{machine}'. Ask for one of: {}", files.join(", "))
         }
     };
     Ok(models.models.into_iter().find(|model| model.id == found).expect("it is one of them"))
@@ -57,10 +57,10 @@ mod tests {
             job_id: None,
             used_by: vec![],
         };
-        let get = |id| pick(ModelList { models: ["a/b:x", "a/b:y", "a/c:x"].map(model).into() }, id);
+        let get = |id| pick(ModelList { models: ["a/b:x", "a/b:y", "a/c:x"].map(model).into() }, id, "gpu");
         assert_eq!(get("hf:a/c").unwrap().id, "a/c:x");
         assert_eq!(get("a/b:y").unwrap().id, "a/b:y");
-        assert!(get("a/b").unwrap_err().to_string().ends_with("a/b:x, a/b:y"));
-        assert!(get("a/d").unwrap_err().to_string().contains("'a/d' is not on this machine"));
+        assert!(get("a/b").unwrap_err().to_string().ends_with("are on 'gpu'. Ask for one of: a/b:x, a/b:y"));
+        assert!(get("a/d").unwrap_err().to_string().contains("'a/d' is not on 'gpu'"));
     }
 }

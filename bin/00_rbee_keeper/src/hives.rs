@@ -23,6 +23,28 @@ fn machines() -> Result<Vec<Machine>> {
     machines::load(&queen_settings()?)
 }
 
+/// The machine that a person means with `name`: the one that the list calls so, or else the one that ssh does
+fn meant<'a>(machines: &'a [Machine], name: &str) -> Result<Option<&'a Machine>> {
+    if let Some(machine) = machines.iter().find(|machine| machine.name == name) {
+        return Ok(Some(machine));
+    }
+    let for_ssh: Vec<&Machine> = machines.iter().filter(|machine| machine.ssh.as_deref() == Some(name)).collect();
+    if for_ssh.len() > 1 {
+        let names: Vec<&str> = for_ssh.iter().map(|machine| machine.name.as_str()).collect();
+        bail!("Several machines on the list have the name '{name}' for ssh. Use one of: {}", names.join(", "));
+    }
+    Ok(for_ssh.first().copied())
+}
+
+/// The name on the list of the machine that is meant with `name`. One that is not there keeps the name.
+pub(crate) fn own_name(name: &str) -> Result<String> {
+    // Always on the list, and its hive can be asked and stopped also when the list can not be read.
+    if name == LOCALHOST {
+        return Ok(name.to_string());
+    }
+    Ok(meant(&machines()?, name)?.map_or(name, |machine| &machine.name).to_string())
+}
+
 /// The machine that the list calls `name`
 fn listed(name: &str) -> Result<Option<Machine>> {
     Ok(machines()?.into_iter().find(|machine| machine.name == name))
@@ -57,6 +79,7 @@ pub(crate) struct Running {
 
 /// Start the hive of a machine. Another machine is first made to listen for this one, and is on the list after that.
 pub(crate) async fn start(name: &str, tell: Tell<'_>) -> Result<Running> {
+    let name = &own_name(name)?;
     tell(&format!("Starting the hive on '{name}'"));
     check_name(name)?;
     run_hive(name, "start").await
@@ -72,6 +95,7 @@ fn check_name(name: &str) -> Result<()> {
 
 /// Start the hive of a machine again. `None` for one that is not on the list, so that its address is not known here.
 pub(crate) async fn restart(name: &str, tell: Tell<'_>) -> Result<Option<Running>> {
+    let name = &own_name(name)?;
     tell(&format!("Starting the hive on '{name}' again"));
     if listed(name)?.is_some() {
         return run_hive(name, "restart").await.map(Some);
@@ -166,11 +190,13 @@ async fn running(name: &str) -> Result<Running> {
 
 /// Tells what the hive said.
 pub(crate) async fn stop(name: &str, tell: Tell<'_>) -> Result<()> {
+    let name = &own_name(name)?;
     tell(daemon::run(&HIVE, name, &target(name)?, &["stop"]).await?.err.trim());
     Ok(())
 }
 
 pub(crate) async fn status(name: &str) -> Result<Status> {
+    let name = &own_name(name)?;
     daemon::status(&HIVE, name, &target(name)?).await
 }
 
@@ -197,6 +223,7 @@ esac"#;
 /// Install the hive of this version, or the one in the file `binary`, on another machine. One that ran is started again
 /// with it. Returns the installed version, and whether the hive runs now.
 pub(crate) async fn install(name: &str, binary: Option<&Path>, tell: Tell<'_>) -> Result<(String, bool)> {
+    let name = &own_name(name)?;
     let (version, runs) = put_program(name, binary, tell).await?;
     if runs {
         restart(name, tell).await.with_context(|| not_ready(name, &version))?;
@@ -206,6 +233,7 @@ pub(crate) async fn install(name: &str, binary: Option<&Path>, tell: Tell<'_>) -
 
 /// [`install`] a hive and let it run with that program. The machine is on the list after that.
 pub(crate) async fn install_and_start(name: &str, binary: Option<&Path>, tell: Tell<'_>) -> Result<Running> {
+    let name = &own_name(name)?;
     check_name(name)?;
     let (version, runs) = put_program(name, binary, tell).await?;
     let command = if runs { "restart" } else { "start" };
@@ -252,6 +280,7 @@ done"#;
 /// Stop the hive of a machine, remove its program, and take the machine off the list. Returns the paths that stay there.
 /// An error when there is a program that something else installed.
 pub(crate) async fn uninstall(name: &str, tell: Tell<'_>) -> Result<Vec<String>> {
+    let name = &own_name(name)?;
     let queen = queen_settings()?;
     let on_list = name != LOCALHOST && listed(name)?.is_some();
     if on_list {
@@ -291,8 +320,11 @@ pub(crate) fn add(name: &str, url: &str, ssh: Option<String>, token: Option<Stri
     machines::add(&queen_settings()?, name, url, ssh, token)
 }
 
-pub(crate) fn remove(name: &str) -> Result<()> {
-    machines::remove(&queen_settings()?, name)
+/// Take a machine off the list. Returns the name that it had there.
+pub(crate) fn remove(name: &str) -> Result<String> {
+    let name = own_name(name)?;
+    machines::remove(&queen_settings()?, &name)?;
+    Ok(name)
 }
 
 /// A machine on the list, without its secret
@@ -322,10 +354,10 @@ pub(crate) fn unlisted_hosts() -> Result<Vec<String>> {
     Ok(unlisted(crate::ssh_hosts::ssh_hosts()?, &machines()?))
 }
 
-/// The `hosts` that are none of these machines. A machine is known by its name, and by the one it has for ssh.
+/// The `hosts` that are none of these machines
 #[cfg(feature = "gui")]
 fn unlisted(mut hosts: Vec<String>, machines: &[Machine]) -> Vec<String> {
-    hosts.retain(|host| !machines.iter().any(|machine| machine.name == *host || machine.ssh.as_ref() == Some(host)));
+    hosts.retain(|host| matches!(meant(machines, host), Ok(None)));
     hosts
 }
 

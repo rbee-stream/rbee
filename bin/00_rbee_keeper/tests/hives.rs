@@ -88,10 +88,15 @@ impl Test {
 
     /// `rbee` with these arguments
     fn rbee(&self, args: &[&str]) -> Said {
+        self.rbee_with(args, &[])
+    }
+
+    fn rbee_with(&self, args: &[&str], env: &[(&str, &str)]) -> Said {
         let mut command = Command::new(self.path("bin/rbee"));
         command.args(args).env_clear().env("HOME", self.path("home")).env("TEST", self.folder.path());
         command.env("PATH", format!("{}:/usr/bin:/bin", self.path("bin").display()));
         command.env("RBEE_RELEASE_URL", format!("file://{}", self.path("release").display()));
+        command.envs(env.iter().copied());
         let mut child =
             command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
         child.stdin.take().unwrap().write_all(b"made-up\n").unwrap();
@@ -100,10 +105,18 @@ impl Test {
         Said { code: output.status.code().unwrap(), out: text(output.stdout), err: text(output.stderr) }
     }
 
+    fn list(&self) -> Vec<serde_json::Value> {
+        serde_json::from_str(&self.rbee(&["hive", "list", "--json"]).out).unwrap()
+    }
+
     /// What the list has for "box"
     fn listed(&self) -> serde_json::Value {
-        let list: serde_json::Value = serde_json::from_str(&self.rbee(&["hive", "list", "--json"]).out).unwrap();
-        list.as_array().unwrap().iter().find(|machine| machine["name"] == "box").cloned().unwrap_or_default()
+        self.list().into_iter().find(|machine| machine["name"] == "box").unwrap_or_default()
+    }
+
+    /// The names on the list
+    fn names(&self) -> Vec<String> {
+        self.list().iter().map(|machine| machine["name"].as_str().unwrap().to_string()).collect()
     }
 }
 
@@ -124,7 +137,7 @@ fn hive(token: &'static str) -> u16 {
             };
             let app = axum::Router::new()
                 .route("/v1/pair/code", axum::routing::get(code))
-                .layer(rbee_jobs::protocol_layer("test"));
+                .layer(rbee_jobs::protocol_layer());
             axum::serve(tokio::net::TcpListener::from_std(listener).unwrap(), app).await.unwrap();
         });
     });
@@ -185,6 +198,64 @@ fn an_address_that_the_user_chose_stays_while_it_works() {
     test.rbee(&["hive", "add", "box", "http://127.0.0.3:1"]);
     assert_eq!(test.rbee(&["hive", "start", "box"]).code, 0);
     assert_eq!(test.listed()["url"], format!("http://127.0.0.2:{}", test.port));
+}
+
+#[test]
+fn a_machine_is_the_same_by_its_own_name_and_by_the_one_for_ssh() {
+    let test = Test::new();
+    release(&test);
+    let url = format!("http://127.0.0.2:{}", test.port);
+    test.rbee(&["hive", "add", "gpu", &url, "--ssh", "box"]);
+    let commands: [&[&str]; 7] =
+        [&["start"], &["status"], &["pair-code"], &["restart"], &["install"], &["install", "--start"], &["stop"]];
+    for command in commands {
+        let said = test.rbee(&[&["hive"], command, &["box"]].concat());
+        assert_eq!(said.code, 0, "{command:?}: {}", said.err);
+        assert_eq!(test.names(), ["gpu", "localhost"], "{command:?}");
+    }
+    assert_eq!(test.rbee(&["hive", "uninstall", "box"]).code, 0);
+    assert_eq!(test.names(), ["localhost"]);
+
+    for name in ["gpu", "old"] {
+        test.rbee(&["hive", "add", name, &url, "--ssh", "box"]);
+    }
+    for command in [&["hive", "start", "box"][..], &["hive", "remove", "box"], &["model", "--hive", "box", "list"]] {
+        let said = test.rbee(command);
+        assert!(said.code == 1 && said.err.contains("Use one of: gpu, old"), "{}", said.err);
+    }
+    // One that the list calls so goes first.
+    test.rbee(&["hive", "add", "box", &url]);
+    assert_eq!(test.rbee(&["hive", "remove", "box"]).err, "Removed 'box'\n");
+    test.rbee(&["hive", "remove", "old"]);
+    assert_eq!(test.rbee(&["hive", "remove", "box"]).err, "Removed 'gpu'\n");
+}
+
+#[test]
+fn a_log_that_no_terminal_shows_has_no_colours() {
+    let said = Test::new().rbee_with(&["hive", "start", "box"], &[("RUST_LOG", "trace")]);
+    assert!(said.err.contains("DEBUG") && !said.err.contains('\x1b'), "{}", said.err);
+}
+
+#[test]
+fn a_log_on_a_terminal_has_colours_unless_no_color_is_set() {
+    use std::io::Read;
+    let test = Test::new();
+    test.rbee(&["hive", "add", "box", &format!("http://127.0.0.2:{}", test.port)]);
+    for (no_color, colours) in [("", true), ("1", false)] {
+        let nix::pty::OpenptyResult { master, slave } = nix::pty::openpty(None, None).unwrap();
+        let mut command = Command::new(test.path("bin/rbee"));
+        command.args(["hive", "pair-code", "box"]).env_clear().env("HOME", test.path("home"));
+        command.env("RUST_LOG", "trace").env("NO_COLOR", no_color).stdout(Stdio::null()).stderr(slave);
+        let mut child = command.spawn().unwrap();
+        // Closes this side of the terminal, so that the reading ends with the program.
+        drop(command);
+        let mut said = Vec::new();
+        let _ = std::fs::File::from(master).read_to_end(&mut said);
+        child.wait().unwrap();
+        let said = String::from_utf8(said).unwrap();
+        assert!(said.contains("DEBUG"), "{said}");
+        assert_eq!(said.contains('\x1b'), colours, "{said}");
+    }
 }
 
 #[test]
@@ -278,6 +349,19 @@ fn the_same_commands_work_on_this_machine_without_ssh() {
     test.program("bin/rbee-hive", "#!/bin/sh\necho 'Error: the other one' >&2; exit 1\n");
     assert!(test.rbee(&["hive", "stop"]).err.contains("the other one"));
     assert_eq!(test.read("ssh.log"), "");
+}
+
+#[test]
+fn the_hive_of_this_machine_is_asked_and_stopped_also_with_a_broken_list() {
+    let test = Test::new();
+    test.program("bin/rbee-hive", HIVE);
+    std::fs::create_dir_all(test.path("home/.config/rbee")).unwrap();
+    test.write("home/.config/rbee/machines.json", "[{bad");
+    test.write("home/runs", "");
+    assert_eq!(test.rbee(&["hive", "list"]).code, 1);
+    assert_eq!(test.rbee(&["hive", "status"]).code, 0);
+    assert_eq!(test.rbee(&["hive", "stop"]).code, 0);
+    assert_eq!(test.rbee(&["hive", "status"]).code, 3);
 }
 
 #[test]

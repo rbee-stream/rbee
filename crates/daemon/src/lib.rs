@@ -20,6 +20,9 @@ pub use serve::{app, exit, listen, serve, Listener};
 pub use settings::{environment, read_kept, write_private, Settings, Source};
 pub use share::{share, shared, Shared};
 
+/// All programs of rbee have the same.
+const VERSION: &str = env!("CARGO_PKG_VERSION");
+
 /// One of the two daemons
 #[derive(Debug)]
 pub struct Daemon {

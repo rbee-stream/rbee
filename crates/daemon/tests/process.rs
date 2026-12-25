@@ -183,8 +183,13 @@ fn changed_settings_need_a_restart() {
         assert!(code == 4 && said.contains(what) && said.contains("tiny_daemon restart"), "{said}");
         assert!(!said.contains("made-up"), "{said}");
     }
-    let (code, said) = account.tiny(&["start"], &[("TINY_VERSION", "2"), ("RBEE_TRUSTED_HOSTS", "")]);
+    // One that another version of the program started
+    let record = account.read(".local/state/rbee/tiny.json");
+    let version = format!("\"version\":\"{}\"", env!("CARGO_PKG_VERSION"));
+    account.write(".local/state/rbee/tiny.json", &record.replace(&version, "\"version\":\"0.0.1\""));
+    let (code, said) = account.tiny(&["start"], &[("RBEE_TRUSTED_HOSTS", "")]);
     assert!(code == 4 && said.contains("version"), "{said}");
+    account.write(".local/state/rbee/tiny.json", &record);
 
     // Nothing is stopped for settings that are wrong.
     account.write(".config/rbee/tiny.env", "RBEE_BIND_ADDR=0.0.0.0");
@@ -197,6 +202,36 @@ fn changed_settings_need_a_restart() {
     assert!(url.starts_with("http://127.0.0.2:"), "{url}");
     assert!(!exists(pid));
     assert_eq!(account.tiny(&["start"], &[]).0, 0);
+}
+
+/// Waits until this process waits for a lock.
+#[cfg(target_os = "linux")]
+fn until_it_waits(process: &mut Child) {
+    let late = Instant::now() + Duration::from_secs(10);
+    let pid = process.id().to_string();
+    // 1: -> FLOCK ADVISORY WRITE <pid> ...
+    let waits = |line: &str| line.contains("->") && line.split_whitespace().any(|word| word == pid);
+    while !std::fs::read_to_string("/proc/locks").unwrap().lines().any(waits) {
+        assert!(process.try_wait().unwrap().is_none() && Instant::now() < late, "it does not wait");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn a_command_that_waits_for_its_turn_uses_the_settings_of_after_it() {
+    let account = Account::new();
+    assert_eq!(account.tiny(&["start"], &[]).0, 0);
+    for (command, bind, expected) in [("restart", "127.0.0.2", 0), ("start", "127.0.0.3", 4)] {
+        let turn = std::fs::File::create(account.path(".local/state/rbee/tiny.turn")).unwrap();
+        turn.lock().unwrap();
+        let mut waiting = account.command(&[command], &[]).stderr(Stdio::piped()).spawn().unwrap();
+        until_it_waits(&mut waiting);
+        account.write(".config/rbee/tiny.env", &format!("RBEE_BIND_ADDR={bind}\n"));
+        drop(turn);
+        let Output { status, stderr, .. } = waiting.wait_with_output().unwrap();
+        assert_eq!(status.code(), Some(expected), "{command}: {}", String::from_utf8_lossy(&stderr));
+    }
 }
 
 #[test]
@@ -441,7 +476,7 @@ fn a_unit_that_can_not_start_is_told_and_nothing_starts_beside_it() {
     let (code, said) = account.tiny(&["start"], &settings);
     assert!(code == 1 && said.contains("Put TINY_PORT, TINY_EXTRA in") && said.contains("tiny.env"), "{said}");
     assert!(!said.contains("RBEE_BIND_ADDR"), "{said}");
-    let (code, said) = account.tiny(&["start"], &[("RBEE_STATE_DIR", "/nowhere")]);
+    let (code, said) = account.tiny(&["start"], &[("RBEE_STATE_DIR", account.path("other").to_str().unwrap())]);
     assert!(code == 1 && said.contains("without the RBEE_STATE_DIR") && !said.contains("Put"), "{said}");
     account.write(".config/rbee/tiny.env", "TINY_PORT=0\nTINY_EXTRA='a'\n");
     assert_eq!(account.tiny(&["start"], &settings).0, 0);

@@ -98,9 +98,8 @@ mod tests {
             token: None,
             name: "hive".into(),
             update: "update".into(),
-            version: "test",
         };
-        let router = routes.layer(rbee_jobs::protocol_layer("test"));
+        let router = routes.layer(rbee_jobs::protocol_layer());
         tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
 
         let models: ModelList = result(&client, json!({"operation": "model_list"})).await.unwrap();

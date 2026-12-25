@@ -1,13 +1,12 @@
 //! The machines whose hives the queen of this account calls: this one, those that `rbee hive add` put in
 //! ~/.config/rbee/machines.json, and those in `RBEE_HIVES`, which go before the file.
 
-use crate::settings::{read_if_present, write_private};
+use crate::settings::{lock_file, read_if_present, write_private};
 use crate::{instance, Address, Daemon, Source, HIVE};
 use anyhow::{bail, Context, Result};
 use rbee_contract::{ErrorCode, JobError, MachineSource};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
-use std::fs::File;
 use std::path::{Path, PathBuf};
 use url::Url;
 
@@ -130,14 +129,7 @@ fn file(queen: &Source) -> PathBuf {
 /// Read the file, change its machines and write it, while no other program does the same.
 fn change_file<T>(path: &Path, change: impl FnOnce(&mut Vec<Entry>) -> Result<T>) -> Result<T> {
     // A file of its own, because writing puts a new file in the place of the list.
-    let lock = path.with_extension("lock");
-    let take = || {
-        std::fs::create_dir_all(path.parent().expect("it is in the config folder"))?;
-        let file = File::create(&lock)?;
-        file.lock()?;
-        std::io::Result::Ok(file)
-    };
-    let _lock = take().with_context(|| format!("Could not lock {}", lock.display()))?;
+    let _lock = lock_file(&path.with_extension("lock"))?;
     let mut entries = read_file(path)?;
     let result = change(&mut entries)?;
     write_private(path, &serde_json::to_string_pretty(&entries)?)?;

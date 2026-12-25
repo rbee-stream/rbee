@@ -37,7 +37,6 @@ fn start(model: &str, port: u16, change: impl FnOnce(&mut Command)) -> Worker {
         token: None,
         name: "worker".into(),
         update: "update".into(),
-        version: "test",
     };
     Worker { process: program.spawn().unwrap(), client, _folder: folder }
 }

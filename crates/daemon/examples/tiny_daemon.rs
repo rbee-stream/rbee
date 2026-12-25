@@ -35,14 +35,13 @@ struct Args {
 
 #[tokio::main]
 async fn main() {
-    let version = std::env::var("TINY_VERSION").unwrap_or_else(|_| "1".into());
     exit(match <Args as clap::Parser>::parse().command {
-        Command::Run(args) => run(args.port, environment(), &version).await,
-        Command::Control(command) => control(command, &TINY, environment(), &version),
+        Command::Run(args) => run(args.port, environment()).await,
+        Command::Control(command) => control(command, &TINY, environment()),
     })
 }
 
-async fn run(port: Option<u16>, env: HashMap<String, String>, version: &str) -> anyhow::Result<i32> {
+async fn run(port: Option<u16>, env: HashMap<String, String>) -> anyhow::Result<i32> {
     let how = env.get("TINY").cloned().unwrap_or_default();
     if how == "fails" {
         (1..=30).for_each(|line| eprintln!("line {line}"));
@@ -50,7 +49,7 @@ async fn run(port: Option<u16>, env: HashMap<String, String>, version: &str) -> 
     }
     let source = Source::read(&TINY, env)?;
     let settings = Settings::read(&TINY, &source, port)?;
-    let listener = listen(&TINY, &source, &settings, version).await?;
+    let listener = listen(&TINY, &source, &settings).await?;
     if how == "pauses" {
         std::future::pending::<()>().await;
     }

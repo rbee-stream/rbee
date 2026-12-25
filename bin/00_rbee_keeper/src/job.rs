@@ -11,8 +11,7 @@ use std::future::Future;
 use crate::{hives, queen, Tell};
 
 fn client(Address { url, token }: Address, name: String, update: String) -> JobClient {
-    let version = env!("CARGO_PKG_VERSION");
-    JobClient { http: JobClient::http(), base_url: url, token, name, update, version }
+    JobClient { http: JobClient::http(), base_url: url, token, name, update }
 }
 
 /// Client for the queen of this machine. An error when it does not run.
@@ -20,8 +19,9 @@ pub(crate) fn queen_client() -> Result<JobClient> {
     Ok(client(queen::address()?, "queen".to_string(), update_command(LOCALHOST, &QUEEN)))
 }
 
-/// Client for the hive of the machine that the list calls `name`
+/// Client for the hive of a machine on the list
 pub(crate) fn hive_client(name: &str) -> Result<JobClient> {
+    let name = &hives::own_name(name)?;
     Ok(client(hives::address(name)?, format!("hive '{name}'"), update_command(name, &HIVE)))
 }
 
@@ -41,7 +41,7 @@ pub(crate) async fn follow<T: DeserializeOwned>(
     Ok(job.finish_unless(cancelled, |event| tell_progress(event, tell)).await?)
 }
 
-pub(crate) fn tell_progress(event: JobEvent, tell: Tell<'_>) {
+fn tell_progress(event: JobEvent, tell: Tell<'_>) {
     match event {
         JobEvent::Progress { message, percent: None } => tell(&message),
         JobEvent::Progress { message, percent: Some(percent) } => tell(&format!("{message} ({percent:.0}%)")),
@@ -60,7 +60,7 @@ pub(crate) mod tests {
     pub(crate) async fn serve(routes: axum::Router) -> JobClient {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let url = format!("http://{}", listener.local_addr().unwrap());
-        tokio::spawn(async move { axum::serve(listener, routes.layer(protocol_layer("test"))).await.unwrap() });
+        tokio::spawn(async move { axum::serve(listener, routes.layer(protocol_layer())).await.unwrap() });
         client(Address { url, token: None }, "queen".into(), String::new())
     }
 

@@ -17,7 +17,7 @@ use serde_json::{json, Value};
 use std::convert::Infallible;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
-use tokio::net::TcpListener;
+use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::Semaphore;
 use tokio::time::timeout;
 use tokio_util::sync::CancellationToken;
@@ -128,7 +128,7 @@ async fn serve_hive(jobs: Router, ready: &[&str]) -> String {
         let first = stream::iter([Ok::<_, Infallible>(Event::default().data(snapshot.clone()))]);
         async move { rbee_jobs::sse(first.chain(stream::pending())) }
     };
-    serve(jobs.route("/v1/state/stream", get(state)).layer(protocol_layer("test"))).await
+    serve(jobs.route("/v1/state/stream", get(state)).layer(protocol_layer())).await
 }
 
 /// A queen with the machines "a", "b" and so on at these addresses, once all are connected
@@ -136,31 +136,15 @@ async fn queen_of(urls: &[&str]) -> JobClient {
     queen_until(urls, CancellationToken::new()).await
 }
 
+fn machine(name: impl Into<String>, url: &str) -> Machine {
+    let address = Ok(Address { url: url.to_string(), token: None });
+    Machine { name: name.into(), address, ssh: None, source: MachineSource::File }
+}
+
 /// [`queen_of`], which stops when `stopping` fires
 async fn queen_until(urls: &[&str], stopping: CancellationToken) -> JobClient {
-    let machine = |(name, url): (char, &&str)| Machine {
-        name: name.into(),
-        address: Ok(Address { url: url.to_string(), token: None }),
-        ssh: None,
-        source: MachineSource::File,
-    };
-    let list: Vec<Machine> = ('a'..).zip(urls).map(machine).collect();
-    let machines = Machines::follow(move || Ok(list.clone())).unwrap();
-    let settings = Settings {
-        port: 0,
-        bind: "127.0.0.1".parse().unwrap(),
-        token: None,
-        allowed_origins: vec![],
-        trusted_hosts: vec![],
-    };
-    let queen = JobClient {
-        http: JobClient::http(),
-        base_url: serve(app(&settings, QueenState::new(machines, stopping), Jobs::default())).await,
-        token: None,
-        name: "queen".into(),
-        update: "update".into(),
-        version: "test",
-    };
+    let list = ('a'..).zip(urls).map(|(name, url)| machine(name, url)).collect();
+    let queen = queen_with(&List::new(Mutex::new(list)), stopping).await;
     let (_, states) = queen.events("/v1/state/stream").await.unwrap();
     let online = states.any(|state| async move {
         let QueenSnapshot { machines } = serde_json::from_str(&state.unwrap().data).unwrap();
@@ -168,6 +152,29 @@ async fn queen_until(urls: &[&str], stopping: CancellationToken) -> JobClient {
     });
     assert!(timeout(Duration::from_secs(10), online).await.expect("the hives are not connected"));
     queen
+}
+
+/// The list of machines, as a test changes it
+type List = Arc<Mutex<Vec<Machine>>>;
+
+/// A queen that was just started with this list
+async fn queen_with(list: &List, stopping: CancellationToken) -> JobClient {
+    let list = list.clone();
+    let machines = Machines::follow(move || Ok(list.lock().unwrap().clone())).unwrap();
+    let settings = Settings {
+        port: 0,
+        bind: "127.0.0.1".parse().unwrap(),
+        token: None,
+        allowed_origins: vec![],
+        trusted_hosts: vec![],
+    };
+    JobClient {
+        http: JobClient::http(),
+        base_url: serve(app(&settings, QueenState::new(machines, stopping), Jobs::default())).await,
+        token: None,
+        name: "queen".into(),
+        update: "update".into(),
+    }
 }
 
 /// A queen with one hive for each answer
@@ -414,6 +421,91 @@ async fn the_machine_and_worker_that_were_asked_for_are_taken_or_refused() {
 }
 
 #[tokio::test]
+async fn a_queen_that_just_started_answers() {
+    let hive = FakeHive::new(HELLO_WORLD).await;
+    let list = List::new(Mutex::new(vec![machine("a", &hive.url)]));
+    let queen = queen_with(&list, CancellationToken::new()).await;
+    assert_eq!(infer(&queen).await, ("Hello, world".into(), Ok(REPORT)));
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_hive_that_was_off_for_long_answers_once_it_runs() {
+    let hive = FakeHive::new(HELLO_WORLD).await;
+    let address = TcpListener::bind("127.0.0.1:0").await.unwrap().local_addr().unwrap();
+    for openai in [false, true] {
+        let list = List::new(Mutex::new(vec![machine("a", &format!("http://{address}"))]));
+        let queen = queen_with(&list, CancellationToken::new()).await;
+        // Now it is tried only each 30 s.
+        tokio::time::sleep(Duration::from_secs(100)).await;
+
+        let listener = TcpListener::bind(address).await.unwrap();
+        let to = hive.url.trim_start_matches("http://").to_string();
+        let runs = tokio::spawn(async move {
+            let mut connections = tokio::task::JoinSet::new();
+            loop {
+                let mut from = listener.accept().await.unwrap().0;
+                let mut to = TcpStream::connect(&to).await.unwrap();
+                connections.spawn(async move { tokio::io::copy_bidirectional(&mut from, &mut to).await });
+            }
+        });
+        tokio::time::resume();
+        if openai {
+            assert_eq!(chat_json(&queen, &chat_body(false, json!({}))).await.0, 200);
+        } else {
+            assert_eq!(infer(&queen).await, ("Hello, world".into(), Ok(REPORT)));
+        }
+        runs.abort();
+        let _ = runs.await;
+        tokio::time::pause();
+    }
+}
+
+#[tokio::test]
+async fn a_machine_that_is_new_on_the_list_answers_at_once() {
+    let hives = [FakeHive::new(HELLO_WORLD).await, FakeHive::new(HELLO_WORLD).await];
+    let other = serve_hive(Router::new(), &[]).await;
+    let stopped = Err(JobError::new(ErrorCode::Unavailable, "The hive does not run"));
+    let localhost = Machine { address: stopped, source: MachineSource::Local, ..machine("localhost", "") };
+    let list = List::new(Mutex::new(vec![machine("a", &other), localhost]));
+    let queen = queen_with(&list, CancellationToken::new()).await;
+    assert_eq!(failure(infer(&queen).await).code, ErrorCode::NotFound);
+
+    list.lock().unwrap()[1].address = machine("", &hives[0].url).address;
+    assert_eq!(infer(&queen).await, ("Hello, world".into(), Ok(REPORT)));
+    list.lock().unwrap().push(machine("b", &hives[1].url));
+    let answer = read(queen.start(&infer_on(Some("b"), None)).await.unwrap()).await;
+    assert_eq!(answer, ("Hello, world".into(), Ok(REPORT)));
+    assert_eq!(hives.each_ref().map(FakeHive::asked), [1, 1]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_machine_that_stays_off_is_waited_for_once_and_not_after_a_cancel() {
+    let address = TcpListener::bind("127.0.0.1:0").await.unwrap().local_addr().unwrap();
+    let list = List::new(Mutex::new(vec![machine("a", &format!("http://{address}"))]));
+    let queen = queen_with(&list, CancellationToken::new()).await;
+    let start = tokio::time::Instant::now();
+    let error = failure(infer(&queen).await);
+    assert!(error.code == ErrorCode::Unavailable && error.message.contains("Not connected: a ("), "{error}");
+    assert!(start.elapsed() < Duration::from_secs(5), "{:?}", start.elapsed());
+
+    tokio::time::resume();
+    let mut job = queen.start(&infer_on(None, None)).await.unwrap();
+    let cancel = timeout(Duration::from_secs(1), job.cancel()).await.expect("it goes on");
+    assert_eq!(cancel.unwrap(), Cancel::Ended(JobEvent::Cancelled));
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_hive_that_does_not_run_on_this_machine_is_not_waited_for() {
+    let stopped = Err(JobError::new(ErrorCode::Unavailable, "The hive does not run"));
+    let localhost = Machine { address: stopped, source: MachineSource::Local, ..machine("localhost", "") };
+    let queen = queen_with(&List::new(Mutex::new(vec![localhost])), CancellationToken::new()).await;
+    let start = tokio::time::Instant::now();
+    let error = failure(infer(&queen).await);
+    assert!(error.code == ErrorCode::Unavailable && error.message.contains("localhost (not running)"), "{error}");
+    assert!(start.elapsed() < Duration::from_secs(1), "{:?}", start.elapsed());
+}
+
+#[tokio::test]
 async fn an_operation_for_a_hive_is_refused() {
     let (queen, _hives) = setup([HELLO_WORLD]).await;
     for operation in ["model_list", "worker_spawn", "anything"] {
@@ -591,8 +683,9 @@ async fn a_stop_of_the_queen_ends_all_streams_and_the_work_of_its_workers() {
     let (chat, state) = timeout(Duration::from_secs(5), ends).await.expect("a stream is still open");
     assert!(chat.contains(r#""message":"The queen is stopping""#) && !chat.contains("[DONE]"), "{chat}");
     hive.until_cancelled().await;
+    assert_eq!(reqwest::get(format!("{}/v1/state/stream", queen.base_url)).await.unwrap().status(), 503);
     let state = state.lines().find_map(|line| line.strip_prefix("data: ")).unwrap();
     let QueenSnapshot { machines } = serde_json::from_str(state).unwrap();
     let MachineState::Online { version, snapshot } = &machines[0].state else { panic!("{machines:?}") };
-    assert_eq!((machines[0].name.as_str(), version.as_str(), snapshot.workers.len()), ("a", "test", 2));
+    assert_eq!((machines[0].name.as_str(), version.as_str(), snapshot.workers.len()), ("a", env!("CARGO_PKG_VERSION"), 2));
 }

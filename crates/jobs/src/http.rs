@@ -1,4 +1,4 @@
-use crate::{Cancel, Jobs};
+use crate::{Cancel, Jobs, VERSION};
 use axum::{
     extract::{FromRequest, Path, Request},
     http::{
@@ -110,14 +110,12 @@ where
     Sse::new(events).keep_alive(KeepAlive::new().interval(PULSE))
 }
 
-/// Puts the protocol number and `version`, that of the daemon, on every answer. Must be the outermost layer.
-pub fn protocol_layer(
-    version: &'static str,
-) -> Stack<SetResponseHeaderLayer<HeaderValue>, SetResponseHeaderLayer<HeaderValue>> {
+/// Puts the protocol number and the version of this program on every answer. Must be the outermost layer.
+pub fn protocol_layer() -> Stack<SetResponseHeaderLayer<HeaderValue>, SetResponseHeaderLayer<HeaderValue>> {
     let header =
         |name, value| SetResponseHeaderLayer::overriding(HeaderName::from_static(name), value);
     Stack::new(
         header(PROTOCOL_HEADER, HeaderValue::from(PROTOCOL)),
-        header(VERSION_HEADER, HeaderValue::from_static(version)),
+        header(VERSION_HEADER, HeaderValue::from_static(VERSION)),
     )
 }

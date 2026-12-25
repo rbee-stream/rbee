@@ -18,7 +18,7 @@ use crate::{hives, infer, models, queen, workers, Tell};
 
 #[tokio::main]
 pub(crate) async fn run(command: Command, json: bool) -> Result<ExitCode> {
-    tracing_subscriber::fmt().with_writer(stderr).with_env_filter(crate::log_filter("warn")?).init();
+    rbee_jobs::log_to_stderr(Some(crate::log_filter("warn")?));
     let show = Show { json };
     match command {
         Command::Status => {
@@ -35,9 +35,10 @@ pub(crate) async fn run(command: Command, json: bool) -> Result<ExitCode> {
         Command::Infer { hive_id, model, prompt, max_tokens, temperature, top_p, top_k, worker_id } => {
             let sampling = Sampling { max_tokens, temperature, top_p, top_k, ..Default::default() };
             let request = InferRequest { model, input: question(prompt), sampling };
+            let hive_id = hive_id.map(|name| hives::own_name(&name)).transpose()?;
             let request = QueenRequest::Infer { request, hive_id, worker_id };
             let mut answer = Answer { json, text: String::new(), out: stdout() };
-            let outcome = infer::infer(request, interrupted(), |text| answer.add(text), &mut tell).await;
+            let outcome = infer::infer(request, interrupted(), |text| answer.add(text)).await;
             answer.end(outcome, &mut tell)?;
         }
     }
@@ -68,7 +69,7 @@ async fn hive(action: HiveAction, show: Show) -> Result<ExitCode> {
             tell(&format!("{did} '{name}', {with} a token. `rbee status` tells whether the queen reaches it."));
         }
         HiveAction::Remove { name } => {
-            hives::remove(&name)?;
+            let name = hives::remove(&name)?;
             tell(&format!("Removed '{name}'"));
         }
         HiveAction::Start { name } => show.result(&hives::start(&name, &mut tell).await?, text::running)?,
@@ -289,7 +290,7 @@ mod tests {
         let mut tell = |text: &str| told.push(text.to_string());
         let mut answer = Answer { json, text: String::new(), out: &mut out };
         let never = std::future::pending();
-        let outcome = infer::infer_with(&queen, QueenRequest::Other, never, |text| answer.add(text), &mut tell).await;
+        let outcome = infer::infer_with(&queen, QueenRequest::Other, never, |text| answer.add(text)).await;
         let outcome = answer.end(outcome, &mut tell);
         (String::from_utf8(out).unwrap(), told, outcome)
     }
@@ -297,7 +298,6 @@ mod tests {
     #[tokio::test]
     async fn an_answer_is_only_its_text_on_stdout() {
         let work = |ctx: JobCtx| async move {
-            ctx.progress("Waiting for a worker");
             ctx.token("Hello,");
             ctx.token(" world");
             Ok(json!({"finish": "length", "prompt_tokens": 1, "completion_tokens": 2}))
@@ -305,8 +305,7 @@ mod tests {
         let (out, told, outcome) = answer(false, work).await;
         outcome.unwrap();
         assert_eq!(out, "Hello, world\n");
-        assert_eq!(told[0], "Waiting for a worker");
-        assert!(told[1].contains("after 2 tokens"), "{told:?}");
+        assert!(told.len() == 1 && told[0].contains("after 2 tokens"), "{told:?}");
 
         let (out, ..) = answer(true, work).await;
         let expected = json!({"text": "Hello, world", "finish": "length", "prompt_tokens": 1, "completion_tokens": 2});
@@ -347,9 +346,8 @@ mod tests {
         })
         .await;
         let mut answer = Answer { json: false, text: String::new(), out: Closes(8) };
-        let mut told = tell;
         let never = std::future::pending();
-        let work = infer::infer_with(&queen, QueenRequest::Other, never, |text| answer.add(text), &mut told);
+        let work = infer::infer_with(&queen, QueenRequest::Other, never, |text| answer.add(text));
         let outcome = tokio::time::timeout(std::time::Duration::from_secs(10), work).await.expect("it goes on");
         assert_eq!(format!("{:#}", answer.end(outcome, &mut tell).unwrap_err()), "Could not write the answer: broken pipe");
     }

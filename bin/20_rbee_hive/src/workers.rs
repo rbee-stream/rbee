@@ -341,7 +341,6 @@ impl Workers {
             token: Some(token),
             name: format!("worker '{id}'"),
             update: format!("rbee worker install {backend}, and start it again"),
-            version: crate::VERSION,
         };
         Ok((client, Active { workers: self.clone(), id: id.to_string() }))
     }

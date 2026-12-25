@@ -368,7 +368,7 @@ async fn a_request_of_another_protocol_starts_no_job() {
         for body in ["{}", "{"] {
             let answer = post(body, Some(protocol.clone())).await;
             assert_eq!(answer.status(), 400);
-            assert_eq!(answer.headers()["x-rbee-version"], "0.2.0");
+            assert_eq!(answer.headers()["x-rbee-version"], env!("CARGO_PKG_VERSION"));
             let answer = answer.json::<Value>().await.unwrap();
             assert_eq!(answer["error"], "invalid_request");
             let message = answer["message"].as_str().unwrap();

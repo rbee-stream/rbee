@@ -78,9 +78,8 @@ impl Hive {
             token: None,
             name: "hive".into(),
             update: "update".into(),
-            version: "test",
         };
-        let router = routes.layer(rbee_jobs::protocol_layer("test"));
+        let router = routes.layer(rbee_jobs::protocol_layer());
         tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
         Self { state, workers, models, jobs, client }
     }

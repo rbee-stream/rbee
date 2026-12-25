@@ -16,8 +16,6 @@ use rbee_contract::{resolve, AccessCode, ErrorCode, JobError, Refusal, WorkerHea
 use rbee_jobs::{bearer, protocol_layer, refusal, same_secret, Jobs, Policy};
 use tokio_util::sync::CancellationToken;
 
-const VERSION: &str = env!("CARGO_PKG_VERSION");
-
 #[derive(Clone)]
 pub(crate) struct Worker {
     /// Id of the model it serves
@@ -46,7 +44,7 @@ pub(crate) fn routes(worker: Worker, token: String) -> Router {
             }
         }));
     }
-    Router::new().route("/health", get(health)).merge(jobs).layer(protocol_layer(VERSION))
+    Router::new().route("/health", get(health)).merge(jobs).layer(protocol_layer())
 }
 
 fn check_token(request: &Request, expected: &str) -> Result<(), Refusal> {

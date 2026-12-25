@@ -9,9 +9,9 @@ use rbee_jobs::{ClientError, JobClient};
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 use std::time::Duration;
-use tokio::sync::watch;
+use tokio::sync::{watch, Mutex, Notify};
 use tokio::task::JoinHandle;
-use tokio::time::sleep;
+use tokio::time::{sleep, timeout};
 
 /// How often the list is read again
 const RELOAD: Duration = Duration::from_secs(5);
@@ -20,8 +20,8 @@ const PAUSES: [u64; 5] = [1, 2, 5, 10, 30];
 
 /// A machine of the list, and what the queen knows of it now
 pub(crate) struct Known {
-    machine: Machine,
-    state: MachineState,
+    pub(crate) machine: Machine,
+    pub(crate) state: MachineState,
 }
 
 /// The machines of the list, by name
@@ -33,15 +33,40 @@ pub struct Machines {
     http: reqwest::Client,
     load: Arc<dyn Fn() -> Result<Vec<Machine>> + Send + Sync>,
     known: Arc<watch::Sender<KnownMachines>>,
+    followed: Arc<Mutex<Followed>>,
+    /// Ends the pauses between tries
+    try_now: Arc<Notify>,
+}
+
+#[derive(Default)]
+struct Followed {
+    /// By the name of the machine
+    tasks: HashMap<String, JoinHandle<()>>,
+    /// Why the list could not be read the last time
+    problem: String,
 }
 
 impl Machines {
     /// Follow the machines that `load` gives, now and later. An error when it can not read them now.
     pub fn follow(load: impl Fn() -> Result<Vec<Machine>> + Send + Sync + 'static) -> Result<Self> {
-        let machines = Self { http: JobClient::http(), load: Arc::new(load), known: Default::default() };
+        let list = load()?;
+        let machines = Self {
+            http: JobClient::http(),
+            load: Arc::new(load),
+            known: Default::default(),
+            followed: Default::default(),
+            try_now: Default::default(),
+        };
         let start = |machine: Machine| (machine.name.clone(), machines.start(machine));
-        let tasks = (machines.load)()?.into_iter().map(start).collect();
-        tokio::spawn(machines.clone().keep_up(tasks));
+        let tasks = list.into_iter().map(start);
+        machines.followed.try_lock().expect("nobody else has it yet").tasks.extend(tasks);
+        let kept = machines.clone();
+        tokio::spawn(async move {
+            loop {
+                sleep(RELOAD).await;
+                kept.reload().await;
+            }
+        });
         Ok(machines)
     }
 
@@ -69,45 +94,47 @@ impl Machines {
             token,
             name: format!("hive '{}'", machine.name),
             update: update_command(&machine.name, &HIVE),
-            version: crate::VERSION,
         })
     }
 
-    /// Read the list again and again, and let `tasks` be those of its machines.
-    async fn keep_up(self, mut tasks: HashMap<String, JoinHandle<()>>) {
-        let mut problem = String::new();
-        loop {
-            sleep(RELOAD).await;
-            let list = match (self.load)() {
-                Ok(list) => list,
-                Err(error) => {
-                    let error = format!("{error:#}");
-                    if error != problem {
-                        tracing::warn!("The list of machines can not be read, so the last one stays: {error}");
-                        problem = error;
-                    }
-                    continue;
+    /// Read the list and try the machines that are not connected, without the pauses before that.
+    pub(crate) async fn look_again(&self) {
+        self.try_now.notify_waiters();
+        self.reload().await;
+    }
+
+    /// Read the list again, and follow the machines that it has now.
+    async fn reload(&self) {
+        let Followed { tasks, problem } = &mut *self.followed.lock().await;
+        let list = match (self.load)() {
+            Ok(list) => list,
+            Err(error) => {
+                let error = format!("{error:#}");
+                if error != *problem {
+                    tracing::warn!("The list of machines can not be read, so the last one stays: {error}");
+                    *problem = error;
                 }
-            };
-            problem.clear();
-            let same = |known: &Known| list.iter().any(|machine| same_hive(machine, &known.machine));
-            let changed: Vec<String> =
-                self.known.borrow().iter().filter(|(_, known)| !same(known)).map(|(name, _)| name.clone()).collect();
-            for name in changed {
-                if let Some(task) = tasks.remove(&name) {
-                    task.abort();
-                    // It can still be at work until it has ended.
-                    let _ = task.await;
-                }
-                if !list.iter().any(|machine| machine.name == name) {
-                    tracing::info!("'{name}' is no longer on the list");
-                    self.known.send_modify(|known| drop(known.remove(&name)));
-                }
+                return;
             }
-            for machine in list {
-                if !tasks.contains_key(&machine.name) {
-                    tasks.insert(machine.name.clone(), self.start(machine));
-                }
+        };
+        problem.clear();
+        let same = |known: &Known| list.iter().any(|machine| same_hive(machine, &known.machine));
+        let changed: Vec<String> =
+            self.known.borrow().iter().filter(|(_, known)| !same(known)).map(|(name, _)| name.clone()).collect();
+        for name in changed {
+            if let Some(task) = tasks.remove(&name) {
+                task.abort();
+                // It can still be at work until it has ended.
+                let _ = task.await;
+            }
+            if !list.iter().any(|machine| machine.name == name) {
+                tracing::info!("'{name}' is no longer on the list");
+                self.known.send_modify(|known| drop(known.remove(&name)));
+            }
+        }
+        for machine in list {
+            if !tasks.contains_key(&machine.name) {
+                tasks.insert(machine.name.clone(), self.start(machine));
             }
         }
     }
@@ -139,7 +166,8 @@ impl Machines {
             };
             let reason = read_states(&hive, online).await;
             self.update(name, MachineState::Offline { reason });
-            sleep(Duration::from_secs(PAUSES[tries.min(PAUSES.len() - 1)])).await;
+            let pause = Duration::from_secs(PAUSES[tries.min(PAUSES.len() - 1)]);
+            let _ = timeout(pause, self.try_now.notified()).await;
             tries += 1;
         }
     }

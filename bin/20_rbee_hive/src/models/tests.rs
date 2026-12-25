@@ -250,9 +250,8 @@ impl Test {
             token: None,
             name: "hive".into(),
             update: "update".into(),
-            version: "test",
         };
-        let router = routes.layer(rbee_jobs::protocol_layer("test"));
+        let router = routes.layer(rbee_jobs::protocol_layer());
         tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
         let test = Self { folder, server, models: hive.models.clone(), hive, client };
         files.iter().for_each(|(id, bytes)| test.serve(id, Served::new(bytes.to_vec())));

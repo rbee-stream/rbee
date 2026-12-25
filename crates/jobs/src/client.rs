@@ -1,4 +1,4 @@
-use crate::{Cancel, JobCtx};
+use crate::{Cancel, JobCtx, VERSION};
 use eventsource_stream::{Event, EventStreamError, Eventsource};
 use futures::{stream, Stream, StreamExt};
 use rbee_contract::{
@@ -87,8 +87,6 @@ pub struct JobClient {
     pub name: String,
     /// The command that updates it
     pub update: String,
-    /// Version of this program
-    pub version: &'static str,
 }
 
 impl JobClient {
@@ -187,7 +185,7 @@ impl JobClient {
                 name: self.name.clone(),
                 protocol,
                 theirs: version_of(answer),
-                ours: self.version.to_string(),
+                ours: VERSION.to_string(),
                 update: self.update.clone(),
             }),
             None => {

@@ -57,7 +57,9 @@ Work is a job, in the hive, the queen and the worker alike. `POST /v1/jobs` star
 
 - An end of the stream without an end event, or 30 seconds without a byte, is a lost connection.
 - `unavailable` and `internal` mean that another worker may succeed. The queen then tries one, as long as no token was sent.
-- Queen and hive also have `GET /v1/state/stream`: their whole state at first and after each change. Nobody polls.
+- Queen and hive also have `GET /v1/state/stream`: their whole state at first and after each change.
+  No client polls for what that has. Three look on a timer at something else: the queen at its list of machines, the hive at
+  the health of its workers, and the desktop window at whether the queen and hive of this machine run, and where.
 - Each request and answer between programs of rbee carries the number `PROTOCOL` from the contract. A request with another number
   starts no job, and the client says which of the two to update. A request without a number, as from curl, is taken.
 - Programs of rbee reach each other through one client (`JobClient::http`), never through a proxy that the environment names. Downloads

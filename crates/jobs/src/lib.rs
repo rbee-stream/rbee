@@ -5,6 +5,9 @@
 //!
 //! Queen, hive and worker also take their log, signals, connection options, refusals and the end of their server from here.
 
+/// All programs of rbee have the same.
+const VERSION: &str = env!("CARGO_PKG_VERSION");
+
 mod auth;
 mod client;
 mod http;
@@ -14,5 +17,5 @@ mod server;
 pub use auth::{bearer, new_secret, same_secret};
 pub use client::{sse_events, ClientError, JobClient, RemoteJob, StreamError};
 pub use http::{protocol_layer, refusal, routes, sse, Body};
-pub use serve::{drain, log_to_stderr, serve, stop_on_signals, DRAIN};
+pub use serve::{drain, log_to_stderr, serve, stderr_layer, stop_on_signals, DRAIN};
 pub use server::{Cancel, JobCtx, Jobs, Policy};

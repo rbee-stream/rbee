@@ -40,8 +40,9 @@ fn read(file: &Path, home: &Path, depth: usize, names: &mut Vec<String>) -> Resu
                         Some(path) => home.join(path),
                         None => home.join(".ssh").join(pattern),
                     };
-                    // ssh skips what does not match too.
-                    for file in glob::glob(&path.to_string_lossy()).into_iter().flatten().flatten() {
+                    // ssh skips folders and what does not match too.
+                    let found = glob::glob(&path.to_string_lossy()).into_iter().flatten().flatten();
+                    for file in found.filter(|path| path.is_file()) {
                         read(&file, home, depth + 1, names)?;
                     }
                 }
@@ -112,6 +113,7 @@ mod tests {
             (".ssh/config", "Host first\nInclude conf.d/* ~/work/ssh missing\nHost last\nInclude config\n"),
             (".ssh/conf.d/a", "Host a\n"),
             (".ssh/conf.d/b", "Host b\n"),
+            (".ssh/conf.d/old/c", "Host c\n"),
             ("work/ssh", "Host work\n"),
         ];
         assert_eq!(names(&files), ["first", "a", "b", "work", "last"]);

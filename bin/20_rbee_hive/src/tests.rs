@@ -73,6 +73,18 @@ fn hive(token: Option<&str>) -> Hive {
 }
 
 #[tokio::test]
+async fn a_hive_that_stops_gives_no_state_any_more() {
+    let dir = tempfile::tempdir().unwrap();
+    let pairing = Arc::new(Pairing::load(dir.path().join("hive-tokens.json")).unwrap());
+    let stopping = CancellationToken::new();
+    let app = app(&settings(None), HiveState::in_folder(dir.path()), pairing, Jobs::default(), stopping.clone());
+    assert_eq!(ask(&app, "GET", "/v1/state/stream", &[], "").await.0, 200);
+    stopping.cancel();
+    let refused = refusal(ask(&app, "GET", "/v1/state/stream", &[], "").await);
+    assert_eq!(refused, (503, "unavailable".into()));
+}
+
+#[tokio::test]
 async fn with_a_token_no_route_is_open_and_no_header_opens_one() {
     let hive = hive(Some("made-up"));
     let strangers: [&[(&str, &str)]; 6] = [

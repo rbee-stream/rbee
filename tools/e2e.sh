@@ -171,15 +171,14 @@ wait_for "the worker in the queen's list" serves_model
 
 # A queen that starts later than the hive finds it too.
 start queen restart
-wait_for "the worker in the list of the next queen" serves_model
+expect "the answer right after the start of the queen" "You said: Hello" \
+  "$(keeper infer --model e2e/fake-model --hive "$hive_id" --worker-id "$id" Hello 2> "$home/job.log")"
 keeper status | grep -qF "$id"
 
 answer="$(curl -fsS --max-time 30 "${queen_key[@]}" "$queen/v1/chat/completions" \
   --json '{"model": "e2e/fake-model", "messages": [{"role": "user", "content": "Hello, rbee"}]}' |
   python3 -c 'import json, sys; print(json.load(sys.stdin)["choices"][0]["message"]["content"])')"
 expect "the answer" "You said: Hello, rbee" "$answer"
-expect "the answer of the command line" "You said: Hello" \
-  "$(keeper infer --model e2e/fake-model --hive "$hive_id" --worker-id "$id" Hello 2> "$home/job.log")"
 if keeper infer --model e2e/fake-model --worker-id cpu9-0000 Hello 2> "$home/job.log"; then
   echo "a worker that does not exist answered" >&2
   exit 1
@@ -355,11 +354,28 @@ wait "$chat_client" "$cli_client"
 answered "after a stop of the hive"
 wait "${pids[1]}"
 
+# While a hive that stops waits for an answer, its machine is not connected: the next request must not hear that no
+# worker runs.
+ask_chat good "for ever" &
+chat_client=$!
+wait_for "the start of the last answer" grep -q '"content":"You"' "$home/chat"
+kill "${pids[2]}"
+wait_for "the stop of b" grep -q Stopping "$home/hive-b.log"
+for _ in 1 2; do
+  if keeper infer --model e2e/good --hive b Hi 2> "$home/cli-errors"; then
+    echo "a hive that stops took a request" >&2
+    exit 1
+  fi
+  grep -q "Not connected: b (.*is stopping" "$home/cli-errors"
+done
+wait "$chat_client"
+expect "how often b came online" 1 "$(grep -c "'b' is online" "$home/queen.log")"
+
 expect_no "a log" "$secret" "$home"/queen.log "$home"/hive-*.log "$home"/?/.local/state/rbee/workers/*.log
 grep -q TRACE "$home/queen.log"
 grep -q TRACE "$home/hive-b.log"
 cat "$home"/a/.local/state/rbee/workers/*.log | grep TRACE > /dev/null
-kill "${pids[0]}" "${pids[2]}"
+kill "${pids[0]}"
 wait "${pids[0]}" "${pids[2]}"
 pids=()
 echo "e2e with failures in the middle of an answer: passed"

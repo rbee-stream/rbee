@@ -29,7 +29,7 @@ pub async fn daemon(
     jobs: &Jobs,
     accept: impl Fn(Value) -> Result<String, JobError> + Clone + Send + Sync + 'static,
 ) -> JobClient {
-    client(serve(routes(jobs.clone(), accept).layer(protocol_layer("0.2.0"))).await)
+    client(serve(routes(jobs.clone(), accept).layer(protocol_layer())).await)
 }
 
 pub fn client(base_url: String) -> JobClient {
@@ -39,7 +39,6 @@ pub fn client(base_url: String) -> JobClient {
         token: None,
         name: "hive 'pc'".into(),
         update: "rbee hive install pc".into(),
-        version: "0.2.0",
     }
 }
 

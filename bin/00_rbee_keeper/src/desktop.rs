@@ -44,7 +44,7 @@ pub(crate) fn run() -> anyhow::Result<()> {
             let app = app.handle().clone();
             tracing_subscriber::registry()
                 .with(filter)
-                .with(tracing_subscriber::fmt::layer().with_writer(std::io::stderr))
+                .with(rbee_jobs::stderr_layer())
                 // There is nobody to show it to when it fails.
                 .with(LogLayer(move |line: LogLine| drop(line.emit(&app))))
                 .init();

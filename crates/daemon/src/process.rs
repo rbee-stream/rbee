@@ -2,7 +2,8 @@
 //! systemd has a unit for it, only systemd starts and stops what it runs.
 
 use crate::instance::{self, AlreadyRuns};
-use crate::{Daemon, Record, Settings, Source, State};
+use crate::settings::lock_file;
+use crate::{Daemon, Record, Settings, Source, State, VERSION};
 use anyhow::{bail, Context, Result};
 use nix::libc;
 use serde::{Deserialize, Serialize};
@@ -95,11 +96,10 @@ impl From<State> for Status {
     }
 }
 
-/// Carries out a command and returns the exit code. `env` is the environment of the process, `version` that of the
-/// program.
-pub fn control(command: Control, daemon: &'static Daemon, env: HashMap<String, String>, version: &str) -> Result<i32> {
+/// Carries out a command and returns the exit code. `env` is the environment of the process.
+pub fn control(command: Control, daemon: &'static Daemon, env: HashMap<String, String>) -> Result<i32> {
     let state_dir = instance::state_dir(|name| env.get(name).cloned())?;
-    let process = Process { daemon, env, state_dir, version };
+    let process = Process { daemon, env, state_dir };
     match command {
         Control::Start => process.start()?,
         Control::Stop => {
@@ -119,11 +119,10 @@ pub fn control(command: Control, daemon: &'static Daemon, env: HashMap<String, S
 }
 
 /// The daemon of this account, seen from its own program
-struct Process<'a> {
+struct Process {
     daemon: &'static Daemon,
     env: HashMap<String, String>,
     state_dir: PathBuf,
-    version: &'a str,
 }
 
 /// How this program started the daemon
@@ -132,7 +131,7 @@ enum Started {
     Unit,
 }
 
-impl Process<'_> {
+impl Process {
     fn state(&self) -> Result<State> {
         instance::read(&self.state_dir, self.daemon)
     }
@@ -143,17 +142,18 @@ impl Process<'_> {
     }
 
     fn start(&self) -> Result<()> {
+        // First, because the command before this one can change the settings.
+        let _turn = self.turn()?;
         let unit = has_unit(self.daemon, &self.env)?;
         let next = settings_for(self.daemon, &self.env, unit)?;
-        let _turn = self.turn()?;
         self.start_with(unit, &next)
     }
 
     fn restart(&self) -> Result<()> {
+        let _turn = self.turn()?;
         // Nothing is stopped when the next one could not start.
         let unit = has_unit(self.daemon, &self.env)?;
         let next = settings_for(self.daemon, &self.env, unit)?;
-        let _turn = self.turn()?;
         self.stop()?;
         self.start_with(unit, &next)
     }
@@ -195,7 +195,7 @@ impl Process<'_> {
             }
             sleep(POLL);
         };
-        let mut other = differences(&record, settings, self.version);
+        let mut other = differences(&record, settings);
         other.extend(source.changed(self.daemon, &record.others));
         if !other.is_empty() {
             bail!(AlreadyRuns(format!(
@@ -335,14 +335,7 @@ impl Process<'_> {
 
 /// Waits until no other command starts or stops the daemon, or changes its settings.
 pub(crate) fn take_turn(state_dir: &Path, daemon: &Daemon) -> Result<File> {
-    let path = state_dir.join(format!("{}.turn", daemon.name));
-    let take = || {
-        std::fs::create_dir_all(state_dir)?;
-        let file = File::create(&path)?;
-        file.lock()?;
-        std::io::Result::Ok(file)
-    };
-    take().with_context(|| format!("Could not lock {}", path.display()))
+    lock_file(&state_dir.join(format!("{}.turn", daemon.name)))
 }
 
 /// Whether `env` names a state folder of its own. The daemon there is not the one of the unit, which records itself in
@@ -375,16 +368,18 @@ pub(crate) fn settings_for(
 }
 
 /// What is not the same in the version and the [`Settings`] of the running daemon and one that would start now
-fn differences(record: &Record, settings: &Settings, version: &str) -> Vec<&'static str> {
+fn differences(record: &Record, settings: &Settings) -> Vec<&'static str> {
+    // Without `..`, because a setting that is missing here is compared nowhere.
+    let Settings { port, bind, token, allowed_origins, trusted_hosts } = settings;
     let now = record.in_file.as_deref().unwrap_or(&record.settings);
     let differs = [
-        ("version", record.version != version),
+        ("version", record.version != VERSION),
         // 0 is any port.
-        ("port", settings.port != 0 && now.port != settings.port),
-        ("address", now.bind != settings.bind),
-        ("secret", now.token != settings.token),
-        ("allowed origins", now.allowed_origins != settings.allowed_origins),
-        ("trusted hosts", now.trusted_hosts != settings.trusted_hosts),
+        ("port", *port != 0 && now.port != *port),
+        ("address", now.bind != *bind),
+        ("secret", now.token != *token),
+        ("allowed origins", now.allowed_origins != *allowed_origins),
+        ("trusted hosts", now.trusted_hosts != *trusted_hosts),
     ];
     differs.into_iter().filter(|(_, differs)| *differs).map(|(name, _)| name).collect()
 }

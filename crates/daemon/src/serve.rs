@@ -1,6 +1,6 @@
 use crate::access::{frame_ancestors, guard, is_api};
 use crate::instance::{AlreadyRuns, Instance};
-use crate::{Access, Daemon, Record, Settings, Source};
+use crate::{Access, Daemon, Record, Settings, Source, VERSION};
 use anyhow::{Context, Result};
 use axum::{
     extract::Request,
@@ -26,11 +26,7 @@ use tower_http::cors::{AllowOrigin, CorsLayer};
 pub(crate) const EXIT_ALREADY_RUNS: i32 = 4;
 
 /// The whole daemon: `routes`, `/health` and the `Page`, behind the access rule
-pub fn app<Page: RustEmbed + 'static>(
-    routes: Router,
-    access: Access,
-    version: &'static str,
-) -> Router {
+pub fn app<Page: RustEmbed + 'static>(routes: Router, access: Access) -> Router {
     let cors = access.clone();
     let cors = CorsLayer::new()
         .allow_origin(AllowOrigin::predicate(move |origin, _| cors.cors_allows(origin)))
@@ -53,7 +49,7 @@ pub fn app<Page: RustEmbed + 'static>(
         .layer(from_fn_with_state(access, guard))
         // Outside the access rule, so that a browser can read a refusal and gets an answer to its preflight
         .layer(cors)
-        .layer(protocol_layer(version))
+        .layer(protocol_layer())
 }
 
 async fn page<Page: RustEmbed>(request: Request) -> Response {
@@ -86,12 +82,7 @@ pub struct Listener {
 }
 
 /// Claims to be the daemon of this account, and listens. Callers wait until [`serve`].
-pub async fn listen(
-    daemon: &'static Daemon,
-    source: &Source,
-    settings: &Settings,
-    version: &str,
-) -> Result<Listener> {
+pub async fn listen(daemon: &'static Daemon, source: &Source, settings: &Settings) -> Result<Listener> {
     let instance = Instance::lock(&source.state_dir, daemon)?;
     let address = SocketAddr::new(settings.bind, settings.port);
     let port = TcpListener::bind(address).await.with_context(|| {
@@ -102,15 +93,16 @@ pub async fn listen(
         settings: Settings { port: port.local_addr()?.port(), ..settings.clone() },
         in_file: source.supervised().then(in_file).flatten(),
         others: source.others(daemon),
-        version: version.to_string(),
+        version: VERSION.to_string(),
         supervised: source.supervised(),
         log: source.log_place(daemon),
     };
     Ok(Listener { port, instance, record })
 }
 
-/// Tells the other programs where the daemon is. Serves until `stopping` fires, and then until the jobs have ended and their readers know. `cleanup` runs together
-/// with the end of the jobs. Streams that are not of a job must end by themselves at `stopping`.
+/// Tells the other programs where the daemon is. Serves until `stopping` fires, and then until the jobs have ended and
+/// their readers know. `cleanup` runs together with the end of the jobs. New connections are taken all that time, so
+/// streams that are not of a job must end by themselves at `stopping` and be refused after it.
 pub async fn serve(
     Listener { port, mut instance, record }: Listener,
     app: Router,
@@ -120,12 +112,15 @@ pub async fn serve(
 ) -> Result<()> {
     instance.write(&record)?;
     tracing::info!("Listening on {}", record.url());
-    let mut server = rbee_jobs::serve(port, app, stopping.clone());
+    // Not `stopping`: a server without connections would end at once, and with it the daemon before its shutdown.
+    let close = CancellationToken::new();
+    let mut server = rbee_jobs::serve(port, app, close.clone());
     tokio::select! {
         ended = &mut server => return Ok(ended??),
         _ = stopping.cancelled() => tracing::info!("Stopping"),
     }
     tokio::join!(jobs.shutdown(), cleanup);
+    close.cancel();
     rbee_jobs::drain(&mut server).await
 }
 
@@ -138,4 +133,36 @@ pub fn exit(result: Result<i32>) -> ! {
     };
     let _ = writeln!(std::io::stderr(), "Error: {error:#}");
     exit_process(if error.is::<AlreadyRuns>() { EXIT_ALREADY_RUNS } else { 1 })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::HIVE;
+    use std::collections::HashMap;
+
+    #[tokio::test]
+    async fn a_stop_without_connections_never_skips_the_cleanup() {
+        for _ in 0..30 {
+            let home = tempfile::tempdir().unwrap();
+            let env = [("HOME", home.path().to_str().unwrap()), ("HIVE_PORT", "0")];
+            let env = HashMap::from(env.map(|(name, value)| (name.to_string(), value.to_string())));
+            let source = Source::read(&HIVE, env).unwrap();
+            let listener = listen(&HIVE, &source, &Settings::read(&HIVE, &source, None).unwrap()).await.unwrap();
+            let (jobs, stopping, mut cleaned) = (Jobs::default(), CancellationToken::new(), false);
+            let cleanup = async { cleaned = true };
+            let mut daemon = Box::pin(serve(listener, Router::new(), &jobs, cleanup, stopping.clone()));
+            tokio::select! {
+                biased;
+                _ = &mut daemon => panic!("it ended before the stop"),
+                () = tokio::task::yield_now() => stopping.cancel(),
+            }
+            // As on a busy machine: all that can end by itself has ended before the daemon goes on.
+            for _ in 0..20 {
+                tokio::task::yield_now().await;
+            }
+            daemon.await.unwrap();
+            assert!(cleaned);
+        }
+    }
 }

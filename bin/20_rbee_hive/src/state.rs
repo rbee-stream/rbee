@@ -1,8 +1,12 @@
 //! `GET /v1/state/stream`: all that this hive knows of its devices, models and workers
 
 use crate::job_router::HiveState;
-use axum::{response::sse::Event, response::IntoResponse, routing::get, Router};
-use rbee_contract::HiveSnapshot;
+use axum::{
+    response::{sse::Event, IntoResponse, Response},
+    routing::get,
+    Router,
+};
+use rbee_contract::{ErrorCode, HiveSnapshot, JobError};
 use std::convert::Infallible;
 use tokio_util::sync::CancellationToken;
 
@@ -10,10 +14,13 @@ pub(crate) fn routes(hive: HiveState, stopping: CancellationToken) -> Router {
     Router::new().route("/v1/state/stream", get(move || async move { follow(hive, stopping).await }))
 }
 
-/// A snapshot now and after each change, until `stopping` fires
-async fn follow(HiveState { models, workers }: HiveState, stopping: CancellationToken) -> impl IntoResponse {
+/// A snapshot now and after each change, until `stopping` fires. After that none, because the workers are going.
+async fn follow(HiveState { models, workers }: HiveState, stopping: CancellationToken) -> Response {
     let (mut changes, mut downloads) = (workers.changes(), models.changes());
     let mut devices = workers.devices().await;
+    if stopping.is_cancelled() {
+        return rbee_jobs::refusal(JobError::new(ErrorCode::Unavailable, "The hive is stopping"));
+    }
     let mut last = None;
     rbee_jobs::sse(async_stream::stream! {
         loop {
@@ -38,6 +45,7 @@ async fn follow(HiveState { models, workers }: HiveState, stopping: Cancellation
             }
         }
     })
+    .into_response()
 }
 
 /// The snapshots that a hive sends, each after at most 20 s

@@ -86,7 +86,6 @@ async fn loading(token: &str) -> Worker {
         token: (!token.is_empty()).then(|| token.to_string()),
         name: "worker".into(),
         update: "update".into(),
-        version: "test",
     };
     let stopping = CancellationToken::new();
     let ended = tokio::spawn(serve(listener, MODEL.to_string(), token.into(), loader, stopping.clone()));

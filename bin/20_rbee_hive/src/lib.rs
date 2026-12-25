@@ -64,7 +64,7 @@ pub async fn main(args: Args, env: HashMap<String, String>) -> Result<i32> {
         None => run(args.run, env).await?,
         Some(Command::Daemon(rbee_daemon::Command::Run(args))) => run(args, env).await?,
         Some(Command::Daemon(rbee_daemon::Command::Control(command))) => {
-            return rbee_daemon::control(command, &HIVE, env, VERSION);
+            return rbee_daemon::control(command, &HIVE, env);
         }
         Some(Command::Share { bind, show }) => {
             let shared = if show { rbee_daemon::shared(env)? } else { rbee_daemon::share(env, bind)? };
@@ -80,7 +80,7 @@ async fn run(args: RunArgs, env: HashMap<String, String>) -> Result<()> {
     rbee_jobs::log_to_stderr(source.parse("RUST_LOG")?);
     let settings = Settings::read(&HIVE, &source, args.port)?;
 
-    let listener = rbee_daemon::listen(&HIVE, &source, &settings, VERSION).await?;
+    let listener = rbee_daemon::listen(&HIVE, &source, &settings).await?;
 
     let models = Models::new(source.cache_dir.join("rbee/models"), HuggingFace::read(&source)?)?;
     let (builds, worker_settings) = (WorkerBuilds::new(&source)?, WorkerSettings::read(&source));
@@ -117,7 +117,7 @@ fn app(
         .merge(state::routes(hive.clone(), stopping))
         .merge(rbee_jobs::routes(jobs, move |operation| job_router::accept(&starter, &hive, operation)))
         .merge(pairing::routes(pairing, access.clone()));
-    rbee_daemon::app::<Page>(routes, access, VERSION)
+    rbee_daemon::app::<Page>(routes, access)
 }
 
 #[cfg(test)]

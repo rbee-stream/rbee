@@ -1,15 +1,20 @@
 //! The one way from a request to an answer: choose a worker, ask it through its hive, and try another one when it fails
 //! before its first token
 
+use crate::machines::{snapshot, Known, KnownMachines};
 use crate::placement::{choose, Excluded, InFlight, NoWorker, Target, Want};
 use crate::Machines;
-use rbee_contract::{HiveOperation, InferReport, InferRequest, JobEvent};
+use rbee_contract::{HiveOperation, InferReport, InferRequest, JobEvent, MachineState};
 use rbee_jobs::ClientError;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
+use tokio::time::timeout;
 use tokio_util::sync::CancellationToken;
 
 /// How many workers a request is sent to before it fails
 const MAX_WORKERS: usize = 3;
+/// How long a request waits for a machine that is not connected but can have come up just now
+const COMES_UP: Duration = Duration::from_secs(3);
 
 /// What the queen works with
 #[derive(Clone)]
@@ -63,6 +68,9 @@ impl QueenState {
         let want = Want { model: &model, machine, worker };
         let mut excluded = Excluded::default();
         let mut failure = None;
+        if cancel.run_until_cancelled(self.wait_for_machines(want)).await.is_none() {
+            return Err(ClientError::Cancelled);
+        }
         for _ in 0..MAX_WORKERS {
             let slot = match self.reserve(want, &excluded) {
                 Ok(slot) => slot,
@@ -94,6 +102,29 @@ impl QueenState {
             failure = Some(error);
         }
         Err(failure.expect("a worker was tried"))
+    }
+
+    /// When no worker can be chosen, look whether that is so because the queen does not know yet that a hive runs.
+    async fn wait_for_machines(&self, want: Want<'_>) {
+        let refusal = |known: &KnownMachines| {
+            choose(&snapshot(known).machines, &InFlight::new(), want, &Excluded::default()).err()
+        };
+        let mut machines = self.machines.watch();
+        let now = refusal(&machines.borrow_and_update());
+        if let None | Some(NoWorker::Loading | NoWorker::Several(_)) = now {
+            return;
+        }
+        self.machines.look_again().await;
+        // One without an address does not run: the list was read just now.
+        let can_come_up = |Known { machine, state }: &Known| {
+            want.machine.is_none_or(|name| name == machine.name)
+                && machine.address.is_ok()
+                && !matches!(state, MachineState::Online { .. })
+        };
+        let waits = |known: &KnownMachines| {
+            matches!(refusal(known), Some(NoWorker::Offline(_))) && known.values().any(can_come_up)
+        };
+        let _ = timeout(COMES_UP, machines.wait_for(|known| !waits(known))).await;
     }
 
     /// Choose a worker and count the request, so that the next one sees it.

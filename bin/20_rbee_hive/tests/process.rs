@@ -62,7 +62,6 @@ async fn client(home: &Path, process: &mut Child) -> JobClient {
         token: address.token,
         name: "hive".into(),
         update: "update".into(),
-        version: "test",
     }
 }
 

@@ -13,7 +13,11 @@ use tokio::signal::unix::{signal, SignalKind};
 use tokio::task::JoinHandle;
 use tokio::time::timeout;
 use tokio_util::sync::CancellationToken;
-use tracing_subscriber::EnvFilter;
+use tracing::Subscriber;
+use tracing_subscriber::layer::SubscriberExt;
+use tracing_subscriber::registry::LookupSpan;
+use tracing_subscriber::util::SubscriberInitExt;
+use tracing_subscriber::{EnvFilter, Layer};
 
 /// How long a caller may leave data unconfirmed before its connection counts as lost
 #[cfg(target_os = "linux")]
@@ -24,13 +28,16 @@ pub const DRAIN: Duration = Duration::from_secs(5);
 
 /// Writes the log to stderr. `filter` is that of `RUST_LOG`.
 pub fn log_to_stderr(filter: Option<EnvFilter>) {
-    tracing_subscriber::fmt()
-        .with_writer(io::stderr)
-        .with_ansi(io::stderr().is_terminal())
-        .with_env_filter(filter.unwrap_or_else(|| EnvFilter::new("info")))
-        // It reports a failed write with eprintln!, which panics when stderr is a file on a full disk.
-        .log_internal_errors(false)
-        .init();
+    let filter = filter.unwrap_or_else(|| EnvFilter::new("info"));
+    tracing_subscriber::registry().with(filter).with(stderr_layer()).init();
+}
+
+/// The part of a log that goes to stderr, for a program that also shows it elsewhere
+pub fn stderr_layer<S: Subscriber + for<'a> LookupSpan<'a>>() -> impl Layer<S> {
+    // It reports a failed write with eprintln!, which panics when stderr is a file on a full disk.
+    let layer = tracing_subscriber::fmt::layer().with_writer(io::stderr).log_internal_errors(false);
+    // On a terminal its default stays, which follows NO_COLOR.
+    if io::stderr().is_terminal() { layer } else { layer.with_ansi(false) }
 }
 
 /// Fires `stopping` at SIGTERM and Ctrl-C.

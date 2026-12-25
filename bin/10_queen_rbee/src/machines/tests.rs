@@ -56,7 +56,7 @@ fn answering<R: IntoResponse + 'static>(answer: impl Fn(Request) -> R + Clone + 
 }
 
 fn versioned(hive: Router) -> Router {
-    hive.layer(rbee_jobs::protocol_layer("test"))
+    hive.layer(rbee_jobs::protocol_layer())
 }
 
 /// The state of a hive with one ready worker, and after that only what keeps the stream alive until `end`

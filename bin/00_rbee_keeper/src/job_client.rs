@@ -5,12 +5,12 @@
 
 use anyhow::Result;
 use rbee_contract::{JobEvent, QueenRequest};
-use rbee_daemon::{Address, HIVE, QUEEN};
+use rbee_daemon::{machines, Address, QUEEN};
 use rbee_jobs::{Cancel, JobClient, RemoteJob};
 use std::future::Future;
 use std::io::Write;
 
-use crate::daemons::{local_address, remote_hive_url, remote_token};
+use crate::daemons::{local_address, queen_settings};
 
 fn client(Address { url, token }: Address, name: String, update: String) -> JobClient {
     let version = env!("CARGO_PKG_VERSION");
@@ -22,16 +22,13 @@ pub fn queen_client() -> Result<JobClient> {
     Ok(client(local_address(&QUEEN)?, "queen".to_string(), "rbee queen install".to_string()))
 }
 
-/// Where to send a hive operation: the queen, which forwards it to the named hive, or the hive itself when no queen
-/// is running.
+/// Where to send a hive operation: the queen, which forwards it to the hive of the named machine, or that hive itself
+/// when no queen is running.
 pub fn hive_operation_client(hive_id: &str) -> Result<JobClient> {
     if let Ok(queen) = queen_client() {
         return Ok(queen);
     }
-    let address = match hive_id {
-        "localhost" => local_address(&HIVE)?,
-        alias => Address { url: remote_hive_url(alias), token: remote_token() },
-    };
+    let address = machines::find(machines::load(&queen_settings()?)?, hive_id)?.address()?;
     Ok(client(address, format!("hive '{hive_id}'"), format!("rbee hive install {hive_id}")))
 }
 
@@ -102,11 +99,24 @@ async fn cancel(job: &mut RemoteJob, err: &mut impl Write) -> Result<()> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use rbee_contract::{ErrorCode, JobError};
     use rbee_jobs::{protocol_layer, routes, JobCtx, Jobs, Policy};
     use serde_json::{json, Value};
+
+    /// Client for a queen with these routes
+    pub(crate) async fn serve(routes: axum::Router) -> JobClient {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(listener, routes.layer(protocol_layer("test"))).await.unwrap() });
+        client(Address { url, token: None }, "queen".into(), "".into())
+    }
+
+    /// An operation that gives no text
+    fn list() -> QueenRequest {
+        QueenRequest::Hive { hive_id: "localhost".into(), operation: rbee_contract::HiveOperation::ModelList }
+    }
 
     /// What the keeper prints on stdout and stderr, and its outcome, for a job with this `work`
     async fn printed<F>(
@@ -120,10 +130,7 @@ mod tests {
         let jobs = Jobs::default();
         let starter = jobs.clone();
         let routes = routes(jobs, move |_: QueenRequest| starter.start(Policy::ToEnd, work));
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let url = format!("http://{}", listener.local_addr().unwrap());
-        let client = client(Address { url, token: None }, "queen".into(), "".into());
-        tokio::spawn(async move { axum::serve(listener, routes.layer(protocol_layer("test"))).await.unwrap() });
+        let client = serve(routes).await;
 
         let (mut out, mut err) = (Vec::new(), Vec::new());
         let gives_text = matches!(request, QueenRequest::Infer { .. });
@@ -140,7 +147,7 @@ mod tests {
             ctx.token(" world");
             Ok(json!({"id": 1}))
         };
-        let (out, err, outcome) = printed(QueenRequest::Status, work, std::future::pending()).await;
+        let (out, err, outcome) = printed(list(), work, std::future::pending()).await;
         assert_eq!(out, "Hello, world\n{\n  \"id\": 1\n}\n");
         assert_eq!(err, "Downloading (50%)\n");
         outcome.unwrap();
@@ -164,7 +171,7 @@ mod tests {
             ctx.token("partial");
             Err(JobError::new(ErrorCode::NotFound, "no such model").into())
         };
-        let (out, _, outcome) = printed(QueenRequest::Status, work, std::future::pending()).await;
+        let (out, _, outcome) = printed(list(), work, std::future::pending()).await;
         assert_eq!(out, "partial\n");
         assert_eq!(outcome.unwrap_err().to_string(), "no such model");
     }
@@ -175,7 +182,7 @@ mod tests {
             ctx.cancel.cancelled().await;
             anyhow::bail!("stopped")
         };
-        let (_, err, outcome) = printed(QueenRequest::Status, work, std::future::ready(())).await;
+        let (_, err, outcome) = printed(list(), work, std::future::ready(())).await;
         assert!(err.contains("Cancelling"), "{err}");
         assert_eq!(outcome.unwrap_err().to_string(), "Cancelled");
     }
@@ -187,7 +194,7 @@ mod tests {
             ctx.cancel.cancelled().await;
             Ok(json!(null))
         };
-        let (_, err, outcome) = printed(QueenRequest::Status, work, std::future::ready(())).await;
+        let (_, err, outcome) = printed(list(), work, std::future::ready(())).await;
         assert!(err.contains("already done"), "{err}");
         outcome.unwrap();
     }

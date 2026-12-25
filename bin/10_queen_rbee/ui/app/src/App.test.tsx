@@ -47,10 +47,23 @@ it('shows the machines and their workers, and drops a machine that left', async 
   render(<App />)
   const gpu = within(await screen.findByRole('region', { name: 'gpu' }))
   expect(await gpu.findByText('cuda0-7f3a · ready')).toBeTruthy()
-  expect(gpu.getByText('3 workers')).toBeTruthy()
-  expect(within(screen.getByRole('region', { name: 'mac' })).getByText('0 workers')).toBeTruthy()
+  expect(gpu.getByText('3 workers · version 0.2.0')).toBeTruthy()
+  expect(gpu.getByText('online')).toBeTruthy()
+  const mac = within(screen.getByRole('region', { name: 'mac' }))
+  expect(mac.getByText('0 workers · version 0.2.0')).toBeTruthy()
+  expect(mac.getByText('http://192.168.1.6:7835 · from RBEE_HIVES')).toBeTruthy()
   send({ machines: state.machines.slice(1) })
   await vi.waitFor(() => expect(screen.queryByRole('region', { name: 'gpu' })).toBeNull())
+})
+
+it('says of a machine that is not online why, and names no workers', async () => {
+  render(<App />)
+  const local = within(await screen.findByRole('region', { name: 'localhost' }))
+  expect(local.getByText('offline')).toBeTruthy()
+  expect(local.getByText('not running')).toBeTruthy()
+  const server = within(screen.getByRole('region', { name: 'server' }))
+  expect(server.getByText('connecting')).toBeTruthy()
+  for (const machine of [local, server]) expect(machine.queryByText(/worker/)).toBeNull()
 })
 
 it('says that the connection is lost, keeps what it knew, and recovers', async () => {

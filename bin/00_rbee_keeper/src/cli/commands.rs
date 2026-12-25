@@ -17,8 +17,7 @@ pub struct Cli {
 
 #[derive(Subcommand)]
 pub enum Commands {
-    /// Show live status of all hives and workers
-    /// Queries hive-registry for runtime state (not catalog)
+    /// Show the machines of the queen, whether it reaches them, and their workers
     Status,
 
     /// Manage queen-rbee daemon
@@ -27,7 +26,7 @@ pub enum Commands {
         action: QueenAction,
     },
 
-    /// Hive lifecycle management (start, stop, install, etc.)
+    /// The hives and the list of machines (start, stop, install, add, etc.)
     Hive {
         #[command(subcommand)]
         action: HiveLifecycleAction,
@@ -35,7 +34,7 @@ pub enum Commands {
 
     /// Worker management
     Worker {
-        /// Hive alias to operate on (defaults to localhost)
+        /// Machine to operate on, as in `rbee hive list` (defaults to localhost)
         #[arg(long = "hive", default_value = "localhost")]
         hive_id: String,
         #[command(subcommand)]
@@ -44,7 +43,7 @@ pub enum Commands {
 
     /// Model management
     Model {
-        /// Hive alias to operate on (defaults to localhost)
+        /// Machine to operate on, as in `rbee hive list` (defaults to localhost)
         #[arg(long = "hive", default_value = "localhost")]
         hive_id: String,
         #[command(subcommand)]
@@ -53,7 +52,7 @@ pub enum Commands {
 
     /// Run inference
     Infer {
-        /// Hive alias to run inference on
+        /// Machine to run inference on
         #[arg(long = "hive")]
         hive_id: Option<String>,
         /// Model identifier

@@ -1,7 +1,6 @@
 //! rbee-hive: manages the models and the workers of one machine
 
 mod devices;
-mod heartbeat;
 mod job_router;
 mod operations;
 mod pairing;
@@ -43,10 +42,6 @@ pub struct Args {
     #[arg(short, long)]
     port: Option<u16>,
 
-    /// Hive ID/alias (can also be set via HIVE_ID env var)
-    #[arg(long)]
-    hive_id: Option<String>,
-
     /// Print build information and exit
     #[arg(long, hide = true)]
     build_info: bool,
@@ -62,7 +57,6 @@ pub async fn run(args: Args, env: HashMap<String, String>) -> Result<()> {
     rbee_daemon::log_to_stderr(&source)?;
     let settings = Settings::read(&HIVE, &source, args.port)?;
     let worker_settings = Arc::new(WorkerSettings::read(&source));
-    let id = args.hive_id.or(source.get("HIVE_ID").map(str::to_string)).unwrap_or_else(|| "localhost".into());
 
     let (listener, _instance) = rbee_daemon::listen(&HIVE, &source, &settings, VERSION).await?;
     let port = listener.local_addr()?.port();
@@ -77,14 +71,13 @@ pub async fn run(args: Args, env: HashMap<String, String>) -> Result<()> {
         settings: worker_settings,
         workers: workers.clone(),
     };
-    let pairing = Arc::new(Pairing::load(id.clone(), source.config_dir.join("hive-tokens.json")));
+    let pairing = Arc::new(Pairing::load(source.config_dir.join("hive-tokens.json")));
     let (jobs, stopping) = (Jobs::default(), CancellationToken::new());
     let app = app(&settings, hive, pairing.clone(), jobs.clone(), stopping.clone());
 
     rbee_daemon::stop_on_signals(stopping.clone())?;
     tracing::info!("Listening on {url}");
     pairing.announce_code();
-    tokio::spawn(heartbeat::announce(id, url, source.state_dir));
     workers.restore(&jobs);
     rbee_daemon::serve(listener, app, &jobs, workers.shutdown(), stopping).await
 }

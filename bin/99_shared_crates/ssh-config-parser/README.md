@@ -6,7 +6,7 @@ Shared crate for parsing SSH config files (`~/.ssh/config`).
 
 ## Purpose
 
-Provides reusable SSH config parsing logic for Queen hive discovery and rbee-keeper SSH target listing.
+Provides reusable SSH config parsing logic for the SSH target listing of rbee-keeper.
 
 ## Usage
 
@@ -70,5 +70,4 @@ Host server
 
 ## Used By
 
-- `bin/10_queen_rbee/src/discovery.rs` - Queen hive discovery
 - `bin/00_rbee_keeper/src/tauri_commands.rs` - SSH target listing for UI

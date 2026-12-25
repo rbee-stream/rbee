@@ -77,27 +77,23 @@ sudo systemctl status rbee-hive
    cargo build --release --bin queen-rbee
    ```
 
-### Hive Can't Connect to Queen
+### Queen Can't Connect to a Hive
 
-**Symptom:** Hive starts but doesn't appear in the Queen's state
+**Symptom:** Hive runs but `rbee status` shows its machine as offline, or not at all
 
 **Solutions:**
 
-1. **Hive on the same machine**: it finds the queen of the same account by itself, when the queen starts at most
-   30 seconds after it. Start the queen first, or restart the hive.
+1. **Read the reason**: `rbee status` tells why a machine is offline, for instance `refused the token`.
 
-2. **Hive on another machine**: the queen connects to it. List it in the queen's `RBEE_HIVES`, see
+2. **Hive on the same machine**: the queen finds the hive of the same account by itself, within 5 seconds. Both must run
+   under the same account.
+
+3. **Hive on another machine**: add it with `rbee hive add`, see
    [Remote Hives Setup](/getting-started/remote-hives).
 
-3. **Check that the queen machine reaches the hive**
+4. **Check that the queen machine reaches the hive**
    ```bash
    curl http://hive-host:7835/health
-   ```
-
-4. **Check hive discovery logs**
-   ```bash
-   # Look for discovery errors
-   sudo journalctl -u rbee-hive | grep discovery
    ```
 
 <Separator />

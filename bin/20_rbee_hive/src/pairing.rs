@@ -56,7 +56,6 @@ struct StoredToken {
 
 /// The current code, and the tokens that this hive gave out
 pub(crate) struct Pairing {
-    hive_id: String,
     code: Mutex<PairingCode>,
     tokens: RwLock<Vec<StoredToken>>,
     file: PathBuf,
@@ -64,12 +63,12 @@ pub(crate) struct Pairing {
 
 impl Pairing {
     /// A new code, and the tokens stored in `file`
-    pub(crate) fn load(hive_id: String, file: PathBuf) -> Self {
+    pub(crate) fn load(file: PathBuf) -> Self {
         let tokens = read_token_file(&file).unwrap_or_else(|error| {
             tracing::warn!("Browsers must pair again, {} can not be read: {error}", file.display());
             Vec::new()
         });
-        Self { hive_id, code: Mutex::new(PairingCode::new()), tokens: RwLock::new(tokens), file }
+        Self { code: Mutex::new(PairingCode::new()), tokens: RwLock::new(tokens), file }
     }
 
     /// The code as people read it: `XXXX-XXXX`
@@ -192,7 +191,7 @@ async fn pair(
         let message = "That pairing code is wrong or was already used. Check the code the hive printed.";
         unauthorized("invalid_code", message)
     })?;
-    Ok(Json(json!({"token": token, "token_type": "Bearer", "hive_id": pairing.hive_id})).into_response())
+    Ok(Json(json!({"token": token, "token_type": "Bearer", "hive_id": rbee_daemon::hostname()})).into_response())
 }
 
 async fn unpair(State((pairing, access)): PairState, headers: HeaderMap) -> Result<StatusCode, Response> {
@@ -226,7 +225,7 @@ mod tests {
     use super::*;
 
     fn pairing(dir: &tempfile::TempDir) -> Pairing {
-        Pairing::load("localhost".into(), dir.path().join("rbee/hive-tokens.json"))
+        Pairing::load(dir.path().join("rbee/hive-tokens.json"))
     }
 
     #[test]

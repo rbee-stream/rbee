@@ -16,14 +16,12 @@ use axum::{
     Json,
 };
 use futures::{pin_mut, Stream, StreamExt};
-use queen_rbee_scheduler::{JobScheduler, ScheduleResult, SimpleScheduler};
-use rbee_contract::{ChatMessage, ErrorCode, InferRequest, Input, JobError, JobEvent, Sampling, WorkerState};
+use queen_rbee_scheduler::ScheduleResult;
+use rbee_contract::{ChatMessage, ErrorCode, InferRequest, Input, JobError, JobEvent, MachineState, Sampling, WorkerState};
 use rbee_jobs::ClientError;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::collections::BTreeSet;
-use std::sync::Arc;
-use tokio_util::sync::CancellationToken;
 
 /// Body of `POST /v1/chat/completions` (fields rbee doesn't support are ignored)
 #[derive(Debug, Deserialize)]
@@ -73,8 +71,12 @@ impl Stop {
 
 /// `GET /v1/models` - models served by at least one online worker
 pub(crate) async fn handle_list_models(State(state): State<QueenState>) -> Json<Value> {
+    let workers = state.machines.snapshot().machines.into_iter().flat_map(|machine| match machine.state {
+        MachineState::Online { snapshot, .. } => snapshot.workers,
+        MachineState::Connecting | MachineState::Offline { .. } => vec![],
+    });
     let models: BTreeSet<String> =
-        state.workers().into_iter().filter(|(_, w)| w.state == WorkerState::Ready).map(|(_, w)| w.model).collect();
+        workers.filter(|worker| worker.state == WorkerState::Ready).map(|worker| worker.model).collect();
     Json(json!({
         "object": "list",
         "data": models
@@ -107,7 +109,7 @@ pub(crate) async fn handle_chat_completions(
         },
     };
 
-    let scheduled = match state.scheduler.schedule(&infer).await {
+    let scheduled = match state.schedule(&infer).await {
         Ok(s) => s,
         Err(e) => {
             let (status, kind) = match e.code {
@@ -118,7 +120,7 @@ pub(crate) async fn handle_chat_completions(
             return error(status, kind, &e.message);
         }
     };
-    let tokens = tokens(state.scheduler, scheduled, infer, state.stopping);
+    let tokens = tokens(state, scheduled, infer);
 
     let created = chrono::Utc::now().timestamp();
     let model = req.model;
@@ -179,14 +181,13 @@ pub(crate) async fn handle_chat_completions(
 
 /// The answer as the worker generates it. Dropping the stream, as when the client goes away, cancels the work.
 fn tokens(
-    scheduler: Arc<SimpleScheduler>,
+    state: QueenState,
     scheduled: ScheduleResult,
     request: InferRequest,
-    stopping: CancellationToken,
 ) -> impl Stream<Item = Result<String, ClientError>> {
     async_stream::try_stream! {
-        let (mut job, _in_flight) = scheduler.start(scheduled, request).await?;
-        while let Some(event) = stopping.run_until_cancelled(job.next()).await.unwrap_or_else(|| Err(stopped()))? {
+        let (mut job, _in_flight) = state.infer(scheduled, request).await?;
+        while let Some(event) = state.stopping.run_until_cancelled(job.next()).await.unwrap_or_else(|| Err(stopped()))? {
             if let JobEvent::Token { text } = event {
                 yield text;
             }

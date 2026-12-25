@@ -67,7 +67,7 @@ struct Hive {
 
 fn hive(token: Option<&str>) -> Hive {
     let dir = tempfile::tempdir().unwrap();
-    let pairing = Arc::new(Pairing::load("localhost".into(), dir.path().join("hive-tokens.json")));
+    let pairing = Arc::new(Pairing::load(dir.path().join("hive-tokens.json")));
     let state = HiveState::in_folder(dir.path());
     let app = app(&settings(token), state, pairing.clone(), Jobs::default(), CancellationToken::new());
     Hive { app, pairing, _dir: dir }
@@ -202,7 +202,9 @@ async fn a_website_pairs_and_then_uses_the_hive() {
 
         let (status, headers, body) = ask(app, "POST", "/v1/pair", &[SITE], &code).await;
         assert_eq!((status.as_u16(), &headers["access-control-allow-origin"]), (200, &SITE.1.parse().unwrap()));
-        let token = serde_json::from_str::<Value>(&body).unwrap()["token"].as_str().unwrap().to_string();
+        let answer: Value = serde_json::from_str(&body).unwrap();
+        assert_eq!(answer["hive_id"], json!(rbee_daemon::hostname().unwrap()));
+        let token = answer["token"].as_str().unwrap().to_string();
         let bearer = format!("Bearer {token}");
         let paired = [SITE, ("authorization", bearer.as_str())];
 

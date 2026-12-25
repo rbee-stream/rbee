@@ -84,20 +84,46 @@ pub enum WorkerState {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(specta::Type))]
 pub struct QueenSnapshot {
-    /// The machines it is connected to, by name
-    pub machines: Vec<Machine>,
+    /// All machines on its list, by name, also those that it can not reach
+    pub machines: Vec<MachineStatus>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(specta::Type))]
-pub struct Machine {
+pub struct MachineStatus {
     pub name: String,
-    pub snapshot: HiveSnapshot,
+    /// Address of its hive; `None` for this machine while its hive does not run
+    pub url: Option<String>,
+    pub source: MachineSource,
+    #[serde(flatten)]
+    pub state: MachineState,
 }
 
-/// A hive tells the queen where it is: `POST /v1/hive/ready`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct HiveReady {
-    pub hive_id: String,
-    pub hive_url: String,
+/// Where the list of machines has a machine from
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(specta::Type))]
+#[serde(rename_all = "snake_case")]
+pub enum MachineSource {
+    /// `rbee hive add`
+    File,
+    /// `RBEE_HIVES`
+    Environment,
+    /// The machine of the queen itself
+    Local,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(specta::Type))]
+#[serde(tag = "state", rename_all = "snake_case")]
+pub enum MachineState {
+    /// Not reached yet, and no attempt failed
+    Connecting,
+    Online {
+        /// Version of its hive
+        version: String,
+        snapshot: HiveSnapshot,
+    },
+    Offline {
+        reason: String,
+    },
 }

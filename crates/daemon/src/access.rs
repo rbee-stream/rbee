@@ -44,6 +44,11 @@ const DEV_PORTS: [u16; 3] = [7843, 7844, 7845];
 /// Names by which a container reaches the machine it runs on
 const CONTAINER_HOSTS: [&str; 2] = ["host.docker.internal", "host.containers.internal"];
 
+/// The name of this machine
+pub fn hostname() -> Option<String> {
+    nix::unistd::gethostname().ok()?.into_string().ok()
+}
+
 /// The access rule of one daemon
 #[derive(Clone)]
 pub struct Access(Arc<Rule>);
@@ -83,8 +88,7 @@ impl Access {
         settings: &Settings,
         paired: impl Fn(&str) -> bool + Send + Sync + 'static,
     ) -> Self {
-        let hostname = nix::unistd::gethostname().ok().and_then(|name| name.into_string().ok());
-        Self::with_hostname(daemon, settings, hostname, paired)
+        Self::with_hostname(daemon, settings, hostname(), paired)
     }
 
     fn with_hostname(

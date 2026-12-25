@@ -12,11 +12,10 @@ path = "src/lib.rs"
 
 [dependencies]
 async-trait = "0.1"
-reqwest = "0.12"
 tracing = "0.1"
 
-# TEAM-374: Telemetry registry for finding workers
-queen-rbee-telemetry-registry = { path = "../telemetry-registry" }
 rbee-contract = { path = "../../../crates/contract" }
 rbee-jobs = { path = "../../../crates/jobs" }
-rbee-daemon = { path = "../../../crates/daemon" }
+
+[dev-dependencies]
+tokio = { workspace = true }

@@ -33,13 +33,12 @@ rbee queen start
 The queen will:
 - Start an HTTP API server
 - Initialize the job registry
-- Wait for hives to connect
+- Connect to the hive of this machine as soon as it runs
 
 You should see output like:
 
 ```
 🐝 Queen started on http://localhost:7833
-🐝 Waiting for hives to register...
 ```
 
 ## Step 2: Start the hive
@@ -47,23 +46,17 @@ You should see output like:
 The hive runs on the same machine and hosts workers:
 
 ```bash
-# Start the hive (auto-detects queen on localhost)
 rbee hive start
-
-# Or specify the queen URL explicitly
-rbee hive start --host localhost
 ```
 
-The hive will:
-- Detect available GPUs
-- Register with the queen
+The hive detects the available GPUs. The queen finds the hive of its own machine by itself, within 5 seconds and in
+whichever order you start them. `rbee status` shows it as `localhost`.
 
 You should see:
 
 ```
 🐝 Hive started
 🐝 Detected GPUs: NVIDIA RTX 3090 (24GB VRAM)
-🐝 Registered with queen at http://localhost:7833
 ```
 
 ## Step 3: Download a model

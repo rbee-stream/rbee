@@ -1,4 +1,4 @@
-import { type Machine, type QueenSnapshot, signInToQueen, subscribe } from '@rbee/client'
+import { type MachineStatus, type QueenSnapshot, signInToQueen, subscribe } from '@rbee/client'
 import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Input, Label } from '@rbee/ui/atoms'
 import { type FormEvent, useEffect, useState } from 'react'
 
@@ -43,7 +43,7 @@ export default function App() {
             : 'The queen does not answer. Trying again…'}
         </p>
       )}
-      {machines?.length === 0 && <p className="text-muted-foreground">No machine is connected to this queen.</p>}
+      {machines?.length === 0 && <p className="text-muted-foreground">No machine is on the list of this queen.</p>}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
         {machines?.map((machine) => (
           <MachineCard key={machine.name} machine={machine} />
@@ -92,14 +92,31 @@ function KeyForm() {
   )
 }
 
-function MachineCard({ machine }: { machine: Machine }) {
-  const { name, snapshot } = machine
-  const { workers } = snapshot
+const SOURCES: Record<MachineStatus['source'], string> = {
+  file: 'added with rbee hive add',
+  environment: 'from RBEE_HIVES',
+  local: 'this machine',
+}
+
+function MachineCard({ machine }: { machine: MachineStatus }) {
+  const { name, url, source, state } = machine
+  const workers = state === 'online' ? machine.snapshot.workers : []
   return (
     <Card role="region" aria-label={name}>
       <CardHeader>
-        <CardTitle>{name}</CardTitle>
-        <CardDescription>{workers.length === 1 ? '1 worker' : `${workers.length} workers`}</CardDescription>
+        <CardTitle className="flex items-center gap-2">
+          {name}
+          <Badge variant={state === 'online' ? 'default' : state === 'offline' ? 'destructive' : 'secondary'}>
+            {state}
+          </Badge>
+        </CardTitle>
+        <CardDescription>{[url, SOURCES[source]].filter(Boolean).join(' · ')}</CardDescription>
+        {state === 'offline' && <p className="text-sm text-destructive">{machine.reason}</p>}
+        {state === 'online' && (
+          <p className="text-sm text-muted-foreground">
+            {workers.length === 1 ? '1 worker' : `${workers.length} workers`} · version {machine.version}
+          </p>
+        )}
       </CardHeader>
       {workers.length > 0 && (
         <CardContent>

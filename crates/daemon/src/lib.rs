@@ -1,13 +1,15 @@
-//! What queen and hive share: their settings, who may call them, the server around their routes, and the record that
-//! says where they run.
+//! What queen and hive share: their settings, who may call them, the server around their routes, the record that says
+//! where they run, and the list of machines with a hive.
 
 mod access;
 mod instance;
+pub mod machines;
 mod serve;
 mod settings;
 
-pub use access::Access;
-pub use instance::{local, local_url, read, state_dir, Address, Instance, Peers, Record, State};
+pub use access::{hostname, Access};
+pub use instance::{local, local_url, read, state_dir, Address, Instance, Record, State};
+pub use machines::Machine;
 pub use serve::{app, exit, listen, log_to_stderr, serve, stop_on_signals};
 pub use settings::{environment, Settings, Source};
 

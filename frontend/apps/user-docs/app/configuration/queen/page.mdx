@@ -42,8 +42,8 @@ queen-rbee --build-info
 | `QUEEN_PORT` | `7833` | Port |
 | `RBEE_BIND_ADDR` | `127.0.0.1` | IP address to listen on. Any other than loopback needs a secret: without one the queen does not start |
 | `RBEE_API_KEY` | | The secret that callers must show |
-| `RBEE_HIVES` | | Hives on other machines: `gpu=http://192.168.1.101:7835,mac=http://192.168.1.102:7835` |
-| `RBEE_TOKEN` | | What the queen shows to those hives: their `RBEE_TOKEN` |
+| `RBEE_HIVES` | | Hives on other machines, besides those of `rbee hive add`: `gpu=http://192.168.1.101:7835,mac=http://192.168.1.102:7835` |
+| `RBEE_TOKEN` | | What the queen shows to the hives in `RBEE_HIVES`: their `RBEE_TOKEN` |
 | `RBEE_ALLOWED_ORIGINS` | | Websites that may use the queen with a token, besides rbee.stream: `https://a.example,https://b.example` |
 | `RBEE_TRUSTED_HOSTS` | | Extra names under which programs may reach a queen without a secret |
 
@@ -87,8 +87,7 @@ Queen exposes the following HTTP endpoints:
 
 ### Hive Management
 
-- `POST /v1/hive/ready` - Hive discovery callback
-- `GET /v1/state/stream` - The connected hives and their workers (SSE)
+- `GET /v1/state/stream` - The machines, whether the queen reaches them, and their workers (SSE)
 
 ### System
 
@@ -96,14 +95,16 @@ Queen exposes the following HTTP endpoints:
 
 <Separator />
 
-## Service Discovery
+## Machines
 
-### Hive Discovery
+The queen connects to the hives of these machines:
 
-- **On the same machine:** a hive of the same account finds the queen by itself and calls `POST /v1/hive/ready`.
-- **On other machines:** the queen connects to the hives in `RBEE_HIVES`.
+- **This machine:** the hive of the same account, as `localhost`.
+- **Added machines:** `rbee hive add gpu http://192.168.1.101:7835` puts one in `~/.config/rbee/machines.json`.
+- **`RBEE_HIVES`:** these go before added machines of the same name.
 
-It then follows the state of each hive, and connects again after a loss.
+It reads the list again every 5 seconds, follows the state of each hive, and connects again after a loss. A hive that is
+silent for 30 seconds counts as offline, and its workers get no requests. `rbee status` tells why a machine is offline.
 
 <Separator />
 
@@ -117,17 +118,13 @@ Queen maintains several in-memory registries:
 - Manages job lifecycle
 - Provides SSE streams for job events
 
-### Telemetry Registry
+### Machines
 
-```rust
-let telemetry = Arc::new(TelemetryRegistry::new());
-```
-
-- Stores the last state of each hive
-- Tracks worker states
+- The last state of each hive that is connected
+- Why the others are not
 
 <Callout variant="warning" title="In-Memory Storage">
-All registries are in-memory. Job and telemetry data is lost on restart. For production, consider implementing persistent storage.
+All registries are in-memory. Jobs are lost on restart; the state of the hives is read again. For production, consider implementing persistent storage.
 </Callout>
 
 <Separator />
@@ -204,9 +201,8 @@ kill $(lsof -t -i:7833)
 curl http://localhost:7833/health
 ```
 
-**On the same machine:** restart the hive when the queen started more than 30 seconds after it.
-
-**On another machine:** check that `RBEE_HIVES` has the hive, and that `RBEE_TOKEN` is the hive's token.
+**Ask the queen why:** `rbee status` shows each machine with the reason when it is offline. A machine that is missing
+there is not on the list: add it with `rbee hive add`.
 
 ---
 

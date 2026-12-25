@@ -123,16 +123,13 @@ impl JobClient {
         Ok(job)
     }
 
-    /// Open the event stream at `path`.
-    pub async fn events(&self, path: &str) -> Result<impl Stream<Item = Result<Event, StreamError>> + Send, ClientError> {
-        self.open(self.http.get(self.url(path))).await
-    }
-
-    async fn open(
+    /// Open the event stream at `path`. Also tells the version of the other program.
+    pub async fn events(
         &self,
-        request: RequestBuilder,
-    ) -> Result<impl Stream<Item = Result<Event, StreamError>> + Send, ClientError> {
-        Ok(sse_events(self.in_time(ANSWER_LIMIT, self.send(request)).await?))
+        path: &str,
+    ) -> Result<(String, impl Stream<Item = Result<Event, StreamError>> + Send), ClientError> {
+        let answer = self.in_time(ANSWER_LIMIT, self.send(self.http.get(self.url(path)))).await?;
+        Ok((version_of(&answer), sse_events(answer)))
     }
 
     fn url(&self, path: &str) -> String {
@@ -177,13 +174,12 @@ impl JobClient {
     }
 
     fn check_version(&self, answer: &Response) -> Result<(), ClientError> {
-        let header = |name| answer.headers().get(name).and_then(|value| value.to_str().ok());
-        match header(PROTOCOL_HEADER).and_then(|number| number.parse().ok()) {
+        match header(answer, PROTOCOL_HEADER).and_then(|number| number.parse().ok()) {
             Some(PROTOCOL) => Ok(()),
             Some(protocol) => Err(ClientError::OtherVersion {
                 name: self.name.clone(),
                 protocol,
-                theirs: header(VERSION_HEADER).unwrap_or("unknown").to_string(),
+                theirs: version_of(answer),
                 ours: self.version.to_string(),
                 update: self.update.clone(),
             }),
@@ -204,6 +200,14 @@ impl JobClient {
         };
         self.in_time(CANCEL_LIMIT, delete).await
     }
+}
+
+fn header<'a>(answer: &'a Response, name: &str) -> Option<&'a str> {
+    answer.headers().get(name)?.to_str().ok()
+}
+
+fn version_of(answer: &Response) -> String {
+    header(answer, VERSION_HEADER).unwrap_or("unknown").to_string()
 }
 
 /// What happens to a job there when this program stops while it relays it
@@ -248,7 +252,8 @@ impl RemoteJob {
         if !self.last_id.is_empty() {
             request = request.header("last-event-id", &self.last_id);
         }
-        self.events = self.client.open(request).await?.boxed();
+        let answer = self.client.in_time(ANSWER_LIMIT, self.client.send(request)).await?;
+        self.events = sse_events(answer).boxed();
         Ok(())
     }
 

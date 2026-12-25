@@ -3,7 +3,7 @@
 Complete reference for all job operations in the rbee stream system.
 
 <Callout variant="warning" title="Critical Architecture">
-Queen's job API handles ONLY orchestration operations (Status, Infer). Worker/Model management operations go directly to Hive's job server.
+Queen's job API handles ONLY orchestration operations (Infer). Worker/Model management operations go directly to Hive's job server.
 </Callout>
 
 <Separator />
@@ -15,7 +15,6 @@ Queen's job API handles ONLY orchestration operations (Status, Infer). Worker/Mo
 ```
 ┌─────────────────────────────────────────────────────┐
 │ Queen Job API (Port 7833)                           │
-│  - Status (query registries)                        │
 │  - Infer (schedule and route to workers)            │
 └─────────────────────────────────────────────────────┘
 
@@ -31,34 +30,6 @@ Queen's job API handles ONLY orchestration operations (Status, Infer). Worker/Mo
 <Separator />
 
 ## Queen Operations
-
-### Status
-
-Query live status of all hives and workers from registries.
-
-**Endpoint:** `POST http://localhost:7833/v1/jobs`
-
-**Request:**
-
-```json
-{
-  "operation": "status"
-}
-```
-
-**Response (via SSE):**
-
-<TerminalWindow title="Status Output">
-{`id: 1
-data: {"type":"result","value":[{"hive":"localhost","worker_id":"cpu0-91c4","model":"org/repo:model.gguf","device":"cpu:0","state":"ready","active":0}]}
-
-id: 2
-data: {"type":"done"}`}
-</TerminalWindow>
-
-**Use case:** Check cluster health, see what's online
-
----
 
 ### Infer
 
@@ -521,12 +492,6 @@ Parse SSE events and handle based on the `type` field.
 
 <APIParameterTable
   parameters={[
-    {
-      name: 'Status',
-      type: 'operation',
-      required: false,
-      description: 'Query registries for cluster status'
-    },
     {
       name: 'Infer',
       type: 'operation',

@@ -21,14 +21,13 @@ Inference scheduler for queen-rbee. Decides which worker should handle an infere
 ## Usage
 
 ```rust
-let http = rbee_jobs::JobClient::http();
-let scheduler = SimpleScheduler::new(registry, http);
+let scheduler = SimpleScheduler::default();
 
-// Find a worker
-let scheduled = scheduler.schedule(&request).await?;
+// Find a worker among those of the machines that are online
+let scheduled = scheduler.schedule(&machines, &request).await?;
 
-// Start the inference on it. The worker counts as busy while the guard lives.
-let (mut job, _in_flight) = scheduler.start(scheduled, request).await?;
+// Start the inference on it, through the hive of its machine. The worker counts as busy while the guard lives.
+let (mut job, _in_flight) = scheduler.start(&hive, scheduled, request).await?;
 while let Some(event) = job.next().await? {
     // JobEvent::Token { text }, ...
 }

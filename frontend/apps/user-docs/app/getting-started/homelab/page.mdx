@@ -74,33 +74,27 @@ On your main workstation, start the queen:
 rbee queen start
 ```
 
-Note the IP address of your workstation (e.g., `192.168.1.100`). Remote hives will connect to this address.
+Note the IP address of your workstation (e.g., `192.168.1.100`). You reach the queen from other machines at this address; the queen itself connects to the hives.
 
-## Step 3: Configure hive catalog
+## Step 3: Name the machines for SSH
 
-Create a hive catalog file at `~/.rbee/hives.conf`:
+`rbee hive install` and `rbee hive start` find a machine by its name in `~/.ssh/config`:
 
-```toml
+```text
 # Gaming PC with RTX 3090
-[[hive]]
-alias = "gaming-pc"
-host = "192.168.1.101"
-ssh_user = "user"
-ssh_port = 22
+Host gaming-pc
+  HostName 192.168.1.101
+  User user
 
 # Mac M3 with unified memory
-[[hive]]
-alias = "mac-m3"
-host = "192.168.1.102"
-ssh_user = "user"
-ssh_port = 22
+Host mac-m3
+  HostName 192.168.1.102
+  User user
 
 # Home server (CPU only)
-[[hive]]
-alias = "home-server"
-host = "192.168.1.103"
-ssh_user = "user"
-ssh_port = 22
+Host home-server
+  HostName 192.168.1.103
+  User user
 ```
 
 ## Step 4: Install rbee stream on remote hives
@@ -126,7 +120,7 @@ This will:
 
 ## Step 5: Start remote hives
 
-Start each hive and connect it to your queen:
+Start each hive and add it to the list of your queen:
 
 ```bash
 # Start gaming PC hive
@@ -137,19 +131,22 @@ rbee hive start --host mac-m3
 
 # Start home server hive
 rbee hive start --host home-server
+
+# Let the queen connect to each one. The command asks for the token of the hive.
+rbee hive add gaming-pc http://192.168.1.101:7835
+rbee hive add mac-m3 http://192.168.1.102:7835
+rbee hive add home-server http://192.168.1.103:7835
 ```
 
-Each hive will:
-- Detect local GPUs/hardware
-- Connect to the queen at your workstation
+A hive must listen on an address that the queen reaches, see [Remote hives](/getting-started/remote-hives).
 
 ## Step 6: Verify the colony
 
 Check that all hives are connected:
 
 ```bash
-# List all hives
-rbee hive status
+# All machines, and whether the queen reaches them
+rbee status
 
 # Get details for a specific hive
 rbee hive status --host gaming-pc
@@ -158,7 +155,7 @@ rbee hive status --host gaming-pc
 rbee hive status --host gaming-pc
 ```
 
-You should see all three hives registered with their GPU information.
+You should see all three machines as `online`, with their GPU information.
 
 ## Step 7: Download models to hives
 
@@ -255,6 +252,7 @@ rbee hive start --host gaming-pc
 ### Remove a hive from the colony
 
 ```bash
+rbee hive remove gaming-pc
 rbee hive uninstall --host gaming-pc
 ```
 
@@ -294,7 +292,7 @@ ping 192.168.1.101
 ssh user@gaming-pc "echo 'SSH works'"
 ```
 
-Verify the queen URL is correct in hive configuration.
+`rbee status` tells why the queen does not reach a hive. Verify its address in `rbee hive list`.
 
 ### SSH permission denied
 
@@ -316,13 +314,13 @@ queen-rbee worker spawn --hive gaming-pc --model llama-3.1-70b
 
 ### Firewall blocking connections
 
-Open port 7833 (or your custom queen port) on the workstation:
+Open port 7835 on the machine of each hive, for the queen:
 
 ```bash
 # Ubuntu/Debian
-sudo ufw allow 7833/tcp
+sudo ufw allow 7835/tcp
 
 # Fedora/RHEL
-sudo firewall-cmd --add-port=7833/tcp --permanent
+sudo firewall-cmd --add-port=7835/tcp --permanent
 sudo firewall-cmd --reload
 ```

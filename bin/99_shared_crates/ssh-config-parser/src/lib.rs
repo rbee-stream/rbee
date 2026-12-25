@@ -2,8 +2,8 @@
 //!
 //! Extracted from bin/00_rbee_keeper/src/ssh_resolver.rs for reusability
 //!
-//! This crate provides SSH config parsing for Queen hive discovery and
-//! rbee-keeper SSH target listing.
+//! This crate provides SSH config parsing for the SSH target listing of
+//! rbee-keeper.
 
 use anyhow::{Context, Result};
 use std::collections::HashMap;

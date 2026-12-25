@@ -39,7 +39,7 @@ shadow-rs = { version = "0.35", default-features = false }
 
 # TEAM-284: Hive contract types (includes heartbeat)
 rbee-contract = { path = "../../crates/contract" }
-reqwest = { workspace = true }  # TEAM-285: For sending heartbeats to queen
+reqwest = { workspace = true }
 
 sysinfo = "0.32" # RAM of the machine
 serde = { version = "1.0", features = ["derive"] }

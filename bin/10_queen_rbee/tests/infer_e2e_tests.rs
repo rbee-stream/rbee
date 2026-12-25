@@ -2,16 +2,17 @@
 //!
 //! The hive is a small HTTP server with the job API of the real one.
 
-use axum::Router;
-use queen_rbee::{app, QueenState};
-use queen_rbee_telemetry_registry::TelemetryRegistry;
+use axum::{response::sse::Event, routing::get, Router};
+use futures::{stream, StreamExt};
+use queen_rbee::{app, Machines, QueenState};
 use rbee_contract::{
-    Backend, ChatMessage, ErrorCode, HiveOperation, HiveSnapshot, InferRequest, Input, JobError, JobEvent,
-    QueenRequest, QueenSnapshot, Sampling, WorkerInfo, WorkerKind, WorkerState,
+    Backend, ChatMessage, ErrorCode, HiveOperation, HiveSnapshot, InferRequest, Input, JobError, JobEvent, MachineSource,
+    MachineState, QueenRequest, QueenSnapshot, Sampling, WorkerInfo, WorkerKind, WorkerState,
 };
-use rbee_daemon::{Peers, Settings, HIVE};
+use rbee_daemon::{Machine, Settings};
 use rbee_jobs::{protocol_layer, routes, Cancel, ClientError, JobClient, JobCtx, Jobs, Policy};
 use serde_json::{json, Value};
+use std::convert::Infallible;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::net::TcpListener;
@@ -80,14 +81,8 @@ async fn serve(router: Router) -> String {
     format!("http://{addr}")
 }
 
-/// A queen that knows the hive "localhost" at `hive_url`, with one worker
-async fn queen(hive_url: &str) -> JobClient {
-    queen_with(Jobs::default(), hive_url).await
-}
-
-async fn queen_with(jobs: Jobs, hive_url: &str) -> JobClient {
-    let telemetry = Arc::new(TelemetryRegistry::new());
-    telemetry.follow_hive("localhost", hive_url);
+/// Serve a hive with these job routes, one ready worker and one that loads.
+async fn serve_hive(jobs: Router) -> String {
     let worker = WorkerInfo {
         id: WORKER.into(),
         kind: WorkerKind::Llm,
@@ -100,9 +95,35 @@ async fn queen_with(jobs: Jobs, hive_url: &str) -> JobClient {
         reason: None,
     };
     let loading = WorkerInfo { id: "cpu0-ffff".into(), model: "other".into(), state: WorkerState::Starting, ..worker.clone() };
-    telemetry.update_hive("localhost", HiveSnapshot { devices: vec![], workers: vec![worker, loading] });
+    let snapshot = serde_json::to_string(&HiveSnapshot { devices: vec![], workers: vec![worker, loading] }).unwrap();
+    let state = move || {
+        let first = stream::iter([Ok::<_, Infallible>(Event::default().data(snapshot.clone()))]);
+        async move { rbee_jobs::sse(first.chain(stream::pending())) }
+    };
+    serve(jobs.route("/v1/state/stream", get(state)).layer(protocol_layer("test"))).await
+}
 
-    let hives = Peers { state_dir: "/nowhere".into(), daemon: &HIVE, remote: None };
+/// A queen with the hive "localhost" at `hive_url`, once it is connected
+async fn queen(hive_url: &str) -> JobClient {
+    queen_with(Jobs::default(), hive_url).await
+}
+
+async fn queen_with(jobs: Jobs, hive_url: &str) -> JobClient {
+    let queen = queen_of(jobs, "localhost", hive_url).await;
+    let (_, states) = queen.events("/v1/state/stream").await.unwrap();
+    let online = states.any(|state| async move {
+        let QueenSnapshot { machines } = serde_json::from_str(&state.unwrap().data).unwrap();
+        matches!(machines[0].state, MachineState::Online { .. })
+    });
+    assert!(timeout(Duration::from_secs(10), online).await.expect("the hive is not connected"));
+    queen
+}
+
+/// A queen with one machine on its list
+async fn queen_of(jobs: Jobs, name: &str, hive_url: &str) -> JobClient {
+    let url = Some(hive_url.to_string());
+    let machine = Machine { name: name.into(), url, ssh: None, token: None, source: MachineSource::File };
+    let machines = Machines::follow(move || Ok(vec![machine.clone()])).unwrap();
     let settings = Settings {
         port: 0,
         bind: "127.0.0.1".parse().unwrap(),
@@ -110,7 +131,7 @@ async fn queen_with(jobs: Jobs, hive_url: &str) -> JobClient {
         allowed_origins: vec![],
         trusted_hosts: vec![],
     };
-    let queen = app(&settings, QueenState::new(telemetry, hives, CancellationToken::new()), jobs);
+    let queen = app(&settings, QueenState::new(machines, CancellationToken::new()), jobs);
     JobClient {
         http: JobClient::http(),
         base_url: serve(queen).await,
@@ -124,7 +145,7 @@ async fn queen_with(jobs: Jobs, hive_url: &str) -> JobClient {
 /// Start a hive with a fake worker, and a queen that knows it
 async fn setup(answer: Answer) -> (JobClient, FakeWorker) {
     let worker = FakeWorker { requests: Default::default(), cancelled: CancellationToken::new(), answer };
-    let hive_url = serve(worker.router().layer(protocol_layer("test"))).await;
+    let hive_url = serve_hive(worker.router()).await;
     (queen(&hive_url).await, worker)
 }
 
@@ -216,7 +237,7 @@ async fn a_hive_operation_gives_what_the_hive_gave() {
             }
         })
     });
-    let hive_url = serve(hive.layer(protocol_layer("test"))).await;
+    let hive_url = serve_hive(hive).await;
     let queen = queen(&hive_url).await;
     let on = |hive_id: &str, operation| QueenRequest::Hive { hive_id: hive_id.into(), operation };
 
@@ -239,10 +260,7 @@ async fn a_hive_operation_gives_what_the_hive_gave() {
 async fn an_operation_for_a_hive_of_an_older_version_tells_how_to_update_it() {
     let old = || async { [("x-rbee-protocol", "0"), ("x-rbee-version", "0.0.9")] };
     let hive_url = serve(Router::new().fallback(old)).await;
-    let queen = queen("http://127.0.0.1:7835").await;
-    let ready = json!({"hive_id": "pc", "hive_url": hive_url});
-    let answer = queen.http.post(format!("{}/v1/hive/ready", queen.base_url)).json(&ready).send().await.unwrap();
-    answer.error_for_status().unwrap();
+    let queen = queen_of(Jobs::default(), "pc", &hive_url).await;
 
     let list = QueenRequest::Hive { hive_id: "pc".into(), operation: HiveOperation::ModelList };
     let error = failure(run(&queen, list).await.1);
@@ -266,7 +284,7 @@ async fn a_stop_of_the_queen_cancels_an_inference_but_not_the_work_of_a_hive() {
             Err::<(), _>(anyhow::anyhow!("cancelled"))
         })
     });
-    let hive_url = serve(hive.layer(protocol_layer("test"))).await;
+    let hive_url = serve_hive(hive).await;
     let jobs = Jobs::default();
     let queen = queen_with(jobs.clone(), &hive_url).await;
 
@@ -286,17 +304,6 @@ async fn a_stop_of_the_queen_cancels_an_inference_but_not_the_work_of_a_hive() {
     assert_eq!(failure(inference.finish(|_| {}).await).code, ErrorCode::Unavailable);
     assert!(infer_cancelled.is_cancelled());
     timeout(Duration::from_millis(500), hive_cancelled.cancelled()).await.expect_err("the hive was told to cancel");
-}
-
-#[tokio::test]
-async fn status_lists_the_workers() {
-    let (queen, _worker) = setup(HELLO_WORLD).await;
-    let (_, result) = run(&queen, QueenRequest::Status).await;
-    let rows = result.unwrap();
-    let row = json!({
-        "hive": "localhost", "worker_id": WORKER, "model": MODEL, "device": "cpu:0", "state": "ready", "active": 0
-    });
-    assert_eq!((rows.as_array().unwrap().len(), &rows[0], &rows[1]["state"]), (2, &row, &json!("starting")));
 }
 
 fn chat_body(stream: bool) -> Value {
@@ -414,5 +421,6 @@ async fn a_stop_ends_the_streams_that_are_not_of_a_job() {
     timeout(Duration::from_secs(5), worker.cancelled.cancelled()).await.expect("the worker still answers");
     let state = state.lines().find_map(|line| line.strip_prefix("data: ")).unwrap();
     let QueenSnapshot { machines } = serde_json::from_str(state).unwrap();
-    assert_eq!((machines[0].name.as_str(), machines[0].snapshot.workers.len()), ("localhost", 2));
+    let MachineState::Online { version, snapshot } = &machines[0].state else { panic!("{machines:?}") };
+    assert_eq!((machines[0].name.as_str(), version.as_str(), snapshot.workers.len()), ("localhost", "test", 2));
 }

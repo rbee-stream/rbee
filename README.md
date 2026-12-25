@@ -112,20 +112,16 @@ cargo install rbee-keeper
 ### Step 2: Use It
 ```bash
 # Localhost automatically detected (zero config!)
-rbee infer -m llama-3-8b -p "Hello world"
+rbee infer --model llama-3-8b "Hello world"
 
-# Multi-machine? Add machines like SSH config:
-cat ~/.config/rbee/hives.conf
-# Host gaming-pc
-#   HostName 192.168.1.100
-#   User vince
-#   HivePort 7835
+# Multi-machine? Install a hive over SSH (gaming-pc is a host in ~/.ssh/config)
+rbee hive install --host gaming-pc
 
-# Install remotely via SSH
-rbee hive install gaming-pc
+# Add it with the address on which it listens. The command asks for the hive's token.
+rbee hive add gaming-pc http://192.168.1.100:7835
 
 # Use it
-rbee infer -a gaming-pc -m llama-3-70b -p "Complex task"
+rbee infer --hive gaming-pc --model llama-3-70b "Complex task"
 ```
 
 ### Step 3: Point Your IDE to rbee stream
@@ -423,24 +419,18 @@ rbee infer -m llama-3-8b -p "Hello, rbee!"
 
 ## Configuration
 
-### Hives Configuration
+### Machines
 ```bash
-# ~/.config/rbee/hives.conf (like ~/.ssh/config)
-Host gaming-pc
-  HostName 192.168.1.100
-  User vince
-  HivePort 7835
+# Put a machine on the list of the queen and of rbee, with the address of its hive. It asks for the hive's token.
+rbee hive add gaming-pc http://192.168.1.100:7835
 
-Host mac-studio
-  HostName 192.168.1.101
-  User vince
-  HivePort 7835
-
-Host old-server
-  HostName 192.168.1.102
-  User vince
-  HivePort 7835
+rbee hive list              # this machine, those you added, and those in RBEE_HIVES
+rbee status                 # whether the queen reaches each one, if not why, and its workers
+rbee hive remove gaming-pc
 ```
+
+The list is `~/.config/rbee/machines.json`. The queen connects to the hives; a hive never calls the queen. The hive of
+the queen's own machine needs no entry: it is always there as `localhost`.
 
 ### Remote Installation
 ```bash
@@ -454,18 +444,20 @@ rbee hive install gaming-pc
 ### Queen on one machine, GPUs on another
 
 Tested with the queen on a CPU-only box and the hive + CUDA workers on a GPU box,
-over Tailscale. The hive needs a secret, and the queen must know it:
+over Tailscale. The hive needs a secret, and the queen must show it:
 
 ```bash
-# Once: a token (copy the same file to every machine)
+# GPU machine, once: a token
 (umask 077; head -c 32 /dev/urandom | base64 > ~/.config/rbee/token)
 
 # GPU machine: listen on its Tailscale address. The hive reads the token file and asks for it.
 # Its workers listen on 127.0.0.1 only; requests reach them through the hive.
 RBEE_BIND_ADDR=100.64.0.19 rbee-hive
 
-# Queen machine: connect to that hive under the name "gpu", and show it the token
-RBEE_HIVES=gpu=http://100.64.0.19:7835 RBEE_TOKEN=$(cat ~/.config/rbee/token) queen-rbee
+# Queen machine: add that hive under the name "gpu", and type its token when asked. The order does not matter:
+# the queen connects when both run, and again after a loss.
+rbee hive add gpu http://100.64.0.19:7835
+queen-rbee
 
 # Queen machine: worker/model commands go through the queen
 rbee model --hive gpu download Qwen/Qwen2.5-0.5B-Instruct-GGUF
@@ -474,7 +466,8 @@ rbee infer --model Qwen/Qwen2.5-0.5B-Instruct-GGUF "Hello"
 ```
 
 The GPU machine's firewall must allow TCP 7835 (hive) from the queen. Keep that limited to your tailnet or LAN. A hive or queen that listens beyond its own
-machine does not start without a secret. To use the queen from other machines too, set
+machine does not start without a secret. In place of `rbee hive add`, a queen can be started with
+`RBEE_HIVES=gpu=http://100.64.0.19:7835` and the hive's token as `RBEE_TOKEN`. To use the queen from other machines too, set
 `RBEE_BIND_ADDR` and `RBEE_API_KEY` on it.
 
 To run rbee under systemd, use the user units in [`deploy/systemd/`](deploy/systemd/):

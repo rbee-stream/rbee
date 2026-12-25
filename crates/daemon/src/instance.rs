@@ -13,7 +13,6 @@ use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::os::fd::AsRawFd;
 use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
-use url::Url;
 
 /// Folder of the records, from the variables that `var` reads
 pub fn state_dir(var: impl Fn(&str) -> Option<String>) -> Result<PathBuf> {
@@ -181,40 +180,6 @@ pub fn local(state_dir: &Path, daemon: &Daemon) -> Result<Address> {
     }
 }
 
-/// The secrets to show to daemons of one kind: to the one of this account that of its record, to others `remote`
-#[derive(Clone)]
-pub struct Peers {
-    pub state_dir: PathBuf,
-    pub daemon: &'static Daemon,
-    pub remote: Option<String>,
-}
-
-impl Peers {
-    pub fn local(&self) -> Result<Address> {
-        local(&self.state_dir, self.daemon)
-    }
-
-    pub fn token_for(&self, url: &str) -> Option<String> {
-        match self.local() {
-            Ok(local) if same_daemon(&local.url, url) => local.token,
-            _ => self.remote.clone(),
-        }
-    }
-}
-
-/// Whether `url` is an address of the daemon that this machine reaches at `local`
-fn same_daemon(local: &str, url: &str) -> bool {
-    let (Ok(local), Ok(url)) = (Url::parse(local), Url::parse(url)) else { return false };
-    let loopback = match url.host() {
-        Some(url::Host::Domain(name)) => name == "localhost",
-        Some(url::Host::Ipv4(ip)) => ip.is_loopback(),
-        Some(url::Host::Ipv6(ip)) => ip.is_loopback(),
-        None => false,
-    };
-    local.port_or_known_default() == url.port_or_known_default()
-        && (loopback || local.host() == url.host())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -317,24 +282,27 @@ mod tests {
     }
 
     #[test]
-    fn the_local_daemon_gets_its_own_secret_and_others_the_shared_one() {
+    fn this_machine_is_listed_with_the_address_and_token_of_its_running_hive() {
         let dir = tempfile::tempdir().unwrap();
-        let peers = Peers {
-            state_dir: dir.path().into(),
-            daemon: &HIVE,
-            remote: Some("shared".into()),
+        let folder = dir.path().display().to_string();
+        let env = [("HOME", folder.as_str()), ("RBEE_STATE_DIR", &folder), ("RBEE_TOKEN", "of others")];
+        let env = env.map(|(name, value)| (name.to_string(), value.to_string())).into();
+        let queen = crate::Source::read(&QUEEN, env).unwrap();
+        let local = || {
+            let machines = crate::machines::load(&queen).unwrap();
+            assert_eq!(machines.len(), 1);
+            machines.into_iter().next().unwrap()
         };
-        let token = |url: &str| peers.token_for(url).unwrap();
-        assert_eq!(token("http://127.0.0.1:7835"), "shared");
+        assert_eq!((local().name.as_str(), local().url), ("localhost", None));
+        assert!(local().address().is_err());
 
         let mut other = Other::start(dir.path());
+        assert_eq!(local().url, None);
         other.write();
-        for url in ["http://127.0.0.1:7835", "http://localhost:7835/", "http://[::1]:7835"] {
-            assert_eq!(token(url), "made-up", "{url}");
-        }
-        for url in ["http://localhost:7999", "http://10.0.0.5:7835", "http://gpu:7835", "gpu"] {
-            assert_eq!(token(url), "shared", "{url}");
-        }
+        let address = local().address().unwrap();
+        assert_eq!((address.url.as_str(), address.token.as_deref()), ("http://127.0.0.1:7835", Some("made-up")));
+        drop(other);
+        assert_eq!(local().url, None);
     }
 
     #[test]

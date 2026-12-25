@@ -4,8 +4,6 @@ use serde::{de::Error, Deserialize, Deserializer, Serialize};
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "operation", rename_all = "snake_case")]
 pub enum QueenRequest {
-    /// List the running workers.
-    Status,
     Infer {
         #[serde(flatten)]
         request: InferRequest,
@@ -40,7 +38,6 @@ impl<'de> Deserialize<'de> for QueenRequest {
 
         let body = serde_json::Value::deserialize(deserializer)?;
         let request = match body["operation"].as_str() {
-            Some("status") => Ok(Self::Status),
             Some("infer") => Infer::deserialize(&body)
                 .map(|Infer { request, hive_id, worker_id }| Self::Infer { request, hive_id, worker_id }),
             _ => HiveOperation::deserialize(&body)

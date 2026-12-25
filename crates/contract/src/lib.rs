@@ -19,7 +19,8 @@ pub use job::{ErrorCode, JobAccepted, JobError, JobEvent, PROTOCOL};
 pub use model_id::{resolve, InvalidModelId, ModelId, NoSingleModel};
 pub use queen::QueenRequest;
 pub use state::{
-    Capabilities, Device, DeviceType, HiveReady, HiveSnapshot, Machine, QueenSnapshot, WorkerInfo, WorkerState,
+    Capabilities, Device, DeviceType, HiveSnapshot, MachineSource, MachineState, MachineStatus, QueenSnapshot, WorkerInfo,
+    WorkerState,
 };
 pub use worker::{
     Backend, Build, UnknownBackend, WorkerHealth, WorkerKind, WorkerRequest, EXIT_PORT_TAKEN, RELEASED_BUILDS,

@@ -18,6 +18,7 @@ pub fn environment() -> HashMap<String, String> {
 pub struct Source {
     env: HashMap<String, String>,
     file: HashMap<String, String>,
+    path: PathBuf,
     /// ~/.config/rbee
     pub config_dir: PathBuf,
     /// Folder of the instance records. Only from the environment, because other programs must find it too.
@@ -35,7 +36,7 @@ impl Source {
             None => HashMap::new(),
         };
         let state_dir = instance::state_dir(|name| env.get(name).cloned())?;
-        Ok(Self { env, file, config_dir, state_dir })
+        Ok(Self { env, file, path, config_dir, state_dir })
     }
 
     /// The value of a setting. An empty one counts as not set.
@@ -45,6 +46,14 @@ impl Source {
             .filter_map(|values| values.get(name))
             .map(|value| value.trim())
             .find(|value| !value.is_empty())
+    }
+
+    /// Where the value of a setting stands, for messages
+    pub(crate) fn place_of(&self, name: &str) -> String {
+        match self.env.get(name) {
+            Some(value) if !value.trim().is_empty() => "the environment".into(),
+            _ => self.path.display().to_string(),
+        }
     }
 
     pub fn parse<T: FromStr<Err: Display>>(&self, name: &str) -> Result<Option<T>> {
@@ -60,13 +69,13 @@ impl Source {
     }
 
     /// The values of a setting that is a list with commas
-    fn list(&self, name: &str) -> impl Iterator<Item = &str> {
+    pub(crate) fn list(&self, name: &str) -> impl Iterator<Item = &str> {
         self.get(name).unwrap_or_default().split(',').map(str::trim).filter(|item| !item.is_empty())
     }
 }
 
 /// The text of a file, `None` when there is no such file. One that can not be read is an error: it may hold the secret.
-fn read_if_present(path: &Path) -> Result<Option<String>> {
+pub(crate) fn read_if_present(path: &Path) -> Result<Option<String>> {
     match std::fs::read_to_string(path) {
         Ok(text) => Ok(Some(text)),
         Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),

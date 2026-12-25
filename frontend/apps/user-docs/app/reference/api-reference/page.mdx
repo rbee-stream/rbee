@@ -88,24 +88,9 @@ seconds the answer is `202` with `{"state":"cancelling"}`, and the job's stream 
 
 ### Hive Management
 
-**POST /v1/hive/ready**
-
-Hive discovery callback (called by hives on startup).
-
-```bash
-curl -X POST http://localhost:7833/v1/hive/ready \
-  -H "Content-Type: application/json" \
-  -d '{
-    "hive_id": "localhost",
-    "hive_url": "http://localhost:7835"
-  }'
-```
-
----
-
 **GET /v1/state/stream**
 
-The connected hives with their devices and workers: at once, and again after each change (SSE).
+The machines, whether the queen reaches them, and their devices and workers: at once, and again after each change (SSE).
 
 ```bash
 curl -N http://localhost:7833/v1/state/stream

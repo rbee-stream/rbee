@@ -4342,7 +4342,6 @@ dependencies = [
  "clap",
  "futures",
  "queen-rbee-scheduler",
- "queen-rbee-telemetry-registry",
  "rbee-contract",
  "rbee-daemon",
  "rbee-jobs",
@@ -4363,20 +4362,10 @@ name = "queen-rbee-scheduler"
 version = "0.1.0"
 dependencies = [
  "async-trait",
- "queen-rbee-telemetry-registry",
  "rbee-contract",
- "rbee-daemon",
  "rbee-jobs",
- "reqwest 0.12.28",
- "tracing",
-]
-
-[[package]]
-name = "queen-rbee-telemetry-registry"
-version = "0.1.0"
-dependencies = [
- "rbee-contract",
  "tokio",
+ "tracing",
 ]
 
 [[package]]
@@ -4753,8 +4742,10 @@ dependencies = [
  "axum 0.8.9",
  "chrono",
  "clap",
+ "futures",
  "lifecycle-local",
  "lifecycle-ssh",
+ "nix",
  "rbee-contract",
  "rbee-daemon",
  "rbee-jobs",

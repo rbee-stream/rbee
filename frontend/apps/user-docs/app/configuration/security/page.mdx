@@ -46,8 +46,8 @@ curl -H "Authorization: Bearer $(cat ~/.config/rbee/token)" http://192.168.1.101
 Only the pages, `GET /health` and `/v1/pair` are open. They give no data of the machine. The pages ask for the key
 (queen) or a pairing code (hive).
 
-`RBEE_TOKEN` on a queen is not a secret of the queen: it is what the queen shows to the hives in `RBEE_HIVES`. The
-programs of one account on one machine find each other's secrets by themselves, in `~/.local/state/rbee`, which only
+`RBEE_TOKEN` on a queen is not a secret of the queen: it is what the queen shows to the hives in `RBEE_HIVES`. The tokens
+of hives added with `rbee hive add` are in `~/.config/rbee/machines.json`, which only your account can read. The programs of one account on one machine find each other's secrets by themselves, in `~/.local/state/rbee`, which only
 that account can read.
 
 <Callout variant="warning" title="The traffic is not encrypted">

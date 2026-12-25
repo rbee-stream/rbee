@@ -8,11 +8,11 @@ How the queen and the pages know which machines and workers there are.
 
 - A hive starts its workers as child processes. It knows of each one whether it starts, is ready, stops or has failed.
 - `GET /v1/state/stream` on a hive sends that state: at once, and again after each change.
-- The queen follows that stream of every hive it knows, and connects again after a loss. A hive counts as connected
-  while its stream is open.
-- `GET /v1/state/stream` on the queen sends the state of all connected hives.
+- The queen follows that stream of every machine on its list (`rbee hive list`), and connects again after a loss. A
+  machine is online from the first state that its hive sends, until the stream breaks or is silent for 30 seconds.
+- `GET /v1/state/stream` on the queen sends the state of all machines. `rbee status` prints it.
 
-Nothing is kept on disk by the queen: after a restart it reads the state of the hives again.
+The queen writes nothing of this to disk: after a restart it reads the state of the hives again.
 
 <Separator />
 
@@ -73,12 +73,33 @@ curl -N http://localhost:7833/v1/state/stream
 ```json
 {
   "machines": [
-    { "name": "gpu", "snapshot": { "devices": [], "workers": [] } }
+    {
+      "name": "gpu",
+      "url": "http://192.168.1.101:7835",
+      "source": "file",
+      "state": "online",
+      "version": "0.2.0",
+      "snapshot": { "devices": [], "workers": [] }
+    },
+    {
+      "name": "localhost",
+      "url": null,
+      "source": "local",
+      "state": "offline",
+      "reason": "not running"
+    }
   ]
 }
 ```
 
-`snapshot` is what the hive with that name sent last.
+**Fields of a machine:**
+- `url` - Address of its hive; `null` for this machine while its hive does not run
+- `source` - `file` (added with `rbee hive add`), `environment` (`RBEE_HIVES`) or `local` (the machine of the queen)
+- `state` - `connecting`, `online` or `offline`
+- `version`, `snapshot` - When it is online: the version of its hive, and what that sent last
+- `reason` - When it is offline: why, for instance `refused the token` or `no data for 30 s`
+
+The workers of a machine that is offline get no requests.
 
 <Separator />
 

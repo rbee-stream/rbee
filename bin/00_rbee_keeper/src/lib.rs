@@ -7,6 +7,7 @@
 pub mod cli;
 mod daemons;
 pub mod handlers;
+mod hives;
 pub mod job_client;
 pub mod ssh_resolver; // SSH config resolver middleware
 pub mod tracing_init;

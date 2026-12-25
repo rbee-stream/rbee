@@ -24,10 +24,10 @@
 mod simple;
 mod types;
 
-pub use simple::SimpleScheduler;
+pub use simple::{InFlightGuard, SimpleScheduler};
 pub use types::ScheduleResult;
 
-use rbee_contract::{InferRequest, JobError};
+use rbee_contract::{InferRequest, JobError, QueenSnapshot};
 
 /// Job scheduler trait
 ///
@@ -47,15 +47,11 @@ use rbee_contract::{InferRequest, JobError};
 ///
 /// ```rust,no_run
 /// use queen_rbee_scheduler::{JobScheduler, SimpleScheduler};
-/// use queen_rbee_telemetry_registry::TelemetryRegistry;
-/// use rbee_contract::{InferRequest, Input, Sampling};
-/// use rbee_daemon::{Peers, HIVE};
-/// use std::sync::Arc;
+/// use rbee_contract::{InferRequest, Input, QueenSnapshot, Sampling};
 ///
 /// # async fn example() -> Result<(), rbee_contract::JobError> {
-/// let registry = Arc::new(TelemetryRegistry::new());
-/// let hives = Peers { state_dir: "/home/me/.local/state/rbee".into(), daemon: &HIVE, remote: None };
-/// let scheduler = SimpleScheduler::new(registry, rbee_jobs::JobClient::http(), hives);
+/// let machines = QueenSnapshot { machines: vec![] };
+/// let scheduler = SimpleScheduler::default();
 ///
 /// let request = InferRequest {
 ///     model: "meta-llama/Llama-3-8b".to_string(),
@@ -63,7 +59,7 @@ use rbee_contract::{InferRequest, JobError};
 ///     sampling: Sampling { max_tokens: Some(20), ..Default::default() },
 /// };
 ///
-/// let result = scheduler.schedule(&request).await?;
+/// let result = scheduler.schedule(&machines, &request).await?;
 /// println!("Selected worker: {}", result.worker_id);
 /// # Ok(())
 /// # }
@@ -76,11 +72,16 @@ pub trait JobScheduler: Send + Sync {
     ///
     /// # Arguments
     ///
+    /// * `machines` - The machines and their workers now
     /// * `request` - Inference with model, prompt, parameters
     ///
     /// # Returns
     ///
-    /// * `Ok(ScheduleResult)` - Worker selected, contains worker_id and its hive
+    /// * `Ok(ScheduleResult)` - Worker selected, contains worker_id and its machine
     /// * `Err(JobError)` - No workers available or scheduling failed
-    async fn schedule(&self, request: &InferRequest) -> Result<ScheduleResult, JobError>;
+    async fn schedule(
+        &self,
+        machines: &QueenSnapshot,
+        request: &InferRequest,
+    ) -> Result<ScheduleResult, JobError>;
 }

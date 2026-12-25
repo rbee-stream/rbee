@@ -20,16 +20,10 @@ This separation keeps concerns clean:
 
 ## Queen Job Server (Port 7833)
 
-**Operations:** 2 only
+**Operations:** 1 only
 
 <APIParameterTable
   parameters={[
-    {
-      name: 'Status',
-      type: 'operation',
-      required: false,
-      description: 'Query worker and hive registries for current state'
-    },
     {
       name: 'Infer',
       type: 'operation',
@@ -38,14 +32,6 @@ This separation keeps concerns clean:
     }
   ]}
 />
-
-### Status Operation
-
-<CodeBlock code={`curl -X POST http://localhost:7833/v1/jobs \\
-  -H "Content-Type: application/json" \\
-  -d '{"operation": "status"}'`} language="bash" />
-
-**Returns:** Current state of all hives and workers from registries.
 
 ### Infer Operation
 
@@ -96,7 +82,7 @@ Queen also provides OpenAI-compatible endpoints:
       name: 'GET /v1/state/stream',
       type: 'endpoint',
       required: false,
-      description: 'SSE stream of the connected hives and their workers'
+      description: 'SSE stream of the machines, whether the queen reaches them, and their workers'
     }
   ]}
 />
@@ -217,9 +203,9 @@ Queen also provides OpenAI-compatible endpoints:
 
 ```
 rbee-keeper CLI
-  ├─→ Queen Job Server (http://localhost:7833/v1/jobs)
-  │   ├─ Status
-  │   └─ Infer
+  ├─→ Queen (http://localhost:7833)
+  │   ├─ Infer (/v1/jobs)
+  │   └─ Status (/v1/state/stream)
   │
   └─→ Hive Job Server (http://localhost:7835/v1/jobs)
       ├─ WorkerSpawn, WorkerList, WorkerStop

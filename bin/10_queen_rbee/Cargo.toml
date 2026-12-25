@@ -45,7 +45,6 @@ tracing = "0.1"  # TEAM-364: For logging in cleanup task
 rbee-jobs = { path = "../../crates/jobs" }
 rbee-daemon = { path = "../../crates/daemon" }
 # TEAM-290: DELETED rbee-config dependency (file-based config deprecated)
-queen-rbee-telemetry-registry = { path = "../15_queen_rbee_crates/telemetry-registry" }  # TEAM-374: Telemetry registry (hives + workers)
 # TEAM-290: DELETED hive-lifecycle dependency (queen no longer manages hives, rbee-keeper does via SSH)
 rbee-contract = { path = "../../crates/contract" }
 queen-rbee-scheduler = { path = "../15_queen_rbee_crates/scheduler" }  # TEAM-275: Job scheduler

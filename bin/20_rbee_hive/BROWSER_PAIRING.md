@@ -46,7 +46,7 @@ Content-Type: application/json
 `200`:
 
 ```json
-{"token": "rbee_<64 hex chars>", "token_type": "Bearer", "hive_id": "localhost"}
+{"token": "rbee_<64 hex chars>", "token_type": "Bearer", "hive_id": "gaming-pc"}
 ```
 
 `401 {"error":"invalid_code","message":"..."}`: wrong or already-used code. After 10 wrong

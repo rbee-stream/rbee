@@ -1,21 +1,19 @@
-use crate::QueenState;
+use crate::{machines::snapshot, QueenState};
 use axum::{
     extract::State,
     response::{sse::Event, IntoResponse},
 };
-use rbee_contract::{Machine, QueenSnapshot};
 use std::convert::Infallible;
 
-/// `GET /v1/state/stream`: the connected hives and their workers, now and after each change, until the queen stops
+/// `GET /v1/state/stream`: the machines and their workers, now and after each change, until the queen stops
 pub(crate) async fn handle_state_stream(State(state): State<QueenState>) -> impl IntoResponse {
-    let mut online = state.hive_registry.online();
+    let mut machines = state.machines.watch();
     rbee_jobs::sse(async_stream::stream! {
         loop {
-            let hives = online.borrow_and_update().clone();
-            let machines = hives.into_iter().map(|(name, snapshot)| Machine { name, snapshot }).collect();
-            let snapshot = serde_json::to_string(&QueenSnapshot { machines }).expect("a snapshot has only text keys");
+            let snapshot = snapshot(&machines.borrow_and_update());
+            let snapshot = serde_json::to_string(&snapshot).expect("a snapshot has only text keys");
             yield Ok::<_, Infallible>(Event::default().data(snapshot));
-            if !matches!(state.stopping.run_until_cancelled(online.changed()).await, Some(Ok(()))) {
+            if !matches!(state.stopping.run_until_cancelled(machines.changed()).await, Some(Ok(()))) {
                 return;
             }
         }

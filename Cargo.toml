@@ -13,7 +13,6 @@ members = [
 
     # Queen crates
     "bin/15_queen_rbee_crates/scheduler",
-    "bin/15_queen_rbee_crates/telemetry-registry",
 
     # Hive crates
     "bin/25_rbee_hive_crates/artifact-catalog",

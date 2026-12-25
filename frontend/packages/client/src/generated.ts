@@ -147,7 +147,32 @@ export type JobEvent =
  */
 { type: "token"; text: string } | { type: "result"; value: unknown } | { type: "done" } | ({ type: "failed" } & JobError) | { type: "cancelled" }
 
-export type Machine = { name: string; snapshot: HiveSnapshot }
+/**
+ * Where the list of machines has a machine from
+ */
+export type MachineSource = 
+/**
+ * `rbee hive add`
+ */
+"file" | 
+/**
+ * `RBEE_HIVES`
+ */
+"environment" | 
+/**
+ * The machine of the queen itself
+ */
+"local"
+
+export type MachineStatus = (
+/**
+ * Not reached yet, and no attempt failed
+ */
+{ state: "connecting" } | { state: "online"; version: string; snapshot: HiveSnapshot } | { state: "offline"; reason: string }) & { name: string; 
+/**
+ * Address of its hive; `None` for this machine while its hive does not run
+ */
+url: string | null; source: MachineSource }
 
 /**
  * Result of `model_download` and `model_get`.
@@ -174,9 +199,9 @@ export type ModelState = "ready" | "downloading"
  */
 export type QueenSnapshot = { 
 /**
- * The machines it is connected to, by name
+ * All machines on its list, by name, also those that it can not reach
  */
-machines: Machine[] }
+machines: MachineStatus[] }
 
 /**
  * A worker that a hive started.

@@ -1,12 +1,8 @@
 /// Result of scheduling decision
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct ScheduleResult {
-    /// Hive the worker runs on
-    pub hive_id: String,
-    /// Address of that hive
-    pub hive_url: String,
-    /// Selected worker, by its name on the hive
+    /// Machine the worker runs on
+    pub machine: String,
+    /// Selected worker, by its name on that machine
     pub worker_id: String,
-    /// Model being served
-    pub model: String,
 }

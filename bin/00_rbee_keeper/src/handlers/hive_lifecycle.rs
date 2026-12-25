@@ -7,10 +7,26 @@ use clap::Subcommand;
 use rbee_daemon::HIVE;
 
 use crate::daemons::{local_status, rebuild_local, remote_token, start_local, stop_local, uninstall_local};
+use crate::hives;
 use crate::ssh_resolver::resolve_ssh_config; // SSH config middleware
 
 #[derive(Subcommand)]
 pub enum HiveLifecycleAction {
+    /// List the machines whose hives the queen and `rbee` use
+    #[command(visible_alias = "ls")]
+    List,
+    /// Put a machine on that list, or change it. Its token comes from stdin, or is asked for
+    Add {
+        /// Name of your choice, for `--hive`
+        name: String,
+        /// Address of its hive, e.g. http://192.168.1.5:7835
+        url: String,
+        /// Its name in ~/.ssh/config. A machine that is changed keeps the one it has
+        #[arg(long)]
+        ssh: Option<String>,
+    },
+    /// Take a machine off that list
+    Remove { name: String },
     /// Start rbee-hive
     Start {
         /// Host alias (default: localhost, or use SSH config entry)
@@ -60,12 +76,15 @@ pub enum HiveLifecycleAction {
 
 pub async fn handle_hive_lifecycle(action: HiveLifecycleAction) -> Result<()> {
     match action {
+        HiveLifecycleAction::List => hives::list(),
+        HiveLifecycleAction::Add { name, url, ssh } => hives::add(&name, &url, ssh),
+        HiveLifecycleAction::Remove { name } => hives::remove(&name),
         HiveLifecycleAction::Start { alias, port } if alias == "localhost" => start_local(&HIVE, port).await,
         HiveLifecycleAction::Start { alias, port } => {
             let port = port.unwrap_or(HIVE.default_port);
             let ssh = resolve_ssh_config(&alias)?;
             let health_url = format!("http://{}:{port}/health", ssh.hostname);
-            let args = ["--port", &port.to_string(), "--hive-id", &alias].map(str::to_string).to_vec();
+            let args = vec!["--port".to_string(), port.to_string()];
             let daemon_config = lifecycle_ssh::HttpDaemonConfig::new("rbee-hive", &health_url).with_args(args);
             let config = lifecycle_ssh::StartConfig { ssh_config: ssh, daemon_config };
             lifecycle_ssh::start_daemon(config).await?;
@@ -155,7 +174,7 @@ pub async fn handle_hive_lifecycle(action: HiveLifecycleAction) -> Result<()> {
                 // Remote - use lifecycle-ssh
                 let ssh = resolve_ssh_config(&alias)?;
                 let health_url = format!("http://{}:7835/health", ssh.hostname);
-                let args = ["--port", "7835", "--hive-id", &alias].map(str::to_string).to_vec();
+                let args = ["--port", "7835"].map(str::to_string).to_vec();
                 let daemon_config = lifecycle_ssh::HttpDaemonConfig::new("rbee-hive", &health_url).with_args(args);
                 let config = lifecycle_ssh::RebuildConfig {
                     daemon_name: "rbee-hive".to_string(),

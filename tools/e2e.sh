@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs the real queen and hive with a worker that has a fake engine: spawn it, ask it something through the
-# queen's OpenAI API, stop it, and stop the daemons with the keeper. Once without secrets, once with only the token
+# queen's OpenAI API, also after a restart of the queen, stop it, and stop the daemons with the keeper. Once without secrets, once with only the token
 # file, once with the hive's token in only its environment and a key for the queen, and once with a hive as on another
 # machine: at a second loopback address, with its own HOME. Needs no model, GPU or internet, and leaves the user's own
 # rbee alone.
@@ -73,7 +73,6 @@ case "$1" in
     ;;
   remote)
     hive_env=(HOME="$hive_home" RBEE_BIND_ADDR="$hive_ip" RBEE_TOKEN=made-up-token)
-    queen_env=(RBEE_HIVES="$hive_id=$hive" RBEE_TOKEN=made-up-token)
     ;;
 esac
 
@@ -114,6 +113,9 @@ wait_for "the queen" curl -fsS "$queen/health"
 daemon rbee-hive "${hive_env[@]}" > "$home/hive.log" 2>&1 &
 pids+=($!)
 wait_for "the hive" curl -fsS "$hive/health"
+if [ "$1" = remote ]; then
+  keeper hive add "$hive_id" "$hive" <<< made-up-token
+fi
 
 expect "the hive without its token" "$([ "$1" = none ] && echo 200 || echo 401)" "$(status_of "$hive/v1/capabilities")"
 expect "the queen without its key" "$([ "$1" = env ] && echo 401 || echo 200)" "$(status_of "$queen/v1/models")"
@@ -121,6 +123,14 @@ expect "the queen without its key" "$([ "$1" = env ] && echo 401 || echo 200)" "
 operation '{"operation": "worker_spawn", "hive_id": "'$hive_id'", "model": "hf:e2e/fake-model", "worker": "cpu"}'
 id="$(sed -n 's/.*"worker_id":"\([^"]*\)".*/\1/p' "$home/job.log")"
 wait_for "the worker in the queen's list" serves_model
+
+# A queen that starts later than the hive finds it too.
+keeper queen stop
+wait "${pids[0]}"
+daemon queen-rbee "${queen_env[@]}" > "$home/queen.log" 2>&1 &
+pids[0]=$!
+wait_for "the worker in the list of the next queen" serves_model
+keeper status | grep -qF "$id"
 
 answer="$(curl -fsS --max-time 30 "${queen_key[@]}" "$queen/v1/chat/completions" \
   --json '{"model": "e2e/fake-model", "messages": [{"role": "user", "content": "Hello, rbee"}]}' |

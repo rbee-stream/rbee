@@ -21,21 +21,6 @@ rbee-hive --port 7835
   rbee-hive --port 8080
   ```
 
-### Hive ID
-
-```bash
-rbee-hive --hive-id my-hive
-```
-
-**`--hive-id`**
-- **Type:** `String`
-- **Default:** `localhost` (from `HIVE_ID` env var)
-- **Description:** Unique identifier for this hive instance
-- **Example:**
-  ```bash
-  rbee-hive --hive-id gpu-server-01
-  ```
-
 ### Build Information
 
 ```bash
@@ -55,7 +40,6 @@ rbee-hive --build-info
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `HIVE_PORT` | `7835` | Port |
-| `HIVE_ID` | `localhost` | Name of this hive |
 | `RBEE_BIND_ADDR` | `127.0.0.1` | IP address to listen on. Any other than loopback needs a secret: without one the hive does not start |
 | `RBEE_TOKEN` | the text of `~/.config/rbee/token` | The secret that callers must show |
 | `RBEE_ALLOWED_ORIGINS` | | Websites that may use the hive with a token, besides rbee.stream: `https://a.example,https://b.example` |
@@ -206,8 +190,8 @@ cargo build --release --bin rbee-hive
 
 A hive works without a queen: the hive page, rbee.stream and `rbee` then talk to it directly.
 
-A hive finds the queen of the same account on its machine by itself, for 30 seconds after its start. A queen on another
-machine connects to the hive: list the hive in its `RBEE_HIVES`.
+A hive never calls the queen: the queen connects to the hive. It finds the hive of the same account on its machine by
+itself, and hives on other machines after `rbee hive add`.
 
 <Separator />
 

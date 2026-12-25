@@ -2,6 +2,10 @@
   "machines": [
     {
       "name": "gpu",
+      "url": "http://192.168.1.5:7835",
+      "source": "file",
+      "state": "online",
+      "version": "0.2.0",
       "snapshot": {
         "devices": [
           {
@@ -58,8 +62,25 @@
       }
     },
     {
+      "name": "localhost",
+      "url": null,
+      "source": "local",
+      "state": "offline",
+      "reason": "not running"
+    },
+    {
       "name": "mac",
+      "url": "http://192.168.1.6:7835",
+      "source": "environment",
+      "state": "online",
+      "version": "0.2.0",
       "snapshot": { "devices": [], "workers": [] }
+    },
+    {
+      "name": "server",
+      "url": "http://192.168.1.7:7835",
+      "source": "file",
+      "state": "connecting"
     }
   ]
 }

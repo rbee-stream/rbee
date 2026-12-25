@@ -3,8 +3,8 @@
 Learn how to connect remote machines to your rbee stream colony.
 
 <Callout variant="warning" title="Critical Configuration">
-The queen connects to the hive, not the other way around. List every remote hive in the queen's `RBEE_HIVES`, 
-and let the hive listen on an address the queen can reach.
+The queen connects to the hive, not the other way around. Add every remote hive with `rbee hive add` on the machine of
+the queen, and let the hive listen on an address the queen can reach.
 </Callout>
 
 ---
@@ -16,10 +16,12 @@ The queen subscribes to each hive's state stream and learns about workers from i
 By default a hive listens on `127.0.0.1` only, so a queen on another machine cannot reach it.
 
 A remote hive needs three things:
-- `RBEE_BIND_ADDR` on the hive: the address it and its workers listen on
-- `RBEE_HIVES` on the queen: the name and URL of each hive
-- A secret for the hive (`RBEE_TOKEN`, or the file `~/.config/rbee/token`), which the queen shows as its own `RBEE_TOKEN`.
-  Without one, a hive does not start on an address that others can reach.
+- `RBEE_BIND_ADDR` on the hive: the address it listens on
+- A secret for the hive (`RBEE_TOKEN`, or the file `~/.config/rbee/token`). Without one, a hive does not start on an
+  address that others can reach.
+- An entry in the list of machines on the machine of the queen: a name, the URL of the hive and its secret
+
+The hive on the machine of the queen needs none of this. It is always on the list, as `localhost`.
 
 <Separator />
 
@@ -31,9 +33,9 @@ A remote hive needs three things:
 - A private network between them (LAN or Tailscale)
 - The hive machine's firewall allows TCP 7835 (hive) from the queen
 
-### Step 1: Create a Shared Token
+### Step 1: Create a Token
 
-<CodeBlock code={`# Once; copy the same file to every machine
+<CodeBlock code={`# Once, on the remote machine
 head -c 32 /dev/urandom | base64 > ~/.config/rbee/token`} language="bash" />
 
 ### Step 2: Start the Hive
@@ -42,10 +44,20 @@ head -c 32 /dev/urandom | base64 > ~/.config/rbee/token`} language="bash" />
 # The hive reads ~/.config/rbee/token itself
 RBEE_BIND_ADDR=192.168.1.101 rbee-hive`} language="bash" />
 
-### Step 3: Start the Queen with the Hive Listed
+### Step 3: Add the Hive on the Queen Machine
 
-<CodeBlock code={`# On the queen machine; "gpu" is the name you give this hive
-RBEE_HIVES=gpu=http://192.168.1.101:7835 RBEE_TOKEN=$(cat ~/.config/rbee/token) queen-rbee`} language="bash" />
+<CodeBlock code={`# "gpu" is the name you give this machine. The command asks for the token of step 1.
+rbee hive add gpu http://192.168.1.101:7835
+
+# If the queen does not run yet
+rbee queen start`} language="bash" />
+
+A running queen connects within 5 seconds. It does not matter which of the two starts first, and the queen connects
+again after a loss. `rbee hive list` shows the list, `rbee hive remove gpu` takes the machine off it, and `rbee hive add`
+with the same name changes its address and token: give the token again, because an empty one means that the hive has none.
+Its `--ssh` name stays when you give no other.
+
+In a script the token comes from stdin: `rbee hive add gpu http://192.168.1.101:7835 < token-file`.
 
 ### Step 4: Spawn a Worker and Check It
 
@@ -54,7 +66,7 @@ rbee model --hive gpu download Qwen/Qwen2.5-0.5B-Instruct-GGUF
 rbee worker --hive gpu spawn --model Qwen/Qwen2.5-0.5B-Instruct-GGUF --worker cuda
 rbee status`} language="bash" />
 
-`rbee status` should list the new worker.
+`rbee status` shows each machine with its state, and the new worker.
 
 <Separator />
 
@@ -75,15 +87,16 @@ rbee status`} language="bash" />
       <CodeBlock code={`# On the queen machine: can it reach the hive?
 curl http://192.168.1.101:7835/health
 
-# Is the hive connected to the queen? The state should have a machine "gpu"
-curl -N http://localhost:7833/v1/state/stream`} language="bash" />
+# Is the hive connected to the queen? If not, "reason" tells why
+rbee status`} language="bash" />
 
       **Common Causes:**
 
-      1. **Hive missing from `RBEE_HIVES`** - The queen only connects to remote hives listed there
+      1. **The machine is not in `rbee hive list`** - Add it with `rbee hive add`
       2. **Hive listens on `127.0.0.1`** - Start it with `RBEE_BIND_ADDR`
       3. **Firewall blocks port 7835** - Open it for the queen
-      4. **Different `RBEE_TOKEN`** - The hive refuses the queen's requests
+      4. **"refused the token"** - Run `rbee hive add` again with the token of the hive
+      5. **Another version** - The reason has the command that updates the older program
     </AccordionContent>
   </AccordionItem>
 
@@ -125,9 +138,15 @@ sudo ufw status`} language="bash" />
 ### Configuration
 
 **Queen (192.168.1.100):**
-<CodeBlock code={`export RBEE_TOKEN=$(cat ~/.config/rbee/token)
-export RBEE_HIVES=gaming=http://192.168.1.101:7835,mac=http://192.168.1.102:7835,server=http://192.168.1.103:7835
-queen-rbee`} language="bash" />
+<CodeBlock code={`rbee hive add gaming http://192.168.1.101:7835
+rbee hive add mac http://192.168.1.102:7835
+rbee hive add server http://192.168.1.103:7835
+rbee queen start`} language="bash" />
+
+When all hives have the same token, the queen can also take them from its settings, without a list on disk:
+`RBEE_HIVES=gaming=http://192.168.1.101:7835,mac=http://192.168.1.102:7835` and `RBEE_TOKEN`, in its environment or in
+`~/.config/rbee/queen.env`. Such a machine goes before one of the same name that was added, and can only be changed
+there.
 
 **Each hive, with its own address:**
 <CodeBlock code={`RBEE_BIND_ADDR=192.168.1.101 rbee-hive`} language="bash" />

@@ -3,8 +3,8 @@
 use axum::body::{to_bytes, Body};
 use axum::http::{HeaderMap, Request, StatusCode};
 use axum::Router;
-use queen_rbee::{app, QueenState};
-use rbee_daemon::{Peers, Settings, HIVE};
+use queen_rbee::{app, Machines, QueenState};
+use rbee_daemon::Settings;
 use rbee_jobs::Jobs;
 use serde_json::Value;
 use std::net::Ipv4Addr;
@@ -50,8 +50,7 @@ const SITE: (&str, &str) = ("origin", "https://rbee.stream");
 const SECRET: (&str, &str) = ("authorization", "Bearer made-up");
 
 /// All routes, and one that does not exist: the rule comes before the choice of a route
-const ROUTES: [(&str, &str); 9] = [
-    ("POST", "/v1/hive/ready"),
+const ROUTES: [(&str, &str); 8] = [
     ("GET", "/v1/state/stream"),
     ("GET", "/v1/models"),
     ("POST", "/v1/chat/completions"),
@@ -64,8 +63,8 @@ const ROUTES: [(&str, &str); 9] = [
 const DATA: &str = "/v1/models";
 
 fn queen(token: Option<&str>) -> Router {
-    let hives = Peers { state_dir: "/nowhere".into(), daemon: &HIVE, remote: None };
-    let state = QueenState::new(Default::default(), hives, CancellationToken::new());
+    let machines = Machines::follow(|| Ok(vec![])).unwrap();
+    let state = QueenState::new(machines, CancellationToken::new());
     app(&settings(token), state, Jobs::default())
 }
 

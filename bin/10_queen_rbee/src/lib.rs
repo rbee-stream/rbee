@@ -1,13 +1,11 @@
 //! queen-rbee: chooses a worker for each inference, and passes the other work on to the hives
 
-mod discovery;
-mod hive_forwarder;
-mod hive_subscriber;
 mod http;
 mod job_router;
+mod machines;
 
-pub use hive_subscriber::HiveSubscriber;
 pub use job_router::QueenState;
+pub use machines::Machines;
 
 use anyhow::Result;
 use axum::{
@@ -15,11 +13,9 @@ use axum::{
     Router,
 };
 use clap::Parser;
-use queen_rbee_telemetry_registry::TelemetryRegistry;
-use rbee_daemon::{Access, Peers, Settings, Source, HIVE, QUEEN};
+use rbee_daemon::{Access, Settings, Source, QUEEN};
 use rbee_jobs::Jobs;
 use std::collections::HashMap;
-use std::sync::Arc;
 use tokio_util::sync::CancellationToken;
 
 shadow_rs::shadow!(build);
@@ -47,23 +43,14 @@ pub async fn run(args: Args, env: HashMap<String, String>) -> Result<()> {
         println!("{}", build::BUILD_RUST_CHANNEL);
         return Ok(());
     }
-    let source = Source::read(&QUEEN, env)?;
+    let source = Source::read(&QUEEN, env.clone())?;
     rbee_daemon::log_to_stderr(&source)?;
     let settings = Settings::read(&QUEEN, &source, args.port)?;
-    let remote_hives = discovery::configured_hives(&source)?;
+    let machines = Machines::follow(move || rbee_daemon::machines::load(&Source::read(&QUEEN, env.clone())?))?;
 
     let (listener, _instance) = rbee_daemon::listen(&QUEEN, &source, &settings, VERSION).await?;
-    let hives = Peers {
-        remote: source.get("RBEE_TOKEN").map(str::to_string),
-        state_dir: source.state_dir,
-        daemon: &HIVE,
-    };
     let (jobs, stopping) = (Jobs::default(), CancellationToken::new());
-    let state = QueenState::new(Arc::new(TelemetryRegistry::new()), hives, stopping.clone());
-    for (name, url) in remote_hives {
-        state.subscriber.follow(name, url);
-    }
-    let app = app(&settings, state, jobs.clone());
+    let app = app(&settings, QueenState::new(machines, stopping.clone()), jobs.clone());
 
     rbee_daemon::stop_on_signals(stopping.clone())?;
     tracing::info!("Listening on {}", rbee_daemon::local_url(settings.bind, listener.local_addr()?.port()));
@@ -81,7 +68,6 @@ pub fn app(settings: &Settings, state: QueenState, jobs: Jobs) -> Router {
     let stopping = state.stopping.clone();
     let (starter, job_state) = (jobs.clone(), state.clone());
     let routes = Router::new()
-        .route("/v1/hive/ready", post(http::handle_hive_ready))
         .route("/v1/state/stream", get(http::handle_state_stream))
         .route("/v1/models", get(http::handle_list_models))
         .route("/v1/chat/completions", post(http::handle_chat_completions))

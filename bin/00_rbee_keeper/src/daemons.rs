@@ -2,11 +2,9 @@
 
 use anyhow::{bail, Result};
 use lifecycle_local::{RebuildConfig, StartConfig, StopConfig};
-use rbee_daemon::{local, Address, Daemon, Settings, Source, State, HIVE};
+use rbee_daemon::{local, Address, Daemon, Settings, Source, State, QUEEN};
 use std::net::{IpAddr, SocketAddr};
 use std::path::PathBuf;
-
-use crate::ssh_resolver::resolve_ssh_config;
 
 fn variable(name: &str) -> Option<String> {
     std::env::var(name).ok()
@@ -29,15 +27,14 @@ pub(crate) fn local_health_url(daemon: &Daemon) -> Result<Option<String>> {
     })
 }
 
-/// The secret of the hives on other machines
+/// The secret of the hives that are reached over ssh
 pub(crate) fn remote_token() -> Option<String> {
     variable("RBEE_TOKEN").map(|token| token.trim().to_string()).filter(|token| !token.is_empty())
 }
 
-/// Address of the hive on the machine `alias` of ~/.ssh/config, or on the host of that name
-pub(crate) fn remote_hive_url(alias: &str) -> String {
-    let host = resolve_ssh_config(alias).map_or_else(|_| alias.to_string(), |ssh| ssh.hostname);
-    format!("http://{host}:{}", HIVE.default_port)
+/// The settings of the queen, which has the list of machines
+pub(crate) fn queen_settings() -> Result<Source> {
+    Source::read(&QUEEN, rbee_daemon::environment())
 }
 
 /// The settings that `daemon` takes when it starts now, with `port` on its command line. An error when they are wrong.

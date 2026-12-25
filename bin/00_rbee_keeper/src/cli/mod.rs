@@ -6,7 +6,9 @@ mod run;
 mod text;
 
 use clap::{Parser, Subcommand};
-use rbee_contract::Backend;
+use rbee_contract::{
+    Backend, DEFAULT_CONTEXT, DEFAULT_MAX_TOKENS, DEFAULT_TEMPERATURE, DEFAULT_TOP_K, DEFAULT_TOP_P,
+};
 use std::path::PathBuf;
 
 pub(crate) use run::run;
@@ -67,17 +69,13 @@ pub(crate) enum Command {
         model: String,
         /// Input prompt
         prompt: String,
-        /// Maximum tokens to generate (default: the worker's, 512)
-        #[arg(long)]
+        #[arg(long, help = format!("Maximum tokens to generate (default: {DEFAULT_MAX_TOKENS})"))]
         max_tokens: Option<u32>,
-        /// Sampling temperature, from 0 to 2 (default: the worker's, 0.7)
-        #[arg(long)]
+        #[arg(long, help = format!("Sampling temperature, from 0 to 2 (default: {DEFAULT_TEMPERATURE})"))]
         temperature: Option<f32>,
-        /// Nucleus sampling, above 0 and at most 1 (default: the worker's, 0.9)
-        #[arg(long)]
+        #[arg(long, help = format!("Nucleus sampling, above 0 and at most 1 (default: {DEFAULT_TOP_P})"))]
         top_p: Option<f32>,
-        /// Choose from so many of the most likely tokens, 0 for all (default: the worker's, 50)
-        #[arg(long)]
+        #[arg(long, help = format!("Choose from so many of the most likely tokens, 0 for all (default: {DEFAULT_TOP_K})"))]
         top_k: Option<u32>,
         /// Worker to use, as in `rbee status` (default: the queen chooses)
         #[arg(long)]
@@ -194,9 +192,10 @@ pub(crate) enum WorkerAction {
         /// Number of the device among those of its backend (default: the first that can run it)
         #[arg(long)]
         device: Option<u32>,
-        /// Most tokens of a prompt and its answer together. More takes more memory (default: 8192, and never more than the
-        /// model was made for)
-        #[arg(long)]
+        #[arg(long, help = format!(
+            "Most tokens of a prompt and its answer together. More takes more memory (default: {DEFAULT_CONTEXT}, and \
+             never more than the model was made for)"
+        ))]
         context: Option<u32>,
     },
 

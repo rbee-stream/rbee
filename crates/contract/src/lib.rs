@@ -8,6 +8,15 @@ pub const QUEEN_PORT: u16 = 7833;
 /// The hive listens on this port when nothing else is set.
 pub const HIVE_PORT: u16 = 7835;
 
+/// Most tokens of a prompt and its answer together, when a worker is started without a number. Memory grows with it.
+pub const DEFAULT_CONTEXT: usize = 8192;
+
+/// What an answer gets when its request has no `max_tokens`, `temperature`, `top_p` or `top_k`. Help and docs name them.
+pub const DEFAULT_MAX_TOKENS: u32 = 512;
+pub const DEFAULT_TEMPERATURE: f32 = 0.7;
+pub const DEFAULT_TOP_P: f32 = 0.9;
+pub const DEFAULT_TOP_K: u32 = 50;
+
 mod hive;
 mod infer;
 mod job;
@@ -29,5 +38,5 @@ pub use state::{
 };
 pub use worker::{
     worker_version, Backend, Build, UnknownBackend, WorkerHealth, WorkerKind, WorkerRequest, EXIT_PORT_TAKEN,
-    RELEASED_BUILDS, SUPPORTED_ARCHITECTURES, SUPPORTED_PRETOKENIZERS, SUPPORTED_TOKENIZERS,
+    RELEASED_BUILDS, SUPPORTED_ARCHITECTURES, SUPPORTED_PRETOKENIZERS, SUPPORTED_ROPE_SCALING, SUPPORTED_TOKENIZERS,
 };

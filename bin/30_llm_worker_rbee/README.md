@@ -22,6 +22,10 @@ The model is one GGUF file with the architecture `llama`, `qwen2`, `phi3` or `ge
 prompt and its answer together, by default 8192, and never more than the file says that the model was made for. The
 memory for a conversation grows with it.
 
+A file whose `rope.scaling.type` is not in `SUPPORTED_ROPE_SCALING` of `crates/contract`, as `yarn`, is refused. Phi 3 models
+for a long context have two lists of rope factors: a context above that of their first training takes the long one, as in
+llama.cpp.
+
 The file also decides how text becomes tokens, the chat template and which tokens end an answer. A file whose
 `tokenizer.ggml.model` is `gpt2` must name one of the pre-tokenizers in `SUPPORTED_PRETOKENIZERS` of `crates/contract`; a new
 one needs its pattern in `src/backend/gguf_tokenizer.rs`.
@@ -46,12 +50,6 @@ At SIGTERM or Ctrl-C the running answer gets 10 seconds to end; one that waits f
 | --- | --- |
 | `RBEE_WORKER_TOKEN` | Secret that callers must show. A hive gives each of its workers a new one |
 | `RUST_LOG` | What it logs to stderr, by default `info` |
-
-For developers, in the environment of the hive (a worker does not see its `hive.env`):
-
-| Variable | Meaning |
-| --- | --- |
-| `RBEE_CUDA_FORCE_DMMV` | `0` uses Candle's faster CUDA kernels for quantized weights, which give wrong answers for some models |
 
 ## Tests
 

@@ -19,8 +19,11 @@ pub fn open(backend: Backend, index: usize) -> Result<Device> {
             Ok(Device::Cpu)
         }
         Backend::Cuda => {
+            // Candle's own CUDA kernels for quantized weights (for prompts longer than 8 tokens) give wrong results for
+            // some GGUF quantizations: with Qwen2.5 Q4_K_M (Q5_0/Q4_K/Q6_K tensors) the first token is right and every
+            // later one is garbage, in upstream Candle 0.9.2 too. To dequantize and multiply is right.
             #[cfg(feature = "cuda")]
-            avoid_wrong_kernels();
+            candle_core::quantized::cuda::set_force_dmmv(true);
             Ok(Device::new_cuda(index)?)
         }
         Backend::Metal => Ok(Device::new_metal(index)?),
@@ -29,17 +32,6 @@ pub fn open(backend: Backend, index: usize) -> Result<Device> {
         #[cfg(not(feature = "rocm"))]
         Backend::Rocm => anyhow::bail!("This worker was not built for ROCm"),
     }
-}
-
-/// Candle's q8_1 CUDA matmul kernels (used for prompts longer than 8 tokens) give wrong results for some GGUF
-/// quantizations: with Qwen2.5 Q4_K_M (Q5_0/Q4_K/Q6_K tensors) the first token is right and every later one is
-/// garbage, in upstream Candle 0.9.2 too. Dequantize + regular matmul is correct, so it is the default;
-/// `RBEE_CUDA_FORCE_DMMV=0` opts back in to the faster kernels.
-#[cfg(feature = "cuda")]
-fn avoid_wrong_kernels() {
-    let force_dmmv = std::env::var("RBEE_CUDA_FORCE_DMMV").map_or(true, |v| v != "0");
-    candle_core::quantized::cuda::set_force_dmmv(force_dmmv);
-    tracing::info!(force_dmmv, "Quantized matmul path selected");
 }
 
 #[cfg(all(test, feature = "cpu"))]

@@ -5,9 +5,6 @@ use anyhow::{bail, Context, Result};
 use candle_core::{DType, Device, Tensor};
 use candle_transformers::models::{quantized_gemma3, quantized_llama, quantized_phi3, quantized_qwen2};
 
-/// Most tokens of a prompt and its answer together, unless the user asks for another number. Memory grows with it.
-pub const DEFAULT_CONTEXT: usize = 8192;
-
 /// What an answer needs of a model
 pub trait LanguageModel {
     /// Most tokens of a prompt and its answer together

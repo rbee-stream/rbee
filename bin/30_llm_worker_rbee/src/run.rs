@@ -1,13 +1,12 @@
 //! The start and the end of a worker, the same for every backend
 
-use crate::backend::model::DEFAULT_CONTEXT;
 use crate::backend::CandleInferenceBackend;
 use crate::engine::{self, Engine, Progress, Queue};
 use crate::http::{routes, Worker};
 use anyhow::{anyhow, Context, Result};
 use clap::builder::RangedU64ValueParser;
 use clap::Parser;
-use rbee_contract::{worker_version, Backend, EXIT_PORT_TAKEN};
+use rbee_contract::{worker_version, Backend, DEFAULT_CONTEXT, EXIT_PORT_TAKEN};
 use rbee_jobs::Jobs;
 use std::future::IntoFuture;
 use std::io::{ErrorKind, IsTerminal, Write};

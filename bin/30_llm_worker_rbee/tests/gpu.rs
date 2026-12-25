@@ -7,9 +7,8 @@ mod common;
 use candle_core::quantized::GgmlDType;
 use candle_core::Device;
 use common::{distance, logits, tokens, Tiny};
-use llm_worker_rbee::backend::model::DEFAULT_CONTEXT;
 use llm_worker_rbee::device;
-use rbee_contract::{Backend, SUPPORTED_ARCHITECTURES};
+use rbee_contract::{Backend, DEFAULT_CONTEXT, SUPPORTED_ARCHITECTURES};
 
 /// Of the largest logit. The CPU also rounds what it multiplies with quantized weights, which alone makes up to 0.04.
 const TOLERANCE: f32 = 0.1;

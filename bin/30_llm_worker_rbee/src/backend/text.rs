@@ -15,6 +15,13 @@ const ENDS_OF_TEXT: &[&str] = &["<eos>", "<|endoftext|>", "<|end_of_text|>", "<ï
 /// meaning.
 const MARK: char = '\u{10FFFF}';
 
+/// What a request becomes for the model
+pub struct Prompt {
+    pub tokens: Vec<u32>,
+    /// Texts that end the answer, because the next turn starts there
+    pub stops: Vec<String>,
+}
+
 pub struct TextFormat {
     vocabulary: Vocabulary,
     template: Option<ChatTemplate>,
@@ -42,8 +49,15 @@ impl TextFormat {
         Ok(Self { template: template.transpose()?, ends, vocabulary })
     }
 
-    /// The tokens of the prompt for a request
-    pub fn render(&self, input: &Input) -> Result<Vec<u32>> {
+    pub fn render(&self, input: &Input) -> Result<Prompt> {
+        let stops = match (input, &self.template) {
+            (Input::Messages { messages }, None) => plain_turns(messages),
+            _ => Vec::new(),
+        };
+        Ok(Prompt { tokens: self.tokens(input)?, stops })
+    }
+
+    fn tokens(&self, input: &Input) -> Result<Vec<u32>> {
         match (input, &self.template) {
             (Input::Prompt { prompt }, _) => self.vocabulary.encode([(prompt.as_str(), true)]),
             (Input::Messages { messages }, None) => {
@@ -203,6 +217,15 @@ fn plain_transcript(messages: &[ChatMessage]) -> String {
     prompt
 }
 
+/// How each next turn of a [`plain_transcript`] would start
+fn plain_turns(messages: &[ChatMessage]) -> Vec<String> {
+    let mut roles: Vec<&str> = ["system", "user", "assistant"].into();
+    roles.extend(messages.iter().map(|message| message.role.as_str()));
+    roles.sort_unstable();
+    roles.dedup();
+    roles.iter().map(|role| format!("\n{role}:")).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::gguf_tokenizer::tests::{byte_level, llama2, sentencepiece, with, Metadata};
@@ -340,8 +363,8 @@ mod tests {
     }
 
     fn texts(format: &TextFormat, input: Input) -> Vec<String> {
-        let tokens = format.render(&input).unwrap();
-        tokens.iter().map(|token| format.vocabulary.text(*token).unwrap().to_string()).collect()
+        let prompt = format.render(&input).unwrap();
+        prompt.tokens.iter().map(|token| format.vocabulary.text(*token).unwrap().to_string()).collect()
     }
 
     fn prompt(prompt: &str) -> Input {
@@ -461,7 +484,7 @@ mod tests {
     /// What each of these tokens gives after a prompt
     fn decoded(format: &TextFormat, prompt: &str, tokens: &[&str]) -> Vec<String> {
         let prompt = format.render(&self::prompt(prompt)).unwrap();
-        let mut decoder = format.decoder(&prompt);
+        let mut decoder = format.decoder(&prompt.tokens);
         let id = |text: &str| (0..).find(|id| format.vocabulary.text(*id) == Some(text)).unwrap();
         tokens.iter().map(|text| decoder.push(id(text))).collect()
     }

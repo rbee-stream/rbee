@@ -58,7 +58,7 @@ The message has the end of its log. The common reasons:
 
 - **It is gated or private, or does not exist.** Check the name. For a gated model, accept its conditions on Hugging Face, and
   log in with `hf auth login` on the machine of the hive, or set `HF_TOKEN` for the hive and restart it.
-- **No worker can load …** The file is of an architecture that rbee does not support, or no whole GGUF file. See
+- **No worker can load …** The file is of a kind that rbee does not support, or no whole GGUF file. See
   [which models it loads](/first-model#download-a-model).
 
 After a lost connection, give the same command again: the download goes on where it stopped.

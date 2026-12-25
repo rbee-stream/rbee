@@ -1,8 +1,8 @@
 //! Reads the start of a GGUF file while it comes in, and says whether a worker can load it
 
-use rbee_contract::{SUPPORTED_ARCHITECTURES, SUPPORTED_PRETOKENIZERS, SUPPORTED_TOKENIZERS};
+use rbee_contract::{SUPPORTED_ARCHITECTURES, SUPPORTED_PRETOKENIZERS, SUPPORTED_ROPE_SCALING, SUPPORTED_TOKENIZERS};
 
-/// How much of a file may come before what is looked for
+/// How long the metadata of a file may be. Its vocabulary takes the most, some megabytes.
 const LIMIT: usize = 64 << 20;
 /// How deep arrays may be in arrays
 const DEPTH: u32 = 4;
@@ -50,19 +50,24 @@ struct Facts {
     architecture: Option<String>,
     tokenizer: Option<String>,
     pretokenizer: Option<String>,
+    /// Most files have none, which only their whole metadata tells.
+    rope_scaling: Option<String>,
 }
 
 impl Facts {
-    /// Whether a worker can load the file, or `false` when more must be known. Fails when none can.
-    fn verdict(&self, header_ended: bool) -> Result<bool, String> {
+    /// Fails when no worker can load the file.
+    fn verdict(&self, header_ended: bool) -> Result<(), String> {
         let known = |what: &str, found: &str, known: &[&str]| {
             if known.contains(&found) {
                 return Ok(());
             }
             Err(format!("its {what} is '{found}', and rbee knows {}", known.join(", ")))
         };
-        let missing = |what: &str| if header_ended { Err(format!("it names no {what}")) } else { Ok(false) };
+        let missing = |what: &str| if header_ended { Err(format!("it names no {what}")) } else { Ok(()) };
 
+        if let Some(scaling) = &self.rope_scaling {
+            known("rope scaling", scaling, SUPPORTED_ROPE_SCALING)?;
+        }
         let Some(architecture) = &self.architecture else { return missing("architecture") };
         known("architecture", architecture, SUPPORTED_ARCHITECTURES)?;
         let Some(tokenizer) = &self.tokenizer else { return missing("tokenizer") };
@@ -71,7 +76,7 @@ impl Facts {
             let Some(pretokenizer) = &self.pretokenizer else { return missing("pre-tokenizer") };
             known("pre-tokenizer", pretokenizer, SUPPORTED_PRETOKENIZERS)?;
         }
-        Ok(true)
+        Ok(())
     }
 }
 
@@ -111,6 +116,7 @@ fn search(bytes: &[u8]) -> Result<(), Stop> {
             b"general.architecture" => &mut facts.architecture,
             b"tokenizer.ggml.model" => &mut facts.tokenizer,
             b"tokenizer.ggml.pre" => &mut facts.pretokenizer,
+            _ if key.ends_with(b".rope.scaling.type") => &mut facts.rope_scaling,
             _ => {
                 reader.skip(kind, DEPTH)?;
                 continue;
@@ -120,11 +126,9 @@ fn search(bytes: &[u8]) -> Result<(), Stop> {
             return Err(Stop::Wrong(format!("its {} is not a text", String::from_utf8_lossy(key))));
         }
         *fact = Some(String::from_utf8_lossy(reader.text()?).trim_end_matches('\0').to_string());
-        if facts.verdict(false).map_err(Stop::Wrong)? {
-            return Ok(());
-        }
+        facts.verdict(false).map_err(Stop::Wrong)?;
     }
-    facts.verdict(true).map(drop).map_err(Stop::Wrong)
+    facts.verdict(true).map_err(Stop::Wrong)
 }
 
 const TEXT: u32 = 8;
@@ -297,7 +301,16 @@ pub(crate) mod tests {
             "its pre-tokenizer is 'deepseek-llm', and rbee knows gpt-2, llama-bpe, "
         ));
 
-        // The rest of the header is not waited for.
+        let qwen = [(ARCHITECTURE, "qwen2"), (TOKENIZER, "llama")];
+        for scaling in SUPPORTED_ROPE_SCALING {
+            assert_eq!(verdict(&[&qwen[..], &[("qwen2.rope.scaling.type", scaling)]].concat()), Ok(true));
+        }
+        let yarn = ("qwen2.rope.scaling.type", "yarn");
+        for texts in [[yarn, qwen[0], qwen[1]], [qwen[0], qwen[1], yarn]] {
+            assert_eq!(wrong(&texts), "its rope scaling is 'yarn', and rbee knows none, linear, longrope");
+        }
+
+        // A refusal does not wait for the rest of the header.
         let mut early = header(&[(ARCHITECTURE, "mixtral"), (TOKENIZER, "llama")]);
         early.truncate(early.len() - 10);
         assert!(is_loadable(&early).unwrap_err().starts_with("its architecture is 'mixtral'"));

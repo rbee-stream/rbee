@@ -37,9 +37,15 @@ fn patterns(pre: &str) -> Option<&'static [&'static str]> {
     })
 }
 
+/// Whether a word that is a token itself becomes that token, also when the merges do not lead to it. As llama.cpp has it;
+/// it is `ignore_merges` in a tokenizer.json.
+fn takes_whole_words(pre: &str) -> bool {
+    matches!(pre, "llama-bpe" | "llama3" | "llama-v3" | "tekken")
+}
+
 /// Whether a prompt starts with the BOS token when the file does not say so
 fn adds_bos(model: &str, pre: Option<&str>) -> bool {
-    model == "llama" || matches!(pre, Some("llama-bpe" | "llama3" | "llama-v3" | "tekken"))
+    model == "llama" || pre.is_some_and(takes_whole_words)
 }
 
 /// Tokens that end a turn in the chat templates that have them
@@ -258,6 +264,7 @@ fn byte_level_bpe(tokens: &[String], merges: &[String], pre: &str) -> Result<Tok
         .collect();
     let bpe = BPE::builder()
         .vocab_and_merges(vocab, merges)
+        .ignore_merges(takes_whole_words(pre))
         .build()
         .map_err(|e| anyhow::anyhow!("Failed to build byte-level BPE: {e}"))?;
 
@@ -499,6 +506,25 @@ pub(crate) mod tests {
             assert_eq!(patterns(name), patterns("llama-bpe"));
         }
         assert_eq!(patterns("deepseek-r1-qwen"), patterns("qwen2"));
+    }
+
+    #[test]
+    fn a_word_that_is_a_token_needs_no_merges() {
+        for (pre, whole) in [
+            ("llama-bpe", true),
+            ("llama3", true),
+            ("llama-v3", true),
+            ("tekken", true),
+            ("smaug-bpe", false),
+            ("dbrx", false),
+            ("qwen2", false),
+            ("gpt-2", false),
+        ] {
+            let metadata = byte_level(pre, &[], &["abc"], &["b c"]);
+            let split: &[&str] = if whole { &["abc"] } else { &["a", "bc"] };
+            assert_eq!(plain(&metadata, "abc"), split, "{pre}");
+            assert_eq!(plain(&metadata, "abcd"), ["a", "bc", "d"], "{pre}");
+        }
     }
 
     #[test]

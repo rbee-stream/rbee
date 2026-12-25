@@ -353,7 +353,28 @@ fn every_command_that_people_read_is_one() {
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 
-// Settings, routes and addresses
+// Defaults, settings, routes and addresses
+
+/// The help takes them from the constants, and so does the page that is written from it.
+#[test]
+fn the_docs_have_the_defaults_of_a_worker() {
+    use rbee_contract::{DEFAULT_CONTEXT, DEFAULT_MAX_TOKENS, DEFAULT_TEMPERATURE, DEFAULT_TOP_P};
+    let page = |name: &str| format!("{PAGES}/{name}/page.md");
+    for (file, start, default) in [
+        (page("openai-api"), "| `max_tokens`", format!(" | {DEFAULT_MAX_TOKENS} |")),
+        (page("openai-api"), "| `temperature`", format!(" | {DEFAULT_TEMPERATURE} |")),
+        (page("openai-api"), "| `top_p`", format!(" | {DEFAULT_TOP_P} |")),
+        (page("first-model"), "A chat, prompt and answer", format!(" {DEFAULT_CONTEXT} tokens")),
+        (page("hive-api"), "| `worker_spawn`", format!(" By default {DEFAULT_CONTEXT},")),
+        ("crates/contract/src/hive.rs".into(), "        /// Most tokens", format!(" By default {DEFAULT_CONTEXT},")),
+        ("README.md".into(), "rbee worker spawn", format!("default of {DEFAULT_CONTEXT} tokens")),
+        ("bin/30_llm_worker_rbee/README.md".into(), "prompt and its", format!("default {DEFAULT_CONTEXT},")),
+    ] {
+        let text = read_to_string(repository().join(&file)).unwrap();
+        let mut lines = text.lines().filter(|line| line.starts_with(start));
+        assert!(lines.any(|line| line.contains(&default)), "{file}: {start} … {default}");
+    }
+}
 
 /// The parts of a text that start with `start` and go on with letters that `goes_on` accepts
 fn names<'a>(

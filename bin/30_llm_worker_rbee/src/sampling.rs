@@ -1,7 +1,9 @@
 //! How the next token is chosen
 
 use candle_transformers::generation::{LogitsProcessor, Sampling as Choice};
-use rbee_contract::{ErrorCode, JobError, Sampling};
+use rbee_contract::{
+    ErrorCode, JobError, Sampling, DEFAULT_MAX_TOKENS, DEFAULT_TEMPERATURE, DEFAULT_TOP_K, DEFAULT_TOP_P,
+};
 
 /// The [`Sampling`] of a request, with all values
 #[derive(Debug, Clone, PartialEq)]
@@ -23,13 +25,13 @@ impl SamplingConfig {
     /// The only place that gives a default to what a request leaves out, and that refuses a value
     pub fn resolve(sampling: Sampling) -> Result<Self, JobError> {
         let config = Self {
-            temperature: sampling.temperature.unwrap_or(0.7),
-            top_p: sampling.top_p.unwrap_or(0.9),
-            top_k: sampling.top_k.unwrap_or(50),
+            temperature: sampling.temperature.unwrap_or(DEFAULT_TEMPERATURE),
+            top_p: sampling.top_p.unwrap_or(DEFAULT_TOP_P),
+            top_k: sampling.top_k.unwrap_or(DEFAULT_TOP_K),
             repetition_penalty: sampling.repetition_penalty.unwrap_or(1.0),
             stop: sampling.stop,
             seed: sampling.seed.unwrap_or_else(random_seed),
-            max_tokens: sampling.max_tokens.unwrap_or(512),
+            max_tokens: sampling.max_tokens.unwrap_or(DEFAULT_MAX_TOKENS),
         };
         let limits = [
             ((0.0..=2.0).contains(&config.temperature), "temperature must be from 0 to 2"),

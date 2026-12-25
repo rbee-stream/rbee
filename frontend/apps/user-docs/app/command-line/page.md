@@ -348,10 +348,10 @@ rbee infer [OPTIONS] --model <MODEL> <PROMPT>
 | `--hive <MACHINE>` | Machine to run inference on, as in `rbee status` (default: the queen chooses) |
 | `--model <MODEL>` | Model identifier |
 | `<PROMPT>` | Input prompt |
-| `--max-tokens <MAX_TOKENS>` | Maximum tokens to generate (default: the worker's, 512) |
-| `--temperature <TEMPERATURE>` | Sampling temperature, from 0 to 2 (default: the worker's, 0.7) |
-| `--top-p <TOP_P>` | Nucleus sampling, above 0 and at most 1 (default: the worker's, 0.9) |
-| `--top-k <TOP_K>` | Choose from so many of the most likely tokens, 0 for all (default: the worker's, 50) |
+| `--max-tokens <MAX_TOKENS>` | Maximum tokens to generate (default: 512) |
+| `--temperature <TEMPERATURE>` | Sampling temperature, from 0 to 2 (default: 0.7) |
+| `--top-p <TOP_P>` | Nucleus sampling, above 0 and at most 1 (default: 0.9) |
+| `--top-k <TOP_K>` | Choose from so many of the most likely tokens, 0 for all (default: 50) |
 | `--worker-id <WORKER_ID>` | Worker to use, as in `rbee status` (default: the queen chooses) |
 
 ## queen-rbee

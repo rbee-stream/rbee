@@ -59,7 +59,7 @@ impl Engine for CandleInferenceBackend {
         progress: &Progress,
     ) -> Result<InferReport> {
         let prompt = self.text.render(&input)?;
-        tracing::info!(prompt_tokens = prompt.len(), max_tokens = config.max_tokens, "Processing generation request");
+        tracing::info!(prompt_tokens = prompt.tokens.len(), max_tokens = config.max_tokens, "Processing generation request");
         generate(&mut self.model, &self.text, prompt, config, &ctx.cancel, progress, |text| ctx.token(text))
     }
 }

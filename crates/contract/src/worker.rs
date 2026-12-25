@@ -145,6 +145,9 @@ pub const RELEASED_BUILDS: &[Build] = &[
 /// `general.architecture` of the GGUF files the text worker loads.
 pub const SUPPORTED_ARCHITECTURES: &[&str] = &["llama", "qwen2", "phi3", "gemma3"];
 
+/// `<architecture>.rope.scaling.type` of the GGUF files the text worker loads. Most files have none.
+pub const SUPPORTED_ROPE_SCALING: &[&str] = &["none", "linear", "longrope"];
+
 /// `tokenizer.ggml.model` of the GGUF files the text worker loads.
 pub const SUPPORTED_TOKENIZERS: &[&str] = &["llama", "gpt2"];
 

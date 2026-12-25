@@ -19,7 +19,8 @@ rbee model download Qwen/Qwen2.5-0.5B-Instruct-GGUF:qwen2.5-0.5b-instruct-q8_0.g
 
 A download that was interrupted goes on where it stopped when you give the same command again.
 
-rbee loads GGUF files of the architectures `llama`, `qwen2`, `phi3` and `gemma3`, and no models that are split into parts. The
+rbee loads GGUF files of the architectures `llama`, `qwen2`, `phi3` and `gemma3`, and no models that are split into parts. It
+refuses a file with a tokenizer that it does not know, or whose context was made longer with YaRN. The
 [model catalog](https://rbee.stream/models) shows which models that are, and how much memory each file needs.
 
 For a gated model, accept its conditions on Hugging Face and give the hive a token: log in with `hf auth login` on the machine of

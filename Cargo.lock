@@ -3153,7 +3153,6 @@ dependencies = [
  "anyhow",
  "axum 0.8.9",
  "candle-core",
- "candle-kernels",
  "candle-transformers",
  "chrono",
  "clap",

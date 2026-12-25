@@ -15,7 +15,7 @@ rbee hive restart
 ```
 
 With a [systemd unit](/#start-at-boot) only the files count. A start then refuses a setting that is only in your environment, and
-names it.
+names it. It passes over `LD_LIBRARY_PATH` and `RUST_LOG`, which many shells set for themselves.
 
 Give a file with a secret the mode 600: `chmod 600 ~/.config/rbee/hive.env`.
 

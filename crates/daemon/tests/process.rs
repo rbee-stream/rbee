@@ -479,6 +479,8 @@ fn a_unit_that_can_not_start_is_told_and_nothing_starts_beside_it() {
     let (code, said) = account.tiny(&["start"], &[("RBEE_STATE_DIR", account.path("other").to_str().unwrap())]);
     assert!(code == 1 && said.contains("without the RBEE_STATE_DIR") && !said.contains("Put"), "{said}");
     account.write(".config/rbee/tiny.env", "TINY_PORT=0\nTINY_EXTRA='a'\n");
+    // Shells have their own of this one, such as LD_LIBRARY_PATH in the .bashrc of who uses CUDA.
+    let settings = [&settings[..], &[("RUST_LOG", "debug")]].concat();
     assert_eq!(account.tiny(&["start"], &settings).0, 0);
     assert_eq!(account.tiny(&["stop"], &[]).0, 0);
 

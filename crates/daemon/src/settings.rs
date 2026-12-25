@@ -69,7 +69,7 @@ impl Source {
             let set = value(&self.env, name);
             set.is_some() && set != value(&self.file, name)
         };
-        self.names.iter().copied().filter(differs).collect()
+        self.names.iter().copied().filter(|name| !OF_SHELLS.contains(name)).filter(differs).collect()
     }
 
     /// Only the file

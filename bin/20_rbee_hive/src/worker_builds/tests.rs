@@ -142,8 +142,7 @@ impl Test {
     fn add_script_beside(&self, backend: Backend, script: &str) -> PathBuf {
         std::fs::create_dir_all(&self.builds.beside).unwrap();
         let path = self.builds.beside.join(WorkerKind::Llm.program(backend));
-        std::fs::write(&path, format!("#!/bin/sh\n{script}\n")).unwrap();
-        std::fs::set_permissions(&path, Permissions::from_mode(0o755)).unwrap();
+        crate::devices::tests::put(&path, script);
         path
     }
 }
@@ -341,10 +340,10 @@ async fn a_program_beside_the_hive_that_is_not_used_is_named_with_the_reason() {
     }
 
     test.add_script_beside(Backend::Cuda, &missing);
-    let devices = devices_of(GTX_1080, false, 8, 16);
-    let error = test.builds.choose(&devices, Some(Backend::Cuda), None).await.unwrap_err();
+    let look = Look { devices: devices_of(GTX_1080, false, 8, 16), failure: None };
+    let error = test.builds.choose(&look, Some(Backend::Cuda), None).await.err().unwrap();
     assert!(error.message.contains("needs 8.0") && error.message.contains(LIBRARY), "{}", error.message);
-    let (device, passed) = test.builds.choose(&devices, None, None).await.unwrap();
+    let Choice { device, passed, .. } = test.builds.choose(&look, None, None).await.unwrap();
     assert!(device.backend == Backend::Cpu && passed[0].contains(LIBRARY), "{passed:?}");
 }
 
@@ -391,14 +390,109 @@ fn a_worker_runs_on_what_was_asked_or_on_the_best_device_that_can() {
         (RTX_3090, &[], LINUX, Some(Rocm), None, Err("This machine has no rocm device 0")),
     ];
     for (cards, own, platform, backend, index, expected) in cases {
-        let devices = devices_of(cards, *platform == MAC, 8, 16);
-        let own: Vec<_> = own.iter().map(|backend| (*backend, Ok(()))).collect();
-        let chosen = choose(&devices, *backend, *index, &own, *platform);
-        let chosen = chosen.map(|(device, passed)| (device.backend, device.index, passed.join("; ")));
+        let look = Look { devices: devices_of(cards, *platform == MAC, 8, 16), failure: None };
+        let own: Vec<_> = own.iter().map(|backend| (*backend, Ok("/beside".into()))).collect();
+        let chosen = choose(&look, *backend, *index, &own, *platform);
+        if let Ok(Choice { device, own: used, .. }) = &chosen {
+            assert_eq!(used.is_some(), own.iter().any(|(backend, _)| *backend == device.backend));
+        }
+        let chosen = chosen.map(|it| (it.device.backend, it.device.index, it.passed.join("; ")));
         let expected = expected.map(|(backend, index, passed)| (backend, index, passed.to_string()));
         let expected = expected.map_err(|message| JobError::new(ErrorCode::InvalidRequest, message));
         assert_eq!(chosen, expected, "{cards:?} {own:?} {platform:?} {backend:?} {index:?}");
     }
+}
+
+#[test]
+fn a_failure_of_nvidia_smi_is_told_where_a_card_is_missing() {
+    let choose = |cards, backend, index| {
+        let look = Look { devices: devices_of(cards, false, 8, 16), failure: Some("nvidia-smi failed: x".into()) };
+        let chosen = choose(&look, backend, index, &Own::new(), LINUX);
+        chosen.map(|it| (it.device.backend, it.passed.join("; "))).map_err(|error| error.message)
+    };
+    let missing = |device: &str| Err(format!("This machine has no {device}: nvidia-smi failed: x"));
+    assert_eq!(choose("", Some(Backend::Cuda), None), missing("cuda device 0"));
+    assert_eq!(choose(RTX_3090, Some(Backend::Cuda), Some(1)), missing("cuda device 1"));
+    assert_eq!(choose("", None, None), Ok((Backend::Cpu, "nvidia-smi failed: x".into())));
+    assert_eq!(choose("", Some(Backend::Cpu), None), Ok((Backend::Cpu, String::new())));
+    assert_eq!(choose(RTX_3090, None, None), Ok((Backend::Cuda, String::new())));
+}
+
+#[tokio::test]
+async fn a_device_tells_why_no_worker_runs_on_it() {
+    let mut test = Test::new([]).await;
+    let builds = Arc::get_mut(&mut test.builds).unwrap();
+    builds.platform = Platform { os: "linux", arch: "aarch64", avx2: false };
+    let devices = || devices_of(RTX_3090, false, 8, 16);
+    let obstacles = |devices: Vec<Device>| devices.into_iter().map(|device| device.obstacle).collect::<Vec<_>>();
+    let none = "no cuda worker is released for linux aarch64";
+    assert_eq!(obstacles(test.builds.with_obstacles(devices()).await), [Some(none.into()), None]);
+
+    // A program beside the hive is asked once, and again when it is another.
+    let count = test.folder.path().join("count");
+    let script = |version: &str| format!("echo x >> '{}'; echo 'llm-worker-rbee {version}'", count.display());
+    let asked = || std::fs::read_to_string(&count).unwrap().lines().count();
+    test.add_script_beside(Backend::Cuda, &script("9.9.9"));
+    for _ in 0..3 {
+        let told = obstacles(test.builds.with_obstacles(devices()).await);
+        assert!(told[0].as_ref().unwrap().contains("It says: llm-worker-rbee 9.9.9"), "{told:?}");
+    }
+    assert_eq!(asked(), 1);
+    test.add_script_beside(Backend::Cuda, &script(&worker_version(VERSION)));
+    for _ in 0..3 {
+        assert_eq!(obstacles(test.builds.with_obstacles(devices()).await), [None, None]);
+    }
+    assert_eq!(asked(), 2);
+}
+
+#[tokio::test]
+async fn a_caller_that_goes_does_not_end_the_question_to_a_program() {
+    let test = Test::new([]).await;
+    let (count, go) = (test.folder.path().join("count"), test.folder.path().join("go"));
+    let version = worker_version(VERSION);
+    let script = format!(
+        "echo x >> '{}'; until [ -e '{}' ]; do sleep 0.05; done; echo 'llm-worker-rbee {version}'",
+        count.display(),
+        go.display()
+    );
+    test.add_script_beside(Backend::Cuda, &script);
+    let devices = || devices_of(GTX_1080, false, 8, 16);
+    let mut changed = test.builds.changed.subscribe();
+    assert!(timeout(Duration::from_millis(300), test.builds.with_obstacles(devices())).await.is_err());
+    std::fs::write(&go, "").unwrap();
+    timeout(Duration::from_secs(20), changed.changed()).await.unwrap().unwrap();
+    assert_eq!(test.builds.with_obstacles(devices()).await[0].obstacle, None);
+    assert_eq!(std::fs::read_to_string(&count).unwrap(), "x\n");
+}
+
+#[tokio::test(start_paused = true)]
+async fn programs_that_hang_do_not_hold_up_a_request() {
+    let test = Test::new([]).await;
+    for backend in [Backend::Cpu, Backend::Cuda] {
+        test.add_script_beside(backend, "exec sleep 60");
+    }
+    let since = Instant::now();
+    let obstacle = async || {
+        let told = test.builds.with_obstacles(devices_of(GTX_1080, false, 8, 16)).await;
+        told[0].obstacle.clone().unwrap()
+    };
+    let told = obstacle().await;
+    assert!(told.ends_with("has not told its version yet"), "{told}");
+    assert_eq!(since.elapsed().as_secs(), REQUEST_LIMIT.as_secs());
+
+    // Both are asked at the same time, and then not for a while.
+    let answered = async {
+        let mut changed = test.builds.changed.subscribe();
+        while [Backend::Cpu, Backend::Cuda].into_iter().any(|backend| test.builds.is_due(backend)) {
+            changed.changed().await.unwrap();
+        }
+    };
+    timeout(Duration::from_secs(60), answered).await.unwrap();
+    let told = obstacle().await;
+    assert!(told.ends_with("It says: nothing"), "{told}");
+    assert_eq!(since.elapsed().as_secs(), VERSION_LIMIT.as_secs());
+    tokio::time::advance(REFUSAL_COUNTS).await;
+    assert!(test.builds.is_due(Backend::Cuda));
 }
 
 #[test]

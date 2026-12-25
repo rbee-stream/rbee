@@ -125,6 +125,7 @@ pub(super) fn models(models: &[ModelInfo]) -> String {
             (ModelState::Ready, _) => "ready".to_string(),
             (ModelState::Downloading, None) => "downloading".into(),
             (ModelState::Downloading, Some(percent)) => format!("downloading ({percent:.0}%)"),
+            (ModelState::Partial, percent) => format!("stopped at {:.0}%", percent.unwrap_or(0.0)),
         };
         let size = if model.size == 0 { "-".into() } else { megabytes(model.size) };
         vec![model.id.clone(), size, state, model.used_by.join(", ")]
@@ -200,11 +201,13 @@ gpu      cpu0-22  failed  2        org/repo:a.gguf  no memory";
         let models = [
             model("a/b:c", 400_000_001, ModelState::Ready, None),
             model("a/d", 0, ModelState::Downloading, Some(49.6)),
+            model("a/e:f", 2_000_000, ModelState::Partial, Some(87.5)),
         ];
         let expected = "\
 MODEL  SIZE    STATE              WORKERS
 a/b:c  401 MB  ready              cpu0-1, cpu0-2
-a/d    -       downloading (50%)  cpu0-1, cpu0-2";
+a/d    -       downloading (50%)  cpu0-1, cpu0-2
+a/e:f  2 MB    stopped at 88%     cpu0-1, cpu0-2";
         assert_eq!(super::models(&models), expected);
     }
 }

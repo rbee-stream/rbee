@@ -79,6 +79,8 @@ export function InstallPanel({
     whole.find((f) => request?.machine.id === chosen?.id && idOf(f) === request?.model) ??
     // What the machine has or gets already, also from the CLI or before this page was left.
     whole.find((f) => modelOn(chosen?.snapshot, idOf(f)).stage !== 'absent') ??
+    // Else what it has a part of
+    whole.find((f) => modelOn(chosen?.snapshot, idOf(f)).percent !== undefined) ??
     pickGgufFile(whole, chosenMemory)
   const smallest = whole[0]
   const warning = workerWarning(chosen?.snapshot?.devices)
@@ -327,7 +329,9 @@ export function InstallPanel({
               onClick={() => install({ machine: chosen, model: idOf(file) })}
               className="min-h-12 rounded bg-primary px-5 font-semibold text-primary-foreground hover:bg-amber-400"
             >
-              Install on {chosen.name}
+              {on.percent === undefined
+                ? `Install on ${chosen.name}`
+                : `Go on with the download to ${chosen.name} (${on.percent}% is there)`}
             </button>
           )}
           {stage === 'downloading' && (

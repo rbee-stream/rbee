@@ -1,10 +1,11 @@
 //! The worker programs that this hive can start: those of its own version, built beside it or from its release
 
-use crate::{download, VERSION};
+use crate::{devices::Look, download, VERSION};
 use anyhow::{bail, ensure, Context, Result};
 use flate2::read::GzDecoder;
 use rbee_contract::{
-    worker_version, Backend, Build, Device, ErrorCode, InstalledWorker, JobError, WorkerKind, RELEASED_BUILDS,
+    worker_version, Backend, Build, Device, DeviceType, ErrorCode, InstalledWorker, JobError, WorkerKind,
+    RELEASED_BUILDS,
 };
 use rbee_daemon::Source;
 use rbee_jobs::JobCtx;
@@ -13,18 +14,25 @@ use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 use std::fs::{File, OpenOptions, Permissions};
 use std::io::{self, Seek};
-use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+use std::os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt};
 use std::path::{Component, Path, PathBuf};
 use std::process::Stdio;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 use tokio::process::Command;
 use tokio::sync::watch;
-use tokio::time::timeout;
+use tokio::task::JoinSet;
+use tokio::time::{timeout, Instant};
 
 const SUMS: &str = "SHA256SUMS";
 /// How long a program may take to tell its version
 const VERSION_LIMIT: Duration = Duration::from_secs(10);
+/// How long a request waits for the programs beside the hive. Together with the wait for nvidia-smi it is less than any
+/// caller of the hive waits for an answer.
+const REQUEST_LIMIT: Duration = Duration::from_secs(2);
+/// How long a program that is not used is not asked again. What it lacks, such as a library, can come without a change
+/// of its file.
+const REFUSAL_COUNTS: Duration = Duration::from_secs(60);
 
 /// What this machine is, for the choice of a released program
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -47,6 +55,35 @@ impl Platform {
     }
 }
 
+/// The backends with a program beside the hive: the program, or why it is not used
+type Own = Vec<(Backend, Result<PathBuf, String>)>;
+
+/// Changes with each change of a file: its inode and when that changed. A copy can keep the time of its source.
+type Stamp = (u64, i64, i64);
+
+fn stamp(path: &Path) -> Option<Stamp> {
+    let file = path.metadata().ok().filter(|file| file.is_file())?;
+    Some((file.ino(), file.ctime(), file.ctime_nsec()))
+}
+
+/// What came of asking a program beside the hive for its version
+pub(crate) struct Asked {
+    backend: Backend,
+    file: Stamp,
+    at: Instant,
+    /// The program, or why it is not used
+    own: Result<PathBuf, String>,
+}
+
+/// What a worker is started on and with
+pub(crate) struct Choice {
+    pub(crate) device: Device,
+    /// Why better devices were passed over
+    pub(crate) passed: Vec<String>,
+    /// The program beside the hive for it, if there is one, or why that is not used
+    pub(crate) own: Option<Result<PathBuf, String>>,
+}
+
 pub(crate) struct WorkerBuilds {
     /// Folder of the hive's own program
     pub(crate) beside: PathBuf,
@@ -60,7 +97,11 @@ pub(crate) struct WorkerBuilds {
     pub(crate) http: reqwest::Client,
     /// One for each program file: who holds it may change the file
     pub(crate) locks: Mutex<HashMap<PathBuf, Arc<tokio::sync::Mutex<()>>>>,
-    /// Tells of each change of what `installed` gives
+    /// The last answer of each worker program beside the hive
+    pub(crate) asked: Mutex<Vec<Asked>>,
+    /// Locked while they are asked for a request, so that one answer is for all who wait
+    pub(crate) asking: tokio::sync::Mutex<()>,
+    /// Tells of each change of what `installed` and `with_obstacles` give, and sometimes more
     pub(crate) changed: watch::Sender<()>,
 }
 
@@ -79,39 +120,112 @@ impl WorkerBuilds {
             library_path: source.get("LD_LIBRARY_PATH").unwrap_or_default().to_string(),
             http: download::client().build()?,
             locks: Mutex::default(),
+            asked: Mutex::default(),
+            asking: Default::default(),
             changed: watch::Sender::default(),
         })
     }
 
-    /// The device for a worker, and why better ones were passed over. See [`choose`].
-    pub(crate) async fn choose<'a>(
+    /// The device and the program for a worker. See [`choose`].
+    pub(crate) async fn choose(
         &self,
-        devices: &'a [Device],
+        look: &Look,
         backend: Option<Backend>,
         index: Option<u32>,
-    ) -> Result<(&'a Device, Vec<String>), JobError> {
-        let mut own = Vec::new();
-        for candidate in Backend::ALL {
-            let possible = backend.is_none_or(|backend| backend == candidate)
-                && devices.iter().any(|device| device.backend == candidate);
-            if possible {
-                own.extend(self.own(WorkerKind::Llm, candidate).await.map(|own| (candidate, own.map(drop))));
+    ) -> Result<Choice, JobError> {
+        let possible = |candidate: &Backend| {
+            backend.is_none_or(|backend| backend == *candidate)
+                && look.devices.iter().any(|device| device.backend == *candidate)
+        };
+        let mut own = Own::new();
+        for candidate in Backend::ALL.into_iter().filter(possible) {
+            let Some(asked) = self.ask(WorkerKind::Llm, candidate).await else { continue };
+            own.push((candidate, asked.own.clone()));
+            self.keep(asked);
+        }
+        self.changed.send_replace(());
+        choose(look, backend, index, &own, self.platform)
+    }
+
+    /// The devices, each with the reason why no worker runs on it. Asks a program beside the hive only when it is new.
+    /// `changed` tells when one has answered that this did not wait for.
+    pub(crate) async fn with_obstacles(self: &Arc<Self>, mut devices: Vec<Device>) -> Vec<Device> {
+        let mut backends = Backend::ALL.to_vec();
+        backends.retain(|backend| devices.iter().any(|device| device.backend == *backend));
+        if backends.iter().any(|backend| self.is_due(*backend)) {
+            // A task of its own, so that a caller that goes does not end the look of the others.
+            let look = tokio::spawn(self.clone().ask_due(backends.clone()));
+            let _ = timeout(REQUEST_LIMIT, look).await;
+        }
+        let own: Own = backends.into_iter().filter_map(|backend| Some((backend, self.known(backend)?))).collect();
+        for device in &mut devices {
+            device.obstacle = obstacle(device, &own, self.platform);
+        }
+        devices
+    }
+
+    /// Whether the program beside the hive for this backend is there and has to be asked
+    fn is_due(&self, backend: Backend) -> bool {
+        let Some(file) = stamp(&self.beside(WorkerKind::Llm, backend)) else { return false };
+        let counts = |asked: &Asked| {
+            (asked.backend, asked.file) == (backend, file) && (asked.own.is_ok() || asked.at.elapsed() < REFUSAL_COUNTS)
+        };
+        !self.asked().iter().any(counts)
+    }
+
+    async fn ask_due(self: Arc<Self>, backends: Vec<Backend>) {
+        let _one = self.asking.lock().await;
+        let mut programs = JoinSet::new();
+        for backend in backends.into_iter().filter(|backend| self.is_due(*backend)) {
+            let this = self.clone();
+            programs.spawn(async move { this.ask(WorkerKind::Llm, backend).await });
+        }
+        while let Some(asked) = programs.join_next().await {
+            if let Some(asked) = asked.expect("a question does not panic") {
+                self.keep(asked);
+                self.changed.send_replace(());
             }
         }
-        choose(devices, backend, index, &own, self.platform)
+    }
+
+    /// The program beside the hive for this backend, if there is one, or why it is not used, without asking it
+    fn known(&self, backend: Backend) -> Option<Result<PathBuf, String>> {
+        let path = self.beside(WorkerKind::Llm, backend);
+        let file = stamp(&path)?;
+        let asked = self.asked();
+        let last = asked.iter().find(|asked| (asked.backend, asked.file) == (backend, file));
+        let not_yet = || Err(format!("{} has not told its version yet", path.display()));
+        Some(last.map_or_else(not_yet, |asked| asked.own.clone()))
+    }
+
+    fn keep(&self, new: Asked) {
+        let mut asked = self.asked();
+        asked.retain(|old| old.backend != new.backend);
+        asked.push(new);
+    }
+
+    fn asked(&self) -> MutexGuard<'_, Vec<Asked>> {
+        self.asked.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// The program of a worker, downloaded first when this machine has none.
     pub(crate) async fn ensure(&self, kind: WorkerKind, backend: Backend, job: &JobCtx) -> Result<PathBuf> {
-        let not_used = match self.own(kind, backend).await {
-            Some(Ok(program)) => return Ok(program),
-            Some(Err(reason)) => Some(reason),
-            None => None,
-        };
-        let released = self.released(kind, backend, job).await;
-        match not_used {
-            Some(reason) => released.context(reason),
-            None => released,
+        let own = self.ask(kind, backend).await.map(|asked| asked.own);
+        self.or_released(own, kind, backend, job).await
+    }
+
+    /// The program beside the hive, or the released one when that is not there or not used
+    pub(crate) async fn or_released(
+        &self,
+        own: Option<Result<PathBuf, String>>,
+        kind: WorkerKind,
+        backend: Backend,
+        job: &JobCtx,
+    ) -> Result<PathBuf> {
+        match own {
+            Some(Ok(program)) => Ok(program),
+            Some(Err(reason)) => self.released(kind, backend, job).await.context(reason),
+            None => self.released(kind, backend, job).await,
         }
     }
 
@@ -162,6 +276,11 @@ impl WorkerBuilds {
         Ok(())
     }
 
+    /// Where a program that was built on this machine is
+    fn beside(&self, kind: WorkerKind, backend: Backend) -> PathBuf {
+        self.beside.join(kind.program(backend))
+    }
+
     fn path(&self, kind: WorkerKind, backend: Backend) -> PathBuf {
         self.folder.join(VERSION).join(kind.program(backend))
     }
@@ -171,13 +290,11 @@ impl WorkerBuilds {
         locks.entry(path.to_path_buf()).or_default().clone()
     }
 
-    /// The program beside the hive, if there is one. It must be of the same version: a build of the same source. The
-    /// error tells why it is not used.
-    async fn own(&self, kind: WorkerKind, backend: Backend) -> Option<Result<PathBuf, String>> {
-        let path = self.beside.join(kind.program(backend));
-        if !path.is_file() {
-            return None;
-        }
+    /// Ask the program beside the hive for its version, if there is one. It must be of the same version: a build of the
+    /// same source.
+    async fn ask(&self, kind: WorkerKind, backend: Backend) -> Option<Asked> {
+        let path = self.beside(kind, backend);
+        let (file, at) = (stamp(&path)?, Instant::now());
         let mut command = Command::new(&path);
         command.arg("--version").stdin(Stdio::null()).kill_on_drop(true);
         command.envs(libraries(backend, &self.library_path));
@@ -192,11 +309,11 @@ impl WorkerBuilds {
         };
         let expected = worker_version(VERSION);
         if said.ends_with(&format!(" {expected}")) {
-            return Some(Ok(path));
+            return Some(Asked { backend, file, at, own: Ok(path) });
         }
         let reason = format!("{} is not used, because it is not version {expected}. It says: {said}", path.display());
         tracing::warn!("{reason}");
-        Some(Err(reason))
+        Some(Asked { backend, file, at, own: Err(reason) })
     }
 
     async fn install(&self, build: &Build, path: &Path, job: &JobCtx) -> Result<()> {
@@ -298,45 +415,53 @@ fn released(kind: WorkerKind, backend: Backend, machine: Platform) -> Result<&'s
 }
 
 /// The first device that is what the request asks for and has a worker that runs on it: one built beside the hive, or
-/// a released one. `own` has the backends with a program beside the hive, and why that is not used. Also tells why each device before it was passed over. Only the first device
-/// with the number that a request names is meant.
-fn choose<'a>(
-    devices: &'a [Device],
+/// a released one. Also tells why each device before it was passed over, and that cards could be missing. Only the first
+/// device with the number that a request names is meant.
+fn choose(
+    look: &Look,
     backend: Option<Backend>,
     index: Option<u32>,
-    own: &[(Backend, Result<(), String>)],
+    own: &Own,
     platform: Platform,
-) -> Result<(&'a Device, Vec<String>), JobError> {
+) -> Result<Choice, JobError> {
+    let Look { devices, failure } = look;
+    let invalid = |message| Err(JobError::new(ErrorCode::InvalidRequest, message));
     let asked = devices.iter().filter(|device| {
         backend.is_none_or(|backend| device.backend == backend) && index.is_none_or(|index| device.index == index)
     });
-    let mut passed = Vec::new();
-    for device in asked.take(if index.is_some() { 1 } else { usize::MAX }) {
+    let mut asked = asked.take(if index.is_some() { 1 } else { usize::MAX }).peekable();
+    // What nvidia-smi did not tell is no reason for a request that is only for a CPU.
+    let failure = failure.as_ref().filter(|_| backend != Some(Backend::Cpu));
+    if asked.peek().is_none() {
+        let backend = backend.map(|backend| format!("{backend} ")).unwrap_or_default();
+        let failure = failure.map(|failure| format!(": {failure}")).unwrap_or_default();
+        return invalid(format!("This machine has no {backend}device {}{failure}", index.unwrap_or(0)));
+    }
+    let no_gpu = devices.iter().all(|device| device.device_type == DeviceType::Cpu);
+    let mut passed: Vec<String> = failure.filter(|_| no_gpu).cloned().into_iter().collect();
+    for device in asked {
         match obstacle(device, own, platform) {
-            None => return Ok((device, passed)),
-            Some(reason) => passed.push(reason),
+            None => {
+                let own = own.iter().find(|(backend, _)| *backend == device.backend).map(|(_, own)| own.clone());
+                return Ok(Choice { device: device.clone(), passed, own });
+            }
+            Some(reason) => passed.push(format!("{}: {reason}", device.name)),
         }
     }
-    let message = if passed.is_empty() {
-        let backend = backend.map(|backend| format!("{backend} ")).unwrap_or_default();
-        format!("This machine has no {backend}device {}", index.unwrap_or(0))
-    } else {
-        passed.join("; ")
-    };
-    Err(JobError::new(ErrorCode::InvalidRequest, message))
+    invalid(passed.join("; "))
 }
 
 /// Why no worker runs on this device
-fn obstacle(device: &Device, own: &[(Backend, Result<(), String>)], platform: Platform) -> Option<String> {
-    let Device { name, backend, compute_capability, .. } = device;
+fn obstacle(device: &Device, own: &Own, platform: Platform) -> Option<String> {
+    let Device { backend, compute_capability, .. } = device;
     let not_used = match own.iter().find(|(built, _)| built == backend) {
-        Some((_, Ok(()))) => return None,
+        Some((_, Ok(_))) => return None,
         Some((_, Err(reason))) => format!(", and {reason}"),
         None => String::new(),
     };
     let build = match released(WorkerKind::Llm, *backend, platform) {
         Ok(build) => build,
-        Err(reason) => return Some(format!("{name}: {reason}{not_used}")),
+        Err(reason) => return Some(format!("{reason}{not_used}")),
     };
     let (major, minor) = build.min_compute?;
     let found = compute_capability.as_deref();
@@ -344,9 +469,7 @@ fn obstacle(device: &Device, own: &[(Backend, Result<(), String>)], platform: Pl
         return None;
     }
     let found = found.unwrap_or("unknown");
-    Some(format!(
-        "{name}: its compute capability is {found}, the released {backend} worker needs {major}.{minor}{not_used}"
-    ))
+    Some(format!("its compute capability is {found}, the released {backend} worker needs {major}.{minor}{not_used}"))
 }
 
 /// "8.6"

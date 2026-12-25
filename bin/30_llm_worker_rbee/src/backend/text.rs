@@ -431,6 +431,64 @@ mod tests {
         assert_eq!(texts(&format, talk(&marked)).iter().filter(|token| *token == "<|im_end|>").count(), 1);
     }
 
+    /// The numbers are those of the tokenizer of Transformers with Phi-3-mini-128k-instruct, from
+    /// https://github.com/OoriData/Toolio/issues/12, and that of `<|assistant|>` from
+    /// https://github.com/ggml-org/llama.cpp/pull/6851.
+    #[test]
+    fn a_chat_with_phi_3_has_the_tokens_that_transformers_gives() {
+        const UNUSED: i32 = 5;
+        let pieces = [
+            (1724, "▁What"),
+            (338, "▁is"),
+            (278, "▁the"),
+            (6588, "▁average"),
+            (4799, "▁air"),
+            (19322, "speed"),
+            (310, "▁of"),
+            (385, "▁an"),
+            (443, "▁un"),
+            (4528, "lad"),
+            (264, "en"),
+            (2381, "▁sw"),
+            (9536, "allow"),
+            (29973, "?"),
+        ];
+        let mut tokens: Vec<(String, i32)> = (0..32011).map(|id| (format!("<unused {id}>"), UNUSED)).collect();
+        for (id, text) in pieces {
+            tokens[id] = (text.into(), NORMAL);
+        }
+        for (id, text) in [(32001, "<|assistant|>"), (32007, "<|end|>"), (32010, "<|user|>")] {
+            tokens[id] = (text.into(), CONTROL);
+        }
+        tokens[13] = ("<0x0A>".into(), 6);
+        // The merges go from letter to letter. The numbers of these steps are not those of the model.
+        let mut free = 100;
+        for (_, text) in pieces {
+            for (end, last) in text.char_indices() {
+                let end = end + last.len_utf8();
+                for step in [&text[..end], &text[end - last.len_utf8()..end]] {
+                    if tokens.iter().all(|(known, _)| known != step) {
+                        tokens[free] = (step.into(), NORMAL);
+                        free += 1;
+                    }
+                }
+            }
+        }
+        let array = |value: &dyn Fn(&(String, i32)) -> Value| Value::Array(tokens.iter().map(value).collect());
+        let metadata = Metadata::from([
+            ("general.architecture".into(), Value::String("phi3".into())),
+            ("tokenizer.ggml.model".into(), Value::String("llama".into())),
+            ("tokenizer.ggml.tokens".into(), array(&|(text, _)| Value::String(text.clone()))),
+            ("tokenizer.ggml.token_type".into(), array(&|(_, kind)| Value::I32(*kind))),
+            ("tokenizer.ggml.scores".into(), array(&|(text, _)| Value::F32(text.chars().count() as f32))),
+        ]);
+        let format = format(with_template(metadata, PHI3));
+        let question = "What is the average airspeed of an unladen swallow?";
+        let expected =
+            [32010, 1724, 338, 278, 6588, 4799, 19322, 310, 385, 443, 4528, 264, 2381, 9536, 29973, 32007, 32001];
+        assert_eq!(format.render(&talk(question)).unwrap().tokens, expected);
+    }
+
     #[test]
     fn a_template_and_the_file_give_one_bos_token() {
         for template in ["{{ bos_token }}{{ messages[0]['content'] }}", "{{ messages[0]['content'] }}"] {

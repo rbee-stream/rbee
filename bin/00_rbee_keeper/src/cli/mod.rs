@@ -219,7 +219,7 @@ pub(crate) enum ModelAction {
         model: String,
     },
 
-    /// List the models, also those that are being downloaded
+    /// List the models, also those that are being downloaded and downloads that stopped
     #[command(visible_alias = "ls")]
     List,
 

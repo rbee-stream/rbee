@@ -15,10 +15,10 @@ export function Models() {
       list={models}
       empty="No models yet. Download one to start a worker."
       row={(model) =>
-        model.state === 'downloading' ? (
-          <DownloadingModel key={model.id} model={model} />
-        ) : (
+        model.state === 'ready' ? (
           <ReadyModel key={model.id} model={model} />
+        ) : (
+          <UnfinishedModel key={model.id} model={model} />
         )
       }
     >
@@ -75,20 +75,57 @@ function DownloadForm() {
   )
 }
 
-function DownloadingModel({ model }: { model: HiveModel }) {
+/** A download, or the part that is left of one. One component for both, so that why a download failed stays here. */
+function UnfinishedModel({ model }: { model: HiveModel }) {
   const cancel = useChange((jobId: string) => cancelJob(HIVE_URL, jobId))
+  const goOn = useChange(async () => {
+    await succeed(followJob(HIVE_URL, await startDownload(HIVE_URL, model.id)))
+  })
+  const remove = useChange(() => deleteModel(HIVE_URL, model.id))
   const { job_id, percent } = model
+  const share = percent == null ? '' : ` ${Math.round(percent)}%`
+  if (model.state === 'downloading') {
+    return (
+      <Row title={model.id} detail={share ? `Downloading${share}` : 'Downloading…'} error={cancel.error}>
+        {job_id && (
+          <Button size="sm" variant="outline" disabled={cancel.pending} onClick={() => cancel.run(job_id)}>
+            Cancel
+          </Button>
+        )}
+      </Row>
+    )
+  }
+  const busy = goOn.pending || remove.pending
   return (
     <Row
       title={model.id}
-      detail={percent == null ? 'Downloading…' : `Downloading ${Math.round(percent)}%`}
-      error={cancel.error}
+      detail={`Stopped at${share || ' 0%'} of ${formatGb(model.size)}`}
+      error={goOn.error ?? remove.error}
     >
-      {job_id && (
-        <Button size="sm" variant="outline" disabled={cancel.pending} onClick={() => cancel.run(job_id)}>
-          Cancel
-        </Button>
-      )}
+      <Button
+        size="sm"
+        disabled={busy}
+        onClick={() => {
+          cancel.clear()
+          remove.clear()
+          goOn.run()
+        }}
+        aria-label={`Go on with the download of ${model.id}`}
+      >
+        Go on
+      </Button>
+      <Button
+        size="sm"
+        variant="outline"
+        disabled={busy}
+        onClick={() => {
+          goOn.clear()
+          remove.run()
+        }}
+        aria-label={`Delete ${model.id}`}
+      >
+        {remove.pending ? 'Deleting…' : 'Delete'}
+      </Button>
     </Row>
   )
 }

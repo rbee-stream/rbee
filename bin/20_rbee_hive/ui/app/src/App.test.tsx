@@ -166,6 +166,41 @@ it('follows what others do with the hive, and asks for nothing else', async () =
   expect(asked).toEqual(['/v1/state/stream'])
 })
 
+it('goes on with a download that stopped, says why it failed, and deletes the part', async () => {
+  let fail = () => {}
+  answers.model_download = new Promise((resolve) => {
+    fail = () => resolve(failed('The disk is full'))
+  })
+  render(<App />)
+  await region('Models').findByText(MODEL)
+  const [ready] = hiveState.models
+  const part = { ...ready, used_by: [], size: 40e9, percent: 87.5 }
+  const tell = (state: string) => send({ ...hiveState, models: [{ ...part, state }] })
+  tell('partial')
+  expect(await region('Models').findByText('Stopped at 88% of 40.00 GB')).toBeTruthy()
+  expect(screen.queryByRole('button', { name: /^Start a worker/ })).toBeNull()
+  fireEvent.click(button(/^Go on/))
+  await vi.waitFor(() => expect(sent('model_download')).toEqual([{ operation: 'model_download', model: MODEL }]))
+  tell('downloading')
+  expect(await region('Models').findByText('Downloading 88%')).toBeTruthy()
+  fail()
+  tell('partial')
+  expect((await region('Models').findByRole('alert')).textContent).toBe('The disk is full')
+  fireEvent.click(button(/^Delete/))
+  await vi.waitFor(() => expect(sent('model_delete')).toEqual([{ operation: 'model_delete', id: MODEL }]))
+})
+
+it('says why no worker runs on a device', async () => {
+  render(<App />)
+  await region('Devices').findByText('GPU-0 · 24 GB GPU memory')
+  expect(region('Devices').queryByText(/^No worker/)).toBeNull()
+  const [gpu, cpu] = hiveState.devices
+  send({ ...hiveState, devices: [{ ...gpu, obstacle: 'no cuda worker is released for linux aarch64' }, cpu] })
+  expect(
+    await region('Devices').findByText('No worker runs on it: no cuda worker is released for linux aarch64'),
+  ).toBeTruthy()
+})
+
 it('stops a worker', async () => {
   render(<App />)
   fireEvent.click(await screen.findByRole('button', { name: 'Stop cpu0-91c4' }))

@@ -148,6 +148,25 @@ pub const RELEASED_BUILDS: &[Build] = &[
 /// `general.architecture` of the GGUF files the text worker loads.
 pub const SUPPORTED_ARCHITECTURES: &[&str] = &["llama", "qwen2", "phi3", "gemma3"];
 
+/// Types of the tensors in the GGUF files the text worker loads, with their numbers in a file. Candle reads no others.
+pub const SUPPORTED_TENSOR_TYPES: &[(u32, &str)] = &[
+    (0, "F32"),
+    (1, "F16"),
+    (2, "Q4_0"),
+    (3, "Q4_1"),
+    (6, "Q5_0"),
+    (7, "Q5_1"),
+    (8, "Q8_0"),
+    (9, "Q8_1"),
+    (10, "Q2_K"),
+    (11, "Q3_K"),
+    (12, "Q4_K"),
+    (13, "Q5_K"),
+    (14, "Q6_K"),
+    (15, "Q8_K"),
+    (30, "BF16"),
+];
+
 /// `<architecture>.rope.scaling.type` of the GGUF files the text worker loads. Most files have none.
 pub const SUPPORTED_ROPE_SCALING: &[&str] = &["none", "linear", "longrope"];
 

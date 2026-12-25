@@ -1,7 +1,7 @@
 //! Downloads from a file server on this machine that answers as Hugging Face: the file itself is at another address
 
 use super::*;
-use crate::gguf::tests::header;
+use crate::gguf::tests::{header, header_with};
 use axum::body::{Body, Bytes};
 use axum::extract::{Request, State};
 use axum::http::{HeaderMap, Method};
@@ -417,7 +417,10 @@ async fn a_cancel_closes_the_connection_and_the_next_download_goes_on_after_the_
     assert_eq!((running.percent, running.job_id.as_ref()), (Some(50.0), Some(&job)));
     assert_eq!(test.cancel(&job).await, json!({"type": "cancelled"}));
     test.until_closed().await;
-    assert_eq!(test.list().await, []);
+    // The list tells what is left, for who wants to go on or to delete it.
+    let [left] = &test.list().await[..] else { panic!() };
+    assert_eq!((left.id.as_str(), left.size, left.state), (X, 1_000_000, ModelState::Partial));
+    assert_eq!((left.percent, &left.job_id), (Some(50.0), &None));
     assert_eq!((test.part(), test.sent()), (500_000, 500_000));
     // It is no model yet.
     assert!(test.models.find("a/b").is_err());
@@ -515,9 +518,12 @@ async fn a_file_that_no_worker_can_load_is_refused_early() {
     let unknown_pre =
         header(&[LLAMA[0], ("tokenizer.ggml.model", "gpt2"), ("tokenizer.ggml.pre", "deepseek-llm")]);
     let known = format!("its pre-tokenizer is 'deepseek-llm', and rbee knows {}", SUPPORTED_PRETOKENIZERS.join(", "));
+    let unknown_type = "its tensor 't' is of type 23, and rbee knows only F32, F16, Q4_0, Q4_1, Q5_0, Q5_1, Q8_0, Q8_1, \
+        Q2_K, Q3_K, Q4_K, Q5_K, Q6_K, Q8_K, BF16";
     for (bytes, reason) in [
         (long(mixtral), "its architecture is 'mixtral', and rbee knows llama, qwen2, phi3, gemma3"),
         (long(unknown_pre), known.as_str()),
+        (long(header_with(&LLAMA, &[0, 23])), unknown_type),
         (long(b"PK\x03\x04".to_vec()), "it is not a GGUF file"),
         (header(&LLAMA)[..30].to_vec(), "it ends in the middle of its header"),
         (vec![], "it ends in the middle of its header"),
@@ -569,12 +575,32 @@ async fn a_file_that_is_not_the_one_that_was_told_of_is_refused() {
 
 #[test]
 fn a_model_needs_no_more_than_the_free_space() {
-    assert_eq!(check_space(Path::new("/m"), 10, 10), Ok(()));
+    assert_eq!(check_space(Path::new("/m"), 10, 5, 15), Ok(()));
     let message = "The model needs 4.5 GB more and /m has only 1.0 GB free";
     assert_eq!(
-        check_space(Path::new("/m"), 4_500_000_000, 1_000_000_000),
+        check_space(Path::new("/m"), 4_500_000_000, 0, 1_000_000_000),
         Err(JobError::new(ErrorCode::Conflict, message))
     );
+    let message = "The model needs 10.0 GB more and /m has only 5.0 GB free beside what other downloads still need";
+    assert_eq!(
+        check_space(Path::new("/m"), 10_000_000_000, 10_000_000_000, 15_000_000_000),
+        Err(JobError::new(ErrorCode::Conflict, message))
+    );
+}
+
+#[tokio::test]
+async fn a_download_leaves_the_space_that_others_still_need() {
+    let test = Test::new(&[(X, &model(1_000_000)), ("a/b:y.gguf", &model(1000))]).await;
+    let job = test.half(X).await;
+    let set = |left| test.models.downloads.send_modify(|all| all[0].left = left);
+    assert_eq!(test.models.downloads.borrow()[0].left, 500_000);
+    // As if the first one were larger than the disk
+    set(1 << 60);
+    let refused = error(test.download("a/b:y.gguf").await);
+    assert!(refused.code == ErrorCode::Conflict && refused.message.contains("other downloads still need"), "{refused}");
+    set(500_000);
+    test.download("a/b:y.gguf").await.unwrap();
+    test.cancel(&job).await;
 }
 
 #[tokio::test]
@@ -743,8 +769,9 @@ async fn while_a_model_is_deleted_nobody_downloads_it() {
     let job_id = job_id.unwrap();
     let id = ModelId::parse(X).unwrap();
     let running = Running { models: test.models.clone(), job_id: job_id.clone() };
+    let (deleting, ended) = (false, false);
     let download =
-        Download { query: id.clone(), id: Some(id), size: 0, percent: None, job_id, deleting: false, ended: false };
+        Download { query: id.clone(), id: Some(id), size: 0, percent: None, left: 0, job_id, deleting, ended };
     test.models.downloads.send_modify(|downloads| downloads.push(download));
     let (models, all) = (test.models.clone(), jobs.clone());
     let deleting = tokio::spawn(async move { models.delete(&all, X, |_| vec![]).await });
@@ -763,8 +790,9 @@ async fn nobody_follows_a_download_that_is_being_cancelled() {
     let (release, released) = tokio::sync::oneshot::channel::<()>();
     let job_id = jobs.start(Policy::ToEnd, |_| async move { anyhow::Ok(released.await?) }).unwrap();
     let id = ModelId::parse(X).unwrap();
+    let (deleting, ended) = (false, false);
     let download =
-        Download { query: id, id: None, size: 0, percent: None, job_id: job_id.clone(), deleting: false, ended: false };
+        Download { query: id, id: None, size: 0, percent: None, left: 0, job_id: job_id.clone(), deleting, ended };
     test.models.downloads.send_modify(|downloads| downloads.push(download));
     let request = || test.models.download(&jobs, X, |_: &str| vec![]);
     assert_eq!(request(), Ok(job_id.clone()));
@@ -870,7 +898,7 @@ async fn the_state_stream_tells_of_downloads_and_deletes() {
     // One for each percent, and a few before the first
     assert!(told < 70, "{told}");
     test.cancel(&job).await;
-    while !next().await.unwrap().models.is_empty() {}
+    while !matches!(&next().await.unwrap().models[..], [model] if model.state == ModelState::Partial) {}
     test.download(X).await.unwrap();
     while !matches!(&next().await.unwrap().models[..], [model] if model.state == ModelState::Ready) {}
 
@@ -894,4 +922,48 @@ async fn a_model_whose_metadata_was_not_saved_is_not_forgotten() {
     assert_eq!(test.files(), [""; 0]);
     test.download(X).await.unwrap();
     assert_eq!(test.files(), DONE);
+}
+
+/// The hive can be killed between any two steps of the end of a download.
+#[tokio::test]
+async fn a_download_that_was_killed_at_its_end_does_not_start_again() {
+    let test = Test::new(&[(X, &model(100_000))]).await;
+    test.download(X).await.unwrap();
+    test.asked();
+    let folder = test.models.dir.join("a-b-x.gguf");
+    let etag = Some(Served::new(model(100_000)).etag);
+    write_json(&folder.join(PART_METADATA), &PartMetadata { id: X.into(), etag, size: 100_000 }).unwrap();
+    // It has its name, and the metadata of the part is still there.
+    assert_eq!(test.ready().await, [X]);
+
+    std::fs::rename(folder.join(FILE), folder.join(PART)).unwrap();
+    // With the metadata of the model, and before that
+    for written in [true, false] {
+        if !written {
+            std::fs::rename(folder.join(FILE), folder.join(PART)).unwrap();
+            std::fs::remove_file(folder.join(METADATA)).unwrap();
+            let etag = Some(Served::new(model(100_000)).etag);
+            write_json(&folder.join(PART_METADATA), &PartMetadata { id: X.into(), etag, size: 100_000 }).unwrap();
+        }
+        let [left] = &test.list().await[..] else { panic!() };
+        assert_eq!((left.state, left.percent), (ModelState::Partial, Some(100.0)));
+        assert!(test.models.find(X).is_err());
+        assert_eq!(test.download(X).await.unwrap().size, 100_000);
+        assert_eq!((test.ranges(), test.files()), (vec![], DONE.map(String::from).to_vec()));
+    }
+}
+
+#[tokio::test]
+async fn a_checked_file_is_kept_when_its_metadata_can_not_be_written() {
+    let test = Test::new(&[(X, &model(100_000))]).await;
+    let job = test.half(X).await;
+    test.cancel(&job).await;
+    // A folder in the place of the file
+    let metadata = test.models.dir.join("a-b-x.gguf").join(METADATA);
+    std::fs::create_dir_all(metadata.join("in the way")).unwrap();
+    test.download(X).await.unwrap_err();
+    std::fs::remove_dir_all(metadata).unwrap();
+    test.asked();
+    test.download(X).await.unwrap();
+    assert_eq!((test.ranges(), test.files()), (vec![], DONE.map(String::from).to_vec()));
 }

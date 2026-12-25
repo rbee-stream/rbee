@@ -3,6 +3,7 @@
 import { cancelJob, type HiveModel, LostConnectionError, quantOf, spawnWorker } from '@rbee/client'
 import Link from 'next/link'
 import { useState } from 'react'
+import { modelHref } from '@/lib/catalog'
 import { formatBytes } from '@/lib/format'
 import { useFollowing } from '@/lib/useFollowing'
 import {
@@ -192,6 +193,13 @@ function MachineCard({ machine }: { machine: KnownMachine }) {
                   </div>
                   {on.stage === 'downloading' ? (
                     <Download key={on.jobId} machineUrl={machine.url} name={m.name || m.id} on={on} />
+                  ) : on.stage === 'absent' ? (
+                    <Link
+                      href={modelHref(m.id.split(':')[0] ?? m.id)}
+                      className="shrink-0 text-[13px] text-amber-400 hover:text-amber-300"
+                    >
+                      Stopped at {on.percent ?? 0}%
+                    </Link>
                   ) : (
                     <Start machineUrl={machine.url} model={m} on={on} />
                   )}

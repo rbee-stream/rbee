@@ -10,7 +10,7 @@ pub enum HiveOperation {
         /// "org/repo" or "org/repo:file.gguf"
         model: String,
     },
-    /// The models on the machine, also those that are being downloaded
+    /// The models on the machine, also those that are being downloaded and the parts that are left of downloads
     ModelList,
     /// Delete a model. Also ends a download, and removes what is left of one.
     ModelDelete {
@@ -69,6 +69,7 @@ pub struct ModelInfo {
     /// Bytes, also of a download when it is complete. 0 while that is not known.
     pub size: u64,
     pub state: ModelState,
+    /// How much of it is here, unless it is ready
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", specta(optional))]
     pub percent: Option<f32>,
@@ -86,6 +87,8 @@ pub struct ModelInfo {
 pub enum ModelState {
     Ready,
     Downloading,
+    /// A part is here, and nobody downloads the rest. `model_download` goes on after it.
+    Partial,
 }
 
 /// Result of `worker_spawn`.

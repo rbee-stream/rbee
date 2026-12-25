@@ -37,7 +37,7 @@ one needs its pattern in `src/backend/gguf_tokenizer.rs`.
 It listens on 127.0.0.1 only, and before it loads the model.
 
 - `GET /health`, open to everybody: 503 `{"state":"loading","idle_ms":…}` while it loads the model, then 200
-  `{"state":"ready","busy":…,"idle_ms":…,"model":…,"version":…}`. `idle_ms` is the time since the work last got a step
+  `{"state":"ready","busy":…,"idle_ms":…,"model":…}`. The header `x-rbee-version` has its version. `idle_ms` is the time since the work last got a step
   further: a read of the model file, a part of the prompt (512 tokens, or 16 on a CPU), or a token of the answer.
 - `POST /v1/jobs`, `GET /v1/jobs/{id}/stream` and `DELETE /v1/jobs/{id}`: the jobs of `crates/jobs`, with the one
   operation `infer`. One answer runs at a time and 32 can wait.

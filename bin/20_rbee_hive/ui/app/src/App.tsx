@@ -70,6 +70,7 @@ function Devices() {
           ]
             .filter(Boolean)
             .join(' · ')}
+          note={device.obstacle ? `No worker runs on it: ${device.obstacle}` : undefined}
         />
       )}
     />

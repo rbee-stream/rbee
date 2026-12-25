@@ -49,12 +49,15 @@ export function Section<Item>({
 export function Row({
   title,
   detail,
+  note,
   progress,
   error = null,
   children,
 }: {
   title: string
   detail: string
+  /** Shown whole, in lines of its own */
+  note?: string | undefined
   progress?: string
   error?: Error | null
   /** The row's buttons. */
@@ -69,6 +72,7 @@ export function Row({
         </div>
         {children && <div className="flex shrink-0 gap-2">{children}</div>}
       </div>
+      {note && <p className="text-xs text-muted-foreground break-words">{note}</p>}
       {progress && <p className="truncate text-xs text-muted-foreground">{progress}</p>}
       <ErrorText error={error} />
     </li>

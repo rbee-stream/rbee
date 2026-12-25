@@ -121,6 +121,15 @@ it('shows the percentage of a downloading model, with Cancel instead of Start', 
   await vi.waitFor(() => expect(gpu.requests).toContain('DELETE /v1/jobs/job-8a1d3b4e-2f50-4c0b-8b57-0d6f5b2f9a10'))
 })
 
+it('shows where a download stopped, with the way to go on instead of Start', async () => {
+  gpu.state = { ...gpu.state, models: FREE.map((model) => ({ ...model, state: 'partial', percent: 42.5 })) }
+  render(<MachinesDashboard />)
+  const stopped = await row('Llama-3.2-3B-Instruct-GGUF')
+  const link = stopped.getByRole('link', { name: 'Stopped at 43%' })
+  expect(link.getAttribute('href')).toBe('/models/huggingface/bartowski%2FLlama-3.2-3B-Instruct-GGUF')
+  expect(stopped.queryByRole('button')).toBeNull()
+})
+
 it('says which side to update when a machine speaks another protocol, and offers nothing there', async () => {
   gpu.protocol = PROTOCOL + 1
   render(<MachinesDashboard />)

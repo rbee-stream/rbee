@@ -277,6 +277,8 @@ async fn a_value_out_of_range_is_refused_before_it_waits() {
         assert_eq!(status, 400);
         assert!(message.starts_with(&format!("{name} must be ")), "{message}");
     }
+    let empty = json!({"operation": "infer", "model": MODEL, "messages": []});
+    assert_eq!(worker.refusal(&empty).await, (400, "messages must not be empty".into()));
     assert!(worker.seen().is_empty());
 }
 

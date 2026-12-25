@@ -12,7 +12,7 @@ use axum::{
     routing::get,
     Json, Router,
 };
-use rbee_contract::{resolve, AccessCode, ErrorCode, JobError, Refusal, WorkerHealth, WorkerRequest};
+use rbee_contract::{resolve, AccessCode, ErrorCode, Input, JobError, Refusal, WorkerHealth, WorkerRequest};
 use rbee_jobs::{bearer, protocol_layer, refusal, same_secret, Jobs, Policy};
 use tokio_util::sync::CancellationToken;
 
@@ -76,6 +76,9 @@ impl Worker {
         if resolve(&request.model, [self.model.as_str()]).is_err() {
             let message = format!("This worker serves '{}' and not '{}'", self.model, request.model);
             return Err(JobError::new(ErrorCode::InvalidRequest, message));
+        }
+        if matches!(&request.input, Input::Messages { messages } if messages.is_empty()) {
+            return Err(JobError::new(ErrorCode::InvalidRequest, "messages must not be empty"));
         }
         let config = SamplingConfig::resolve(request.sampling)?;
         let unavailable = |message: String| JobError::new(ErrorCode::Unavailable, message);

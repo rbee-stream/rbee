@@ -17,7 +17,8 @@ pub(crate) fn routes(hive: HiveState, stopping: CancellationToken) -> Router {
 /// A snapshot now and after each change, until `stopping` fires. After that none, because the workers are going.
 async fn follow(HiveState { models, workers }: HiveState, stopping: CancellationToken) -> Response {
     let (mut changes, mut downloads) = (workers.changes(), models.changes());
-    let mut devices = workers.devices().await;
+    // The first look can take a while.
+    workers.devices().await;
     if stopping.is_cancelled() {
         return rbee_jobs::refusal(JobError::new(ErrorCode::Unavailable, "The hive is stopping"));
     }
@@ -26,9 +27,9 @@ async fn follow(HiveState { models, workers }: HiveState, stopping: Cancellation
         loop {
             // First, so that a change during the look at the models gives another look.
             downloads.mark_unchanged();
-            devices = changes.devices().unwrap_or(devices);
+            let devices = workers.with_obstacles(changes.devices()).await;
             let now = HiveSnapshot {
-                devices: devices.clone(),
+                devices,
                 workers: changes.workers(),
                 installed: workers.installed().workers,
                 models: models.list(|id| workers.users_of(id)).models,

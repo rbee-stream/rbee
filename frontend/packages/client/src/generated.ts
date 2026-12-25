@@ -76,7 +76,11 @@ vram_gb: number | null;
 /**
  * "8.6", on NVIDIA GPUs
  */
-compute_capability: string | null }
+compute_capability: string | null; 
+/**
+ * Why no worker runs on it
+ */
+obstacle?: string | null }
 
 export type DeviceType = "gpu" | "cpu"
 
@@ -100,7 +104,7 @@ export type HiveOperation =
  */
 { operation: "model_download"; model: string } | 
 /**
- * The models on the machine, also those that are being downloaded
+ * The models on the machine, also those that are being downloaded and the parts that are left of downloads
  */
 { operation: "model_list" } | 
 /**
@@ -240,7 +244,11 @@ id: string; name: string;
 /**
  * Bytes, also of a download when it is complete. 0 while that is not known.
  */
-size: number; state: ModelState; percent?: number | null; 
+size: number; state: ModelState; 
+/**
+ * How much of it is here, unless it is ready
+ */
+percent?: number | null; 
 /**
  * The job that downloads it.
  */
@@ -255,7 +263,11 @@ used_by: string[] }
  */
 export type ModelList = { models: ModelInfo[] }
 
-export type ModelState = "ready" | "downloading"
+export type ModelState = "ready" | "downloading" | 
+/**
+ * A part is here, and nobody downloads the rest. `model_download` goes on after it.
+ */
+"partial"
 
 /**
  * Body of `POST /v1/pair`
@@ -351,7 +363,7 @@ export type WorkerState = "starting" | "ready" | "stopping" |
 "failed"
 
 
-export const PROTOCOL = 10 as const
+export const PROTOCOL = 11 as const
 
 export const PROTOCOL_HEADER = "x-rbee-protocol" as const
 

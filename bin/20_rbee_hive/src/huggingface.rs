@@ -42,7 +42,7 @@ impl HuggingFace {
         let home = home.unwrap_or_else(|| source.cache_dir.join("huggingface"));
         let endpoint = source.parse("HF_ENDPOINT")?;
         let endpoint = endpoint.unwrap_or_else(|| Url::parse("https://huggingface.co").expect("it is one"));
-        let hub = Self::new(endpoint, source.get("HF_TOKEN").map(|token| token.trim().to_string()))?;
+        let hub = Self::new(endpoint, source.get("HF_TOKEN").map(str::to_string))?;
         Ok(Self { login: Some(home.join("token")), ..hub })
     }
 

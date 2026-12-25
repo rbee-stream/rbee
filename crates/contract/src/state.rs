@@ -26,6 +26,10 @@ pub struct Device {
     pub vram_gb: Option<u32>,
     /// "8.6", on NVIDIA GPUs
     pub compute_capability: Option<String>,
+    /// Why no worker runs on it
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", specta(optional))]
+    pub obstacle: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

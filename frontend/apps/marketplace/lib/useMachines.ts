@@ -194,7 +194,7 @@ export function useMachines(): Machines {
 // What a machine says of one model
 
 export interface ModelOnMachine {
-  /** `absent`: the machine has no such model */
+  /** `absent`: the machine has no such model, or only the part that `percent` tells */
   stage: 'absent' | 'downloading' | 'ready' | 'starting' | 'running'
   percent?: number
   /** The job that downloads it */
@@ -206,10 +206,12 @@ export interface ModelOnMachine {
 export function modelOn(snapshot: HiveSnapshot | undefined, id: string): ModelOnMachine {
   const model = snapshot?.models.find((model) => model.id === id)
   if (!snapshot || !model) return { stage: 'absent' }
+  const percent = model.percent != null && { percent: Math.round(model.percent) }
+  if (model.state === 'partial') return { stage: 'absent', ...percent }
   if (model.state === 'downloading') {
     return {
       stage: 'downloading',
-      ...(model.percent != null && { percent: Math.round(model.percent) }),
+      ...percent,
       ...(model.job_id && { jobId: model.job_id }),
     }
   }

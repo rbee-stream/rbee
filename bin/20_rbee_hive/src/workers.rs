@@ -1,9 +1,9 @@
 //! The workers that run: each is a child process of this hive, with one record and one task that owns it from start to
 //! end. They end with the hive, and the next one starts them again.
 
-use crate::devices::Devices;
+use crate::devices::{Devices, Look};
 use crate::models::Models;
-use crate::worker_builds::{self, WorkerBuilds};
+use crate::worker_builds::{self, Choice, WorkerBuilds};
 use anyhow::{bail, Context, Result};
 use nix::sys::signal::{kill, Signal};
 use nix::unistd::Pid;
@@ -29,6 +29,8 @@ use tokio_util::sync::CancellationToken;
 /// How often a worker may find its port taken
 const PORT_TRIES: u32 = 3;
 const LOG_LINES: usize = 20;
+/// For how many pauses a worker of the last hive looks for its card. With those of [`LIMITS`] that is three minutes.
+const CARD_PAUSES: u32 = 12;
 
 #[derive(Clone, Copy)]
 struct Limits {
@@ -42,6 +44,8 @@ struct Limits {
     stop: Duration,
     /// Between two messages that a worker still loads
     still: Duration,
+    /// Between two looks for a card that is not there yet
+    card: Duration,
 }
 
 const LIMITS: Limits = Limits {
@@ -50,6 +54,7 @@ const LIMITS: Limits = Limits {
     stuck: Duration::from_secs(3 * 60),
     stop: LAST_ANSWER.saturating_add(Duration::from_secs(5)),
     still: Duration::from_secs(10),
+    card: Duration::from_secs(15),
 };
 /// How much longer a stop of all workers waits for them, when even their kill takes time
 const KILL_TIME: Duration = Duration::from_secs(3);
@@ -216,12 +221,18 @@ impl Workers {
     }
 
     pub(crate) async fn devices(&self) -> Vec<Device> {
-        self.devices.all().await
+        let devices = self.devices.all().await.devices;
+        self.with_obstacles(devices).await
+    }
+
+    /// The devices, each with the reason why no worker runs on it
+    pub(crate) async fn with_obstacles(&self, devices: Vec<Device>) -> Vec<Device> {
+        self.builds.with_obstacles(devices).await
     }
 
     /// Tells of each change of the workers, their programs and the devices, and sometimes more
     pub(crate) fn changes(&self) -> Changes {
-        let (devices, programs) = (self.devices.found(), self.builds.changed.subscribe());
+        let (devices, programs) = (self.devices.last(), self.builds.changed.subscribe());
         Changes { table: self.table.subscribe(), devices, programs }
     }
 
@@ -238,13 +249,13 @@ impl Workers {
         if context.is_some_and(|context| context < 2) {
             bail!(JobError::new(ErrorCode::InvalidRequest, "A context has room for at least 2 tokens"));
         }
-        let devices = self.devices().await;
-        let (device, passed) = self.builds.choose(&devices, backend, device).await?;
-        if !passed.is_empty() {
-            job.progress(passed.join("; "));
+        let choice = self.builds.choose(&self.devices.all().await, backend, device).await?;
+        if !choice.passed.is_empty() {
+            job.progress(choice.passed.join("; "));
         }
         let model = self.models.find(model)?.id;
-        self.start(Spec { model, backend: device.backend, device: device.index, context }, false, job).await
+        let spec = Spec { model, backend: choice.device.backend, device: choice.device.index, context };
+        self.start(spec, Some(choice), job).await
     }
 
     /// Download the program for this backend, unless this machine has it.
@@ -282,7 +293,7 @@ impl Workers {
         for spec in self.list().specs.clone() {
             let workers = self.clone();
             // Refused only when the hive already stops
-            let _ = jobs.start(Policy::ToEnd, |job| async move { workers.start(spec, true, &job).await });
+            let _ = jobs.start(Policy::ToEnd, |job| async move { workers.start(spec, None, &job).await });
         }
     }
 
@@ -378,9 +389,10 @@ impl Workers {
         Some(reason.unwrap_or_else(|| "it was stopped".into()))
     }
 
-    async fn start(&self, spec: Spec, listed: bool, job: &JobCtx) -> Result<WorkerSpawned> {
-        let (id, listed, stop) = self.register(&spec, listed, job);
-        match self.prepare(&spec, job).await {
+    /// Start a worker on what was chosen for it. One of the last hive has no choice yet, and is in the list.
+    async fn start(&self, spec: Spec, choice: Option<Choice>, job: &JobCtx) -> Result<WorkerSpawned> {
+        let (id, listed, stop) = self.register(&spec, choice.is_none(), job);
+        match self.prepare(&spec, choice, job).await {
             _ if job.cancel.is_cancelled() => self.end(&id, None),
             Ok(launch) => {
                 self.change(&id, |worker| worker.program = Some(launch.program.clone()));
@@ -460,15 +472,41 @@ impl Workers {
     }
 
     /// Find or install all that a worker needs.
-    async fn prepare(&self, spec: &Spec, job: &JobCtx) -> Result<Launch> {
-        let devices = self.devices().await;
-        let (device, _) = self.builds.choose(&devices, Some(spec.backend), Some(spec.device)).await?;
+    async fn prepare(&self, spec: &Spec, choice: Option<Choice>, job: &JobCtx) -> Result<Launch> {
+        let Choice { device, own, .. } = match choice {
+            Some(choice) => choice,
+            None => {
+                let look = self.look_for(spec.backend, spec.device, job).await;
+                self.builds.choose(&look, Some(spec.backend), Some(spec.device)).await?
+            }
+        };
         let model = self.models.find(&spec.model)?;
         job.progress(format!("Starting a {} worker with '{}' on device {}", spec.backend, model.id, spec.device));
 
-        let (device, env) = launch(device, &self.builds.library_path);
-        let program = self.builds.ensure(WorkerKind::Llm, spec.backend, job).await?;
+        let (device, env) = launch(&device, &self.builds.library_path);
+        let program = self.builds.or_released(own, WorkerKind::Llm, spec.backend, job).await?;
         Ok(Launch { program, model: model.id, model_path: model.path, device, context: spec.context, env })
+    }
+
+    /// The devices for a worker of the last hive. The driver of a card can come up later than this hive, so it waits a
+    /// while for the card. Without need of one it does not wait for nvidia-smi either.
+    async fn look_for(&self, backend: Backend, index: u32, job: &JobCtx) -> Look {
+        if backend != Backend::Cuda {
+            return Look::without_cards();
+        }
+        let wait = async {
+            let until = Instant::now() + self.limits.card * CARD_PAUSES;
+            loop {
+                let look = self.devices.look(self.limits.card).await;
+                if look.has(backend, index) || Instant::now() >= until {
+                    return look;
+                }
+                let failure = look.failure.map(|failure| format!(": {failure}")).unwrap_or_default();
+                job.progress(format!("Waits for {backend} device {index}{failure}"));
+                sleep(self.limits.card).await;
+            }
+        };
+        job.cancel.run_until_cancelled(wait).await.unwrap_or_default()
     }
 
     /// Run a worker until it ends, and tell so in its record.
@@ -641,7 +679,7 @@ impl Workers {
 /// Follows the workers, their programs and the devices of a hive
 pub(crate) struct Changes {
     table: watch::Receiver<Vec<Worker>>,
-    devices: watch::Receiver<Option<Vec<Device>>>,
+    devices: watch::Receiver<Look>,
     programs: watch::Receiver<()>,
 }
 
@@ -651,9 +689,9 @@ impl Changes {
         self.table.borrow_and_update().iter().map(|worker| worker.info.clone()).collect()
     }
 
-    /// The devices, once a GPU was found
-    pub(crate) fn devices(&mut self) -> Option<Vec<Device>> {
-        self.devices.borrow_and_update().clone()
+    /// The devices as the last look found them
+    pub(crate) fn devices(&mut self) -> Vec<Device> {
+        self.devices.borrow_and_update().devices.clone()
     }
 
     /// Wait for a change since the last look.

@@ -2,6 +2,7 @@
 //! it loads. The limits are short, so a second here is minutes for a user.
 
 use super::*;
+use crate::devices::tests::put;
 use crate::job_router::{accept, HiveState};
 use crate::state::snapshots;
 use rbee_contract::{InferReport, JobEvent, ModelList, WorkerList};
@@ -15,13 +16,12 @@ const SHORT: Limits = Limits {
     stuck: Duration::from_millis(1500),
     stop: Duration::from_millis(1500),
     still: Duration::from_secs(10),
+    card: Duration::from_millis(500),
 };
 
 /// Two cards, numbered by slot
-const NVIDIA_SMI: &str = "#!/bin/sh
-echo '0, GPU-aaaa, T4, 16384, 7.5'
-echo '1, GPU-bbbb, NVIDIA GeForce RTX 3090, 24576, 8.6'
-";
+const NVIDIA_SMI: &str = "echo '0, GPU-aaaa, T4, 16384, 7.5'
+echo '1, GPU-bbbb, NVIDIA GeForce RTX 3090, 24576, 8.6'";
 
 fn fake_worker() -> PathBuf {
     let test = std::env::current_exe().unwrap();
@@ -56,11 +56,9 @@ struct Hive {
 impl Hive {
     /// A hive that keeps everything in `folder`
     async fn new(folder: &Path) -> Self {
-        use std::os::unix::fs::PermissionsExt;
         let program = folder.join("nvidia-smi");
         if !program.exists() {
-            std::fs::write(&program, NVIDIA_SMI).unwrap();
-            std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
+            put(&program, NVIDIA_SMI);
         }
         let mut state = HiveState::in_folder(folder);
         for backend in [Backend::Cpu, Backend::Cuda] {
@@ -435,7 +433,7 @@ async fn workers_of_the_list_do_not_take_the_place_of_each_other() {
     // They fail, because the model is not here.
     for (count, context) in [(1, None), (2, Some(2048))] {
         let (workers, spec) = (hive.workers.clone(), Spec { context, ..cpu("a") });
-        assert!(hive.jobs.start(Policy::ToEnd, |job| async move { workers.start(spec, true, &job).await }).is_ok());
+        assert!(hive.jobs.start(Policy::ToEnd, |job| async move { workers.start(spec, None, &job).await }).is_ok());
         let failed = async {
             while changes.workers().iter().filter(|worker| worker.state == WorkerState::Failed).count() < count {
                 changes.next().await;
@@ -484,7 +482,6 @@ async fn a_cuda_worker_sees_only_its_own_card() {
 
 #[tokio::test]
 async fn a_taken_port_is_tried_again_and_not_for_ever() {
-    use std::os::unix::fs::PermissionsExt;
     let folder = tempfile::tempdir().unwrap();
     let hive = Hive::new(folder.path()).await;
     let program = folder.path().join("beside/llm-worker-rbee-cpu");
@@ -492,14 +489,11 @@ async fn a_taken_port_is_tried_again_and_not_for_ever() {
     let use_program = |taken: u32| {
         let _ = std::fs::remove_file(&count);
         let script = format!(
-            "#!/bin/sh\n[ $1 = --version ] && exec '{fake}' $1\necho x >> '{count}'\n[ $(wc -l < '{count}') -gt {taken} ] || exit {EXIT_PORT_TAKEN}\nexec '{fake}' \"$@\"\n",
+            "[ $1 = --version ] && exec '{fake}' $1\necho x >> '{count}'\n[ $(wc -l < '{count}') -gt {taken} ] || exit {EXIT_PORT_TAKEN}\nexec '{fake}' \"$@\"\n",
             count = count.display(),
             fake = fake_worker().display(),
         );
-        // Not written through the link that is there
-        std::fs::remove_file(&program).unwrap();
-        std::fs::write(&program, script).unwrap();
-        std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
+        put(&program, &script);
     };
     use_program(PORT_TRIES - 1);
     hive.ready("a", "").await;
@@ -508,10 +502,124 @@ async fn a_taken_port_is_tried_again_and_not_for_ever() {
     assert!(error.message.contains("Its port was taken"), "{error}");
 }
 
+const NO_DRIVER: &str = "echo 'NVIDIA-SMI has failed'; exit 9";
+
+/// A hive after one in the same folder that started a worker on the second card
+async fn hive_after_a_cuda_worker(folder: &Path) -> Hive {
+    let hive = Hive::new(folder).await;
+    crate::models::tests::add_model(&hive.models, &id_of_model("a"), "");
+    let spawn = json!({"operation": "worker_spawn", "model": "org/a", "worker": "cuda", "device": 1});
+    id_of(hive.start(spawn).await).await;
+    tokio::join!(hive.jobs.shutdown(), hive.workers.clone().shutdown());
+    Hive::new(folder).await
+}
+
+#[tokio::test]
+async fn a_worker_of_the_last_hive_waits_for_a_card_that_comes_up_late() {
+    let folder = tempfile::tempdir().unwrap();
+    let hive = hive_after_a_cuda_worker(folder.path()).await;
+    // First no driver, then only one card of the two
+    put(&folder.path().join("nvidia-smi"), NO_DRIVER);
+    hive.workers.restore(&hive.jobs);
+    let until = async |met: &dyn Fn(&Look) -> bool| {
+        let mut last = hive.workers.devices.last();
+        timeout(Duration::from_secs(20), last.wait_for(|look| met(look))).await.unwrap().unwrap();
+    };
+    until(&|look| look.failure.is_some()).await;
+    assert_eq!(hive.infos()[0].state, WorkerState::Starting);
+    put(&folder.path().join("nvidia-smi"), "echo '0, GPU-aaaa, T4, 16384, 7.5'");
+    until(&|look| look.devices.len() == 2).await;
+    assert_eq!(hive.infos()[0].state, WorkerState::Starting);
+    put(&folder.path().join("nvidia-smi"), NVIDIA_SMI);
+    let ready = hive.until(WorkerState::Ready).await;
+    assert_eq!((ready.backend, ready.device, hive.workers.devices().await.len()), (Backend::Cuda, 1, 3));
+}
+
+/// As without persistence mode, where each run of nvidia-smi takes longer than a request waits for it
+#[tokio::test]
+async fn a_worker_of_the_last_hive_waits_for_an_nvidia_smi_that_is_always_slow() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut hive = hive_after_a_cuda_worker(folder.path()).await;
+    put(&folder.path().join("nvidia-smi"), &format!("sleep 0.6\n{NVIDIA_SMI}"));
+    let mut devices = Devices::new(folder.path().display().to_string());
+    devices.answer_limit = Duration::from_millis(100);
+    hive.workers.devices = Arc::new(devices);
+    hive.workers.restore(&hive.jobs);
+    let ready = hive.until(WorkerState::Ready).await;
+    assert_eq!((ready.backend, ready.device), (Backend::Cuda, 1));
+}
+
+#[tokio::test]
+async fn a_stop_does_not_wait_for_nvidia_smi() {
+    let folder = tempfile::tempdir().unwrap();
+    let hive = hive_after_a_cuda_worker(folder.path()).await;
+    let asked = folder.path().join("asked");
+    put(&folder.path().join("nvidia-smi"), &format!("touch '{}'; exec sleep 60", asked.display()));
+    hive.workers.restore(&hive.jobs);
+    let stopped = async {
+        while !asked.exists() {
+            sleep(Duration::from_millis(20)).await;
+        }
+        tokio::join!(hive.jobs.shutdown(), hive.workers.clone().shutdown());
+    };
+    timeout(Duration::from_secs(4), stopped).await.unwrap();
+    assert_eq!(hive.listed().len(), 1);
+}
+
+#[tokio::test]
+async fn a_card_that_does_not_come_up_is_not_waited_for_for_ever() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut hive = hive_after_a_cuda_worker(folder.path()).await;
+    hive.workers.limits.card = Duration::from_millis(5);
+    let missing = "This machine has no cuda device 1: nvidia-smi failed: NVIDIA-SMI has failed";
+    put(&folder.path().join("nvidia-smi"), NO_DRIVER);
+    hive.workers.restore(&hive.jobs);
+    assert_eq!(hive.until(WorkerState::Failed).await.reason.as_deref(), Some(missing));
+    assert_eq!(hive.listed().len(), 1);
+
+    // A user who asks for the card is told at once, and one who asks for none is told why it is the CPU.
+    let spawn = json!({"operation": "worker_spawn", "model": "org/a", "worker": "cuda", "device": 1});
+    assert_eq!(failure(hive.start(spawn).await).await.message, missing);
+    let mut told = Vec::new();
+    let job = hive.start(json!({"operation": "worker_spawn", "model": "org/a"})).await;
+    job.finish::<WorkerSpawned>(|event| told.push(event)).await.unwrap();
+    let JobEvent::Progress { message, .. } = &told[0] else { panic!("{told:?}") };
+    assert_eq!(message, "nvidia-smi failed: NVIDIA-SMI has failed");
+}
+
+#[tokio::test]
+async fn a_cpu_worker_of_the_last_hive_does_not_wait_for_nvidia_smi() {
+    let folder = tempfile::tempdir().unwrap();
+    let hive = Hive::new(folder.path()).await;
+    hive.ready("a", "").await;
+    tokio::join!(hive.jobs.shutdown(), hive.workers.clone().shutdown());
+    let hive = Hive::new(folder.path()).await;
+    let asked = folder.path().join("asked");
+    put(&folder.path().join("nvidia-smi"), &format!("touch '{}'; exec sleep 60", asked.display()));
+    hive.workers.restore(&hive.jobs);
+    hive.until(WorkerState::Ready).await;
+    assert!(!asked.exists());
+}
+
+#[tokio::test]
+async fn a_start_asks_the_program_beside_the_hive_once() {
+    let folder = tempfile::tempdir().unwrap();
+    let hive = Hive::new(folder.path()).await;
+    let (program, count) = (folder.path().join("beside/llm-worker-rbee-cpu"), folder.path().join("count"));
+    let script = format!(
+        "[ $1 = --version ] && echo x >> '{}'\nexec '{}' \"$@\"",
+        count.display(),
+        fake_worker().display()
+    );
+    put(&program, &script);
+    hive.ready("a", "").await;
+    assert_eq!(std::fs::read_to_string(&count).unwrap(), "x\n");
+}
+
 /// A hive that has only a card that the released worker does not run on, and no program beside it
 async fn hive_with_an_old_card(folder: &Path) -> Hive {
     let hive = Hive::new(folder).await;
-    std::fs::write(folder.join("nvidia-smi"), "#!/bin/sh\necho '0, GPU-aaaa, T4, 16384, 7.5'\n").unwrap();
+    put(&folder.join("nvidia-smi"), "echo '0, GPU-aaaa, T4, 16384, 7.5'");
     std::fs::remove_dir_all(folder.join("beside")).unwrap();
     hive
 }
@@ -578,6 +686,11 @@ async fn a_card_that_no_worker_runs_on_is_named_and_not_used() {
     let spawned = job.finish::<WorkerSpawned>(|event| told.push(event)).await.unwrap();
     assert!(spawned.worker_id.starts_with("cpu0-"), "{spawned:?}");
     assert!(matches!(&told[0], JobEvent::Progress { message, .. } if message == reason), "{told:?}");
+
+    let mut next = snapshots(hive.state.clone(), CancellationToken::new()).await;
+    let snapshot = next().await.unwrap();
+    let obstacles: Vec<_> = snapshot.devices.iter().map(|device| device.obstacle.as_deref()).collect();
+    assert_eq!(obstacles, [reason.strip_prefix("T4: "), None]);
 
     // Without a question to the release, which would be 'unavailable' here
     let error = failure(hive.start(json!({"operation": "worker_spawn", "model": "org/a", "worker": "cuda"})).await).await;

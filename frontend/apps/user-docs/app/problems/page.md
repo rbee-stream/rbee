@@ -61,7 +61,8 @@ The message has the end of its log. The common reasons:
 - **No worker can load …** The file is of a kind that rbee does not support, or no whole GGUF file. See
   [which models it loads](/first-model#download-a-model).
 
-After a lost connection, give the same command again: the download goes on where it stopped.
+After a lost connection, give the same command again: the download goes on where it stopped. `rbee model list` shows such a
+part as `stopped at …%`, and `rbee model remove <id>` deletes it.
 
 ## A worker does not start
 
@@ -69,7 +70,8 @@ After a lost connection, give the same command again: the download goes on where
 
 - **It does not fit in memory.** Choose a smaller file of the model, a lower `--context`, or stop another worker.
 - **This machine has no cuda device.** The hive finds NVIDIA GPUs with `nvidia-smi`. If that program does not work, the hive sees
-  only the CPU.
+  only the CPU, and the message has what `nvidia-smi` said. A worker that ran before waits about three minutes for its card after a
+  start of the hive.
 - **A CUDA library is not found.** Install the CUDA 13 libraries cuBLAS, cuRAND and NVRTC, or tell the hive with `LD_LIBRARY_PATH`
   where they are.
 - **compute capability** too low, or a processor without **AVX2 and FMA**: the released worker does not run there. You can

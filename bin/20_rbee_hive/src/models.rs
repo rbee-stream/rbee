@@ -22,7 +22,7 @@ use tokio::sync::watch;
 use tokio::time::sleep;
 
 const FILE: &str = "model.gguf";
-/// Written last: a folder without it has no model.
+/// Written before the file gets its name, so a folder with this file and [`FILE`] has a model, and any other a part.
 const METADATA: &str = "metadata.json";
 const PART: &str = "model.gguf.part";
 const PART_METADATA: &str = "model.gguf.part.json";
@@ -41,6 +41,8 @@ struct Metadata {
 struct PartMetadata {
     id: String,
     etag: Option<String>,
+    /// Bytes of the whole file
+    size: u64,
 }
 
 /// A model that is complete
@@ -54,13 +56,15 @@ pub(crate) struct Model {
 struct Folder {
     id: String,
     path: PathBuf,
-    /// Bytes of the model, when it is complete
-    size: Option<u64>,
+    /// Bytes of the model when it is complete
+    size: u64,
+    /// How much of the file is here, unless it is complete
+    percent: Option<f32>,
 }
 
 impl Folder {
     fn model(self) -> Option<Model> {
-        Some(Model { path: self.path.join(FILE), size: self.size?, id: self.id })
+        self.percent.is_none().then(|| Model { path: self.path.join(FILE), size: self.size, id: self.id })
     }
 }
 
@@ -73,6 +77,8 @@ pub(crate) struct Download {
     /// Bytes, 0 while that is not known
     size: u64,
     percent: Option<f32>,
+    /// Bytes that it still has to write, once it was found that they fit on the disk
+    left: u64,
     job_id: String,
     /// Somebody deletes the model, and takes this off the list when that is done
     deleting: bool,
@@ -145,10 +151,11 @@ impl Models {
     pub(crate) fn list(&self, users: impl Users) -> ModelList {
         // Read first: a download that ends now is then found twice and not missed.
         let downloads = self.downloads.borrow().clone();
-        let models = self.folders().into_iter().filter_map(Folder::model);
-        let mut models: Vec<ModelInfo> = models.map(|model| info(&model, &users)).collect();
+        let mut models: Vec<ModelInfo> = self.folders().into_iter().map(|folder| info(folder, &users)).collect();
         for download in downloads {
             let id = download.id().to_string();
+            // The part of this download
+            models.retain(|model| model.id != id || model.state == ModelState::Ready);
             if models.iter().all(|model| model.id != id) {
                 models.push(ModelInfo {
                     name: name_of(&id),
@@ -192,11 +199,12 @@ impl Models {
             job = jobs.start(Policy::ToEnd, |job| async move {
                 let _running = Running { models: models.clone(), job_id: job.id.clone() };
                 let model = models.fetch(wanted, &job).await?;
-                Ok(info(&model, &users))
+                Ok(info(Folder { id: model.id, path: model.path, size: model.size, percent: None }, &users))
             });
             if let Ok(job_id) = job.clone() {
                 let id = query.file.is_some().then(|| query.clone());
-                downloads.push(Download { query, id, size: 0, percent: None, job_id, deleting: false, ended: false });
+                let (deleting, ended) = (false, false);
+                downloads.push(Download { query, id, size: 0, percent: None, left: 0, job_id, deleting, ended });
             }
         });
         job
@@ -231,10 +239,10 @@ impl Models {
         }
     }
 
-    /// What `query` means in the list, or else among the parts that are left of downloads, which the list does not show
+    /// What `query` means among the downloads and the models, or else among the parts that are left of downloads
     fn target(&self, query: &str) -> Result<Target, JobError> {
         let (models, parts): (Vec<Folder>, Vec<Folder>) =
-            self.folders().into_iter().partition(|folder| folder.size.is_some());
+            self.folders().into_iter().partition(|folder| folder.percent.is_none());
         let ids_of = |folders: &[Folder]| folders.iter().map(|folder| folder.id.clone()).collect::<Vec<_>>();
         let (models, parts) = (ids_of(&models), ids_of(&parts));
         let mut target = Err(not_here(query));
@@ -317,7 +325,7 @@ impl Models {
         let same = old.is_some_and(|old| old.id == id && old.etag.is_some() && old.etag == remote.etag);
         let fits = std::fs::metadata(folder.join(PART)).is_ok_and(|part| part.len() <= remote.size);
         if !(same && fits) {
-            let part = PartMetadata { id: id.to_string(), etag: remote.etag.clone() };
+            let part = PartMetadata { id: id.to_string(), etag: remote.etag.clone(), size: remote.size };
             write_json(&folder.join(PART_METADATA), &part)?;
         }
         Ok((folder, same && fits))
@@ -389,7 +397,7 @@ impl Models {
             }
         };
         part.read(file, job).await?;
-        check_space(&self.dir, remote.size.saturating_sub(part.length), free_space(&self.dir)?)?;
+        self.reserve(remote.size.saturating_sub(part.length), job)?;
         if part.length < remote.size {
             let answer = self.hub.open(repo, file, part.length, job).await?;
             let received = self.receive(answer, file, remote.size, part, job).await;
@@ -400,11 +408,26 @@ impl Models {
         part.finish(file, &remote, job).await?;
 
         let done = |to: &str| part.folder.join(to);
+        write_json(&done(METADATA), &Metadata { id: id.clone() })?;
         std::fs::rename(done(PART), done(FILE))
             .with_context(|| format!("Could not write in {}", part.folder.display()))?;
-        write_json(&done(METADATA), &Metadata { id: id.clone() })?;
         let _ = std::fs::remove_file(done(PART_METADATA));
         Ok(Model { id, path: done(FILE), size: remote.size })
+    }
+
+    /// Take the place for `needed` bytes on the disk, unless other downloads need it.
+    fn reserve(&self, needed: u64, job: &JobCtx) -> Result<()> {
+        let mut fits = Ok(());
+        // One at a time, so that of two that start together the second counts the first.
+        self.downloads.send_if_modified(|downloads| {
+            let others = downloads.iter().filter(|it| it.job_id != job.id && !it.ended).map(|it| it.left).sum();
+            fits = free_space(&self.dir).and_then(|free| Ok(check_space(&self.dir, needed, others, free)?));
+            if fits.is_ok() {
+                downloads.iter_mut().filter(|it| it.job_id == job.id).for_each(|it| it.left = needed);
+            }
+            false
+        });
+        fits
     }
 
     /// Tell which file a download is for, unless another one is for the same.
@@ -446,6 +469,7 @@ impl Models {
             let percent = (part.length as f64 / size as f64 * 100.0) as f32;
             self.downloads.send_if_modified(|downloads| {
                 let Some(download) = downloads.iter_mut().find(|it| it.job_id == job.id) else { return false };
+                download.left = size - part.length;
                 let before = download.percent.replace(percent);
                 before.map(f32::floor) != Some(percent.floor())
             });
@@ -577,15 +601,16 @@ fn one_of<'a>(query: &str, ids: impl IntoIterator<Item = &'a str>) -> Result<Opt
     }
 }
 
-fn info(model: &Model, users: &impl Users) -> ModelInfo {
+fn info(folder: Folder, users: &impl Users) -> ModelInfo {
+    let Folder { id, size, percent, .. } = folder;
     ModelInfo {
-        id: model.id.clone(),
-        name: name_of(&model.id),
-        size: model.size,
-        state: ModelState::Ready,
-        percent: None,
+        name: name_of(&id),
+        size,
+        state: if percent.is_none() { ModelState::Ready } else { ModelState::Partial },
+        percent,
         job_id: None,
-        used_by: users(&model.id),
+        used_by: users(&id),
+        id,
     }
 }
 
@@ -597,11 +622,20 @@ fn name_of(id: &str) -> String {
 
 fn read_folder(path: PathBuf) -> Option<Folder> {
     let metadata = read_json::<Metadata>(&path.join(METADATA)).map(|metadata| metadata.id);
+    let part = read_json::<PartMetadata>(&path.join(PART_METADATA));
     let is_model = metadata.is_some();
-    let id = metadata.or_else(|| Some(read_json::<PartMetadata>(&path.join(PART_METADATA))?.id))?;
+    let id = metadata.or_else(|| Some(part.as_ref()?.id.clone()))?;
     ModelId::parse(&id).ok()?.file?;
-    let file = std::fs::metadata(path.join(FILE)).ok().filter(|file| is_model && file.is_file());
-    Some(Folder { id, size: file.map(|file| file.len()), path })
+    let file = |name: &str| std::fs::metadata(path.join(name)).ok().filter(|file| file.is_file());
+    let length = |name: &str| file(name).map(|file| file.len());
+    let (size, percent) = match length(FILE).filter(|_| is_model) {
+        Some(size) => (size, None),
+        None => {
+            let size = part.map_or(0, |part| part.size);
+            (size, Some((length(PART).unwrap_or(0) as f64 / size.max(1) as f64 * 100.0) as f32))
+        }
+    };
+    Some(Folder { id, path, size, percent })
 }
 
 /// The metadata goes first, so that a folder that is half removed has no model.
@@ -625,13 +659,20 @@ fn free_space(folder: &Path) -> Result<u64> {
     Ok(found.blocks_available() as u64 * found.fragment_size() as u64)
 }
 
-fn check_space(folder: &Path, needed: u64, free: u64) -> Result<(), JobError> {
-    if needed <= free {
+/// Whether there is room for `needed` bytes beside those that `others` will write
+fn check_space(folder: &Path, needed: u64, others: u64, free: u64) -> Result<(), JobError> {
+    let left = free.saturating_sub(others);
+    if needed <= left {
         return Ok(());
     }
     let gb = |bytes: u64| bytes as f64 / 1e9;
-    let message =
-        format!("The model needs {:.1} GB more and {} has only {:.1} GB free", gb(needed), folder.display(), gb(free));
+    let beside = if others > 0 { " beside what other downloads still need" } else { "" };
+    let message = format!(
+        "The model needs {:.1} GB more and {} has only {:.1} GB free{beside}",
+        gb(needed),
+        folder.display(),
+        gb(left)
+    );
     Err(JobError::new(ErrorCode::Conflict, message))
 }
 

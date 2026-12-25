@@ -15,6 +15,14 @@
       "percent": 42.5,
       "job_id": "job-8a1d3b4e-2f50-4c0b-8b57-0d6f5b2f9a10",
       "used_by": []
+    },
+    {
+      "id": "bartowski/gemma-3-4b-it-GGUF:gemma-3-4b-it-Q4_K_M.gguf",
+      "name": "gemma-3-4b-it-GGUF",
+      "size": 2489757760,
+      "state": "partial",
+      "percent": 87.5,
+      "used_by": []
     }
   ]
 }

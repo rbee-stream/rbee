@@ -289,6 +289,16 @@ it('says nothing of the memory of a machine that did not tell its devices', asyn
   expect((screen.getByRole('combobox') as HTMLSelectElement).value).toBe(FILE)
 })
 
+it('offers to go on with the version that a machine has a part of', async () => {
+  const part: ModelInfo = { ...READY, id: 'a/b:model-Q2_K.gguf', state: 'partial', percent: 87.5 }
+  one.state = { ...one.state, models: [part] }
+  show()
+  fireEvent.click(await button('Go on with the download to one (88% is there)'))
+  expect((screen.getByRole('combobox') as HTMLSelectElement).value).toBe('model-Q2_K.gguf')
+  await vi.waitFor(() => expect(one.requests).toContain('GET /v1/jobs/model_download/stream'))
+  expect(screen.queryByRole('button', { name: 'Start it' })).toBeNull()
+})
+
 it('gives a reason instead of a button', () => {
   const cases: [Partial<HuggingFaceModel>, GgufFiles | null, RegExp][] = [
     [{ architecture: 'gemma4' }, FILES, /architecture is gemma4/],
@@ -311,14 +321,14 @@ it('names the versions that are not offered and the terms of a gated model', asy
   expect(screen.getByText(/This model is gated/)).toBeTruthy()
 })
 
-it('says when no released worker fits the GPU', async () => {
+it('says when no worker runs on the GPU, and why', async () => {
   one.state = {
     ...one.state,
-    devices: [{ ...(DEVICES[0] as Device), compute_capability: '6.1' }, DEVICES[1] as Device],
+    devices: [{ ...(DEVICES[0] as Device), obstacle: 'its compute capability is 6.1' }, DEVICES[1] as Device],
   }
   show()
   await button(/^Install on/)
-  expect(screen.getByText(/no released worker runs on its NVIDIA GeForce RTX 3090/)).toBeTruthy()
+  expect(screen.getByText(/no worker runs on its NVIDIA GeForce RTX 3090.* compute capability is 6\.1/)).toBeTruthy()
 })
 
 it('orders nothing from a machine that takes no orders, and says why', async () => {

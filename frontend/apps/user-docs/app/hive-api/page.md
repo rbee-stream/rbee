@@ -69,7 +69,7 @@ curl -N http://localhost:7835/v1/jobs/<job_id>/stream
 | Operation | Fields | What it does | Result |
 |---|---|---|---|
 | `model_download` | `model: string`. "org/repo" or "org/repo:file.gguf" | Download a model. For one that is being downloaded the answer is the job that does it | `ModelInfo` |
-| `model_list` |  | The models on the machine, also those that are being downloaded | `ModelList` |
+| `model_list` |  | The models on the machine, also those that are being downloaded and the parts that are left of downloads | `ModelList` |
 | `model_delete` | `id: string` | Delete a model. Also ends a download, and removes what is left of one | `null` |
 | `worker_spawn` | `model: string`<br>`worker?: Backend`<br>`device?: number`<br>`context?: number`. Most tokens of a prompt and its answer together. By default 8192, and never more than the model was made for | Start a worker with a model that is on the machine. Without `worker` the hive chooses the backend; without `device` it takes the first of that backend that can run it. The worker runs until `worker_stop`: the hive starts it again when it starts itself | `WorkerSpawned` |
 | `worker_list` |  | The workers that the hive started | `WorkerList` |
@@ -129,7 +129,11 @@ id: string; name: string;
 /**
  * Bytes, also of a download when it is complete. 0 while that is not known.
  */
-size: number; state: ModelState; percent?: number | null;
+size: number; state: ModelState;
+/**
+ * How much of it is here, unless it is ready
+ */
+percent?: number | null;
 /**
  * The job that downloads it.
  */
@@ -144,7 +148,11 @@ used_by: string[] }
  */
 export type ModelList = { models: ModelInfo[] }
 
-export type ModelState = "ready" | "downloading"
+export type ModelState = "ready" | "downloading" |
+/**
+ * A part is here, and nobody downloads the rest. `model_download` goes on after it.
+ */
+"partial"
 
 /**
  * A worker that a hive started.

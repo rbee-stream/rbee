@@ -299,7 +299,7 @@ Also: `dl`
 
 ### rbee model list
 
-List the models, also those that are being downloaded
+List the models, also those that are being downloaded and downloads that stopped
 
 ```text
 rbee model list [OPTIONS]

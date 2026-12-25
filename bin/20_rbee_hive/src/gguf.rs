@@ -1,6 +1,9 @@
 //! Reads the start of a GGUF file while it comes in, and says whether a worker can load it
 
-use rbee_contract::{SUPPORTED_ARCHITECTURES, SUPPORTED_PRETOKENIZERS, SUPPORTED_ROPE_SCALING, SUPPORTED_TOKENIZERS};
+use rbee_contract::{
+    SUPPORTED_ARCHITECTURES, SUPPORTED_PRETOKENIZERS, SUPPORTED_ROPE_SCALING, SUPPORTED_TENSOR_TYPES,
+    SUPPORTED_TOKENIZERS,
+};
 
 /// How long the metadata of a file may be. Its vocabulary takes the most, some megabytes.
 const LIMIT: usize = 64 << 20;
@@ -107,7 +110,7 @@ fn search(bytes: &[u8]) -> Result<(), Stop> {
         2 | 3 => false,
         _ => return Err(Stop::Wrong("its version of GGUF is not known".into())),
     };
-    let _tensors = reader.length()?;
+    let tensors = reader.length()?;
     let mut facts = Facts::default();
     for _ in 0..reader.length()? {
         let key = reader.text()?;
@@ -128,7 +131,22 @@ fn search(bytes: &[u8]) -> Result<(), Stop> {
         *fact = Some(String::from_utf8_lossy(reader.text()?).trim_end_matches('\0').to_string());
         facts.verdict(false).map_err(Stop::Wrong)?;
     }
-    facts.verdict(true).map_err(Stop::Wrong)
+    facts.verdict(true).map_err(Stop::Wrong)?;
+    for _ in 0..tensors {
+        let name = reader.text()?;
+        for _ in 0..reader.u32()? {
+            reader.length()?;
+        }
+        let kind = reader.u32()?;
+        if SUPPORTED_TENSOR_TYPES.iter().all(|(known, _)| *known != kind) {
+            let known: Vec<&str> = SUPPORTED_TENSOR_TYPES.iter().map(|(_, name)| *name).collect();
+            let name = String::from_utf8_lossy(name);
+            let message = format!("its tensor '{name}' is of type {kind}, and rbee knows only {}", known.join(", "));
+            return Err(Stop::Wrong(message));
+        }
+        let _offset = reader.take(8)?;
+    }
+    Ok(())
 }
 
 const TEXT: u32 = 8;
@@ -205,13 +223,27 @@ pub(crate) mod tests {
     }
 
     fn file(entries: &[Vec<u8>]) -> Vec<u8> {
-        let start = [b"GGUF" as &[u8], &3u32.to_le_bytes(), &0u64.to_le_bytes(), &(entries.len() as u64).to_le_bytes()];
-        [start.concat(), entries.concat()].concat()
+        file_with(entries, &[])
+    }
+
+    /// With a tensor of each of these types
+    fn file_with(entries: &[Vec<u8>], types: &[u32]) -> Vec<u8> {
+        let (tensors, count) = (types.len() as u64, entries.len() as u64);
+        let start = [b"GGUF" as &[u8], &3u32.to_le_bytes(), &tensors.to_le_bytes(), &count.to_le_bytes()];
+        let tensor = |kind: &u32| {
+            let sizes = [32u64.to_le_bytes(), 256u64.to_le_bytes()].concat();
+            [&text("t")[..], &2u32.to_le_bytes(), &sizes, &kind.to_le_bytes(), &0u64.to_le_bytes()].concat()
+        };
+        [start.concat(), entries.concat(), types.iter().flat_map(tensor).collect()].concat()
     }
 
     /// The header of a model with these texts
     pub(crate) fn header(texts: &[(&str, &str)]) -> Vec<u8> {
-        file(&texts.iter().map(|(key, value)| entry(key, TEXT, &text(value))).collect::<Vec<_>>())
+        header_with(texts, &[])
+    }
+
+    pub(crate) fn header_with(texts: &[(&str, &str)], types: &[u32]) -> Vec<u8> {
+        file_with(&texts.iter().map(|(key, value)| entry(key, TEXT, &text(value))).collect::<Vec<_>>(), types)
     }
 
     const ARCHITECTURE: &str = "general.architecture";
@@ -225,7 +257,7 @@ pub(crate) mod tests {
     /// One of each kind of value comes first
     fn long() -> Vec<u8> {
         let texts = [text("a"), text("")].concat();
-        file(&[
+        let entries = [
             entry("bool", 7, &[1]),
             entry("u16", 2, &[1, 2]),
             entry("f32", 6, &[0; 4]),
@@ -238,7 +270,8 @@ pub(crate) mod tests {
             entry("more", 7, &[1]),
             entry(TOKENIZER, TEXT, &text("gpt2")),
             entry(PRETOKENIZER, TEXT, &text("qwen2")),
-        ])
+        ];
+        file_with(&entries, &[12, 0])
     }
 
     #[test]
@@ -258,6 +291,9 @@ pub(crate) mod tests {
             old.extend(part.as_bytes());
             old.extend(if part == "llama" { vec![] } else { TEXT.to_le_bytes().to_vec() });
         }
+        // Its one tensor: "t", with one size of 4 bytes, of type 0, at 0
+        old[8] = 1;
+        old.extend([&1u32.to_le_bytes()[..], b"t", &1u32.to_le_bytes(), &32u32.to_le_bytes(), &[0; 12]].concat());
         assert_eq!(is_loadable(&old), Ok(true));
     }
 
@@ -279,6 +315,17 @@ pub(crate) mod tests {
         header.add(&long()[..50]).unwrap();
         assert_eq!(header.finish(), Err("it ends in the middle of its header".into()));
     }
+
+    #[test]
+    fn a_worker_must_know_the_type_of_each_tensor() {
+        let llama = [(ARCHITECTURE, "llama"), (TOKENIZER, "llama")];
+        let known: Vec<u32> = SUPPORTED_TENSOR_TYPES.iter().map(|(kind, _)| *kind).collect();
+        assert_eq!(is_loadable(&header_with(&llama, &known)), Ok(true));
+        // IQ4_XS
+        let wrong = is_loadable(&header_with(&llama, &[0, 23])).unwrap_err();
+        assert!(wrong.starts_with("its tensor 't' is of type 23, and rbee knows only F32, F16, Q4_0, "), "{wrong}");
+    }
+
     #[test]
     fn a_worker_must_know_the_architecture_and_the_tokenizer() {
         let verdict = |texts: &[(&str, &str)]| is_loadable(&header(texts));

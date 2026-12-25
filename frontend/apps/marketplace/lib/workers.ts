@@ -63,33 +63,24 @@ export const WORKERS: SiteWorker[] = [
 
 export const workerById = (id: string) => WORKERS.find((worker) => worker.id === id)
 
-/** Whether a worker of the release runs on this device. The hive decides, and can have a worker of its own build. */
-export function runsReleasedWorker({ backend, compute_capability }: HiveDevice): boolean {
-  const [major = 0, minor = 0] = (compute_capability ?? '').split('.').map(Number)
-  return RELEASED_BUILDS.some(({ backend: released, min_compute }) => {
-    if (released !== backend) return false
-    if (!min_compute) return true
-    return major > min_compute[0] || (major === min_compute[0] && minor >= min_compute[1])
-  })
-}
-
-/** What to know before a model is installed on a machine with these devices, if no released worker fits its GPUs */
+/** What to know before a model is installed on a machine with these devices, if no worker runs on its GPUs */
 export function workerWarning(devices: HiveDevice[] = []): string | undefined {
-  if (devices.length === 0) return undefined
-  const runs = devices.filter(runsReleasedWorker)
-  if (runs.length === 0) return 'no released worker runs on its devices.'
+  const unused = devices.filter((device) => device.obstacle)
+  const reasons = unused.map(({ name, obstacle }) => `${name}: ${obstacle}`).join('; ')
+  if (unused.length > 0 && unused.length === devices.length) return `no worker runs on its devices. ${reasons}.`
   const gpus = devices.filter((device) => device.device_type === 'gpu')
-  if (gpus.length === 0 || runs.some((device) => device.device_type === 'gpu')) return undefined
-  return `no released worker runs on its ${gpus.map((gpu) => gpu.name).join(', ')}, so models use the CPU.`
+  if (gpus.length === 0 || gpus.some((gpu) => !gpu.obstacle)) return undefined
+  return `no worker runs on its ${gpus.map((gpu) => gpu.name).join(', ')}, so models use the CPU. ${reasons}.`
 }
 
 /**
- * Largest memory one model can use on a machine: of its biggest GPU with a released worker, else the system's.
- * Undefined while the machine has not told its devices.
+ * Largest memory one model can use on a machine: of its biggest GPU that a worker runs on, else the system's.
+ * Undefined while the machine has not told its devices, and when no worker runs on any.
  */
 export function modelMemory(devices: HiveDevice[] = []): { gb: number; onGpu: boolean } | undefined {
-  if (devices.length === 0) return undefined
-  const gpus = devices.filter((device) => device.device_type === 'gpu' && runsReleasedWorker(device))
+  const used = devices.filter((device) => !device.obstacle)
+  if (used.length === 0) return undefined
+  const gpus = used.filter((device) => device.device_type === 'gpu')
   const ram = devices.find((device) => device.device_type === 'cpu')?.vram_gb ?? 0
   const vram = Math.max(0, ...gpus.map((gpu) => gpu.vram_gb ?? 0))
   if (vram > 0) return { gb: vram, onGpu: true }

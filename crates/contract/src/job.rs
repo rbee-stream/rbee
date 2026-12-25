@@ -3,7 +3,7 @@ use serde_json::Value;
 use std::time::Duration;
 
 /// Number of the protocol between rbee programs. Raise it in every commit that changes a message or a worker argument.
-pub const PROTOCOL: u32 = 10;
+pub const PROTOCOL: u32 = 11;
 
 /// Header with the [`PROTOCOL`] of the sender, in requests and answers. Other clients leave it out.
 pub const PROTOCOL_HEADER: &str = "x-rbee-protocol";

@@ -34,17 +34,31 @@ it('has the install lines in Markdown, and no page for another worker', async ()
   expect(await renderMarkdownPage(new URL('https://rbee.stream/workers/sd-worker-rbee'))).toBeNull()
 })
 
-it('counts only the memory of GPUs that a released worker runs on', () => {
+it('counts only the memory of GPUs that a worker runs on, and shows why it runs on no other', () => {
   const [gpu, cpu] = capabilities.devices as HiveDevice[]
   if (!gpu || !cpu) throw new Error('the recorded machine has a GPU and a CPU')
   expect(modelMemory([gpu, cpu])).toEqual({ gb: 24, onGpu: true })
   expect(workerWarning([gpu, cpu])).toBeUndefined()
   expect(workerWarning([cpu])).toBeUndefined()
-  const old = { ...gpu, compute_capability: '6.1' }
-  expect(modelMemory([old, cpu])).toEqual({ gb: 62, onGpu: false })
-  expect(workerWarning([old, cpu])).toContain('RTX 3090, so models use the CPU')
-  expect(workerWarning([old])).toContain('no released worker')
   expect(modelMemory([])).toBeUndefined()
+  expect(workerWarning([])).toBeUndefined()
+
+  // An ARM machine: the card itself would be good enough.
+  const onArm = { ...gpu, obstacle: 'no cuda worker is released for linux aarch64' }
+  expect(modelMemory([onArm, cpu])).toEqual({ gb: 62, onGpu: false })
+  expect(workerWarning([onArm, cpu])).toBe(
+    'no worker runs on its NVIDIA GeForce RTX 3090, so models use the CPU. ' +
+      'NVIDIA GeForce RTX 3090: no cuda worker is released for linux aarch64.',
+  )
+  expect(workerWarning([onArm, gpu, cpu])).toBeUndefined()
+
+  const oldCpu = { ...cpu, obstacle: 'the released cpu worker needs a processor with AVX2' }
+  expect(modelMemory([oldCpu])).toBeUndefined()
+  expect(workerWarning([oldCpu])).toBe(
+    'no worker runs on its devices. CPU (16 cores): the released cpu worker needs a processor with AVX2.',
+  )
+  // There is no worker for the CPU of a Mac, and it needs none.
   const metal: HiveDevice = { ...gpu, backend: 'metal', vram_gb: null, compute_capability: null }
-  expect(modelMemory([metal, cpu])).toEqual({ gb: 62, onGpu: true })
+  expect(modelMemory([metal, oldCpu])).toEqual({ gb: 62, onGpu: true })
+  expect(workerWarning([metal, oldCpu])).toBeUndefined()
 })

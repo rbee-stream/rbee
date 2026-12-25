@@ -76,6 +76,8 @@ pub struct Vocabulary {
     bytes: Option<HashMap<char, u8>>,
     /// A space goes before each text, except after another text.
     space_prefix: bool,
+    /// The control tokens that take the whitespace after them with them
+    swallowing: Vec<u32>,
     /// The token that every prompt starts with
     bos: Option<u32>,
     /// Finds the texts of `control_ids`, in this order.
@@ -134,11 +136,15 @@ impl Vocabulary {
         let user_defined: Vec<_> = of_type(USER_DEFINED).map(as_it_is).collect();
         tokenizer.add_tokens(&user_defined);
         let (control_ids, controls): (Vec<u32>, Vec<&String>) = of_type(CONTROL).unzip();
+        // The tokenizer.json of Phi 3 says so, and a GGUF file can not. As llama.cpp has it.
+        let is_phi3 = model == "llama" && string(metadata, "general.architecture") == Some("phi3");
+        let swallows = |id: &u32| is_phi3 && !["<s>", "<unk>", "<|endoftext|>"].contains(&tokens[*id as usize].as_str());
+        let swallowing = control_ids.iter().copied().filter(swallows).collect();
         let controls = AhoCorasick::builder().match_kind(MatchKind::LeftmostLongest).build(controls)?;
 
         let add_bos = flag(metadata, "tokenizer.ggml.add_bos_token").unwrap_or_else(|| adds_bos(model, pre));
         let bos = token_id(metadata, "bos", tokens.len()).filter(|_| add_bos);
-        Ok(Self { tokenizer, tokens, types, bytes, space_prefix, bos, controls, control_ids })
+        Ok(Self { tokenizer, tokens, types, bytes, space_prefix, swallowing, bos, controls, control_ids })
     }
 
     pub fn size(&self) -> usize {
@@ -173,6 +179,9 @@ impl Vocabulary {
                     self.encode_plain(&mut plain, &mut ids)?;
                     ids.push(id);
                     from = range.end;
+                    if self.swallowing.contains(&id) {
+                        from = text.len() - text[from..].trim_start().len();
+                    }
                 }
             }
             plain.push_str(&text[from..]);
@@ -479,6 +488,29 @@ pub(crate) mod tests {
                 assert_eq!(plain(&metadata, "a").len(), if told { 2 } else { 1 }, "{pre}");
             }
         }
+    }
+
+    /// `rstrip` of the special tokens in llama.cpp (src/llama-vocab.cpp, "phi-3")
+    #[test]
+    fn only_the_marks_of_phi_3_take_the_whitespace_after_them() {
+        let marks = ["<unk>", "<s>", "<|endoftext|>", "<|user|>"].map(|mark| (mark, CONTROL));
+        let special = [&marks[..], &[("\n", BYTE)]].concat();
+        let of = |architecture: &str, metadata: Metadata| {
+            let architecture = Value::String(architecture.into());
+            metadata.into_iter().chain([("general.architecture".to_string(), architecture)]).collect::<Metadata>()
+        };
+        let file = || with(sentencepiece(&special, &["▁"]), "ggml.add_space_prefix", Value::Bool(false));
+        let phi3 = of("phi3", file());
+        assert_eq!(texts(&phi3, &[("<|user|> \n a\n<|user|>\n", true)]), ["<|user|>", "a", "\n", "<|user|>"]);
+        for mark in ["<unk>", "<s>", "<|endoftext|>"] {
+            assert_eq!(texts(&phi3, &[(&format!("{mark}\na"), true)]), [mark, "\n", "a"]);
+        }
+        // What somebody wrote stays as it is.
+        assert_eq!(texts(&phi3, &[("<|user|>", true), ("\na", false)]), ["<|user|>", "\n", "a"]);
+        assert_eq!(texts(&of("llama", file()), &[("<|user|>\na", true)]), ["<|user|>", "\n", "a"]);
+        // Phi 4 has the same architecture and another tokenizer.
+        let phi4 = of("phi3", byte_level("gpt-2", &[("<|user|>", CONTROL)], &["Ċ"], &[]));
+        assert_eq!(texts(&phi4, &[("<|user|>\na", true)]), ["<|user|>", "Ċ", "a"]);
     }
 
     #[test]

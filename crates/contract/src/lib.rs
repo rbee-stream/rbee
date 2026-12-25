@@ -45,5 +45,5 @@ pub use state::{
 pub use worker::{
     worker_version, Backend, Build, UnknownBackend, WorkerHealth, WorkerKind, WorkerRequest, EXIT_PORT_TAKEN,
     LAST_ANSWER, RELEASED_BUILDS, SUPPORTED_ARCHITECTURES, SUPPORTED_PRETOKENIZERS, SUPPORTED_ROPE_SCALING,
-    SUPPORTED_TOKENIZERS,
+    SUPPORTED_TENSOR_TYPES, SUPPORTED_TOKENIZERS,
 };

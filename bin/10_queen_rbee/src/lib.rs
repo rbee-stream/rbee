@@ -47,8 +47,8 @@ pub async fn main(args: Args, env: HashMap<String, String>) -> Result<i32> {
 async fn run(args: RunArgs, env: HashMap<String, String>) -> Result<()> {
     let source = Source::read(&QUEEN, env.clone())?;
     let filter = source.parse("RUST_LOG")?.unwrap_or_else(|| EnvFilter::new("info"));
-    // It logs each call, and with `trace` what is asked.
-    rbee_jobs::log_to_stderr(Some(filter.add_directive("rmcp=warn".parse()?)));
+    // It logs each call, an error for each client that goes away, and with `trace` what is asked.
+    rbee_jobs::log_to_stderr(Some(filter.add_directive("rmcp=off".parse()?)));
     let settings = Settings::read(&QUEEN, &source, args.port)?;
     let machines = Machines::follow(move || rbee_daemon::machines::load(&Source::read(&QUEEN, env.clone())?))?;
 

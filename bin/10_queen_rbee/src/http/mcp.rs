@@ -17,7 +17,7 @@ use rbee_contract::{
 };
 use rbee_control::{hives, models, workers};
 use rbee_daemon::Access;
-use rbee_jobs::{refusal, JobCtx, Jobs, Policy};
+use rbee_jobs::{refusal, Cancel, JobCtx, Jobs, Policy};
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::{
     CallToolResult, ContentBlock, Implementation, ProgressNotificationParam, ServerCapabilities, ServerConfig,
@@ -411,10 +411,13 @@ impl Mcp {
 
     #[tool(description = "Stop work that goes on", annotations(destructive_hint = true))]
     async fn cancel_job(&self, Parameters(OfJob { job_id }): Parameters<OfJob>, call: Call) -> CallToolResult {
-        if self.jobs.cancel(&job_id).await.is_none() {
-            return unknown_job(&job_id);
+        match self.jobs.cancel(&job_id).await {
+            None => unknown_job(&job_id),
+            Some(Cancel::Cancelling) => said("It is stopping"),
+            Some(Cancel::Ended(JobEvent::Cancelled)) => said("Stopped"),
+            // It ended by itself before that.
+            Some(Cancel::Ended(_)) => self.wait(&job_id, &call).await,
         }
-        self.wait(&job_id, &call).await
     }
 }
 

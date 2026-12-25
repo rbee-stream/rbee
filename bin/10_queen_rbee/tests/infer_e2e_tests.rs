@@ -792,7 +792,7 @@ async fn an_mcp_call_does_not_wait_for_ever_and_its_job_can_be_followed_and_canc
     assert_eq!(call("wait_for_job", json!({"job_id": id})).await, (text.clone(), false));
     assert!(!hive.cancelled.is_cancelled());
     let end = call_tool(&queen, MCP_VERSIONS[1], "cancel_job", json!({"job_id": id})).await;
-    assert_eq!(end, ("Cancelled".into(), true));
+    assert_eq!(end, ("Stopped".into(), false));
     hive.until_cancelled().await;
 }
 

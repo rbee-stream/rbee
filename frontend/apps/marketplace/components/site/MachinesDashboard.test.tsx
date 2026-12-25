@@ -11,6 +11,7 @@ import { MachinesDashboard } from './MachinesDashboard'
 const requests: { name: string; body: unknown }[] = []
 
 let protocol: number
+let unpaired: () => Response
 
 beforeEach(() => {
   protocol = PROTOCOL
@@ -18,7 +19,14 @@ beforeEach(() => {
   const machines = [{ id: 'm', name: 'gpu', url: 'http://gpu:7835', addedAt: '2026-12-24T00:00:00Z' }]
   // Not jsdom's own: newer Node versions put an unusable localStorage in front of it.
   const stored: Record<string, string> = { 'rbee.machines.v1': JSON.stringify(machines) }
-  vi.stubGlobal('localStorage', { getItem: (key: string) => stored[key] ?? null })
+  stored['rbee.hiveTokens.v1'] = JSON.stringify({ 'http://gpu:7835': 'rbee_t' })
+  vi.stubGlobal('localStorage', {
+    getItem: (key: string) => stored[key] ?? null,
+    setItem: (key: string, value: string) => {
+      stored[key] = value
+    },
+  })
+  unpaired = () => new Response(null, { status: 204 })
   vi.stubGlobal(
     'fetch',
     answering(
@@ -27,6 +35,7 @@ beforeEach(() => {
         requests.push({ name: `${init.method ?? 'GET'} ${path}`, body: init.body && JSON.parse(String(init.body)) })
         if (path === '/health') return new Response('ok')
         if (path === '/v1/capabilities') return Response.json(capabilities)
+        if (path === '/v1/pair') return unpaired()
         if (path === '/v1/jobs') return Response.json({ job_id: 'job-1' })
         if (init.method === 'DELETE') return Response.json({ state: 'cancelling' }, { status: 202 })
         const events = [{ type: 'result', value: modelList }, { type: 'done' }]
@@ -75,4 +84,21 @@ it('says which side to update when a machine speaks another protocol, and offers
   expect(await screen.findByText(/newer than this page/)).toBeTruthy()
   expect(screen.queryByText('Models on this machine')).toBeNull()
   expect(requests.map((r) => r.name)).not.toContain('POST /v1/jobs')
+})
+
+it('keeps a machine that could not end the pairing, and removes it at the next try', async () => {
+  vi.stubGlobal('confirm', () => true)
+  unpaired = () => Response.json({ error: 'internal', message: 'The hive could not save this.' }, { status: 500 })
+  render(<MachinesDashboard />)
+  const remove = () => fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
+  await row('Qwen2.5-0.5B-Instruct-GGUF')
+  remove()
+  expect((await screen.findByRole('alert')).textContent).toContain('The hive could not save this.')
+  expect(screen.getByText('gpu')).toBeTruthy()
+  expect(window.localStorage.getItem('rbee.hiveTokens.v1')).toContain('rbee_t')
+
+  unpaired = () => new Response(null, { status: 204 })
+  remove()
+  expect(await screen.findByText('No machines yet')).toBeTruthy()
+  expect(window.localStorage.getItem('rbee.hiveTokens.v1')).toBe('{}')
 })

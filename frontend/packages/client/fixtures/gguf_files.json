@@ -1,0 +1,30 @@
+[
+  {
+    "files": ["README.md", "q-fp16.gguf", "q-q4_0.gguf", "q-q4_k_m.gguf", "q-q8_0.gguf"],
+    "chosen": "q-q4_k_m.gguf"
+  },
+  { "files": ["l.Q8_0.gguf", "l.Q5_K_M.gguf", "l.Q4_0.gguf"], "chosen": "l.Q5_K_M.gguf" },
+  { "files": ["a-Q4_K_S.gguf", "a-Q5_K_M.gguf"], "chosen": "a-Q4_K_S.gguf" },
+  { "files": ["a-Q3_K_M.gguf", "a-Q6_K.gguf"], "chosen": "a-Q6_K.gguf" },
+  { "files": ["a-BF16.gguf", "a-F16.gguf", "a-F32.gguf"], "chosen": "a-F16.gguf" },
+  { "files": ["model-Q4_0_4_4.gguf", "model-Q8_0.gguf"], "chosen": "model-Q8_0.gguf" },
+  { "files": ["model_Q4_K_M-imat.GGUF", "model-Q8_0.gguf"], "chosen": "model_Q4_K_M-imat.GGUF" },
+  { "files": ["Q4_K_M.gguf", "model-Q4_K_M-F16.gguf"], "chosen": "Q4_K_M.gguf" },
+  { "files": ["Q8_0/model.gguf", "F16/model-F16.gguf"], "chosen": "F16/model-F16.gguf" },
+  { "files": ["Q4_K_M/model-Q4_K_M.gguf", "model-Q4_K_M.gguf"], "chosen": "model-Q4_K_M.gguf" },
+  { "files": ["b-Q4_K_M.gguf", "a-Q4_K_M.gguf"], "chosen": "a-Q4_K_M.gguf" },
+  {
+    "files": ["b-Q4_K_M-00001-of-00002.gguf", "b-Q4_K_M-00002-of-00002.gguf", "b-Q8_0.gguf"],
+    "chosen": "b-Q8_0.gguf"
+  },
+  { "files": ["gemma-3-4b-it-Q6_K.gguf", "mmproj-model-F16.gguf"], "chosen": "gemma-3-4b-it-Q6_K.gguf" },
+  {
+    "files": ["x/MMPROJ-F16.gguf", "a-IQ3_XS.gguf", "a.imatrix.gguf", "imatrix_unsloth.gguf"],
+    "chosen": "a-IQ3_XS.gguf"
+  },
+  { "files": ["a-imatrix-Q2_K.gguf"], "chosen": "a-imatrix-Q2_K.gguf" },
+  { "files": ["a-IQ3_XS.gguf", "a-IQ2_M.gguf"], "several": ["a-IQ2_M.gguf", "a-IQ3_XS.gguf"] },
+  { "files": ["Q4_K_M/00001-of-00002.gguf", "Q4_K_M/00002-of-00002.gguf"], "none": "only_parts" },
+  { "files": ["config.json", "model.safetensors", "mmproj-F16.gguf"], "none": "no_model" },
+  { "files": [], "none": "no_model" }
+]

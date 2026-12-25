@@ -19,6 +19,7 @@ use std::process::Stdio;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 use tokio::process::Command;
+use tokio::sync::watch;
 use tokio::time::timeout;
 
 const SUMS: &str = "SHA256SUMS";
@@ -59,6 +60,8 @@ pub(crate) struct WorkerBuilds {
     pub(crate) http: reqwest::Client,
     /// One for each program file: who holds it may change the file
     pub(crate) locks: Mutex<HashMap<PathBuf, Arc<tokio::sync::Mutex<()>>>>,
+    /// Tells of each change of what `installed` gives
+    pub(crate) changed: watch::Sender<()>,
 }
 
 impl WorkerBuilds {
@@ -76,6 +79,7 @@ impl WorkerBuilds {
             library_path: source.get("LD_LIBRARY_PATH").unwrap_or_default().to_string(),
             http: download::client().build()?,
             locks: Mutex::default(),
+            changed: watch::Sender::default(),
         })
     }
 
@@ -121,6 +125,7 @@ impl WorkerBuilds {
         if !path.is_file() {
             let done = self.install(build, &path, job).await;
             done.with_context(|| format!("Could not install the {backend} worker"))?;
+            self.changed.send_replace(());
             self.remove_other_versions();
         }
         Ok(path)
@@ -152,7 +157,9 @@ impl WorkerBuilds {
         if let Some(id) = user(&path) {
             return conflict(format!("Worker '{id}' uses the {backend} program. Stop it first"));
         }
-        std::fs::remove_file(&path).with_context(|| format!("Could not remove {}", path.display()))
+        std::fs::remove_file(&path).with_context(|| format!("Could not remove {}", path.display()))?;
+        self.changed.send_replace(());
+        Ok(())
     }
 
     fn path(&self, kind: WorkerKind, backend: Backend) -> PathBuf {

@@ -11,7 +11,7 @@ use rbee_contract::{
     Backend, Device, ErrorCode, InferRequest, InstalledWorker, InstalledWorkers, JobError, WorkerHealth, WorkerInfo,
     WorkerKind, WorkerRequest, WorkerSpawned, WorkerState, EXIT_PORT_TAKEN, LAST_ANSWER,
 };
-use rbee_daemon::{write_private, Source};
+use rbee_daemon::{read_kept, write_private, Source};
 use rbee_jobs::{new_secret, JobClient, JobCtx, Jobs, Policy};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -127,17 +127,8 @@ struct List {
 }
 
 impl List {
-    fn read(path: PathBuf) -> Self {
-        let specs = match std::fs::read_to_string(&path) {
-            Ok(text) => serde_json::from_str(&text).map_err(anyhow::Error::from),
-            Err(error) if error.kind() == ErrorKind::NotFound => Ok(Vec::new()),
-            Err(error) => Err(error.into()),
-        };
-        let specs = specs.unwrap_or_else(|error| {
-            tracing::error!("Starts no workers, because {} can not be read: {error}", path.display());
-            Vec::new()
-        });
-        Self { path, specs }
+    fn read(path: PathBuf) -> Result<Self> {
+        Ok(Self { specs: read_kept(&path)?.unwrap_or_default(), path })
     }
 
     fn add(&mut self, spec: Spec) -> Result<()> {
@@ -204,6 +195,7 @@ impl Workers {
         builds: WorkerBuilds,
         settings: WorkerSettings,
     ) -> Result<Self> {
+        let list = List::read(state_dir.join("running-workers.json"))?;
         let logs = state_dir.join("workers");
         // The ids in there are of workers that ended with the last hive.
         if let Err(error) = std::fs::remove_dir_all(&logs) {
@@ -212,7 +204,7 @@ impl Workers {
         std::fs::create_dir_all(&logs).with_context(|| logs.display().to_string())?;
         Ok(Self {
             table: watch::Sender::new(Vec::new()),
-            list: Arc::new(Mutex::new(List::read(state_dir.join("running-workers.json")))),
+            list: Arc::new(Mutex::new(list)),
             devices: Arc::new(Devices::new(settings.path.clone())),
             models,
             builds: Arc::new(builds),
@@ -227,9 +219,10 @@ impl Workers {
         self.devices.all().await
     }
 
-    /// Tells of each change of the workers and devices, and sometimes more
+    /// Tells of each change of the workers, their programs and the devices, and sometimes more
     pub(crate) fn changes(&self) -> Changes {
-        Changes { table: self.table.subscribe(), devices: self.devices.found() }
+        let (devices, programs) = (self.devices.found(), self.builds.changed.subscribe());
+        Changes { table: self.table.subscribe(), devices, programs }
     }
 
     /// Start a worker that serves `model`, installing its program first when this machine has none. Returns when it is
@@ -646,10 +639,11 @@ impl Workers {
     }
 }
 
-/// Follows the workers and devices of a hive
+/// Follows the workers, their programs and the devices of a hive
 pub(crate) struct Changes {
     table: watch::Receiver<Vec<Worker>>,
     devices: watch::Receiver<Option<Vec<Device>>>,
+    programs: watch::Receiver<()>,
 }
 
 impl Changes {
@@ -668,6 +662,7 @@ impl Changes {
         tokio::select! {
             Ok(()) = self.table.changed() => {}
             Ok(()) = self.devices.changed() => {}
+            Ok(()) = self.programs.changed() => {}
             else => std::future::pending().await,
         }
     }

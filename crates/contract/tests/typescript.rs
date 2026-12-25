@@ -55,6 +55,8 @@ fn generated_types_are_current() {
     expected += &constant("HIVE_PORT", HIVE_PORT);
     expected += &constant("RELEASED_BUILDS", RELEASED_BUILDS);
     expected += &constant("SUPPORTED_ARCHITECTURES", SUPPORTED_ARCHITECTURES);
+    expected += &constant("PREFERRED_QUANTS", PREFERRED_QUANTS);
+    expected += &constant("NOT_A_MODEL", NOT_A_MODEL);
 
     check_file("frontend/packages/client/src/generated.ts", &expected);
 }

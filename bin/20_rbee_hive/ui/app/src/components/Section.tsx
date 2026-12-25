@@ -1,5 +1,4 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@rbee/ui/atoms'
-import type { UseQueryResult } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 
 export function ErrorText({ error }: { error: Error | null }) {
@@ -11,7 +10,7 @@ export function ErrorText({ error }: { error: Error | null }) {
   )
 }
 
-/** A card with one list of the hive: loading, failed, empty, or its rows. */
+/** A card with one list of the hive: loading, empty, or its rows. */
 export function Section<Item>({
   title,
   description,
@@ -22,7 +21,8 @@ export function Section<Item>({
 }: {
   title: string
   description: string
-  list: UseQueryResult<Item[]>
+  /** Undefined until the hive told it */
+  list: Item[] | undefined
   empty: string
   /** Stands above the rows. */
   children?: ReactNode
@@ -36,11 +36,10 @@ export function Section<Item>({
       </CardHeader>
       <CardContent className="space-y-3">
         {children}
-        <ErrorText error={list.error} />
-        {list.isPending && <p className="text-sm text-muted-foreground">Loading…</p>}
-        {list.data?.length === 0 && <p className="text-sm text-muted-foreground">{empty}</p>}
-        {list.data && list.data.length > 0 && (
-          <ul className="divide-y divide-border rounded-md border border-border">{list.data.map(row)}</ul>
+        {!list && <p className="text-sm text-muted-foreground">Loading…</p>}
+        {list?.length === 0 && <p className="text-sm text-muted-foreground">{empty}</p>}
+        {list && list.length > 0 && (
+          <ul className="divide-y divide-border rounded-md border border-border">{list.map(row)}</ul>
         )}
       </CardContent>
     </Card>

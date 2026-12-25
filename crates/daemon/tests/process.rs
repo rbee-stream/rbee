@@ -251,6 +251,29 @@ fn what_systemd_gives_to_a_unit_is_not_a_change() {
         let (code, said) = account.tiny(&[command], &[]);
         assert_eq!(code, 0, "{said}");
     }
+    // Neither are those that say where it is and who may call it.
+    let foreign = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = foreign.local_addr().unwrap().port();
+    drop(foreign);
+    account.write(
+        "manager",
+        &format!(
+            "TINY_PORT={port} RBEE_BIND_ADDR=127.0.0.2 TINY_TOKEN=made-up RBEE_ALLOWED_ORIGINS=https://a.example \
+             RBEE_TRUSTED_HOSTS=a.example"
+        ),
+    );
+    for command in ["restart", "start", "restart"] {
+        let (code, said) = account.tiny(&[command], &[]);
+        assert_eq!(code, 0, "{said}");
+        assert_eq!(account.running().1, port);
+    }
+    account.write(".config/rbee/tiny.env", "TINY_TOKEN=other\nRBEE_TRUSTED_HOSTS=b.example\n");
+    let (code, said) = account.tiny(&["start"], &[]);
+    assert!(code == 4 && said.contains("not with the secret and trusted hosts it would get now"), "{said}");
+
+    account.write("manager", "TINY_EXTRA=made-up TINY_LIST=a");
+    account.write(".config/rbee/tiny.env", "");
+    assert_eq!(account.tiny(&["restart"], &[]).0, 0);
     account.write(".config/rbee/tiny.env", "TINY_EXTRA=other\n");
     let (code, said) = account.tiny(&["start"], &[]);
     assert!(code == 4 && said.contains("not with the TINY_EXTRA it would get now"), "{said}");

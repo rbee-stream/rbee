@@ -852,3 +852,47 @@ async fn reading_the_models_writes_nothing() {
     test.list().await;
     assert_eq!((written(), test.files()), (before, DONE.map(String::from).to_vec()));
 }
+
+#[tokio::test]
+async fn the_state_stream_tells_of_downloads_and_deletes() {
+    // 200 pieces until its half
+    let test = Test::new(&[(X, &model(400 * (16 << 10)))]).await;
+    let mut next = crate::state::snapshots(test.hive.clone(), Default::default()).await;
+    assert_eq!(next().await.unwrap().models, []);
+    let job = test.half("a/b").await;
+    let mut told = 0;
+    loop {
+        let models = next().await.unwrap().models;
+        told += 1;
+        if matches!(&models[..], [model] if model.id == X && model.percent >= Some(49.0)) {
+            break;
+        }
+    }
+    // One for each percent, and a few before the first
+    assert!(told < 70, "{told}");
+    test.cancel(&job).await;
+    while !next().await.unwrap().models.is_empty() {}
+    test.download(X).await.unwrap();
+    while !matches!(&next().await.unwrap().models[..], [model] if model.state == ModelState::Ready) {}
+
+    // No download is about to end now.
+    let mut next = crate::state::snapshots(test.hive.clone(), Default::default()).await;
+    assert_eq!(next().await.unwrap().models.len(), 1);
+    assert!(test.models.remove(X, |_: &str| vec![]).unwrap());
+    assert_eq!(next().await.unwrap().models, []);
+}
+
+#[tokio::test]
+async fn a_model_whose_metadata_was_not_saved_is_not_forgotten() {
+    let test = Test::new(&[(X, &model(100_000))]).await;
+    let job = test.half(X).await;
+    test.cancel(&job).await;
+    std::fs::create_dir(test.models.dir.join("a-b-x.gguf").join("metadata.json.tmp")).unwrap();
+    assert!(error(test.download(X).await).message.contains("Could not write"));
+    assert_eq!(test.ready().await, [""; 0]);
+    // The hive still knows what is in the folder.
+    test.delete(X).await.unwrap();
+    assert_eq!(test.files(), [""; 0]);
+    test.download(X).await.unwrap();
+    assert_eq!(test.files(), DONE);
+}

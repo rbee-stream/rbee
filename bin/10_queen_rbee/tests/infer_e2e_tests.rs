@@ -123,7 +123,7 @@ async fn serve_hive(jobs: Router, ready: &[&str]) -> String {
     };
     let loading = WorkerInfo { model: "other".into(), state: WorkerState::Starting, ..worker("cpu0-ffff") };
     let workers = ready.iter().map(|id| worker(id)).chain([loading]).collect();
-    let snapshot = serde_json::to_string(&HiveSnapshot { devices: vec![], workers }).unwrap();
+    let snapshot = serde_json::to_string(&HiveSnapshot { devices: vec![], models: vec![], workers, installed: vec![] }).unwrap();
     let state = move || {
         let first = stream::iter([Ok::<_, Infallible>(Event::default().data(snapshot.clone()))]);
         async move { rbee_jobs::sse(first.chain(stream::pending())) }

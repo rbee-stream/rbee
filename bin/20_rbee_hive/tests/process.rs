@@ -75,6 +75,16 @@ async fn it_does_not_start_with_a_wrong_or_unsafe_setting() {
 
     command = hive(home.path(), &[("RBEE_BIND_ADDR", "0.0.0.0")]);
     assert!(refusal(&mut command, 1).await.contains("set RBEE_TOKEN too"));
+
+    // Its next write would lose what is in there.
+    for file in [".local/state/rbee/running-workers.json", ".config/rbee/hive-tokens.json"] {
+        let path = home.path().join(file);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, "{").unwrap();
+        let said = refusal(&mut hive(home.path(), &[]), 1).await;
+        assert!(said.contains(&format!("{file}. Repair or delete it")), "{said}");
+        std::fs::remove_file(path).unwrap();
+    }
 }
 
 #[tokio::test]

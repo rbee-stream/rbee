@@ -1,34 +1,55 @@
-//! `GET /v1/state/stream`: the devices and workers of this hive
+//! `GET /v1/state/stream`: all that this hive knows of its devices, models and workers
 
-use crate::workers::Workers;
+use crate::job_router::HiveState;
 use axum::{response::sse::Event, response::IntoResponse, routing::get, Router};
 use rbee_contract::HiveSnapshot;
 use std::convert::Infallible;
 use tokio_util::sync::CancellationToken;
 
-pub(crate) fn routes(workers: Workers, stopping: CancellationToken) -> Router {
-    Router::new().route("/v1/state/stream", get(move || async move { follow(workers, stopping).await }))
+pub(crate) fn routes(hive: HiveState, stopping: CancellationToken) -> Router {
+    Router::new().route("/v1/state/stream", get(move || async move { follow(hive, stopping).await }))
 }
 
 /// A snapshot now and after each change, until `stopping` fires
-async fn follow(workers: Workers, stopping: CancellationToken) -> impl IntoResponse {
-    let mut changes = workers.changes();
-    let mut snapshot = HiveSnapshot { devices: workers.devices().await, workers: changes.workers() };
+async fn follow(HiveState { models, workers }: HiveState, stopping: CancellationToken) -> impl IntoResponse {
+    let (mut changes, mut downloads) = (workers.changes(), models.changes());
+    let mut devices = workers.devices().await;
+    let mut last = None;
     rbee_jobs::sse(async_stream::stream! {
         loop {
-            let json = serde_json::to_string(&snapshot).expect("a snapshot has only text keys");
-            yield Ok::<_, Infallible>(Event::default().data(json));
-            loop {
-                if stopping.run_until_cancelled(changes.next()).await.is_none() {
-                    return;
-                }
-                let devices = changes.devices().unwrap_or_else(|| snapshot.devices.clone());
-                let now = HiveSnapshot { devices, workers: changes.workers() };
-                if now != snapshot {
-                    snapshot = now;
-                    break;
-                }
+            // First, so that a change during the look at the models gives another look.
+            downloads.mark_unchanged();
+            devices = changes.devices().unwrap_or(devices);
+            let now = HiveSnapshot {
+                devices: devices.clone(),
+                workers: changes.workers(),
+                installed: workers.installed().workers,
+                models: models.list(|id| workers.users_of(id)).models,
+            };
+            if last.as_ref() != Some(&now) {
+                let json = serde_json::to_string(&now).expect("a snapshot has only text keys");
+                yield Ok::<_, Infallible>(Event::default().data(json));
+                last = Some(now);
+            }
+            tokio::select! {
+                _ = stopping.cancelled() => return,
+                _ = changes.next() => {}
+                Ok(()) = downloads.changed() => {}
             }
         }
     })
+}
+
+/// The snapshots that a hive sends, each after at most 20 s
+#[cfg(test)]
+pub(crate) async fn snapshots(hive: HiveState, stopping: CancellationToken) -> impl AsyncFnMut() -> Option<HiveSnapshot> {
+    use futures::StreamExt;
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}/v1/state/stream", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, routes(hive, stopping)).await.unwrap() });
+    let mut events = Box::pin(rbee_jobs::sse_events(reqwest::get(url).await.unwrap()));
+    async move || {
+        let event = tokio::time::timeout(std::time::Duration::from_secs(20), events.next()).await.expect("no snapshot");
+        event.map(|event| serde_json::from_str(&event.unwrap().data).unwrap())
+    }
 }

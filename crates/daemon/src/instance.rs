@@ -33,6 +33,9 @@ pub struct Record {
     /// With the port on which it listens, also when it was told to take any
     #[serde(flatten)]
     pub settings: Settings,
+    /// What its file alone gives, for one that systemd started: a command does not know the environment of the user
+    /// manager, so only this can be compared. `None` when the file alone is refused.
+    pub(crate) in_file: Option<Box<Settings>>,
     /// Its other settings
     pub(crate) others: Others,
     pub version: String,
@@ -226,6 +229,7 @@ mod tests {
                 allowed_origins: vec![],
                 trusted_hosts: vec![],
             },
+            in_file: None,
             others: [("HF_HOME".to_string(), other)].into(),
             version: "0.2.0".into(),
             supervised: false,

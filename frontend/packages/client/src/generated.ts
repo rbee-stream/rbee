@@ -141,7 +141,15 @@ export type HiveOperation =
 /**
  * What a hive sends on `/v1/state/stream`: all of it at first and after each change.
  */
-export type HiveSnapshot = { devices: Device[]; workers: WorkerInfo[] }
+export type HiveSnapshot = { devices: Device[]; 
+/**
+ * As `model_list` tells them
+ */
+models: ModelInfo[]; workers: WorkerInfo[]; 
+/**
+ * The worker programs that the hive downloaded
+ */
+installed: InstalledWorker[] }
 
 export type InferRequest = ({ messages: ChatMessage[] } | { prompt: string }) & ({ max_tokens?: number | null; temperature?: number | null; top_p?: number | null; top_k?: number | null; repetition_penalty?: number | null; seed?: number | null; 
 /**
@@ -343,7 +351,7 @@ export type WorkerState = "starting" | "ready" | "stopping" |
 "failed"
 
 
-export const PROTOCOL = 9 as const
+export const PROTOCOL = 10 as const
 
 export const PROTOCOL_HEADER = "x-rbee-protocol" as const
 
@@ -408,4 +416,24 @@ export const SUPPORTED_ARCHITECTURES = [
   "qwen2",
   "phi3",
   "gemma3"
+] as const
+
+export const PREFERRED_QUANTS = [
+  "Q4_K_M",
+  "Q4_K_S",
+  "Q5_K_M",
+  "Q4_0",
+  "Q5_K_S",
+  "Q5_0",
+  "Q6_K",
+  "Q8_0",
+  "Q3_K_M",
+  "F16",
+  "BF16"
+] as const
+
+export const NOT_A_MODEL = [
+  "mmproj",
+  "imatrix.gguf",
+  "imatrix_unsloth.gguf"
 ] as const

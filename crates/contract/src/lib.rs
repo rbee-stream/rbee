@@ -18,6 +18,7 @@ pub const DEFAULT_TOP_P: f32 = 0.9;
 pub const DEFAULT_TOP_K: u32 = 50;
 
 mod access;
+mod gguf_file;
 mod hive;
 mod infer;
 mod job;
@@ -27,6 +28,7 @@ mod state;
 mod worker;
 
 pub use access::{AccessCode, PairCode, PairRequest, Paired, Refusal, RefusalCode};
+pub use gguf_file::{choose_file, is_split_part, NoSingleFile, NOT_A_MODEL, PREFERRED_QUANTS};
 pub use hive::{
     HiveOperation, InstalledWorker, InstalledWorkers, ModelInfo, ModelList, ModelState, WorkerList, WorkerSpawned,
 };

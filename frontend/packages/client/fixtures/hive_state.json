@@ -20,6 +20,24 @@
       "compute_capability": null
     }
   ],
+  "models": [
+    {
+      "id": "Qwen/Qwen2.5-0.5B-Instruct-GGUF:qwen2.5-0.5b-instruct-q4_k_m.gguf",
+      "name": "Qwen2.5-0.5B-Instruct-GGUF",
+      "size": 397808192,
+      "state": "ready",
+      "used_by": ["cuda0-7f3a"]
+    },
+    {
+      "id": "bartowski/Llama-3.2-3B-Instruct-GGUF:Llama-3.2-3B-Instruct-Q4_K_M.gguf",
+      "name": "Llama-3.2-3B-Instruct-GGUF",
+      "size": 2019377696,
+      "state": "downloading",
+      "percent": 42.5,
+      "job_id": "job-8a1d3b4e-2f50-4c0b-8b57-0d6f5b2f9a10",
+      "used_by": []
+    }
+  ],
   "workers": [
     {
       "id": "cuda0-7f3a",
@@ -49,6 +67,15 @@
       "state": "failed",
       "active": 0,
       "reason": "It ended with exit status: 1. The end of its log:\nError: The model is broken"
+    }
+  ],
+  "installed": [
+    {
+      "kind": "llm",
+      "backend": "cuda",
+      "version": "0.2.0",
+      "size": 48234496,
+      "path": "/home/user/.local/share/rbee/workers/0.2.0/llm-worker-rbee-cuda"
     }
   ]
 }

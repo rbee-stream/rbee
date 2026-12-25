@@ -87,7 +87,7 @@ pub struct Listener {
 
 /// Claims to be the daemon of this account, and listens. Callers wait until [`serve`].
 pub async fn listen(
-    daemon: &Daemon,
+    daemon: &'static Daemon,
     source: &Source,
     settings: &Settings,
     version: &str,
@@ -97,8 +97,10 @@ pub async fn listen(
     let port = TcpListener::bind(address).await.with_context(|| {
         format!("Could not listen on {address}. Another port can be set with {}", daemon.port_var)
     })?;
+    let in_file = || Settings::read(daemon, &source.clone().without_environment(), None).ok().map(Box::new);
     let record = Record {
         settings: Settings { port: port.local_addr()?.port(), ..settings.clone() },
+        in_file: source.supervised().then(in_file).flatten(),
         others: source.others(daemon),
         version: version.to_string(),
         supervised: source.supervised(),

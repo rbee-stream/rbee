@@ -1,8 +1,8 @@
 //! The TypeScript client is tested against the same files.
 
 use rbee_contract::{
-    Capabilities, ErrorCode, HiveSnapshot, InstalledWorkers, JobAccepted, JobError, JobEvent, ModelInfo, ModelList,
-    PairRequest, Paired, QueenSnapshot, Refusal, WorkerList, WorkerSpawned,
+    choose_file, Capabilities, ErrorCode, HiveSnapshot, InstalledWorkers, JobAccepted, JobError, JobEvent, ModelInfo, ModelList,
+    NoSingleFile, PairRequest, Paired, QueenSnapshot, Refusal, WorkerList, WorkerSpawned,
 };
 use serde::{de::DeserializeOwned, Serialize};
 use serde_json::{json, Value};
@@ -66,4 +66,18 @@ fn an_accepted_job_says_where_its_stream_is() {
     let expected = fixture("job_accepted");
     let accepted = JobAccepted::new(expected["job_id"].as_str().unwrap().to_string());
     assert_eq!(serde_json::to_value(accepted).unwrap(), expected);
+}
+
+#[test]
+fn a_repository_means_the_file_that_the_client_offers() {
+    for case in fixture("gguf_files").as_array().unwrap() {
+        let files: Vec<&str> = case["files"].as_array().unwrap().iter().map(|file| file.as_str().unwrap()).collect();
+        let found = match choose_file(files.iter().copied()) {
+            Ok(file) => json!({"files": files, "chosen": file}),
+            Err(NoSingleFile::Several(several)) => json!({"files": files, "several": several}),
+            Err(NoSingleFile::OnlyParts) => json!({"files": files, "none": "only_parts"}),
+            Err(NoSingleFile::NoModel) => json!({"files": files, "none": "no_model"}),
+        };
+        assert_eq!(&found, case);
+    }
 }

@@ -1,5 +1,6 @@
 use crate::{instance, Daemon, HIVE};
 use anyhow::{bail, ensure, Context, Result};
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, HashMap};
@@ -28,6 +29,7 @@ pub fn environment() -> HashMap<String, String> {
 }
 
 /// Where the settings of a daemon come from: its environment, then ~/.config/rbee/<hive|queen>.env
+#[derive(Clone)]
 pub struct Source {
     /// Those of the daemon
     names: &'static [&'static str],
@@ -179,6 +181,14 @@ pub(crate) fn read_if_present(path: &Path) -> Result<Option<String>> {
         Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
         Err(error) => Err(error).with_context(|| format!("Could not read {}", path.display())),
     }
+}
+
+/// What a daemon wrote in a JSON file, `None` when there is no such file. One that can not be read is an error, because
+/// the next write would lose what is in it.
+pub fn read_kept<T: DeserializeOwned>(path: &Path) -> Result<Option<T>> {
+    let Some(text) = read_if_present(path)? else { return Ok(None) };
+    let kept = serde_json::from_str(&text);
+    kept.map(Some).with_context(|| format!("Could not read {}. Repair or delete it", path.display()))
 }
 
 /// Write a file that only this account can read, whole or not at all.

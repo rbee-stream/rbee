@@ -1,4 +1,4 @@
-use crate::{Backend, WorkerKind};
+use crate::{Backend, InstalledWorker, ModelInfo, WorkerKind};
 use serde::{Deserialize, Serialize};
 
 /// Answer of a hive's `/v1/capabilities`.
@@ -41,7 +41,11 @@ pub enum DeviceType {
 #[cfg_attr(feature = "ts", derive(specta::Type))]
 pub struct HiveSnapshot {
     pub devices: Vec<Device>,
+    /// As `model_list` tells them
+    pub models: Vec<ModelInfo>,
     pub workers: Vec<WorkerInfo>,
+    /// The worker programs that the hive downloaded
+    pub installed: Vec<InstalledWorker>,
 }
 
 /// A worker that a hive started.

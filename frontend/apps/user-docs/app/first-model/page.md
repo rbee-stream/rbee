@@ -10,8 +10,9 @@ rbee model download Qwen/Qwen2.5-0.5B-Instruct-GGUF
 rbee model list
 ```
 
-A model is a repository on Hugging Face with GGUF files. rbee picks one file of it: the first of the kinds `Q4_K_M`, `Q5_K_M`,
-`Q4_0`, `Q5_0`, `Q8_0` and `F16` that is there. To choose the file yourself, put its name after a colon:
+A model is a repository on Hugging Face with GGUF files. rbee picks one file of it: the first of the kinds `Q4_K_M`, `Q4_K_S`,
+`Q5_K_M`, `Q4_0`, `Q5_K_S`, `Q5_0`, `Q6_K`, `Q8_0`, `Q3_K_M`, `F16` and `BF16` that is there. If there is none of these, it takes
+the only file, and asks you to name one when there are several. To choose the file yourself, put its name after a colon:
 
 ```bash
 rbee model download Qwen/Qwen2.5-0.5B-Instruct-GGUF:qwen2.5-0.5b-instruct-q8_0.gguf

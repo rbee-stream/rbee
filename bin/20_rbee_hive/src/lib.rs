@@ -86,7 +86,7 @@ async fn run(args: RunArgs, env: HashMap<String, String>) -> Result<()> {
     let (builds, worker_settings) = (WorkerBuilds::new(&source)?, WorkerSettings::read(&source));
     let workers = Workers::new(&source.state_dir, models.clone(), builds, worker_settings)?;
     let hive = HiveState { models, workers: workers.clone() };
-    let pairing = Arc::new(Pairing::load(source.config_dir.join("hive-tokens.json")));
+    let pairing = Arc::new(Pairing::load(source.config_dir.join("hive-tokens.json"))?);
     let (jobs, stopping) = (Jobs::default(), CancellationToken::new());
     let app = app(&settings, hive, pairing.clone(), jobs.clone(), stopping.clone());
 
@@ -114,7 +114,7 @@ fn app(
     let workers = hive.workers.clone();
     let routes = Router::new()
         .route("/v1/capabilities", get(|| async move { Json(Capabilities { devices: workers.devices().await }) }))
-        .merge(state::routes(hive.workers.clone(), stopping))
+        .merge(state::routes(hive.clone(), stopping))
         .merge(rbee_jobs::routes(jobs, move |operation| job_router::accept(&starter, &hive, operation)))
         .merge(pairing::routes(pairing, access.clone()));
     rbee_daemon::app::<Page>(routes, access, VERSION)

@@ -72,7 +72,7 @@ fn state_with(worker: &str, end: CancellationToken) -> Response {
         job_id: None,
         reason: None,
     };
-    let snapshot = serde_json::to_string(&HiveSnapshot { devices: vec![], workers: vec![worker] }).unwrap();
+    let snapshot = serde_json::to_string(&HiveSnapshot { devices: vec![], models: vec![], workers: vec![worker], installed: vec![] }).unwrap();
     let first = stream::iter([Ok::<_, Infallible>(Event::default().data(snapshot))]);
     rbee_jobs::sse(first.chain(stream::pending()).take_until(end.cancelled_owned())).into_response()
 }
@@ -274,7 +274,7 @@ async fn a_silent_hive_is_offline() {
 
     // Answers, and then sends nothing or one state
     for states in [0, 1] {
-        let snapshot = format!("data: {}\n\n", r#"{"devices": [], "workers": []}"#);
+        let snapshot = format!("data: {}\n\n", r#"{"devices": [], "models": [], "workers": [], "installed": []}"#);
         let answer = move |_| {
             let states = stream::iter(vec![Ok::<_, Infallible>(snapshot.clone()); states]);
             axum::body::Body::from_stream(states.chain(stream::pending()))

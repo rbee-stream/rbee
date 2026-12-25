@@ -4,12 +4,12 @@ import {
   checkHealth,
   deleteModel,
   getDevices,
-  listInstalledWorkers,
   listModels,
   normalizeHiveUrl,
   pairHive,
   spawnWorker,
   stopWorker,
+  unpairHive,
 } from './hive'
 import { authHeaders, type HivePairingError, needsPairing, OtherVersionError, takeTokenFromAddress } from './http'
 import { eventStream, type FakeHive, fakeHive, fixture, jobStream } from './testing'
@@ -110,16 +110,6 @@ describe('workers', () => {
     expect(hive.posted).toEqual([{ operation: 'worker_spawn', model: 'org/repo' }])
   })
 
-  it('come from the result of the job', async () => {
-    hive = await fakeHive((res) => res.end(resultStream(fixture('worker_list_installed'))))
-    expect({ workers: await listInstalledWorkers(hive.url) }).toEqual(fixture('worker_list_installed'))
-  })
-
-  it('may be none', async () => {
-    hive = await fakeHive((res) => res.end(resultStream({ workers: [] })))
-    expect(await listInstalledWorkers(hive.url)).toEqual([])
-  })
-
   it('are stopped by name', async () => {
     hive = await fakeHive((res) => res.end(jobStream('done')))
     await stopWorker(hive.url, 'cpu0-02be')
@@ -167,6 +157,46 @@ describe('pairing', () => {
     await listModels(hive.url)
     expect(seen).toEqual(['Bearer rbee_t'])
     expect(hive.requests.join()).not.toContain('rbee_t')
+  })
+
+  it('ends on the hive first, and the token stays while the hive can not save that', async () => {
+    let status = 500
+    const seen: (string | undefined)[] = []
+    hive = await fakeHive(() => {}, {
+      'DELETE /v1/pair': (res, req) => {
+        seen.push(req.headers.authorization)
+        res.writeHead(status).end(status === 500 ? '{"error":"internal","message":"The disk is full"}' : undefined)
+      },
+    })
+    const kept = { [hive.url]: 'mine', 'http://other:7835': 'kept' }
+    stored[TOKENS] = JSON.stringify(kept)
+    await expect(unpairHive(hive.url)).rejects.toThrow('The disk is full')
+    expect(JSON.parse(stored[TOKENS])).toEqual(kept)
+    status = 204
+    await unpairHive(hive.url)
+    expect(JSON.parse(stored[TOKENS])).toEqual({ 'http://other:7835': 'kept' })
+    expect(seen).toEqual(['Bearer mine', 'Bearer mine'])
+  })
+
+  it('ends in this browser when the hive does not know the token or is not there', async () => {
+    hive = await fakeHive(() => {}, { 'DELETE /v1/pair': (res) => void res.writeHead(401).end('{}') })
+    for (const url of [hive.url, 'http://127.0.0.1:1']) {
+      stored[TOKENS] = JSON.stringify({ [url]: 'mine' })
+      await unpairHive(url)
+      expect(JSON.parse(stored[TOKENS])).toEqual({})
+    }
+  })
+
+  it('does not forget the token of a pairing that came during the end of the last one', async () => {
+    hive = await fakeHive(() => {}, {
+      'DELETE /v1/pair': (res) => {
+        stored[TOKENS] = JSON.stringify({ [hive.url]: 'new' })
+        res.writeHead(204).end()
+      },
+    })
+    stored[TOKENS] = JSON.stringify({ [hive.url]: 'mine' })
+    await unpairHive(hive.url)
+    expect(JSON.parse(stored[TOKENS])).toEqual({ [hive.url]: 'new' })
   })
 })
 

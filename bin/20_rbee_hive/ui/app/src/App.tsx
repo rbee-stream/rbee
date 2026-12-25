@@ -12,8 +12,7 @@ export default function App() {
     () =>
       new QueryClient({
         defaultOptions: {
-          // 'always': the hive is on this machine or network, also when there is no internet.
-          queries: { retry: 1, networkMode: 'always', refetchOnWindowFocus: false },
+          // The hive is on this machine or network, also when there is no internet.
           mutations: { networkMode: 'always' },
         },
       }),

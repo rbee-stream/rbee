@@ -1,43 +1,38 @@
 import {
-  getDevices,
   type HiveSnapshot,
   type JobOutcome,
-  listInstalledWorkers,
-  listModels,
   needsPairing,
   type OnProgress,
   OtherVersionError,
   subscribe,
-  type WorkerInfo,
 } from '@rbee/client'
 import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 
 /** The hive serves this page. */
 export const HIVE_URL = window.location.origin
 
-export const useDevices = () => useQuery({ queryKey: ['devices'], queryFn: () => getDevices(HIVE_URL) })
+const STATE = ['state']
 
-export const useModels = () =>
-  useQuery({
-    queryKey: ['models'],
-    queryFn: () => listModels(HIVE_URL),
-    refetchInterval: ({ state }) => (state.data?.some((model) => model.state === 'downloading') ? 3000 : false),
-  })
+/** The hive tells each change of all that it knows; `useConnection` stores it. Undefined until the first one. */
+const useSnapshot = <Part extends keyof HiveSnapshot>(part: Part) =>
+  useQuery<HiveSnapshot, Error, HiveSnapshot[Part]>({
+    queryKey: STATE,
+    queryFn: skipToken,
+    select: (snapshot) => snapshot[part],
+  }).data
 
-// Filled by `useConnection`: the hive tells each change of its workers.
-export const useWorkers = () => useQuery<WorkerInfo[]>({ queryKey: ['workers'], queryFn: skipToken })
-
-export const useInstalledWorkers = () =>
-  useQuery({ queryKey: ['installed'], queryFn: () => listInstalledWorkers(HIVE_URL) })
+export const useDevices = () => useSnapshot('devices')
+export const useModels = () => useSnapshot('models')
+export const useWorkers = () => useSnapshot('workers')
+export const useInstalledWorkers = () => useSnapshot('installed')
 
 /**
  * Whether the hive answers (null until that is known), and what keeps this page from it: this browser is not paired, or
- * the hive was updated. Keeps the workers up to date, and reads the lists again after a loss.
+ * the hive was updated. Keeps the state of the hive up to date.
  */
 export function useConnection() {
   const client = useQueryClient()
-  const lost = useRef(false)
   const [connected, setConnected] = useState<boolean | null>(null)
   const [error, setError] = useState<unknown>()
 
@@ -45,12 +40,10 @@ export function useConnection() {
     () =>
       subscribe(
         HIVE_URL,
-        ({ workers }: HiveSnapshot) => client.setQueryData(['workers'], workers),
+        (snapshot: HiveSnapshot) => client.setQueryData(STATE, snapshot),
         (now, error) => {
           setConnected(now)
           setError(error)
-          if (now && lost.current) void client.invalidateQueries()
-          lost.current = !now
         },
       ),
     [client],
@@ -62,9 +55,8 @@ export function useConnection() {
   }
 }
 
-/** One change of the hive at a time, sent once. All lists are read again when it ended, however it ended. */
+/** One change of the hive at a time, sent once */
 export function useChange<Input = void>(change: (input: Input, onProgress: OnProgress) => Promise<unknown>) {
-  const client = useQueryClient()
   const [progress, setProgress] = useState('')
   const { mutate, isPending, error, reset } = useMutation({
     mutationFn: (input: Input) =>
@@ -73,7 +65,6 @@ export function useChange<Input = void>(change: (input: Input, onProgress: OnPro
       ),
     retry: false,
     onMutate: () => setProgress(''),
-    onSettled: () => client.invalidateQueries(),
   })
   return { run: mutate, pending: isPending, error, clear: reset, progress: isPending ? progress : '' }
 }

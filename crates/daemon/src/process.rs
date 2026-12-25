@@ -376,7 +376,7 @@ pub(crate) fn settings_for(
 
 /// What is not the same in the version and the [`Settings`] of the running daemon and one that would start now
 fn differences(record: &Record, settings: &Settings, version: &str) -> Vec<&'static str> {
-    let now = &record.settings;
+    let now = record.in_file.as_deref().unwrap_or(&record.settings);
     let differs = [
         ("version", record.version != version),
         // 0 is any port.

@@ -380,7 +380,7 @@ mod tests {
         };
         let online = |workers| MachineState::Online {
             version: "0.2.0".into(),
-            snapshot: HiveSnapshot { devices: Vec::new(), workers },
+            snapshot: HiveSnapshot { devices: Vec::new(), models: Vec::new(), workers, installed: Vec::new() },
         };
         let worker = WorkerInfo {
             id: "cpu0-7f3a".into(),

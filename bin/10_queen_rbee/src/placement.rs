@@ -192,7 +192,7 @@ mod tests {
     }
 
     fn online(name: &str, workers: Vec<WorkerInfo>) -> MachineStatus {
-        let snapshot = HiveSnapshot { devices: vec![], workers };
+        let snapshot = HiveSnapshot { devices: vec![], models: vec![], workers, installed: vec![] };
         machine(name, MachineState::Online { version: "0.2.0".into(), snapshot })
     }
 

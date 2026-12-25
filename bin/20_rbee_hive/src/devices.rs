@@ -3,25 +3,31 @@
 use rbee_contract::{Backend, Device, DeviceType};
 use std::path::PathBuf;
 use std::process::Stdio;
+use std::sync::Arc;
 use std::time::Duration;
 use tokio::process::Command;
-use tokio::sync::watch;
-use tokio::time::timeout;
+use tokio::sync::{watch, Mutex};
+use tokio::time::{timeout, Instant};
 
-/// nvidia-smi hangs with a broken driver
-const ANSWER_LIMIT: Duration = Duration::from_secs(10);
+/// nvidia-smi hangs with a broken driver. Less than any caller of the hive waits for an answer.
+const ANSWER_LIMIT: Duration = Duration::from_secs(5);
+/// How long nvidia-smi is not asked again after it failed
+const FAILURE_COUNTS: Duration = Duration::from_secs(60);
 
 /// Finds the devices
+#[derive(Clone)]
 pub(crate) struct Devices {
     /// Where nvidia-smi can be
     path: String,
     /// Set once a GPU was found: a driver can come up later than the hive
     found: watch::Sender<Option<Vec<Device>>>,
+    /// When nvidia-smi failed. Locked while it is asked, so that one answer is for all who wait
+    failed: Arc<Mutex<Option<Instant>>>,
 }
 
 impl Devices {
     pub(crate) fn new(path: String) -> Self {
-        Self { path, found: watch::Sender::new(None) }
+        Self { path, found: watch::Sender::new(None), failed: Arc::default() }
     }
 
     /// The devices: GPUs first, the CPU last
@@ -29,15 +35,28 @@ impl Devices {
         if let Some(devices) = self.found.borrow().clone() {
             return devices;
         }
+        let this = self.clone();
+        // A task of its own, so that a caller that goes does not end the look of the others.
+        tokio::spawn(async move { this.look().await }).await.expect("a look does not panic")
+    }
+
+    async fn look(&self) -> Vec<Device> {
+        let mut failed = self.failed.lock().await;
+        if let Some(devices) = self.found.borrow().clone() {
+            return devices;
+        }
+        let answer = if failed.is_some_and(|at| at.elapsed() < FAILURE_COUNTS) {
+            String::new()
+        } else {
+            let answer = self.nvidia_smi().await;
+            *failed = answer.is_none().then(Instant::now);
+            answer.unwrap_or_default()
+        };
         let cores = std::thread::available_parallelism().map_or(1, |cores| cores.get());
         let apple = cfg!(all(target_os = "macos", target_arch = "aarch64"));
-        let devices = describe(&self.nvidia_smi().await, apple, cores, ram_gb());
+        let devices = describe(&answer, apple, cores, ram_gb());
         if devices.len() > 1 {
-            self.found.send_if_modified(|found| {
-                let first = found.is_none();
-                found.get_or_insert_with(|| devices.clone());
-                first
-            });
+            self.found.send_replace(Some(devices.clone()));
         }
         devices
     }
@@ -47,26 +66,26 @@ impl Devices {
         self.found.subscribe()
     }
 
-    /// One line for each card, nothing without cards
-    async fn nvidia_smi(&self) -> String {
+    /// One line for each card, nothing without the program, `None` when it failed
+    async fn nvidia_smi(&self) -> Option<String> {
         let mut paths = std::env::split_paths(&self.path).map(|folder| folder.join("nvidia-smi"));
-        let Some(program) = paths.find(|path: &PathBuf| path.is_file()) else { return String::new() };
+        let Some(program) = paths.find(|path: &PathBuf| path.is_file()) else { return Some(String::new()) };
         let mut command = Command::new(program);
         command.args(["--query-gpu=index,uuid,name,memory.total,compute_cap", "--format=csv,noheader,nounits"]);
         command.stdin(Stdio::null()).kill_on_drop(true);
         match timeout(ANSWER_LIMIT, command.output()).await {
-            Ok(Ok(output)) if output.status.success() => String::from_utf8_lossy(&output.stdout).into_owned(),
+            Ok(Ok(output)) if output.status.success() => Some(String::from_utf8_lossy(&output.stdout).into_owned()),
             Ok(Ok(output)) => {
                 tracing::warn!("nvidia-smi failed: {}", String::from_utf8_lossy(&output.stderr).trim());
-                String::new()
+                None
             }
             Ok(Err(error)) => {
                 tracing::warn!("Could not run nvidia-smi: {error}");
-                String::new()
+                None
             }
             Err(_) => {
                 tracing::warn!("nvidia-smi gave no answer in {} s", ANSWER_LIMIT.as_secs());
-                String::new()
+                None
             }
         }
     }
@@ -158,6 +177,33 @@ mod tests {
         std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
         assert_eq!(devices.all().await[0].id, "GPU-0");
         std::fs::remove_file(&program).unwrap();
+        assert_eq!(devices.all().await[0].id, "GPU-0");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_program_that_hangs_is_waited_for_once() {
+        use std::os::unix::fs::PermissionsExt;
+        let folder = tempfile::tempdir().unwrap();
+        let program = folder.path().join("nvidia-smi");
+        std::fs::write(&program, "#!/bin/sh\nexec sleep 60\n").unwrap();
+        std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let devices = Devices::new(folder.path().display().to_string());
+        let since = Instant::now();
+        let seconds = || since.elapsed().as_secs();
+
+        // One caller goes before the answer.
+        assert!(timeout(Duration::from_secs(2), devices.all()).await.is_err());
+        let (first, second) = tokio::join!(devices.all(), devices.all());
+        assert_eq!((first.len(), second.len(), seconds()), (1, 1, 5));
+        assert_eq!((devices.all().await.len(), seconds()), (1, 5));
+
+        // A driver that came up is found a minute later.
+        std::fs::remove_file(&program).unwrap();
+        std::fs::write(&program, format!("#!/bin/sh\nprintf '{RTX_3090}'\n")).unwrap();
+        std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
+        assert_eq!(devices.all().await.len(), 1);
+        tokio::time::advance(FAILURE_COUNTS).await;
+        tokio::time::resume();
         assert_eq!(devices.all().await[0].id, "GPU-0");
     }
 }

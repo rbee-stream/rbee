@@ -125,8 +125,31 @@ describe('GGUF files', () => {
     expect(obstacleTo('llama', deepseek)?.kind).toBe('split')
   })
 
+  it.each([
+    ['Q4_K_M/00001-of-00002.gguf', 'Q4_K_M'],
+    ['big/00001-of-00002.gguf', 'big'],
+    ['Q4_K_M/big-00001-of-00002.gguf', 'big'],
+    ['00001-of-00002.gguf', '00001-of-00002'],
+  ])('that exist only in parts have a name: %s', (path, label) => {
+    expect(ggufFilesOf([{ path, size: 1 }])).toEqual({ whole: [], split: [label] })
+  })
+
   it('leave out what stands beside a model', () => {
     expect(ggufFilesOf(recorded.gated.tree).whole.map((file) => file.path)).toEqual(['gemma-3-4b-it-q4_0.gguf'])
+  })
+
+  it('are recommended as a hive chooses, among those that fit', () => {
+    const files = ['a-Q8_0.gguf', 'a-Q4_K_S.gguf', 'a-IQ2_M.gguf', 'mmproj-F16.gguf']
+    const { whole } = ggufFilesOf(files.map((path, i) => ({ path, size: (4 - i) * 1024 ** 3 })))
+    expect(pickGgufFile(whole)?.path).toBe('a-Q4_K_S.gguf')
+    expect(pickGgufFile(whole, 3.5)?.path).toBe('a-IQ2_M.gguf')
+    expect(pickGgufFile(whole, 1)?.path).toBe('a-IQ2_M.gguf')
+    // A hive would ask here.
+    const unknown = [
+      { path: 'b-IQ3_M.gguf', size: 3 },
+      { path: 'b-IQ2_M.gguf', size: 2 },
+    ]
+    expect(pickGgufFile(ggufFilesOf(unknown).whole)?.path).toBe('b-IQ2_M.gguf')
   })
 
   it('that could not be loaded are not "none"', () => {
@@ -155,7 +178,10 @@ describe('the catalog', () => {
     expect(failed).toBe(false)
     const found = models.filter((model) => model.org === 'x')
     expect(found.map((model) => model.id)).toEqual(['x/runs-GGUF'])
-    expect(found[0]).toMatchObject({ gated: true, size: { bytes: 26441533376 } })
+    expect(found[0]).toMatchObject({
+      gated: true,
+      size: { file: 'mixtral-8x7b-instruct-v0.1.Q4_K_M.gguf', bytes: 26441533376 },
+    })
     // Their files could not be loaded.
     expect(models.filter((model) => model.org !== 'x').every((model) => !model.size)).toBe(true)
   })

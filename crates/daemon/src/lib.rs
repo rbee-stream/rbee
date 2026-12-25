@@ -17,7 +17,7 @@ pub use instance::{local, read, state_dir, Address, Record, State};
 pub use machines::Machine;
 pub use process::{control, Command, Control, RunArgs, Status, OTHER_SETTINGS, STOPPED};
 pub use serve::{app, exit, listen, serve, Listener};
-pub use settings::{environment, write_private, Settings, Source};
+pub use settings::{environment, read_kept, write_private, Settings, Source};
 pub use share::{share, shared, Shared};
 
 /// One of the two daemons

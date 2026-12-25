@@ -376,6 +376,15 @@ fn the_docs_have_the_defaults_of_a_worker() {
     }
 }
 
+#[test]
+fn the_docs_have_the_kinds_of_files_that_are_chosen() {
+    let page = read_to_string(repository().join(PAGES).join("first-model/page.md")).unwrap();
+    let kinds: Vec<String> = rbee_contract::PREFERRED_QUANTS.iter().map(|kind| format!("`{kind}`")).collect();
+    let (last, first) = kinds.split_last().unwrap();
+    let list = format!("the first of the kinds {} and {last} that is there", first.join(", "));
+    assert!(page.replace('\n', " ").contains(&list), "first-model: {list}");
+}
+
 /// The parts of a text that start with `start` and go on with letters that `goes_on` accepts
 fn names<'a>(
     text: &'a str,

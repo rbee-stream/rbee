@@ -1,16 +1,6 @@
 // The operations of rbee-hive, the service that runs on each of the user's machines.
 // No rbee.stream server sits in between: the browser talks to the hive directly.
-import type {
-  Capabilities,
-  Device,
-  HiveOperation,
-  InstalledWorker,
-  InstalledWorkers,
-  ModelInfo,
-  ModelList,
-  Paired,
-  PairRequest,
-} from './generated'
+import type { Capabilities, Device, HiveOperation, ModelInfo, ModelList, Paired, PairRequest } from './generated'
 import { HIVE_PORT } from './generated'
 import { authHeaders, forgetHiveToken, send, setHiveToken, throwIfRefused } from './http'
 import { type JobOutcome, type OnProgress, runJob } from './jobs'
@@ -68,16 +58,22 @@ export async function pairHive(hiveUrl: string, code: string): Promise<void> {
   setHiveToken(hiveUrl, token)
 }
 
-/** Revoke this browser's token on the hive (best effort) and forget it here. */
+/**
+ * Revoke this browser's token on the hive and forget it here. Throws when the hive could not save that: the token is
+ * still valid then, and stays here for another try.
+ */
 export async function unpairHive(hiveUrl: string): Promise<void> {
   const headers = authHeaders(hiveUrl)
-  forgetHiveToken(hiveUrl)
   if (!headers.Authorization) return
+  let res: Response | undefined
   try {
-    await send(hiveUrl, '/v1/pair', { method: 'DELETE', headers }, 4000)
+    res = await send(hiveUrl, '/v1/pair', { method: 'DELETE', headers }, 4000)
   } catch {
-    // Offline machine: the token is gone from this browser either way.
+    // Offline machine: the token goes from this browser either way.
   }
+  if (res && res.status >= 500) await throwIfRefused(hiveUrl, res, 'The machine could not end the pairing')
+  // Not one that a pairing gave in the meantime
+  if (authHeaders(hiveUrl).Authorization === headers.Authorization) forgetHiveToken(hiveUrl)
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -137,8 +133,4 @@ export function spawnWorker(hiveUrl: string, model: string, onProgress?: OnProgr
 /** Stop a worker, or forget one that failed. */
 export async function stopWorker(hiveUrl: string, id: string): Promise<void> {
   await resultOf(hiveUrl, { operation: 'worker_stop', worker_id: id })
-}
-
-export async function listInstalledWorkers(hiveUrl: string): Promise<InstalledWorker[]> {
-  return ((await resultOf(hiveUrl, { operation: 'worker_list_installed' })) as InstalledWorkers).workers
 }

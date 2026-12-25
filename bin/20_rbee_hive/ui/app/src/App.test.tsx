@@ -1,24 +1,21 @@
 import { answering } from '@rbee/client/fake-answer'
-import capabilities from '@rbee/client/fixtures/capabilities.json'
 import hiveState from '@rbee/client/fixtures/hive_state.json'
-import modelList from '@rbee/client/fixtures/model_list.json'
-import installed from '@rbee/client/fixtures/worker_list_installed.json'
 import { PROTOCOL } from '@rbee/client/generated'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import App from './App'
 
-const [READY] = modelList.models
 const MODEL = 'Qwen/Qwen2.5-0.5B-Instruct-GGUF:qwen2.5-0.5b-instruct-q4_k_m.gguf'
 const stream = (...events: unknown[]) => events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join('')
 const DONE = stream({ type: 'done' })
-const result = (value: unknown) => stream({ type: 'result', value }) + DONE
 const failed = (message: string) => stream({ type: 'failed', code: 'internal', message })
 const SPAWN_FAILED = failed('This model is not downloaded on this machine')
 
 /** The hive behind the page: what each operation streams, and the operations it got. */
 let answers: Record<string, string | Promise<string>>
 let operations: Record<string, unknown>[]
+/** The paths of all requests */
+let asked: string[]
 let send: (state: unknown) => void
 let drop: () => void
 let reachable: boolean
@@ -32,6 +29,7 @@ const button = (name: RegExp) => screen.getByRole<HTMLButtonElement>('button', {
 
 beforeEach(() => {
   operations = []
+  asked = []
   reachable = true
   protocol = PROTOCOL
   token = null
@@ -40,10 +38,7 @@ beforeEach(() => {
     getItem: (key: string) => stored.get(key) ?? null,
     setItem: (key: string, value: string) => stored.set(key, value),
   })
-  answers = {
-    model_list: result({ models: [READY] }),
-    worker_list_installed: result(installed),
-  }
+  answers = {}
   vi.stubGlobal(
     'fetch',
     answering(
@@ -51,6 +46,7 @@ beforeEach(() => {
         if (!reachable) throw new TypeError('Failed to fetch')
         const { pathname, origin } = new URL(url)
         expect(origin).toBe(window.location.origin)
+        asked.push(pathname)
         if (pathname === '/v1/pair') {
           if (JSON.parse(String(init.body)).code !== 'JX6H-3KY4') {
             return Response.json({ error: 'invalid_code' }, { status: 401 })
@@ -61,7 +57,6 @@ beforeEach(() => {
         if (token && new Headers(init.headers).get('authorization') !== `Bearer ${token}`) {
           return Response.json({ error: 'token_required', message: '' }, { status: 401 })
         }
-        if (pathname === '/v1/capabilities') return Response.json(capabilities)
         if (pathname === '/v1/state/stream') {
           return new Response(
             new ReadableStream({
@@ -135,12 +130,33 @@ it('shows the error of the last change of a model only', async () => {
   )
 })
 
-it('reads the models again after one is deleted', async () => {
+it('deletes a model', async () => {
   render(<App />)
   fireEvent.click(await screen.findByRole('button', { name: `Delete ${MODEL}` }))
-  answers.model_list = result({ models: [] })
+  await vi.waitFor(() => expect(sent('model_delete')).toEqual([{ operation: 'model_delete', id: MODEL }]))
+})
+
+it('follows what others do with the hive, and asks for nothing else', async () => {
+  render(<App />)
+  expect(await region('Models').findByText('Downloading 43%')).toBeTruthy()
+  const [ready, downloading] = hiveState.models
+  send({
+    devices: [{ ...hiveState.devices[0], name: 'New card' }],
+    models: [
+      { ...ready, used_by: [] },
+      { ...downloading, percent: 80 },
+    ],
+    workers: [],
+    installed: [],
+  })
+  expect(await region('Models').findByText('Downloading 80%')).toBeTruthy()
+  expect(region('Models').getByText('0.40 GB')).toBeTruthy()
+  expect(region('Devices').getByText('New card')).toBeTruthy()
+  expect(region('Workers').getByText(/^No worker is running/)).toBeTruthy()
+  expect(region('Installed workers').getByText(/^None yet/)).toBeTruthy()
+  send({ ...hiveState, models: [] })
   expect(await screen.findByText(/^No models yet/)).toBeTruthy()
-  expect(sent('model_delete')).toEqual([{ operation: 'model_delete', id: MODEL }])
+  expect(asked).toEqual(['/v1/state/stream'])
 })
 
 it('stops a worker', async () => {
@@ -154,11 +170,10 @@ it('stops a worker', async () => {
 it('downloads the model that is typed in', async () => {
   render(<App />)
   fireEvent.change(screen.getByLabelText('Download from Hugging Face'), { target: { value: ' org/repo:a.gguf ' } })
-  await region('Models').findByText(MODEL)
-  expect(sent('model_list')).toHaveLength(1)
   fireEvent.click(button(/^Download$/))
-  await vi.waitFor(() => expect(sent('model_list')).toHaveLength(2))
-  expect(sent('model_download')).toEqual([{ operation: 'model_download', model: 'org/repo:a.gguf' }])
+  await vi.waitFor(() =>
+    expect(sent('model_download')).toEqual([{ operation: 'model_download', model: 'org/repo:a.gguf' }]),
+  )
 })
 
 it('says that the connection is lost and keeps the lists', async () => {

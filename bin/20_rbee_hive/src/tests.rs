@@ -61,15 +61,15 @@ const DATA: &str = "/v1/capabilities";
 struct Hive {
     app: Router,
     pairing: Arc<Pairing>,
-    _dir: tempfile::TempDir,
+    dir: tempfile::TempDir,
 }
 
 fn hive(token: Option<&str>) -> Hive {
     let dir = tempfile::tempdir().unwrap();
-    let pairing = Arc::new(Pairing::load(dir.path().join("hive-tokens.json")));
+    let pairing = Arc::new(Pairing::load(dir.path().join("hive-tokens.json")).unwrap());
     let state = HiveState::in_folder(dir.path());
     let app = app(&settings(token), state, pairing.clone(), Jobs::default(), CancellationToken::new());
-    Hive { app, pairing, _dir: dir }
+    Hive { app, pairing, dir }
 }
 
 #[tokio::test]
@@ -209,6 +209,15 @@ async fn a_website_pairs_and_then_uses_the_hive() {
         assert_eq!(ask(app, "GET", DATA, &through_proxy, "").await.0, 200);
         let answer = ask(app, "GET", "/v1/pair/code", &paired, "").await;
         assert_eq!(refusal(answer), (403, "origin_not_allowed".into()));
+
+        let blocked = hive.dir.path().join("hive-tokens.json.tmp");
+        std::fs::create_dir(&blocked).unwrap();
+        let answer = ask(app, "DELETE", "/v1/pair", &paired, "").await;
+        assert!(answer.2.contains("The hive could not save this. Could not write "), "{}", answer.2);
+        assert_eq!(refusal(answer), (500, "internal".into()));
+        let code = json!({"code": hive.pairing.code()}).to_string();
+        assert_eq!(ask(app, "POST", "/v1/pair", &[SITE], &code).await.0, 500);
+        std::fs::remove_dir(&blocked).unwrap();
 
         assert_eq!(ask(app, "DELETE", "/v1/pair", &paired, "").await.0, 204);
         assert_eq!(refusal(ask(app, "GET", DATA, &paired, "").await), (401, "invalid_token".into()));

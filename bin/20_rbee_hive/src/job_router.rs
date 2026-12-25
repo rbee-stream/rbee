@@ -37,6 +37,7 @@ impl HiveState {
             library_path: "/made/up".into(),
             http: crate::download::client().build().unwrap(),
             locks: Default::default(),
+            changed: Default::default(),
         }
     }
 }

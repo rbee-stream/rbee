@@ -2,10 +2,10 @@
 
 use crate::download;
 use crate::gguf::Header;
-use crate::huggingface::{is_split_part, HuggingFace, RemoteFile};
+use crate::huggingface::{HuggingFace, RemoteFile};
 use anyhow::{ensure, Context, Result};
 use nix::sys::statvfs::statvfs;
-use rbee_contract::{resolve, ErrorCode, JobError, ModelId, ModelInfo, ModelList, ModelState, NoSingleModel};
+use rbee_contract::{is_split_part, resolve, ErrorCode, JobError, ModelId, ModelInfo, ModelList, ModelState, NoSingleModel};
 use rbee_daemon::write_private;
 use rbee_jobs::{JobCtx, Jobs, Policy};
 use reqwest::header::CONTENT_RANGE;
@@ -66,7 +66,7 @@ impl Folder {
 
 /// A download, from the request on
 #[derive(Clone)]
-struct Download {
+pub(crate) struct Download {
     query: ModelId,
     /// Has a file, unlike the query sometimes
     id: Option<ModelId>,
@@ -135,6 +135,11 @@ impl Models {
         };
         let at = models.iter().position(|model| model.id == id).expect("it is one of them");
         Ok(models.swap_remove(at))
+    }
+
+    /// Tells of each change of what `list` gives. The percentage of a download counts in whole numbers.
+    pub(crate) fn changes(&self) -> watch::Receiver<Vec<Download>> {
+        self.downloads.subscribe()
     }
 
     pub(crate) fn list(&self, users: impl Users) -> ModelList {
@@ -272,6 +277,8 @@ impl Models {
             return Err(JobError::new(ErrorCode::Conflict, message).into());
         }
         remove_folder(&folder.path)?;
+        // It was no download, but the list is another one.
+        self.downloads.send_modify(|_| ());
         Ok(true)
     }
 
@@ -437,7 +444,11 @@ impl Models {
             part.look(&bytes, file)?;
             part.file.write_all(&bytes).await.with_context(|| format!("Could not save {file}"))?;
             let percent = (part.length as f64 / size as f64 * 100.0) as f32;
-            self.change(job, |download| download.percent = Some(percent));
+            self.downloads.send_if_modified(|downloads| {
+                let Some(download) = downloads.iter_mut().find(|it| it.job_id == job.id) else { return false };
+                let before = download.percent.replace(percent);
+                before.map(f32::floor) != Some(percent.floor())
+            });
             job.percent(format!("Downloading {file}"), percent);
         }
         if part.length < size {

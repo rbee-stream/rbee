@@ -28,6 +28,7 @@
             "compute_capability": null
           }
         ],
+        "models": [],
         "workers": [
           {
             "id": "cuda0-7f3a",
@@ -58,7 +59,8 @@
             "active": 0,
             "reason": "It ended with exit status: 1. The end of its log:\nError: The model is broken"
           }
-        ]
+        ],
+        "installed": []
       }
     },
     {
@@ -74,7 +76,7 @@
       "source": "environment",
       "state": "online",
       "version": "0.2.0",
-      "snapshot": { "devices": [], "workers": [] }
+      "snapshot": { "devices": [], "models": [], "workers": [], "installed": [] }
     },
     {
       "name": "server",

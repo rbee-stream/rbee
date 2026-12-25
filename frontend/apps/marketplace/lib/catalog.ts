@@ -16,7 +16,8 @@ export interface CatalogEntry {
 export interface CatalogModel extends CatalogEntry {
   /** Absent when the files could not be loaded */
   size?: {
-    /** Of the recommended file */
+    /** Path of the recommended file */
+    file: string
     bytes: number
     memoryGb: number
     /** Of the smallest file */
@@ -77,7 +78,7 @@ async function withSize(entry: CatalogEntry): Promise<CatalogModel | null> {
   if (obstacleTo(undefined, files) || !file || !smallest) return null
   return {
     ...entry,
-    size: { bytes: file.size, memoryGb: memoryForGb(file), leastMemoryGb: memoryForGb(smallest) },
+    size: { file: file.path, bytes: file.size, memoryGb: memoryForGb(file), leastMemoryGb: memoryForGb(smallest) },
   }
 }
 

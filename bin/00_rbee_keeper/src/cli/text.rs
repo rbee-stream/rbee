@@ -166,7 +166,7 @@ mod tests {
         };
         let workers =
             vec![worker("cpu0-1", WorkerState::Ready, None), worker("cpu0-22", WorkerState::Failed, Some("no memory"))];
-        let snapshot = HiveSnapshot { devices: Vec::new(), workers };
+        let snapshot = HiveSnapshot { devices: Vec::new(), models: Vec::new(), workers, installed: Vec::new() };
         let mut state = QueenSnapshot {
             machines: vec![
                 machine("gpu", MachineState::Online { version: "0.2.0".into(), snapshot }),

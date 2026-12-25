@@ -11,7 +11,7 @@ The hive answers on `http://localhost:7835`. All bodies are JSON.
 |---|---|
 | `GET /health` | Answers `ok`. Open to all |
 | `GET /v1/capabilities` | The devices of the machine: `{"devices": [...]}` |
-| `GET /v1/state/stream` | Server-sent events, each with all devices and workers: one at first, and one after each change |
+| `GET /v1/state/stream` | Server-sent events, each with all devices, models, workers and installed worker programs: one at first, and one after each change |
 | `POST /v1/jobs` | Starts an [operation](#operations) as a job |
 | `GET /v1/jobs/{id}/stream` | The [events of a job](#events-of-a-job), from its first one on |
 | `DELETE /v1/jobs/{id}` | Cancels a job |
@@ -260,7 +260,8 @@ Content-Type: application/json
 The website keeps the token and sends it as `Authorization: Bearer <token>`. It stays valid when the hive restarts. A code works
 once; then there is a new one. After 10 wrong codes there is a new one too.
 
-`DELETE /v1/pair` with the token in the header ends the pairing and answers with status 204.
+`DELETE /v1/pair` with the token in the header ends the pairing and answers with status 204. When the hive can not save a pairing or
+its end, it answers with status 500 and nothing has changed: the code or the token can be used again.
 
 ### Which websites
 

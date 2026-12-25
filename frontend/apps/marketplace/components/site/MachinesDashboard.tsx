@@ -1,10 +1,9 @@
 'use client'
 
-import { cancelJob, type HiveModel, listModels, needsPairing, spawnWorker } from '@rbee/client'
+import { cancelJob, type HiveModel, listModels, needsPairing, quantOf, spawnWorker } from '@rbee/client'
 import Link from 'next/link'
 import { useCallback, useEffect, useState } from 'react'
 import { formatBytes } from '@/lib/format-bytes'
-import { quantOf } from '@/lib/gguf'
 import { isUsable, type Machine, type MachineStatus, removeMachine, useMachines } from '@/lib/useMachines'
 import { workerWarning } from '@/lib/workers'
 import { PairForm } from './PairForm'
@@ -77,6 +76,8 @@ function MachineCard({
   const online = isUsable(status)
   const [models, setModels] = useState<HiveModel[] | null>(null)
   const [modelsError, setModelsError] = useState<string | null>(null)
+  const [removing, setRemoving] = useState(false)
+  const [removeError, setRemoveError] = useState<string | null>(null)
   const [starting, setStarting] = useState<Record<string, 'starting' | 'started' | string>>({})
 
   const loadModels = useCallback(async () => {
@@ -110,6 +111,18 @@ function MachineCard({
       }))
     } catch (error) {
       setStarting((s) => ({ ...s, [model.id]: error instanceof Error ? error.message : 'Failed to start' }))
+    }
+  }
+
+  const remove = async () => {
+    if (!window.confirm(`Remove ${machine.name} from this browser? rbee stream on the machine keeps running.`)) return
+    setRemoving(true)
+    setRemoveError(null)
+    try {
+      await removeMachine(machine)
+    } catch (error) {
+      setRemoveError(error instanceof Error ? error.message : 'Could not remove it.')
+      setRemoving(false)
     }
   }
 
@@ -229,17 +242,19 @@ function MachineCard({
         </div>
       )}
 
-      <div className="mt-auto flex items-center justify-end border-t border-[#1c2638] px-5 py-2.5">
+      <div className="mt-auto flex items-center justify-end gap-3 border-t border-[#1c2638] px-5 py-2.5">
+        {removeError && (
+          <span role="alert" className="min-w-0 text-[13px] break-words text-red-300">
+            {removeError}
+          </span>
+        )}
         <button
           type="button"
-          onClick={() => {
-            if (window.confirm(`Remove ${machine.name} from this browser? rbee stream on the machine keeps running.`)) {
-              removeMachine(machine.id)
-            }
-          }}
-          className="min-h-11 px-1 text-[13px] text-muted-foreground hover:text-red-300"
+          onClick={remove}
+          disabled={removing}
+          className="min-h-11 px-1 text-[13px] text-muted-foreground hover:text-red-300 disabled:opacity-60"
         >
-          Remove
+          {removing ? 'Removing…' : 'Remove'}
         </button>
       </div>
     </article>

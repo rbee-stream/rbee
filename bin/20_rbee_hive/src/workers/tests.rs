@@ -3,8 +3,8 @@
 
 use super::*;
 use crate::job_router::{accept, HiveState};
-use futures::StreamExt;
-use rbee_contract::{HiveSnapshot, InferReport, JobEvent, ModelList, WorkerList};
+use crate::state::snapshots;
+use rbee_contract::{InferReport, JobEvent, ModelList, WorkerList};
 use rbee_jobs::{Cancel, ClientError, RemoteJob};
 use serde_json::json;
 use std::collections::{BTreeMap, BTreeSet};
@@ -45,6 +45,7 @@ fn add_program(folder: &Path, backend: Backend) {
 }
 
 struct Hive {
+    state: HiveState,
     workers: Workers,
     /// Where its models are
     models: PathBuf,
@@ -68,8 +69,8 @@ impl Hive {
         state.workers.limits = SHORT;
         let (workers, models, jobs) = (state.workers.clone(), folder.join("models"), Jobs::default());
 
-        let starter = jobs.clone();
-        let routes = rbee_jobs::routes(jobs.clone(), move |operation| accept(&starter, &state, operation));
+        let (starter, all) = (jobs.clone(), state.clone());
+        let routes = rbee_jobs::routes(jobs.clone(), move |operation| accept(&starter, &all, operation));
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let client = JobClient {
             http: JobClient::http(),
@@ -81,7 +82,7 @@ impl Hive {
         };
         let router = routes.layer(rbee_jobs::protocol_layer("test"));
         tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
-        Self { workers, models, jobs, client }
+        Self { state, workers, models, jobs, client }
     }
 
     async fn start(&self, operation: Value) -> RemoteJob {
@@ -601,32 +602,20 @@ async fn an_upgrade_without_a_reachable_release_loses_nothing() {
     assert_eq!(hive.listed(), [cpu("a")]);
 }
 
-/// The state stream of a hive
-async fn snapshots(hive: &Hive, stopping: &CancellationToken) -> impl futures::Stream<Item = HiveSnapshot> + Unpin {
-    let routes = crate::state::routes(hive.workers.clone(), stopping.clone());
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let url = format!("http://{}/v1/state/stream", listener.local_addr().unwrap());
-    tokio::spawn(async move { axum::serve(listener, routes).await.unwrap() });
-    let events = rbee_jobs::sse_events(reqwest::get(url).await.unwrap());
-    Box::pin(events.map(|event| serde_json::from_str(&event.unwrap().data).unwrap()))
-}
-
 #[tokio::test]
 async fn the_state_stream_tells_of_a_card_that_comes_up_late() {
     let folder = tempfile::tempdir().unwrap();
     let hive = Hive::new(folder.path()).await;
     let (driver, away) = (folder.path().join("nvidia-smi"), folder.path().join("away"));
     std::fs::rename(&driver, &away).unwrap();
-    let stopping = CancellationToken::new();
-    let mut snapshots = snapshots(&hive, &stopping).await;
-    let mut next = async || timeout(Duration::from_secs(20), snapshots.next()).await.unwrap().unwrap();
-    assert_eq!(next().await.devices.len(), 1);
+    let mut next = snapshots(hive.state.clone(), CancellationToken::new()).await;
+    assert_eq!(next().await.unwrap().devices.len(), 1);
 
     std::fs::rename(&away, &driver).unwrap();
     hive.workers.devices().await;
-    assert_eq!(next().await.devices.len(), 3);
+    assert_eq!(next().await.unwrap().devices.len(), 3);
     let _job = hive.load("a", "").await;
-    let snapshot = next().await;
+    let snapshot = next().await.unwrap();
     assert_eq!((snapshot.devices.len(), snapshot.workers.len()), (3, 1));
 }
 
@@ -635,18 +624,19 @@ async fn the_state_stream_tells_each_change() {
     let folder = tempfile::tempdir().unwrap();
     let hive = Hive::new(folder.path()).await;
     let stopping = CancellationToken::new();
-    let mut snapshots = snapshots(&hive, &stopping).await;
+    let mut next = snapshots(hive.state.clone(), stopping.clone()).await;
 
     let mut states = Vec::new();
     let mut work = None;
     loop {
-        let snapshot = timeout(Duration::from_secs(20), snapshots.next()).await.unwrap().unwrap();
+        let snapshot = next().await.unwrap();
         assert_eq!(snapshot.devices.len(), 3);
         match (&snapshot.workers[..], &work) {
             ([], None) => work = Some(hive.load("a", "").await),
             ([], Some(_)) => break,
             ([worker], _) => {
                 states.push(worker.state);
+                assert_eq!(snapshot.models[0].used_by, std::slice::from_ref(&worker.id));
                 if worker.state == WorkerState::Ready {
                     work = Some(hive.start(json!({"operation": "worker_stop", "worker_id": worker.id})).await);
                 }
@@ -660,5 +650,30 @@ async fn the_state_stream_tells_each_change() {
 
     // Its readers do not hold up the end of the hive.
     stopping.cancel();
-    assert!(timeout(Duration::from_secs(5), snapshots.next()).await.unwrap().is_none());
+    assert!(timeout(Duration::from_secs(5), next()).await.unwrap().is_none());
+}
+
+#[tokio::test]
+async fn the_state_stream_tells_of_worker_programs() {
+    let folder = tempfile::tempdir().unwrap();
+    let hive = Hive::new(folder.path()).await;
+    let program = folder.path().join("workers").join(crate::VERSION);
+    add_program(&program, Backend::Cpu);
+    let mut next = snapshots(hive.state.clone(), CancellationToken::new()).await;
+    assert_eq!(next().await.unwrap().installed[0].backend, Backend::Cpu);
+    hive.start(json!({"operation": "worker_remove", "backend": "cpu"})).await.finish::<Value>(|_| ()).await.unwrap();
+    assert_eq!(next().await.unwrap().installed, []);
+}
+
+#[tokio::test]
+async fn a_list_that_can_not_be_read_is_not_written_over() {
+    let folder = tempfile::tempdir().unwrap();
+    let HiveState { models, .. } = HiveState::in_folder(folder.path());
+    let path = folder.path().join("state/running-workers.json");
+    std::fs::write(&path, "[{").unwrap();
+    let settings = WorkerSettings { path: String::new(), log: None };
+    let builds = HiveState::builds_in_folder(folder.path());
+    let error = Workers::new(&folder.path().join("state"), models, builds, settings).err().expect("it starts");
+    assert!(format!("{error:#}").contains("running-workers.json. Repair or delete it"), "{error:#}");
+    assert_eq!(std::fs::read_to_string(path).unwrap(), "[{");
 }

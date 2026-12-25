@@ -2,7 +2,7 @@
 
 use crate::download;
 use anyhow::{Context, Result};
-use rbee_contract::{ErrorCode, JobError};
+use rbee_contract::{choose_file, ErrorCode, JobError, NoSingleFile};
 use rbee_daemon::Source;
 use rbee_jobs::JobCtx;
 use reqwest::header::{HeaderMap, ACCEPT_ENCODING, CONTENT_LENGTH, ETAG, LOCATION, RANGE};
@@ -76,10 +76,10 @@ impl HuggingFace {
         let url = self.url(&["api", "models", repo]);
         let answer = self.ask(Method::GET, url, 0, repo, &what, job, |_| false).await?;
         let info: Info = download::json(answer, job).await?;
-        let files: Vec<String> = info.siblings.into_iter().map(|file| file.rfilename).collect();
-        pick_gguf_file(&files).map_err(|reason| {
-            JobError::new(ErrorCode::InvalidRequest, format!("Can not choose a file of '{repo}': {reason}")).into()
-        })
+        let chosen = choose_file(info.siblings.iter().map(|file| file.rfilename.as_str())).map_err(|none| {
+            JobError::new(ErrorCode::InvalidRequest, format!("Can not choose a file of '{repo}': {}", reason(none)))
+        })?;
+        Ok(chosen.to_string())
     }
 
     pub(crate) async fn describe(&self, repo: &str, file: &str, job: &JobCtx) -> Result<RemoteFile> {
@@ -201,80 +201,33 @@ fn unquoted(etag: &str) -> String {
     etag.trim_start_matches("W/").trim_matches('"').to_string()
 }
 
-/// Names of quantisations, the best choice first
-const PREFERRED_QUANTS: [&str; 6] = ["Q4_K_M", "Q5_K_M", "Q4_0", "Q5_0", "Q8_0", "F16"];
-
-/// The GGUF file to take of these: one with the best quantisation, and of several the one with the shortest path. Else
-/// the only one. Or why there is none.
-fn pick_gguf_file(files: &[String]) -> Result<String, String> {
-    let is_gguf = |file: &&String| file.to_ascii_lowercase().ends_with(".gguf");
-    let (parts, whole): (Vec<&String>, Vec<&String>) =
-        files.iter().filter(is_gguf).partition(|file| is_split_part(file));
-    let with = |quant: &str| {
-        whole.iter().filter(|file| has_quant_token(file, quant)).min_by_key(|file| (file.len(), file.as_str()))
-    };
-    if let Some(best) = PREFERRED_QUANTS.iter().find_map(|quant| with(quant)) {
-        return Ok(best.to_string());
-    }
-    match &whole[..] {
-        [only] => Ok(only.to_string()),
-        [] if parts.is_empty() => Err("it has no GGUF files".into()),
-        [] => Err("its GGUF files are split, and rbee loads only whole ones".into()),
-        several => {
-            let names: Vec<&str> = several.iter().take(10).map(|file| file.as_str()).collect();
-            Err(format!("name one, as org/repo:file.gguf. It has {}", names.join(", ")))
+/// Why no file is chosen
+fn reason(none: NoSingleFile) -> String {
+    match none {
+        NoSingleFile::NoModel => "it has no GGUF file of a model".into(),
+        NoSingleFile::OnlyParts => "its GGUF files are split, and rbee loads only whole ones".into(),
+        NoSingleFile::Several(mut names) => {
+            names.truncate(10);
+            format!("name one, as org/repo:file.gguf. It has {}", names.join(", "))
         }
     }
-}
-
-/// Whether `file` has `quant` as a word: Q4_0_4_4 is not Q4_0.
-fn has_quant_token(file: &str, quant: &str) -> bool {
-    let (file, quant) = (file.to_ascii_lowercase(), quant.to_ascii_lowercase());
-    file.match_indices(&quant).any(|(start, _)| {
-        let (before, after) = (&file[..start], &file[start + quant.len()..]);
-        (before.is_empty() || before.ends_with(['-', '_', '.', '/'])) && after.starts_with(['.', '-'])
-    })
-}
-
-/// Whether this is a part of a split model, as `model-Q4_K_M-00001-of-00002.gguf`
-pub(crate) fn is_split_part(file: &str) -> bool {
-    let lower = file.to_ascii_lowercase();
-    let mut words = lower.trim_end_matches(".gguf").rsplit('-');
-    let is_number = |word: Option<&str>| {
-        word.is_some_and(|word| !word.is_empty() && word.bytes().all(|byte| byte.is_ascii_digit()))
-    };
-    is_number(words.next()) && words.next() == Some("of") && is_number(words.next())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn pick(files: &[&str]) -> Result<String, String> {
-        pick_gguf_file(&files.iter().map(|file| file.to_string()).collect::<Vec<_>>())
-    }
-
     #[test]
-    fn a_repository_means_its_file_with_the_best_quantisation() {
-        for (files, best) in [
-            (&["README.md", "q-fp16.gguf", "q-q4_0.gguf", "q-q4_k_m.gguf", "q-q8_0.gguf"][..], "q-q4_k_m.gguf"),
-            (&["l.Q8_0.gguf", "l.Q5_K_M.gguf", "l.Q4_0.gguf"], "l.Q5_K_M.gguf"),
-            (&["model-Q4_0_4_4.gguf", "model-Q8_0.gguf"], "model-Q8_0.gguf"),
-            (&["b-Q4_K_M-00001-of-00002.gguf", "b-Q4_K_M-00002-of-00002.gguf", "b-Q8_0.gguf"], "b-Q8_0.gguf"),
-            (&["Q4_K_M/model-Q4_K_M.gguf", "model-Q4_K_M.gguf"], "model-Q4_K_M.gguf"),
-            (&["README.md", "model-IQ3_XS.gguf"], "model-IQ3_XS.gguf"),
-        ] {
-            assert_eq!(pick(files).as_deref(), Ok(best));
-        }
-        for (files, reason) in [
+    fn a_repository_without_one_file_to_take_is_told_why() {
+        for (files, expected) in [
             (
                 &["a-IQ3_XS.gguf", "a-IQ2_M.gguf"][..],
-                "name one, as org/repo:file.gguf. It has a-IQ3_XS.gguf, a-IQ2_M.gguf",
+                "name one, as org/repo:file.gguf. It has a-IQ2_M.gguf, a-IQ3_XS.gguf",
             ),
-            (&["config.json", "model.safetensors"], "it has no GGUF files"),
+            (&["config.json", "mmproj-F16.gguf"], "it has no GGUF file of a model"),
             (&["b-Q4_K_M-00001-of-00002.gguf"], "its GGUF files are split, and rbee loads only whole ones"),
         ] {
-            assert_eq!(pick(files), Err(reason.into()));
+            assert_eq!(reason(choose_file(files.iter().copied()).unwrap_err()), expected);
         }
     }
 

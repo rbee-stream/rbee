@@ -92,11 +92,10 @@ export function addMachine(name: string, url: string): Machine {
   return machine
 }
 
-export function removeMachine(id: string) {
-  const machine = readMachines().find((m) => m.id === id)
+/** Take a machine off the list, after it revoked this browser's token. Throws when it could not. */
+export async function removeMachine({ id, url }: Machine): Promise<void> {
+  await unpairHive(url)
   writeMachines(readMachines().filter((m) => m.id !== id))
-  // Revoke this browser's token on the machine too (best effort).
-  if (machine) void unpairHive(machine.url)
 }
 
 /** Saved machines, re-rendering when they change (in this tab or another). */

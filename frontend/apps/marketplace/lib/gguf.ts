@@ -1,6 +1,14 @@
 // The GGUF files of a repository: which of them a hive can load, and which one to install.
 // The site sends "org/repo:file.gguf" to the hive, so the size of the download is known before it starts.
-import { SUPPORTED_ARCHITECTURES } from '@rbee/client'
+import {
+  chooseFile,
+  isModelFile,
+  isSplitPart,
+  nameOf,
+  quantOf,
+  SUPPORTED_ARCHITECTURES,
+  splitModelOf,
+} from '@rbee/client'
 
 export interface GgufFile {
   /** Path in the repository, with its folder */
@@ -34,47 +42,18 @@ export function isSupported(architecture: string | undefined): boolean {
   return architecture === undefined || (SUPPORTED_ARCHITECTURES as readonly string[]).includes(architecture)
 }
 
-/** Best size/quality trade-off first. */
-const QUANT_PREFERENCE = [
-  'Q4_K_M',
-  'Q4_K_S',
-  'Q5_K_M',
-  'Q4_0',
-  'Q5_K_S',
-  'Q5_0',
-  'Q6_K',
-  'Q8_0',
-  'Q3_K_M',
-  'F16',
-  'BF16',
-]
-
-const QUANT_RE = /[-_.](I?Q\d(?:_[A-Z0-9]+)*|BF16|F16|F32)$/i
-const PART_RE = /-\d+-of-\d+\.gguf$/i
-/** Beside the models stand vision projectors and the data that quantizations were made with. */
-const NOT_A_MODEL = /mmproj|imatrix(_unsloth)?\.gguf$/i
-
-const nameOf = (path: string) => path.split('/').pop() ?? path
-
-export function quantOf(path: string): string | null {
-  const match = nameOf(path)
-    .replace(/\.gguf$/i, '')
-    .match(QUANT_RE)
-  return match?.[1]?.toUpperCase() ?? null
-}
-
 /** The quantization, or the name of the file without its ending */
 const labelOf = (path: string) => quantOf(path) ?? nameOf(path).replace(/\.gguf$/i, '')
 
 export function ggufFilesOf(files: { path: string; size: number }[]): GgufFiles {
-  const models = files.filter(({ path }) => /\.gguf$/i.test(path) && !NOT_A_MODEL.test(nameOf(path)))
+  const models = files.filter(({ path }) => isModelFile(path))
   const whole = models
-    .filter(({ path }) => !PART_RE.test(path))
+    .filter(({ path }) => !isSplitPart(path))
     .map(({ path, size }) => ({ path, size, quant: quantOf(path) }))
     .sort((a, b) => a.size - b.size)
   const offered = new Set(whole.map(({ path }) => labelOf(path)))
-  const parts = models.filter(({ path }) => PART_RE.test(path))
-  const split = new Set(parts.map(({ path }) => labelOf(path.replace(PART_RE, ''))))
+  const parts = models.filter(({ path }) => isSplitPart(path))
+  const split = new Set(parts.map(({ path }) => labelOf(splitModelOf(path))))
   return { whole, split: [...split].filter((label) => !offered.has(label)) }
 }
 
@@ -113,17 +92,16 @@ export function otherVersionsHref(modelId: string): string {
   return `/models/huggingface?search=${encodeURIComponent(name)}`
 }
 
-const rank = (file: GgufFile) => {
-  const i = file.quant ? QUANT_PREFERENCE.indexOf(file.quant) : -1
-  return i === -1 ? QUANT_PREFERENCE.length : i
-}
-
 /** Memory needed to run a GGUF file: the weights plus room for context. */
 export const memoryForGb = ({ size }: Pick<GgufFile, 'size'>) => Math.round((size / 1024 ** 3 + 1.5) * 10) / 10
 
-/** Preferred file that fits in `memoryGb` (any size when omitted); the smallest one if none fits. */
+/**
+ * The file to recommend: the one that a hive would take of those that fit in `memoryGb` (any size when omitted), and
+ * where a hive would ask, the smallest. The smallest of all if none fits.
+ */
 export function pickGgufFile(files: GgufFile[], memoryGb?: number): GgufFile | undefined {
   const fitting = memoryGb === undefined ? files : files.filter((f) => memoryForGb(f) <= memoryGb)
   const pool = fitting.length > 0 ? fitting : files.slice(0, 1)
-  return [...pool].sort((a, b) => rank(a) - rank(b) || a.size - b.size)[0]
+  const chosen = chooseFile(pool.map((file) => file.path))
+  return pool.find((file) => file.path === chosen) ?? pool[0]
 }

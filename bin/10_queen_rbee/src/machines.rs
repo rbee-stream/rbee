@@ -3,7 +3,8 @@
 use anyhow::Result;
 use futures::{pin_mut, StreamExt};
 use rbee_contract::{ErrorCode, JobError, MachineState, MachineStatus, QueenSnapshot};
-use rbee_daemon::{Address, Machine};
+use rbee_daemon::machines::update_command;
+use rbee_daemon::{Address, Machine, HIVE};
 use rbee_jobs::{ClientError, JobClient};
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
@@ -61,13 +62,13 @@ impl Machines {
     }
 
     fn client_of(&self, machine: &Machine) -> Result<JobClient, JobError> {
-        let Address { url, token } = machine.address()?;
+        let Address { url, token } = machine.address.clone()?;
         Ok(JobClient {
             http: self.http.clone(),
             base_url: url,
             token,
             name: format!("hive '{}'", machine.name),
-            update: machine.update_command(),
+            update: update_command(&machine.name, &HIVE),
             version: crate::VERSION,
         })
     }
@@ -89,7 +90,7 @@ impl Machines {
                 }
             };
             problem.clear();
-            let same = |known: &Known| list.contains(&known.machine);
+            let same = |known: &Known| list.iter().any(|machine| same_hive(machine, &known.machine));
             let changed: Vec<String> =
                 self.known.borrow().iter().filter(|(_, known)| !same(known)).map(|(name, _)| name.clone()).collect();
             for name in changed {
@@ -157,10 +158,15 @@ impl Machines {
     }
 }
 
+/// Whether nothing changed that the queen uses. The name for ssh is only for the keeper.
+fn same_hive(a: &Machine, b: &Machine) -> bool {
+    a.name == b.name && a.address == b.address && a.source == b.source
+}
+
 pub(crate) fn snapshot(known: &KnownMachines) -> QueenSnapshot {
     let status = |Known { machine, state }: &Known| MachineStatus {
         name: machine.name.clone(),
-        url: machine.url.clone(),
+        url: machine.url().map(str::to_string),
         source: machine.source,
         state: state.clone(),
     };

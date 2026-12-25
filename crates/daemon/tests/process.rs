@@ -8,7 +8,8 @@ use std::path::PathBuf;
 use std::process::{Child, Command, Output, Stdio};
 use std::time::{Duration, Instant};
 
-/// Knows a unit when the home folder has the file `unit`, and runs it as systemd does.
+/// Knows a unit when the home folder has the file `unit`, and runs it as systemd does. The file `manager` has the
+/// environment that systemd gives to all units.
 const SYSTEMCTL: &str = r#"#!/bin/sh
 echo "$2" >> "$HOME/asked"
 [ -e "$HOME/no-session" ] && { echo "Failed to connect to bus: No medium found" >&2; exit 1; }
@@ -18,7 +19,7 @@ case "$1 $2 $3" in
   "--user cat rbee-tiny.service") [ -e "$HOME/unit" ] || { echo "No files found for $3." >&2; exit 1; } ;;
   "--user start rbee-tiny.service")
     rm -f "$HOME/pid"
-    env -i HOME="$HOME" TINY="$(cat "$HOME/unit")" sh -c 'echo $$ > "$HOME/pid"; SYSTEMD_EXEC_PID=$$ exec "$0" run' \
+    env -i HOME="$HOME" TINY="$(cat "$HOME/unit")" $(cat "$HOME/manager" 2>/dev/null) sh -c 'echo $$ > "$HOME/pid"; SYSTEMD_EXEC_PID=$$ exec "$0" run' \
       "$TINY_PROGRAM" < /dev/null > "$HOME/journal" 2>&1 &
     while [ ! -s "$HOME/pid" ]; do sleep 0.01; done ;;
   "--user stop rbee-tiny.service") if runs; then kill "$pid"; while runs; do sleep 0.01; done; fi ;;
@@ -199,6 +200,65 @@ fn changed_settings_need_a_restart() {
 }
 
 #[test]
+fn every_setting_that_changed_is_named() {
+    let account = Account::new();
+    let set = |text: &str| account.write(".config/rbee/tiny.env", text);
+    set("TINY_EXTRA=made-up\nTINY_LIST=a\n");
+    assert_eq!(account.tiny(&["start"], &[("TINY_LIST", "of-the-shell"), ("RUST_LOG", "debug")]).0, 0);
+    assert!(!account.read(".local/state/rbee/tiny.json").contains("made-up"));
+    let start = |env: &[(&str, &str)], named: &str| {
+        let (code, said) = account.tiny(&["start"], env);
+        assert!(code == 4 && said.contains(&format!("not with the {named} it would get now")), "{said}");
+        assert!(!said.contains("made-up"), "{said}");
+    };
+    let list = [("TINY_LIST", "of-the-shell")];
+    assert_eq!(account.tiny(&["start"], &list).0, 0);
+    // Shells differ in this one.
+    assert_eq!(account.tiny(&["start"], &[list[0], ("RUST_LOG", "trace")]).0, 0);
+    start(&[], "TINY_LIST");
+    start(&[list[0], ("TINY_EXTRA", "other")], "TINY_EXTRA");
+    set("RUST_LOG=debug\nTINY_TOKEN=made-up");
+    start(&list, "secret and TINY_EXTRA and RUST_LOG");
+
+    // A value that only the shell of the first start had
+    set("");
+    assert_eq!(account.tiny(&["restart"], &[("TINY_EXTRA", "made-up"), list[0]]).0, 0);
+    let (code, said) = account.tiny(&["start"], &[]);
+    assert_eq!(code, 0, "{said}");
+    start(&[("TINY_EXTRA", "other")], "TINY_EXTRA");
+    set("TINY_EXTRA=other\nTINY_LIST=a\n");
+    start(&[], "TINY_EXTRA and TINY_LIST");
+
+    // A list that the daemon reads again needs no restart, unless its environment has one.
+    set("TINY_EXTRA=made-up\nTINY_LIST=a\n");
+    assert_eq!(account.tiny(&["restart"], &[]).0, 0);
+    set("TINY_EXTRA=made-up\nTINY_LIST=b\n");
+    assert_eq!(account.tiny(&["start"], &[]).0, 0);
+    for list in ["a", "b", "c"] {
+        start(&[("TINY_LIST", list)], "TINY_LIST");
+    }
+    // One that is gone from the file
+    set("");
+    start(&[], "TINY_EXTRA");
+}
+
+#[test]
+fn what_systemd_gives_to_a_unit_is_not_a_change() {
+    let account = Account::new();
+    account.write("unit", "");
+    account.write("manager", "TINY_EXTRA=made-up TINY_LIST=a");
+    for command in ["start", "start", "restart"] {
+        let (code, said) = account.tiny(&[command], &[]);
+        assert_eq!(code, 0, "{said}");
+    }
+    account.write(".config/rbee/tiny.env", "TINY_EXTRA=other\n");
+    let (code, said) = account.tiny(&["start"], &[]);
+    assert!(code == 4 && said.contains("not with the TINY_EXTRA it would get now"), "{said}");
+    assert_eq!(account.tiny(&["restart"], &[]).0, 0);
+    assert_eq!(account.tiny(&["start"], &[]).0, 0);
+}
+
+#[test]
 fn one_that_ends_or_hangs_at_its_start_shows_the_end_of_its_log() {
     let account = Account::new();
     let (code, said) = account.tiny(&["start"], &[("TINY", "fails")]);
@@ -298,6 +358,49 @@ fn a_unit_starts_and_stops_through_systemd_only() {
     assert_eq!(wait.join().unwrap().code(), Some(0));
     assert!(account.running().2);
     assert_eq!(asked(&account), "start");
+}
+
+#[test]
+fn a_unit_is_only_for_the_usual_state_folder() {
+    let account = Account::new();
+    account.write("unit", "");
+    assert_eq!(account.tiny(&["start"], &[]).0, 0);
+    let (pid, ..) = account.running();
+    let folder = account.path("other").display().to_string();
+    let other = [("RBEE_STATE_DIR", folder.as_str())];
+
+    account.write("asked", "");
+    let (code, said) = account.tiny(&["stop"], &other);
+    assert_eq!((code, said.trim()), (0, "tiny_daemon does not run"));
+    for command in ["start", "restart"] {
+        let (code, said) = account.tiny(&[command], &other);
+        assert!(code == 1 && said.contains("without the RBEE_STATE_DIR"), "{said}");
+    }
+
+    // One there is stopped, also when it is not ready yet.
+    for env in [&other[..], &[other[0], ("TINY", "pauses")]] {
+        let mut own = account.command(&["run"], env).stderr(Stdio::null()).spawn().unwrap();
+        let state = if env.len() == 1 { "running" } else { "starting" };
+        let late = Instant::now() + Duration::from_secs(10);
+        loop {
+            let output = account.command(&["status"], &other).output().unwrap().stdout;
+            if String::from_utf8(output).unwrap().contains(state) {
+                break;
+            }
+            assert!(Instant::now() < late, "it is not {state}");
+        }
+        let wait = std::thread::spawn(move || own.wait().unwrap());
+        let (code, said) = account.tiny(&["stop"], &other);
+        assert_eq!((code, said.trim()), (0, "tiny_daemon stopped"));
+        wait.join().unwrap();
+    }
+    assert!(account.read("asked").lines().all(|asked| asked == "cat"), "{}", account.read("asked"));
+    assert_eq!(account.running().0, pid);
+
+    // The usual folder by its name
+    let usual = account.path(".local/state/rbee").display().to_string();
+    assert_eq!(account.tiny(&["stop"], &[("RBEE_STATE_DIR", &usual)]).0, 0);
+    assert_eq!((account.status().0, exists(pid)), (3, false));
 }
 
 #[test]

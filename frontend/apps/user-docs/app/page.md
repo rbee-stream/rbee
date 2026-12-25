@@ -72,8 +72,9 @@ It checks what it downloads against the checksums of the release.
 
 ## Start at boot
 
-On Linux, systemd can run the queen and the hive as services of your account. The units, with their steps, are in
-[deploy/systemd](https://github.com/rbee-stream/rbee/tree/development/deploy/systemd). With a unit in place,
+On Linux, systemd can run the queen and the hive as services of your account. The units come with each release, and
+each lists its steps: [rbee-queen.service](https://github.com/rbee-stream/rbee/releases/latest/download/rbee-queen.service) and
+[rbee-hive.service](https://github.com/rbee-stream/rbee/releases/latest/download/rbee-hive.service). With a unit in place,
 `rbee queen start`, `rbee hive start` and the commands to stop and restart go through systemd. Settings then have to be in
 [the settings files](/settings#where-settings-go).
 

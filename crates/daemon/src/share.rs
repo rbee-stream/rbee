@@ -1,12 +1,12 @@
 //! What makes a hive reachable from other machines: an address in its settings, and the secret that it then needs
 
 use crate::process::{has_unit, settings_for, take_turn};
-use crate::settings::{read_if_present, write_private};
+use crate::settings::{read_if_present, read_token_file, write_private};
 use crate::{Source, HIVE};
-use anyhow::{Context, Result};
+use anyhow::Result;
+use rbee_jobs::new_secret;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
-use std::io::Read;
 use std::net::{IpAddr, Ipv4Addr};
 
 const BIND: &str = "RBEE_BIND_ADDR";
@@ -28,18 +28,16 @@ pub fn share(env: HashMap<String, String>, bind: Option<IpAddr>) -> Result<Share
 
 /// The same without a change
 pub fn shared(env: HashMap<String, String>) -> Result<Shared> {
-    let settings = settings_for(&HIVE, &env, has_unit(&HIVE, &env)?)?;
+    let (_, settings) = settings_for(&HIVE, &env, has_unit(&HIVE, &env)?)?;
     Ok(Shared { port: settings.port, bind: settings.bind, token: settings.token })
 }
 
 fn change_files(env: &HashMap<String, String>, bind: Option<IpAddr>) -> Result<()> {
     let files = Source::read(&HIVE, env.clone())?.without_environment();
     let _turn = take_turn(&files.state_dir, &HIVE)?;
-    let token_file = files.config_dir.join("token");
-    let has_token = files.get(HIVE.token_var).is_some()
-        || read_if_present(&token_file)?.is_some_and(|token| !token.trim().is_empty());
-    if !has_token {
-        write_private(&token_file, &format!("{}\n", new_token()?))?;
+    let has_token = files.get(HIVE.token_var).is_some() || read_token_file(&HIVE, &files)?.is_some();
+    if let Some(name) = HIVE.token_file.filter(|_| !has_token) {
+        write_private(&files.config_dir.join(name), &format!("{}\n", new_secret()))?;
     }
     let bind = bind.or_else(|| files.get(BIND).is_none().then_some(Ipv4Addr::UNSPECIFIED.into()));
     let Some(bind) = bind else { return Ok(()) };
@@ -49,14 +47,6 @@ fn change_files(env: &HashMap<String, String>, bind: Option<IpAddr>) -> Result<(
         write_private(&files.path, &changed)?;
     }
     Ok(())
-}
-
-fn new_token() -> Result<String> {
-    let mut bytes = [0; 32];
-    std::fs::File::open("/dev/urandom")
-        .and_then(|mut file| file.read_exact(&mut bytes))
-        .context("Could not make a token")?;
-    Ok(bytes.iter().map(|byte| format!("{byte:02x}")).collect())
 }
 
 /// The text of a settings file in which `name` has this value, in the place of its first line, and all else stays
@@ -103,7 +93,7 @@ mod tests {
         fn share(&self, bind: Option<&str>) -> (String, String) {
             let env = HashMap::from([("HOME".to_string(), self.0.path().display().to_string())]);
             change_files(&env, bind.map(|bind| bind.parse().unwrap())).unwrap();
-            let settings = settings_for(&HIVE, &env, false).unwrap();
+            let (_, settings) = settings_for(&HIVE, &env, false).unwrap();
             (settings.bind.to_string(), settings.token.unwrap())
         }
     }

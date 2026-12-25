@@ -17,11 +17,11 @@ pub use instance::{local, read, state_dir, Address, Record, State};
 pub use machines::Machine;
 pub use process::{control, Command, Control, RunArgs, Status, OTHER_SETTINGS, STOPPED};
 pub use serve::{app, exit, listen, serve, Listener};
-pub use settings::{environment, Settings, Source};
+pub use settings::{environment, write_private, Settings, Source};
 pub use share::{share, shared, Shared};
 
 /// One of the two daemons
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug)]
 pub struct Daemon {
     /// In messages and file names
     pub name: &'static str,
@@ -30,8 +30,12 @@ pub struct Daemon {
     pub port_var: &'static str,
     /// The setting with the secret that callers must show
     pub token_var: &'static str,
+    /// The file in ~/.config/rbee with that secret, for when the setting is not there
+    pub token_file: Option<&'static str>,
     /// All settings that it reads from its environment or its file
     pub settings: &'static [&'static str],
+    /// Those of them that it reads again from its file while it runs, so that a change there needs no restart
+    pub read_again: &'static [&'static str],
     /// How long it may take until it is ready
     pub start_limit: Duration,
     /// How long it may take to end after it was told to
@@ -56,6 +60,7 @@ pub static HIVE: Daemon = Daemon {
     default_port: rbee_contract::HIVE_PORT,
     port_var: "HIVE_PORT",
     token_var: "RBEE_TOKEN",
+    token_file: Some("token"),
     settings: &[
         "HIVE_PORT",
         "RBEE_BIND_ADDR",
@@ -69,6 +74,7 @@ pub static HIVE: Daemon = Daemon {
         "LD_LIBRARY_PATH",
         "RUST_LOG",
     ],
+    read_again: &[],
     start_limit: Duration::from_secs(30),
     stop_limit: Duration::from_secs(30),
 };
@@ -79,6 +85,7 @@ pub static QUEEN: Daemon = Daemon {
     default_port: rbee_contract::QUEEN_PORT,
     port_var: "QUEEN_PORT",
     token_var: "RBEE_API_KEY",
+    token_file: None,
     settings: &[
         "QUEEN_PORT",
         "RBEE_BIND_ADDR",
@@ -89,6 +96,7 @@ pub static QUEEN: Daemon = Daemon {
         "RBEE_TOKEN",
         "RUST_LOG",
     ],
+    read_again: &["RBEE_HIVES", "RBEE_TOKEN"],
     start_limit: Duration::from_secs(30),
     stop_limit: Duration::from_secs(30),
 };
@@ -98,14 +106,21 @@ mod tests {
     use super::*;
 
     #[test]
-    fn systemd_gives_a_daemon_as_long_to_stop_as_the_command_does() {
+    fn the_units_of_systemd_run_the_programs_as_the_commands_do() {
         let units = [
             (&HIVE, include_str!("../../../deploy/systemd/rbee-hive.service")),
             (&QUEEN, include_str!("../../../deploy/systemd/rbee-queen.service")),
         ];
         for (daemon, unit) in units {
-            let limit = format!("\nTimeoutStopSec={}\n", daemon.stop_limit.as_secs());
-            assert!(unit.contains(&limit), "{}", daemon.unit());
+            for line in [
+                format!("ExecStart=%h/.local/bin/{} run", daemon.program),
+                format!("RestartPreventExitStatus={OTHER_SETTINGS}"),
+                format!("TimeoutStopSec={}", daemon.stop_limit.as_secs()),
+                format!("#   curl -fsSL https://github.com/rbee-stream/rbee/releases/latest/download/{} \\", daemon.unit()),
+                format!("#     -o ~/.config/systemd/user/{}", daemon.unit()),
+            ] {
+                assert!(unit.lines().any(|found| found == line), "{}: {line}", daemon.unit());
+            }
             assert!(rbee_contract::CANCEL_WAIT + rbee_jobs::DRAIN < daemon.stop_limit);
         }
     }

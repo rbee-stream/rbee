@@ -402,16 +402,109 @@ fn an_install_that_starts_the_hive_works_whatever_ran_there() {
 }
 
 #[test]
-fn an_uninstall_leaves_only_data_and_names_it() {
+fn a_hive_from_the_environment_starts_as_the_others_do() {
+    let test = Test::new();
+    std::fs::create_dir_all(test.path("home/.config/rbee")).unwrap();
+    let settings = format!("RBEE_HIVES=box=http://127.0.0.3:{}\nRBEE_TOKEN=made-up\n", test.port);
+    test.write("home/.config/rbee/queen.env", &settings);
+    for command in ["start", "stop", "start", "restart"] {
+        let said = test.rbee(&["hive", command, "box"]);
+        assert_eq!(said.code, 0, "{}", said.err);
+        assert!(command == "stop" || said.out.contains("http://127.0.0.3:"), "{}", said.out);
+    }
+    // Its settings and the list are those of the user.
+    assert!(!test.read("box/hive.log").contains("share"), "{}", test.read("box/hive.log"));
+    assert!(!test.path("home/.config/rbee/machines.json").exists());
+}
+
+#[test]
+fn an_install_tells_whether_the_hive_runs_now() {
+    let test = Test::new();
+    release(&test);
+    let said = test.rbee(&["hive", "install", "box"]);
+    assert!(said.code == 0 && said.err.contains("Start it with: rbee hive start box"), "{}", said.err);
+    assert_eq!(test.rbee(&["hive", "start", "box"]).code, 0);
+    let said = test.rbee(&["hive", "install", "box", "--json"]);
+    assert!(said.code == 0 && said.err.contains("runs again") && !said.err.contains("Start it with"), "{}", said.err);
+    let json: serde_json::Value = serde_json::from_str(&said.out).unwrap();
+    assert_eq!((&json["version"], &json["runs"]), (&"rbee-hive 9.9.9".into(), &true.into()));
+}
+
+#[test]
+fn a_log_filter_that_is_not_valid_is_an_error() {
+    let rbee = |filter| {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_rbee"));
+        let test = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
+        command.args(["hive", "list"]).env_clear().env("HOME", test.path()).env("RUST_LOG", filter);
+        let output = command.output().unwrap();
+        (output.status.code(), String::from_utf8(output.stderr).unwrap())
+    };
+    let (code, said) = rbee("rbee=loud");
+    assert!(code == Some(1) && said.contains("RUST_LOG=rbee=loud is not valid"), "{said}");
+    for filter in ["", "rbee=debug"] {
+        assert_eq!(rbee(filter), (Some(0), String::new()));
+    }
+}
+
+/// `rbee hive add` in a terminal of its own, which gets `typed` when the program asks for the token. Its exit code, and
+/// whether the terminal showed what is typed while it asked and after that.
+fn add_at_a_terminal(test: &Test, typed: &[u8]) -> (Option<i32>, bool, bool) {
+    use nix::sys::termios::{tcgetattr, LocalFlags};
+    use std::io::Read;
+    use std::os::unix::process::CommandExt;
+    let nix::pty::OpenptyResult { master, slave } = nix::pty::openpty(None, None).unwrap();
+    let mut command = Command::new(test.path("bin/rbee"));
+    command.args(["hive", "add", "box", "http://127.0.0.3:1"]).env_clear().env("HOME", test.path("home"));
+    command.stdin(slave.try_clone().unwrap()).stdout(Stdio::null()).stderr(Stdio::piped());
+    // SAFETY: both are single system calls, which are allowed between fork and exec.
+    unsafe {
+        command.pre_exec(|| {
+            nix::unistd::setsid()?;
+            // Ctrl+C there is then for this program.
+            nix::errno::Errno::result(nix::libc::ioctl(0, nix::libc::TIOCSCTTY as _, 0))?;
+            Ok(())
+        });
+    }
+    let shows = || tcgetattr(&slave).unwrap().local_flags.contains(LocalFlags::ECHO);
+    let mut child = command.spawn().unwrap();
+    child.stderr.as_mut().unwrap().read_exact(&mut [0; 5]).unwrap();
+    let late = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    while shows() && std::time::Instant::now() < late {
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    let asking = shows();
+    std::fs::File::from(master.try_clone().unwrap()).write_all(typed).unwrap();
+    while child.try_wait().unwrap().is_none() {
+        if std::time::Instant::now() > late {
+            child.kill().unwrap();
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    (child.wait().unwrap().code(), asking, shows())
+}
+
+#[test]
+fn a_token_is_typed_unseen_and_the_terminal_is_as_before_after_it() {
+    let test = Test::new();
+    assert_eq!(add_at_a_terminal(&test, b"\x03"), (Some(130), false, true));
+    assert!(test.listed().is_null());
+    assert_eq!(add_at_a_terminal(&test, b"made-up\n"), (Some(0), false, true));
+    assert_eq!(test.listed()["has_token"], true);
+}
+
+#[test]
+fn an_uninstall_removes_only_the_hive_and_names_the_rest() {
     let test = Test::new();
     assert_eq!(test.rbee(&["hive", "start", "box"]).code, 0);
     let data = ["box/.local/share/rbee", "box/.cache/rbee"];
     data.iter().for_each(|folder| std::fs::create_dir_all(test.path(folder)).unwrap());
+    let programs = ["box/.local/bin/rbee", "box/.local/bin/queen-rbee"];
+    programs.iter().for_each(|program| test.program(program, "#!/bin/sh\n"));
     let said = test.rbee(&["hive", "uninstall", "box"]);
     assert_eq!(said.code, 0, "{}", said.err);
     assert!(!test.path("box/runs").exists() && !test.path("box/.local/bin/rbee-hive").exists());
-    for left in ["box/.config/rbee", "box/.local/state/rbee"].into_iter().chain(data) {
-        assert!(said.out.contains(&test.path(left).display().to_string()), "{}", said.out);
+    for left in ["box/.config/rbee", "box/.local/state/rbee"].into_iter().chain(data).chain(programs) {
+        assert!(said.out.lines().any(|line| line == test.path(left).display().to_string()), "{}", said.out);
     }
     assert!(test.listed().is_null());
 }

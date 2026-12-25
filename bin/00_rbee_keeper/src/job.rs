@@ -2,8 +2,8 @@
 
 use anyhow::Result;
 use rbee_contract::JobEvent;
-use rbee_daemon::machines::INSTALL;
-use rbee_daemon::Address;
+use rbee_daemon::machines::{update_command, LOCALHOST};
+use rbee_daemon::{Address, HIVE, QUEEN};
 use rbee_jobs::JobClient;
 use serde::{de::DeserializeOwned, Serialize};
 use std::future::Future;
@@ -17,13 +17,12 @@ fn client(Address { url, token }: Address, name: String, update: String) -> JobC
 
 /// Client for the queen of this machine. An error when it does not run.
 pub(crate) fn queen_client() -> Result<JobClient> {
-    Ok(client(queen::address()?, "queen".to_string(), format!("{INSTALL} && rbee queen restart")))
+    Ok(client(queen::address()?, "queen".to_string(), update_command(LOCALHOST, &QUEEN)))
 }
 
 /// Client for the hive of the machine that the list calls `name`
 pub(crate) fn hive_client(name: &str) -> Result<JobClient> {
-    let machine = hives::find(name)?;
-    Ok(client(machine.address()?, format!("hive '{name}'"), machine.update_command()))
+    Ok(client(hives::address(name)?, format!("hive '{name}'"), update_command(name, &HIVE)))
 }
 
 /// The result of a job that needs no patience

@@ -11,6 +11,7 @@ static TINY: Daemon = Daemon {
     default_port: 0,
     port_var: "TINY_PORT",
     token_var: "TINY_TOKEN",
+    token_file: None,
     settings: &[
         "TINY_PORT",
         "RBEE_BIND_ADDR",
@@ -18,7 +19,10 @@ static TINY: Daemon = Daemon {
         "RBEE_ALLOWED_ORIGINS",
         "RBEE_TRUSTED_HOSTS",
         "TINY_EXTRA",
+        "TINY_LIST",
+        "RUST_LOG",
     ],
+    read_again: &["TINY_LIST"],
     start_limit: Duration::from_secs(2),
     stop_limit: Duration::from_secs(1),
 };

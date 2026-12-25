@@ -11,8 +11,8 @@ use rbee_contract::{
     Backend, Device, ErrorCode, InferRequest, InstalledWorker, InstalledWorkers, JobError, WorkerHealth, WorkerInfo,
     WorkerKind, WorkerRequest, WorkerSpawned, WorkerState, EXIT_PORT_TAKEN, LAST_ANSWER,
 };
-use rbee_daemon::Source;
-use rbee_jobs::{JobClient, JobCtx, Jobs, Policy};
+use rbee_daemon::{write_private, Source};
+use rbee_jobs::{new_secret, JobClient, JobCtx, Jobs, Policy};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::fs::File;
@@ -160,10 +160,7 @@ impl List {
     }
 
     fn write(&self) -> Result<()> {
-        let new = self.path.with_extension("json.new");
-        std::fs::write(&new, serde_json::to_string_pretty(&self.specs)?)
-            .and_then(|()| std::fs::rename(&new, &self.path))
-            .with_context(|| format!("Could not write {}", self.path.display()))
+        write_private(&self.path, &serde_json::to_string_pretty(&self.specs)?)
     }
 }
 
@@ -507,7 +504,7 @@ impl Workers {
     async fn run(&self, id: &str, launch: &Launch, stop: &CancellationToken) -> Result<End> {
         // The worker listens on the port only later, so another program can take it first.
         let port = std::net::TcpListener::bind("127.0.0.1:0")?.local_addr()?.port();
-        let token = format!("{:032x}{:032x}", rand::random::<u128>(), rand::random::<u128>());
+        let token = new_secret();
         let path = self.logs.join(format!("{id}.log"));
         let log = File::create(&path).with_context(|| path.display().to_string())?;
         let mut child = Command::new(&launch.program)

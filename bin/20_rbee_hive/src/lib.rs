@@ -109,7 +109,7 @@ fn app(
     stopping: CancellationToken,
 ) -> Router {
     let paired = pairing.clone();
-    let access = Access::new(&HIVE, settings, move |token| paired.verify(token));
+    let access = Access::new(&HIVE, settings, Some(Box::new(move |token| paired.verify(token))));
     let starter = jobs.clone();
     let workers = hive.workers.clone();
     let routes = Router::new()

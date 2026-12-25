@@ -99,6 +99,7 @@ pub async fn listen(
     })?;
     let record = Record {
         settings: Settings { port: port.local_addr()?.port(), ..settings.clone() },
+        others: source.others(daemon),
         version: version.to_string(),
         supervised: source.supervised(),
         log: source.log_place(daemon),

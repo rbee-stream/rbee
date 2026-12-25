@@ -22,8 +22,8 @@ use tokio_util::sync::CancellationToken;
 type List = Arc<Mutex<Vec<Machine>>>;
 
 fn machine(name: &str, url: &str) -> Machine {
-    let url = Some(url.to_string());
-    Machine { name: name.into(), url, ssh: None, token: Some("made-up".into()), source: MachineSource::File }
+    let address = Ok(Address { url: url.into(), token: Some("made-up".into()) });
+    Machine { name: name.into(), address, ssh: None, source: MachineSource::File }
 }
 
 fn follow(machines: Vec<Machine>) -> (Machines, List) {
@@ -165,13 +165,14 @@ async fn a_restarted_queen_sees_a_running_hive() {
 
 #[tokio::test(start_paused = true)]
 async fn a_hive_that_is_not_running_is_told_and_followed_once_it_runs() {
-    let local = |url: Option<String>| Machine { url, source: MachineSource::Local, ..machine("localhost", "") };
-    let (machines, list) = follow(vec![local(None)]);
+    let local = Machine { source: MachineSource::Local, ..machine("localhost", "") };
+    let stopped = Err(JobError::new(ErrorCode::Unavailable, "The hive does not run"));
+    let (machines, list) = follow(vec![Machine { address: stopped, ..local.clone() }]);
     assert_eq!(tell(&machines.watch().borrow()), ["localhost: offline not running"]);
     assert_eq!(machines.client("localhost").unwrap_err().code, ErrorCode::Unavailable);
 
     let url = serve(hive_with("w", Connections::default())).await;
-    *list.lock().unwrap() = vec![local(Some(url))];
+    *list.lock().unwrap() = vec![Machine { address: Ok(Address { url, token: None }), ..local }];
     until(&machines, &["localhost: online w"]).await;
     assert!(machines.client("localhost").is_ok());
 }
@@ -201,9 +202,11 @@ async fn reading_the_list_again_keeps_the_connections() {
         machine("a", &serve(hive_with("w", a.clone())).await),
         machine("b", &serve(hive_with("w", b.clone())).await),
     ];
-    let (machines, _) = follow(list);
+    let (machines, list) = follow(list);
     // Workers of the same name stay apart
     until(&machines, &["a: online w", "b: online w"]).await;
+    // The queen does not use this name.
+    list.lock().unwrap()[0].ssh = Some("box".into());
     // Ten times, and longer than an idle hive may be silent
     sleep(10 * RELOAD + Duration::from_secs(1)).await;
     assert_eq!(tell(&machines.watch().borrow()), ["a: online w", "b: online w"]);
@@ -305,6 +308,6 @@ async fn a_hive_that_can_not_be_used_tells_why() {
 #[tokio::test]
 async fn a_hive_without_a_token_in_the_list_asks_for_one() {
     let url = serve(versioned(answering(|_| StatusCode::UNAUTHORIZED))).await;
-    let (machines, _) = follow(vec![Machine { token: None, ..machine("gpu", &url) }]);
+    let (machines, _) = follow(vec![Machine { address: Ok(Address { url, token: None }), ..machine("gpu", "") }]);
     until(&machines, &["gpu: offline asks for a token"]).await;
 }

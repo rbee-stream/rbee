@@ -1,6 +1,6 @@
 //! What the programs send each other parses, and a wrong body says what is wrong with it.
 
-use rbee_contract::{Backend, HiveOperation, Input, QueenRequest, WorkerRequest};
+use rbee_contract::{Role, Backend, HiveOperation, Input, QueenRequest, WorkerRequest};
 use serde_json::json;
 
 const MODEL: &str = "Qwen/Qwen2.5-0.5B-Instruct-GGUF";
@@ -99,6 +99,16 @@ fn an_inference_sends_only_what_was_asked() {
     let body = json!({"operation": "infer", "model": MODEL, "prompt": "Hi", "stop": ["\n"], "worker_id": "w"});
     let request: QueenRequest = serde_json::from_value(body.clone()).unwrap();
     assert_eq!(serde_json::to_value(request).unwrap(), body);
+}
+
+#[test]
+fn a_message_is_of_a_role_that_templates_know() {
+    for role in Role::ALL {
+        assert_eq!(serde_json::to_value(role).unwrap(), json!(role.as_str()));
+    }
+    let body = json!({"operation": "infer", "model": MODEL, "messages": [{"role": "developer", "content": "Hi"}]});
+    let error = serde_json::from_value::<QueenRequest>(body).unwrap_err().to_string();
+    assert!(error.contains("role, which is system, user or assistant"), "{error}");
 }
 
 #[test]

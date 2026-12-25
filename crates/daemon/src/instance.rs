@@ -1,11 +1,13 @@
 //! The record that says where a daemon of this account runs, and its secret. Two locks on the file say what is true of
 //! it: the kernel drops them when the daemon ends, however it ends.
 
+use crate::settings::{home, Others};
 use crate::{Daemon, Settings};
 use anyhow::{bail, Context, Result};
 use nix::errno::Errno;
 use nix::fcntl::{fcntl, FcntlArg};
 use nix::libc;
+use rbee_contract::{ErrorCode, JobError};
 use serde::{Deserialize, Serialize};
 use std::fs::{File, OpenOptions, Permissions};
 use std::io::{ErrorKind, Read, Seek, Write};
@@ -19,8 +21,7 @@ pub fn state_dir(var: impl Fn(&str) -> Option<String>) -> Result<PathBuf> {
     if let Some(dir) = var("RBEE_STATE_DIR").filter(|dir| !dir.is_empty()) {
         return Ok(dir.into());
     }
-    let home = var("HOME").map(PathBuf::from).or_else(std::env::home_dir);
-    Ok(home.context("HOME is not set")?.join(".local/state/rbee"))
+    Ok(home(var)?.join(".local/state/rbee"))
 }
 
 fn path(state_dir: &Path, daemon: &Daemon) -> PathBuf {
@@ -32,6 +33,8 @@ pub struct Record {
     /// With the port on which it listens, also when it was told to take any
     #[serde(flatten)]
     pub settings: Settings,
+    /// Its other settings
+    pub(crate) others: Others,
     pub version: String,
     /// Started by systemd
     pub supervised: bool,
@@ -65,6 +68,21 @@ pub enum State {
         pid: i32,
         record: Record,
     },
+}
+
+impl State {
+    /// Where programs of this machine reach the daemon. An error when it is not ready for them.
+    pub fn address(self, daemon: &Daemon) -> Result<Address, JobError> {
+        let name = daemon.name;
+        let message = match self {
+            Self::Running { record, .. } => {
+                return Ok(Address { url: record.url(), token: record.settings.token });
+            }
+            Self::Starting { .. } => format!("The {name} on this machine is still starting"),
+            Self::Stopped => format!("The {name} does not run on this machine. Start it with: rbee {name} start"),
+        };
+        Err(JobError::new(ErrorCode::Unavailable, message))
+    }
 }
 
 /// What the daemon of this account does now
@@ -181,7 +199,7 @@ fn already_runs(state_dir: &Path, daemon: &Daemon) -> String {
 }
 
 /// Where a program can reach a daemon, and what it must show
-#[derive(Clone)]
+#[derive(Clone, PartialEq)]
 pub struct Address {
     pub url: String,
     pub token: Option<String>,
@@ -189,11 +207,7 @@ pub struct Address {
 
 /// The address of the daemon of this account. An error when it does not run.
 pub fn local(state_dir: &Path, daemon: &Daemon) -> Result<Address> {
-    match read(state_dir, daemon)? {
-        State::Running { record, .. } => Ok(Address { url: record.url(), token: record.settings.token }),
-        State::Starting { .. } => bail!("The {} on this machine is still starting", daemon.name),
-        State::Stopped => bail!("The {0} does not run. Start it with: rbee {0} start", daemon.name),
-    }
+    Ok(read(state_dir, daemon)?.address(daemon)?)
 }
 
 #[cfg(test)]
@@ -203,6 +217,7 @@ mod tests {
     use std::process::{Command, Stdio};
 
     fn record(bind: &str) -> Record {
+        let other = crate::settings::Other { hash: "a hash".into(), from_environment: true };
         Record {
             settings: Settings {
                 port: 7835,
@@ -211,6 +226,7 @@ mod tests {
                 allowed_origins: vec![],
                 trusted_hosts: vec![],
             },
+            others: [("HF_HOME".to_string(), other)].into(),
             version: "0.2.0".into(),
             supervised: false,
             log: None,
@@ -317,16 +333,17 @@ mod tests {
             assert_eq!(machines.len(), 1);
             machines.into_iter().next().unwrap()
         };
-        assert_eq!((local().name.as_str(), local().url), ("localhost", None));
-        assert!(local().address().is_err());
+        let reason = || local().address.err().unwrap().to_string();
+        assert_eq!((local().name.as_str(), local().url()), ("localhost", None));
+        assert_eq!(reason(), "The hive does not run on this machine. Start it with: rbee hive start");
 
         let mut other = Other::start(dir.path());
-        assert_eq!(local().url, None);
+        assert_eq!(reason(), "The hive on this machine is still starting");
         other.write();
-        let address = local().address().unwrap();
+        let address = local().address.unwrap();
         assert_eq!((address.url.as_str(), address.token.as_deref()), ("http://127.0.0.1:7835", Some("made-up")));
         drop(other);
-        assert_eq!(local().url, None);
+        assert_eq!(local().url(), None);
     }
 
     #[test]

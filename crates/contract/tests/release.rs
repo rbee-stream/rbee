@@ -46,4 +46,8 @@ fn a_release_has_every_file() {
     let mut expected = archives(RELEASED_BUILDS.iter());
     expected.extend(matrix().into_iter().map(|line| format!("rbee-{}-{}.tar.gz", field(line, "platform"), field(line, "arch"))));
     assert_eq!(files, expected);
+    // Their steps download them from there.
+    assert!(WORKFLOW.contains("cp install.sh deploy/systemd/*.service dist/\n"));
+    assert!(WORKFLOW.contains("sha256sum $FILES install.sh *.service > SHA256SUMS"));
+    assert!(WORKFLOW.contains("\n            dist/*.service\n"));
 }

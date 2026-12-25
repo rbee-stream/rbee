@@ -65,8 +65,7 @@ struct Page;
 
 /// All routes of the queen, behind its access rule
 pub fn app(settings: &Settings, state: QueenState, jobs: Jobs) -> Router {
-    // A queen gives no tokens to browsers.
-    let access = Access::new(&QUEEN, settings, |_| false);
+    let access = Access::new(&QUEEN, settings, None);
     let (starter, job_state) = (jobs.clone(), state.clone());
     let routes = Router::new()
         .route("/v1/state/stream", get(http::handle_state_stream))

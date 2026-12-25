@@ -1,7 +1,8 @@
-use crate::{instance, Daemon, HIVE, QUEEN};
+use crate::{instance, Daemon, HIVE};
 use anyhow::{bail, ensure, Context, Result};
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use sha2::{Digest, Sha256};
+use std::collections::{BTreeMap, HashMap};
 use std::fmt::Display;
 use std::fs::{File, OpenOptions, Permissions};
 use std::io::{stderr, ErrorKind, Write};
@@ -10,6 +11,14 @@ use std::os::fd::AsFd;
 use std::os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
+
+/// Shells differ in these although nobody changed a setting of the daemon, so a change of them counts only in the file.
+const OF_SHELLS: [&str; 2] = ["LD_LIBRARY_PATH", "RUST_LOG"];
+
+/// The home folder, from the variables that `var` reads
+pub(crate) fn home(var: impl Fn(&str) -> Option<String>) -> Result<PathBuf> {
+    var("HOME").map(PathBuf::from).or_else(std::env::home_dir).context("HOME is not set")
+}
 
 /// The environment of this process. Variables that are not text are left out: no setting can be one.
 pub fn environment() -> HashMap<String, String> {
@@ -39,8 +48,7 @@ pub struct Source {
 impl Source {
     /// `env` is the environment of the process.
     pub fn read(daemon: &Daemon, env: HashMap<String, String>) -> Result<Self> {
-        let home = env.get("HOME").map(PathBuf::from).or_else(std::env::home_dir);
-        let home = home.context("HOME is not set")?;
+        let home = home(|name| env.get(name).cloned())?;
         let (config_dir, data_dir) = (home.join(".config/rbee"), home.join(".local/share/rbee"));
         let cache_dir = home.join(".cache");
         let path = config_dir.join(format!("{}.env", daemon.name));
@@ -73,6 +81,31 @@ impl Source {
         // The PATH is no setting: each process has one.
         debug_assert!(name == "PATH" || self.names.contains(&name), "{name} is not in the settings of the daemon");
         value(&self.env, name).or_else(|| value(&self.file, name))
+    }
+
+    /// What a daemon that starts now has of the settings that are not in [`Settings`], as hashes because some are secret
+    pub(crate) fn others(&self, daemon: &Daemon) -> Others {
+        let all = other_names(daemon).filter_map(|name| Some((name, self.other(name)?)));
+        all.filter(|(name, other)| other.stays(daemon, name)).map(|(name, other)| (name.to_string(), other)).collect()
+    }
+
+    /// The settings that a daemon that started with `others` would have in another way when it was started now. One that
+    /// only its environment had is not changed when this environment does not have it: shells differ in that.
+    pub(crate) fn changed(&self, daemon: &Daemon, others: &Others) -> Vec<&'static str> {
+        let differs = |name: &&str| match (others.get(*name), self.other(name)) {
+            (Some(was), Some(now)) => was.hash != now.hash,
+            (Some(was), None) => !was.from_environment,
+            (None, Some(now)) => now.stays(daemon, name),
+            (None, None) => false,
+        };
+        other_names(daemon).filter(differs).collect()
+    }
+
+    /// The environment that systemd gives is not known to a command, so for a daemon that it starts only the file counts.
+    fn other(&self, name: &str) -> Option<Other> {
+        let environment = value(&self.env, name).filter(|_| !OF_SHELLS.contains(&name) && !self.supervised());
+        let text = environment.or_else(|| value(&self.file, name))?;
+        Some(Other { hash: format!("{:x}", Sha256::digest(text)), from_environment: environment.is_some() })
     }
 
     /// Where the value of a setting stands, for messages
@@ -112,6 +145,29 @@ impl Source {
     }
 }
 
+/// The settings that are not in [`Settings`] and have a value, by name
+pub(crate) type Others = BTreeMap<String, Other>;
+
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+pub(crate) struct Other {
+    /// Of the value
+    pub(crate) hash: String,
+    /// Else it is from the file.
+    pub(crate) from_environment: bool,
+}
+
+impl Other {
+    /// Whether the daemon keeps the value while it runs. It reads some again from its file.
+    fn stays(&self, daemon: &Daemon, name: &str) -> bool {
+        self.from_environment || !daemon.read_again.contains(&name)
+    }
+}
+
+fn other_names(daemon: &Daemon) -> impl Iterator<Item = &'static str> {
+    let in_settings = Settings::names(daemon);
+    daemon.settings.iter().copied().filter(move |name| !in_settings.contains(name))
+}
+
 fn value<'a>(values: &'a HashMap<String, String>, name: &str) -> Option<&'a str> {
     values.get(name).map(|value| value.trim()).filter(|value| !value.is_empty())
 }
@@ -126,7 +182,7 @@ pub(crate) fn read_if_present(path: &Path) -> Result<Option<String>> {
 }
 
 /// Write a file that only this account can read, whole or not at all.
-pub(crate) fn write_private(path: &Path, text: &str) -> Result<()> {
+pub fn write_private(path: &Path, text: &str) -> Result<()> {
     let write = || {
         std::fs::create_dir_all(path.parent().expect("it is in a folder"))?;
         let new = path.with_added_extension("tmp");
@@ -169,6 +225,11 @@ pub struct Settings {
 }
 
 impl Settings {
+    /// The settings of a daemon from which these come
+    fn names(daemon: &Daemon) -> [&'static str; 5] {
+        [daemon.port_var, "RBEE_BIND_ADDR", daemon.token_var, "RBEE_ALLOWED_ORIGINS", "RBEE_TRUSTED_HOSTS"]
+    }
+
     /// `port` is the one of the command line. Fails when the daemon would be open to the network without a secret.
     pub fn read(daemon: &'static Daemon, source: &Source, port: Option<u16>) -> Result<Self> {
         let port = match port {
@@ -177,10 +238,8 @@ impl Settings {
         };
         let bind = source.parse("RBEE_BIND_ADDR")?.unwrap_or(Ipv4Addr::LOCALHOST.into());
         let mut token = source.get(daemon.token_var).map(str::to_string);
-        if token.is_none() && *daemon == HIVE {
-            token = read_if_present(&source.config_dir.join("token"))?
-                .map(|token| token.trim().to_string())
-                .filter(|token| !token.is_empty());
+        if token.is_none() {
+            token = read_token_file(daemon, source)?;
         }
         check_bind(daemon, source, bind, token.is_some())?;
 
@@ -192,17 +251,22 @@ impl Settings {
     }
 }
 
+/// The secret in the file that a daemon can have for it
+pub(crate) fn read_token_file(daemon: &Daemon, source: &Source) -> Result<Option<String>> {
+    let Some(name) = daemon.token_file else { return Ok(None) };
+    let token = read_if_present(&source.config_dir.join(name))?;
+    Ok(token.map(|token| token.trim().to_string()).filter(|token| !token.is_empty()))
+}
+
 /// Fails when `bind` opens a port to the network that asks for no secret.
 fn check_bind(daemon: &Daemon, source: &Source, bind: IpAddr, has_token: bool) -> Result<()> {
     if bind.is_loopback() || has_token {
         return Ok(());
     }
     let token_var = daemon.token_var;
-    let hint = if *daemon == QUEEN && source.get("RBEE_TOKEN").is_some() {
-        " RBEE_TOKEN is only what a queen shows to hives."
-    } else {
-        ""
-    };
+    let of_hives = HIVE.token_var;
+    let has_that = token_var != of_hives && daemon.settings.contains(&of_hives) && source.get(of_hives).is_some();
+    let hint = if has_that { format!(" {of_hives} is only what it shows to hives.") } else { String::new() };
     bail!(
         "RBEE_BIND_ADDR={bind} opens this {} to the network, so it needs a secret: set {token_var} too.{hint}",
         daemon.name
@@ -222,6 +286,7 @@ fn origin_of(text: &str) -> Result<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::QUEEN;
 
     /// A home folder with these files in .config/rbee
     fn home(files: &[(&str, &str)]) -> tempfile::TempDir {
@@ -306,6 +371,8 @@ mod tests {
             assert!(message.ends_with("set RBEE_TOKEN too."), "{message}");
             let message = refusal(&QUEEN, &[("RBEE_BIND_ADDR", bind), ("RBEE_TOKEN", "t")]);
             assert!(message.contains("set RBEE_API_KEY too. RBEE_TOKEN is only"), "{message}");
+            let message = refusal(&QUEEN, &[("RBEE_BIND_ADDR", bind)]);
+            assert!(message.ends_with("set RBEE_API_KEY too."), "{message}");
             let open = [("RBEE_BIND_ADDR", bind), ("RBEE_TOKEN", "t"), ("RBEE_API_KEY", "k")];
             assert!(settings(&HIVE, &[], &open, None).is_ok());
             assert!(settings(&QUEEN, &[], &open, None).is_ok());

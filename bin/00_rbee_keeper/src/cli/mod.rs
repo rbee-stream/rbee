@@ -67,7 +67,7 @@ pub(crate) enum Command {
         /// Model identifier
         #[arg(long)]
         model: String,
-        /// Input prompt
+        /// Your question, which the model gets as one message
         prompt: String,
         #[arg(long, help = format!("Maximum tokens to generate (default: {DEFAULT_MAX_TOKENS})"))]
         max_tokens: Option<u32>,

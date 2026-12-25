@@ -54,11 +54,7 @@ avx2: boolean }
  */
 export type Capabilities = { devices: Device[] }
 
-export type ChatMessage = { 
-/**
- * "system", "user" or "assistant"
- */
-role: string; content: string }
+export type ChatMessage = { role: Role; content: string }
 
 export type Device = { 
 /**
@@ -292,6 +288,11 @@ export type Refusal = { error: RefusalCode; message: string }
 export type RefusalCode = ErrorCode | AccessCode
 
 /**
+ * Who says a message. Chat templates know only these.
+ */
+export type Role = "system" | "user" | "assistant"
+
+/**
  * A worker that a hive started.
  */
 export type WorkerInfo = { 
@@ -342,7 +343,7 @@ export type WorkerState = "starting" | "ready" | "stopping" |
 "failed"
 
 
-export const PROTOCOL = 8 as const
+export const PROTOCOL = 9 as const
 
 export const PROTOCOL_HEADER = "x-rbee-protocol" as const
 

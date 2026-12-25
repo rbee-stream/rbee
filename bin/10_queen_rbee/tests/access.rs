@@ -113,12 +113,13 @@ async fn without_a_token_only_programs_and_pages_of_this_machine_come_in() {
     for headers in open {
         assert_eq!(get(headers).await.0, 200, "{headers:?}");
     }
-    let refused: [(&[(&str, &str)], u16, &str); 8] = [
+    let refused: [(&[(&str, &str)], u16, &str); 9] = [
         (&[("host", "evil.example")], 403, "host_not_allowed"),
         // A website that points its own name at this machine
         (&[("host", "evil.example"), ("origin", "http://evil.example")], 403, "host_not_allowed"),
         (&[("origin", "https://evil.example")], 403, "origin_not_allowed"),
         (&[("origin", "null")], 403, "origin_not_allowed"),
+        (&[("origin", "http://tauri.localhost")], 403, "origin_not_allowed"),
         (&[("sec-fetch-site", "cross-site")], 403, "origin_not_allowed"),
         (&[SITE], 401, "pairing_required"),
         (&[("origin", "https://my.example")], 401, "pairing_required"),

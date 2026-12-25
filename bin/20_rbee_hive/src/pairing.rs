@@ -12,8 +12,8 @@ use axum::{
 };
 use rand::Rng;
 use rbee_contract::{AccessCode, PairCode, PairRequest, Paired, Refusal};
-use rbee_daemon::Access;
-use rbee_jobs::{bearer, refusal, same_secret, Body};
+use rbee_daemon::{write_private, Access};
+use rbee_jobs::{bearer, new_secret, refusal, same_secret, Body};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::io::{ErrorKind, Write};
@@ -104,9 +104,7 @@ impl Pairing {
         *current = PairingCode::new();
         drop(current);
 
-        let mut bytes = [0u8; 32];
-        rand::rngs::OsRng.fill(&mut bytes);
-        let token = format!("rbee_{}", hex(&bytes));
+        let token = format!("rbee_{}", new_secret());
         let created_at = chrono::Utc::now().to_rfc3339();
         let mut tokens = self.tokens.write().expect("token lock");
         tokens.push(StoredToken { sha256: sha256_hex(&token), origin, created_at });
@@ -138,7 +136,7 @@ impl Pairing {
 
     fn save(&self, tokens: &[StoredToken]) {
         if let Err(error) = write_token_file(&self.file, tokens) {
-            tracing::warn!("Could not save the paired tokens to {}: {error}", self.file.display());
+            tracing::warn!("The paired tokens are not saved: {error:#}");
         }
     }
 }
@@ -151,17 +149,8 @@ fn read_token_file(path: &Path) -> std::io::Result<Vec<StoredToken>> {
     }
 }
 
-fn write_token_file(path: &Path, tokens: &[StoredToken]) -> std::io::Result<()> {
-    use std::os::unix::fs::PermissionsExt;
-
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir)?;
-    }
-    let json = serde_json::to_string_pretty(&TokenFile { tokens: tokens.to_vec() })?;
-    let tmp = path.with_extension("json.tmp");
-    std::fs::write(&tmp, json)?;
-    std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o600))?;
-    std::fs::rename(tmp, path)
+fn write_token_file(path: &Path, tokens: &[StoredToken]) -> anyhow::Result<()> {
+    write_private(path, &serde_json::to_string_pretty(&TokenFile { tokens: tokens.to_vec() })?)
 }
 
 /// `/v1/pair`, which is outside the access rule, and `/v1/pair/code`
@@ -203,16 +192,13 @@ async fn code(State((pairing, access)): PairState, headers: HeaderMap) -> Result
 }
 
 fn sha256_hex(text: &str) -> String {
-    hex(&Sha256::digest(text.as_bytes()))
-}
-
-fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
+    format!("{:x}", Sha256::digest(text))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::os::unix::fs::PermissionsExt;
 
     fn pairing(dir: &tempfile::TempDir) -> Pairing {
         Pairing::load(dir.path().join("rbee/hive-tokens.json"))
@@ -257,6 +243,7 @@ mod tests {
 
         let saved = std::fs::read_to_string(&first.file).unwrap();
         assert!(!saved.contains(&token), "only the hash is stored");
+        assert_eq!(std::fs::metadata(&first.file).unwrap().permissions().mode() & 0o777, 0o600);
         assert!(pairing(&dir).verify(&token));
 
         std::fs::write(&first.file, "{").unwrap();

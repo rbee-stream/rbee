@@ -17,6 +17,7 @@ mod ssh_hosts;
 mod target;
 mod workers;
 
+use anyhow::Context;
 use clap::Parser;
 use std::process::ExitCode;
 use tracing_subscriber::EnvFilter;
@@ -25,8 +26,13 @@ use tracing_subscriber::EnvFilter;
 type Tell<'a> = &'a mut (dyn FnMut(&str) + Send);
 
 /// What goes to the log: as `RUST_LOG` says, or else from this level
-fn log_filter(level: &str) -> EnvFilter {
-    EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new(level))
+fn log_filter(level: &str) -> anyhow::Result<EnvFilter> {
+    match std::env::var("RUST_LOG") {
+        Ok(filter) if !filter.trim().is_empty() => {
+            EnvFilter::try_new(&filter).with_context(|| format!("RUST_LOG={filter} is not valid"))
+        }
+        _ => Ok(EnvFilter::new(level)),
+    }
 }
 
 fn main() -> anyhow::Result<ExitCode> {

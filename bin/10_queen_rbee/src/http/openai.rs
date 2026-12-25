@@ -10,11 +10,12 @@ use axum::{
     response::{sse::Event, IntoResponse, Response},
     Json,
 };
-use rbee_contract::{ChatMessage, ErrorCode, Finish, InferReport, InferRequest, Input, Sampling};
+use rbee_contract::{ChatMessage, ErrorCode, Finish, InferReport, InferRequest, Input, Role, Sampling};
 use rbee_jobs::{sse, ClientError};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::convert::Infallible;
+use std::time::{SystemTime, UNIX_EPOCH};
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
@@ -123,6 +124,19 @@ fn unsupported(body: &Value) -> Option<&'static str> {
     fields.into_iter().find(|(_, supported)| !supported).map(|(field, _)| field)
 }
 
+fn role_of(name: &str) -> Result<Role, Refusal> {
+    match name {
+        // The newer name of the system text
+        "system" | "developer" => Ok(Role::System),
+        "user" => Ok(Role::User),
+        "assistant" => Ok(Role::Assistant),
+        _ => {
+            let message = format!("The role of a message is system, developer, user or assistant, not '{name}'");
+            Err(Refusal { message, param: Some("messages") })
+        }
+    }
+}
+
 fn text_of(content: Option<Content>) -> Result<String, Refusal> {
     let parts = match content {
         None => return Ok(String::new()),
@@ -148,7 +162,7 @@ fn translate(body: Value) -> Result<(InferRequest, Form), Refusal> {
     if request.messages.is_empty() {
         return Err(Refusal { message: "messages must not be empty".into(), param: Some("messages") });
     }
-    let message = |Message { role, content }| Ok(ChatMessage { role, content: text_of(content)? });
+    let message = |Message { role, content }| Ok(ChatMessage { role: role_of(&role)?, content: text_of(content)? });
     let messages = request.messages.into_iter().map(message).collect::<Result<_, _>>()?;
     let sampling = Sampling {
         max_tokens: request.max_completion_tokens.or(request.max_tokens),
@@ -217,7 +231,7 @@ pub(crate) async fn handle_chat_completions(
         }
     };
     let id = format!("chatcmpl-{}", uuid::Uuid::new_v4().simple());
-    let created = chrono::Utc::now().timestamp();
+    let created = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs();
     let model = request.model.clone();
 
     // Its own task, because the work must be followed to its end when the client goes away. That drops `client`.
@@ -323,11 +337,17 @@ mod tests {
             {"role": "assistant", "content": null},
             {"role": "assistant"},
             {"role": "user", "content": "Hi", "name": "ann"},
+            {"role": "developer", "content": "In Dutch"},
         ]);
         let (request, _) = translate(with(json!({"messages": messages}))).unwrap();
-        let message = |role: &str, content: &str| ChatMessage { role: role.into(), content: content.into() };
-        let expected =
-            vec![message("system", "Be\nbrief"), message("assistant", ""), message("assistant", ""), message("user", "Hi")];
+        let message = |role, content: &str| ChatMessage { role, content: content.into() };
+        let expected = vec![
+            message(Role::System, "Be\nbrief"),
+            message(Role::Assistant, ""),
+            message(Role::Assistant, ""),
+            message(Role::User, "Hi"),
+            message(Role::System, "In Dutch"),
+        ];
         assert_eq!(request.input, Input::Messages { messages: expected });
     }
 
@@ -373,6 +393,8 @@ mod tests {
         let image = json!([{"type": "image_url", "image_url": {"url": "data:"}}]);
         for (message, param) in [
             (json!({"role": "user", "content": image}), "messages"),
+            (json!({"role": "critic", "content": "Hi"}), "messages"),
+            (json!({"role": "User", "content": "Hi"}), "messages"),
             (json!({"role": "assistant", "content": null, "tool_calls": tool}), "messages.tool_calls"),
             (json!({"role": "tool", "content": "1", "tool_call_id": "x"}), "messages.tool_calls"),
         ] {

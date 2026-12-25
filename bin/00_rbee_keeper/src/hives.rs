@@ -3,8 +3,8 @@
 
 use anyhow::{bail, Context, Result};
 use rbee_contract::{MachineSource, PairCode};
-use rbee_daemon::machines::{self, INSTALL, LOCALHOST};
-use rbee_daemon::{Machine, Shared, Source, Status, HIVE, QUEEN};
+use rbee_daemon::machines::{self, install_command, LOCALHOST};
+use rbee_daemon::{Address, Machine, Shared, Source, Status, HIVE, QUEEN};
 use rbee_jobs::ClientError;
 use serde::Serialize;
 use std::net::{IpAddr, SocketAddr};
@@ -23,20 +23,14 @@ fn machines() -> Result<Vec<Machine>> {
     machines::load(&queen_settings()?)
 }
 
-/// The machine that the list calls `name`. An error when there is none.
-pub(crate) fn find(name: &str) -> Result<Machine> {
-    Ok(machines::find(machines()?, name)?)
-}
-
 /// The machine that the list calls `name`
 fn listed(name: &str) -> Result<Option<Machine>> {
     Ok(machines()?.into_iter().find(|machine| machine.name == name))
 }
 
 /// Where the hive of a machine answers, and with which token. An error when it does not run on this machine.
-#[cfg(feature = "gui")]
-pub(crate) fn address(name: &str) -> Result<rbee_daemon::Address> {
-    Ok(find(name)?.address()?)
+pub(crate) fn address(name: &str) -> Result<Address> {
+    Ok(machines::find(machines()?, name)?.address?)
 }
 
 /// The name for ssh of a machine: the one in the list, or else its name
@@ -64,26 +58,42 @@ pub(crate) struct Running {
 /// Start the hive of a machine. Another machine is first made to listen for this one, and is on the list after that.
 pub(crate) async fn start(name: &str, tell: Tell<'_>) -> Result<Running> {
     tell(&format!("Starting the hive on '{name}'"));
-    if name == LOCALHOST {
-        daemon::run(&HIVE, name, &Target::Local, &["start"]).await?;
-        return running(name).await;
+    check_name(name)?;
+    run_hive(name, "start").await
+}
+
+/// Fails for a machine that is not on the list and can not be put there.
+fn check_name(name: &str) -> Result<()> {
+    match listed(name)? {
+        Some(_) => Ok(()),
+        None => machines::check_change(&queen_settings()?, name),
     }
-    machines::check_change(&queen_settings()?, name)?;
-    run_and_list(name, &["share"], "start").await
 }
 
 /// Start the hive of a machine again. `None` for one that is not on the list, so that its address is not known here.
 pub(crate) async fn restart(name: &str, tell: Tell<'_>) -> Result<Option<Running>> {
     tell(&format!("Starting the hive on '{name}' again"));
-    let source = listed(name)?.map(|machine| machine.source);
-    if source == Some(MachineSource::File) {
-        return run_and_list(name, &["share", "--show"], "restart").await.map(Some);
+    if listed(name)?.is_some() {
+        return run_hive(name, "restart").await.map(Some);
     }
     daemon::run(&HIVE, name, &target(name)?, &["restart"]).await?;
-    match source {
-        Some(_) => running(name).await.map(Some),
-        None => Ok(None),
-    }
+    Ok(None)
+}
+
+/// Start the hive of a machine, or `restart` one that ran, in the way that its place on the list asks for. One that is
+/// not there gets a place.
+async fn run_hive(name: &str, command: &str) -> Result<Running> {
+    let share: &[&str] = match listed(name)?.map(|machine| machine.source) {
+        // The record of this machine has its address, or the user wrote it in the settings of the queen.
+        Some(MachineSource::Local | MachineSource::Environment) => {
+            daemon::run(&HIVE, name, &target(name)?, &[command]).await?;
+            return running(name).await;
+        }
+        // One that ran keeps its settings.
+        Some(MachineSource::File) if command == "restart" => &["share", "--show"],
+        Some(MachineSource::File) | None => &["share"],
+    };
+    run_and_list(name, share, command).await
 }
 
 /// Run `command` for the hive of another machine, and give the list the token and the address that it has with it.
@@ -97,7 +107,7 @@ async fn run_and_list(name: &str, share: &[&str], command: &str) -> Result<Runni
         .with_context(|| format!("{} on '{name}' gave no address", HIVE.program))?;
     let own_url = own_url(&shared, &alias).await?;
     // One that the user chose can go through a proxy or have a better name.
-    let Some(url) = listed.and_then(|machine| machine.url).or_else(|| own_url.clone()) else {
+    let Some(url) = listed.as_ref().and_then(Machine::url).map(str::to_string).or_else(|| own_url.clone()) else {
         bail!(
             "The hive on '{name}' listens on {}, where only that machine reaches it. To open it, run there: {} share \
              --bind 0.0.0.0",
@@ -151,8 +161,7 @@ async fn running(name: &str) -> Result<Running> {
         )),
         _ => error,
     })?;
-    let url = listed(name)?.and_then(|machine| machine.url).unwrap_or_default();
-    Ok(Running { url, code, log })
+    Ok(Running { url: address(name)?.url, code, log })
 }
 
 /// Tells what the hive said.
@@ -186,39 +195,22 @@ case "$(./.rbee-hive.new --version)" in
 esac"#;
 
 /// Install the hive of this version, or the one in the file `binary`, on another machine. One that ran is started again
-/// with it. Returns the installed version.
-pub(crate) async fn install(name: &str, binary: Option<&Path>, tell: Tell<'_>) -> Result<String> {
+/// with it. Returns the installed version, and whether the hive runs now.
+pub(crate) async fn install(name: &str, binary: Option<&Path>, tell: Tell<'_>) -> Result<(String, bool)> {
     let (version, runs) = put_program(name, binary, tell).await?;
     if runs {
         restart(name, tell).await.with_context(|| not_ready(name, &version))?;
     }
-    Ok(version)
+    Ok((version, runs))
 }
 
 /// [`install`] a hive and let it run with that program. The machine is on the list after that.
 pub(crate) async fn install_and_start(name: &str, binary: Option<&Path>, tell: Tell<'_>) -> Result<Running> {
-    let source = listed(name)?.map(|machine| machine.source);
-    if source != Some(MachineSource::Environment) {
-        machines::check_change(&queen_settings()?, name)?;
-    }
+    check_name(name)?;
     let (version, runs) = put_program(name, binary, tell).await?;
     let command = if runs { "restart" } else { "start" };
     tell(&format!("Starting the hive on '{name}'"));
-    let outcome = match source {
-        // The user wrote its address in the settings of the queen.
-        Some(MachineSource::Environment) => {
-            let target = target(name)?;
-            async {
-                daemon::run(&HIVE, name, &target, &[command]).await?;
-                running(name).await
-            }
-            .await
-        }
-        // As in `restart`: one that the list has keeps its settings.
-        Some(_) if runs => run_and_list(name, &["share", "--show"], command).await,
-        _ => run_and_list(name, &["share"], command).await,
-    };
-    outcome.with_context(|| not_ready(name, &version))
+    run_hive(name, command).await.with_context(|| not_ready(name, &version))
 }
 
 fn not_ready(name: &str, version: &str) -> String {
@@ -228,7 +220,7 @@ fn not_ready(name: &str, version: &str) -> String {
 /// Put the program of a hive on another machine. Returns its version, and whether a hive runs there.
 async fn put_program(name: &str, binary: Option<&Path>, tell: Tell<'_>) -> Result<(String, bool)> {
     if name == LOCALHOST {
-        bail!("Install the programs on this machine with: {INSTALL}");
+        bail!("Install the programs on this machine with: {}", install_command(name));
     }
     let target = target(name)?;
     tell(&format!("Installing on '{name}'"));
@@ -251,9 +243,9 @@ async fn put_program(name: &str, binary: Option<&Path>, tell: Tell<'_>) -> Resul
     Ok((version, runs))
 }
 
-/// Prints what stays.
+/// Prints what stays. The other programs of the installer can be in use there.
 const UNINSTALL: &str = r#"rm -f "$HOME/.local/bin/rbee-hive" || exit 1
-for path in .config/rbee .local/state/rbee .local/share/rbee .cache/rbee .config/systemd/user/rbee-hive.service; do
+for path in .local/bin/rbee .local/bin/queen-rbee .config/rbee .local/state/rbee .local/share/rbee .cache/rbee .config/systemd/user/rbee-hive.service; do
   if [ -e "$HOME/$path" ]; then echo "$HOME/$path"; fi
 done"#;
 
@@ -317,8 +309,10 @@ pub(crate) struct ListedMachine {
 }
 
 impl From<Machine> for ListedMachine {
-    fn from(Machine { name, url, ssh, token, source }: Machine) -> Self {
-        Self { name, url, ssh, has_token: token.is_some(), source }
+    fn from(machine: Machine) -> Self {
+        let url = machine.url().map(str::to_string);
+        let has_token = machine.address.is_ok_and(|address| address.token.is_some());
+        Self { name: machine.name, url, ssh: machine.ssh, has_token, source: machine.source }
     }
 }
 
@@ -340,17 +334,26 @@ pub(crate) fn list() -> Result<Vec<ListedMachine>> {
     Ok(machines()?.into_iter().map(ListedMachine::from).collect())
 }
 
-#[cfg(all(test, feature = "gui"))]
+#[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
+    fn an_uninstall_names_each_other_program_of_the_installer() {
+        let installer = std::str::from_utf8(INSTALLER).unwrap();
+        let programs = installer.lines().find_map(|line| line.strip_prefix("BINARIES=\"")?.strip_suffix('"')).unwrap();
+        let paths = UNINSTALL.lines().find_map(|line| line.strip_prefix("for path in ")?.strip_suffix("; do")).unwrap();
+        let left: Vec<&str> = paths.split(' ').filter_map(|path| path.strip_prefix(".local/bin/")).collect();
+        assert_eq!(left, programs.split(' ').filter(|program| *program != HIVE.program).collect::<Vec<_>>());
+    }
+
+    #[cfg(feature = "gui")]
+    #[test]
     fn a_machine_that_is_listed_under_another_name_is_not_offered_again() {
         let machine = |name: &str, ssh: Option<&str>| Machine {
             name: name.into(),
-            url: None,
+            address: Ok(Address { url: "http://10.0.0.5:7835".into(), token: None }),
             ssh: ssh.map(str::to_string),
-            token: None,
             source: MachineSource::File,
         };
         let listed = [machine("gpu", Some("gaming-pc")), machine("mac", None), machine(LOCALHOST, None)];

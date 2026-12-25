@@ -100,9 +100,10 @@ rbee hive add gaming-pc http://192.168.1.100:7835
 
 ## With systemd
 
-To let systemd run the queen or a hive, use the user units in [`deploy/systemd/`](deploy/systemd/); each lists its steps.
+To let systemd run the queen or a hive, use the user units of the release, [`rbee-queen.service`](https://github.com/rbee-stream/rbee/releases/latest/download/rbee-queen.service) and
+[`rbee-hive.service`](https://github.com/rbee-stream/rbee/releases/latest/download/rbee-hive.service); each lists its steps.
 With the unit in place, `rbee queen start`, `rbee hive start` and the commands to stop and restart go through systemd.
-Settings then have to be in `queen.env` or `hive.env`.
+Settings then have to be in `queen.env` or `hive.env`, of which [`deploy/systemd/`](deploy/systemd/) has examples.
 
 The queen is light and can start at boot. On a machine that you also use for other work, start the hive when you need it:
 it starts its last workers again, and each holds its model in memory also when it is idle.

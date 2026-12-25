@@ -3,12 +3,12 @@
 # Install as a user service (starts at boot when lingering is enabled):
 #   curl -fsSL https://rbee.stream/install | sh
 #   mkdir -p ~/.config/systemd/user
-#   curl -fsSL https://raw.githubusercontent.com/rbee-stream/rbee/development/deploy/systemd/rbee-queen.service \
+#   curl -fsSL https://github.com/rbee-stream/rbee/releases/latest/download/rbee-queen.service \
 #     -o ~/.config/systemd/user/rbee-queen.service
 #   systemctl --user daemon-reload
 #   loginctl enable-linger "$USER"
 #   systemctl --user enable --now rbee-queen
-# Its settings, if any, go in ~/.config/rbee/queen.env: see queen.env.example.
+# Its settings, if any, go in ~/.config/rbee/queen.env: see https://docs.rbee.stream/settings
 
 [Unit]
 Description=rbee queen (scheduler and OpenAI-compatible API)

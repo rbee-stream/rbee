@@ -1,7 +1,7 @@
 //! Runs the program of a daemon, here or on another machine. The daemon crate does the work there.
 
 use anyhow::{bail, Context, Result};
-use rbee_daemon::machines::{INSTALL, LOCALHOST};
+use rbee_daemon::machines::{install_command, LOCALHOST};
 use rbee_daemon::{Daemon, Status, OTHER_SETTINGS, STOPPED};
 
 use crate::target::{Done, Target, NOT_FOUND};
@@ -15,11 +15,7 @@ fn succeeded(daemon: &Daemon, machine: &str, done: Done) -> Result<Done> {
     match done.code {
         0 => Ok(done),
         NOT_FOUND => {
-            let install = match machine {
-                LOCALHOST => INSTALL.to_string(),
-                _ => format!("rbee hive install {machine}"),
-            };
-            bail!("There is no {} on '{machine}'. Install it with: {install}", daemon.program)
+            bail!("There is no {} on '{machine}'. Install it with: {}", daemon.program, install_command(machine))
         }
         OTHER_SETTINGS if machine == LOCALHOST => bail!("{}\nOr: rbee {} restart", done.reason(), daemon.name),
         OTHER_SETTINGS => bail!("{}\nFrom here: rbee {} restart {machine}", done.reason(), daemon.name),

@@ -57,7 +57,7 @@ print(answer.choices[0].message.content)
 | Field | Meaning | Default |
 |---|---|---|
 | `model` | Required | |
-| `messages` | Required. `content` is text, or a list of parts of type `text` | |
+| `messages` | Required. `role` is `system`, `developer` (the same as `system`), `user` or `assistant`. `content` is text, or a list of parts of type `text` | |
 | `max_tokens`, `max_completion_tokens` | The most tokens of the answer | 512 |
 | `temperature` | From 0 to 2. 0 always takes the most likely token | 0.7 |
 | `top_p` | Above 0 and at most 1 | 0.9 |

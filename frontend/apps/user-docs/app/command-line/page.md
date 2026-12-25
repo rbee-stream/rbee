@@ -347,7 +347,7 @@ rbee infer [OPTIONS] --model <MODEL> <PROMPT>
 |---|---|
 | `--hive <MACHINE>` | Machine to run inference on, as in `rbee status` (default: the queen chooses) |
 | `--model <MODEL>` | Model identifier |
-| `<PROMPT>` | Input prompt |
+| `<PROMPT>` | Your question, which the model gets as one message |
 | `--max-tokens <MAX_TOKENS>` | Maximum tokens to generate (default: 512) |
 | `--temperature <TEMPERATURE>` | Sampling temperature, from 0 to 2 (default: 0.7) |
 | `--top-p <TOP_P>` | Nucleus sampling, above 0 and at most 1 (default: 0.9) |

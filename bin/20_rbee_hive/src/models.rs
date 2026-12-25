@@ -6,6 +6,7 @@ use crate::huggingface::{is_split_part, HuggingFace, RemoteFile};
 use anyhow::{ensure, Context, Result};
 use nix::sys::statvfs::statvfs;
 use rbee_contract::{resolve, ErrorCode, JobError, ModelId, ModelInfo, ModelList, ModelState, NoSingleModel};
+use rbee_daemon::write_private;
 use rbee_jobs::{JobCtx, Jobs, Policy};
 use reqwest::header::CONTENT_RANGE;
 use reqwest::{Response, StatusCode};
@@ -310,9 +311,7 @@ impl Models {
         let fits = std::fs::metadata(folder.join(PART)).is_ok_and(|part| part.len() <= remote.size);
         if !(same && fits) {
             let part = PartMetadata { id: id.to_string(), etag: remote.etag.clone() };
-            std::fs::create_dir_all(&folder)
-                .and_then(|()| write_json(&folder.join(PART_METADATA), &part))
-                .with_context(|| format!("Could not write in {}", folder.display()))?;
+            write_json(&folder.join(PART_METADATA), &part)?;
         }
         Ok((folder, same && fits))
     }
@@ -395,8 +394,8 @@ impl Models {
 
         let done = |to: &str| part.folder.join(to);
         std::fs::rename(done(PART), done(FILE))
-            .and_then(|()| write_json(&done(METADATA), &Metadata { id: id.clone() }))
             .with_context(|| format!("Could not write in {}", part.folder.display()))?;
+        write_json(&done(METADATA), &Metadata { id: id.clone() })?;
         let _ = std::fs::remove_file(done(PART_METADATA));
         Ok(Model { id, path: done(FILE), size: remote.size })
     }
@@ -604,11 +603,8 @@ fn read_json<T: DeserializeOwned>(path: &Path) -> Option<T> {
     serde_json::from_slice(&std::fs::read(path).ok()?).ok()
 }
 
-/// Write a file whole or not at all.
-fn write_json(path: &Path, value: &impl Serialize) -> std::io::Result<()> {
-    let new = path.with_added_extension("new");
-    std::fs::write(&new, serde_json::to_vec_pretty(value)?)?;
-    std::fs::rename(new, path)
+fn write_json(path: &Path, value: &impl Serialize) -> Result<()> {
+    write_private(path, &serde_json::to_string_pretty(value)?)
 }
 
 /// Bytes that this account can write in a folder

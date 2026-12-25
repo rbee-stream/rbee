@@ -2,12 +2,15 @@
 
 use anyhow::{Context, Result};
 use nix::sys::termios::{tcgetattr, tcsetattr, LocalFlags, SetArg};
-use rbee_contract::{Finish, InferReport, InferRequest, Input, QueenRequest, QueenSnapshot, Sampling};
+use rbee_contract::{
+    ChatMessage, Finish, InferReport, InferRequest, Input, QueenRequest, QueenSnapshot, Role, Sampling,
+};
 use rbee_daemon::{Status, STOPPED};
 use serde::Serialize;
 use serde_json::json;
 use std::io::{self, stderr, stdin, stdout, BufRead, IsTerminal, Write};
 use std::process::ExitCode;
+use tokio::signal::unix::{signal, SignalKind};
 
 use super::text;
 use super::{Command, HiveAction, ModelAction, QueenAction, WorkerAction};
@@ -15,7 +18,7 @@ use crate::{hives, infer, models, queen, workers, Tell};
 
 #[tokio::main]
 pub(crate) async fn run(command: Command, json: bool) -> Result<ExitCode> {
-    tracing_subscriber::fmt().with_writer(stderr).with_env_filter(crate::log_filter("warn")).init();
+    tracing_subscriber::fmt().with_writer(stderr).with_env_filter(crate::log_filter("warn")?).init();
     let show = Show { json };
     match command {
         Command::Status => {
@@ -31,7 +34,7 @@ pub(crate) async fn run(command: Command, json: bool) -> Result<ExitCode> {
         Command::Model { hive_id, action } => model(&hive_id, action, show).await?,
         Command::Infer { hive_id, model, prompt, max_tokens, temperature, top_p, top_k, worker_id } => {
             let sampling = Sampling { max_tokens, temperature, top_p, top_k, ..Default::default() };
-            let request = InferRequest { model, input: Input::Prompt { prompt }, sampling };
+            let request = InferRequest { model, input: question(prompt), sampling };
             let request = QueenRequest::Infer { request, hive_id, worker_id };
             let mut answer = Answer { json, text: String::new(), out: stdout() };
             let outcome = infer::infer(request, interrupted(), |text| answer.add(text), &mut tell).await;
@@ -39,6 +42,11 @@ pub(crate) async fn run(command: Command, json: bool) -> Result<ExitCode> {
         }
     }
     Ok(ExitCode::SUCCESS)
+}
+
+/// A question gets the form in which the model learned to answer one.
+fn question(text: String) -> Input {
+    Input::Messages { messages: vec![ChatMessage { role: Role::User, content: text }] }
 }
 
 async fn queen(action: QueenAction, show: Show) -> Result<ExitCode> {
@@ -54,7 +62,7 @@ async fn hive(action: HiveAction, show: Show) -> Result<ExitCode> {
     match action {
         HiveAction::List => show.result(&hives::list()?, |machines| text::listed(machines))?,
         HiveAction::Add { name, url, ssh } => {
-            let token = read_token()?;
+            let token = read_token().await?;
             let with = if token.is_some() { "with" } else { "without" };
             let did = if hives::add(&name, &url, ssh, token)? { "Changed" } else { "Added" };
             tell(&format!("{did} '{name}', {with} a token. `rbee status` tells whether the queen reaches it."));
@@ -79,9 +87,12 @@ async fn hive(action: HiveAction, show: Show) -> Result<ExitCode> {
             show.result(&running, text::running)?;
         }
         HiveAction::Install { name, binary, start: false } => {
-            let version = hives::install(&name, binary.as_deref(), &mut tell).await?;
-            show.result(&json!({ "version": version }), |_| format!("'{name}' has {version}"))?;
-            tell(&format!("Start it with: rbee hive start {name}"));
+            let (version, runs) = hives::install(&name, binary.as_deref(), &mut tell).await?;
+            show.result(&json!({ "version": version, "runs": runs }), |_| format!("'{name}' has {version}"))?;
+            tell(&match runs {
+                true => "Its hive runs again, with this version".to_string(),
+                false => format!("Start it with: rbee hive start {name}"),
+            });
         }
         HiveAction::Uninstall { name } => {
             let left = hives::uninstall(&name, &mut tell).await?;
@@ -225,20 +236,31 @@ fn needs_worker(state: &QueenSnapshot) -> bool {
 }
 
 /// The first line of stdin; `None` when that is empty. At a terminal it asks, and does not show what is typed.
-fn read_token() -> Result<Option<String>> {
+async fn read_token() -> Result<Option<String>> {
     let input = stdin();
     if !input.is_terminal() {
         return first_line(input.lock());
     }
+    // They would end this program with a terminal that shows nothing.
+    let mut interrupt = signal(SignalKind::interrupt())?;
+    let mut quit = signal(SignalKind::quit())?;
+    let mut terminate = signal(SignalKind::terminate())?;
     write!(stderr(), "Token of the hive (empty when it has none): ")?;
     let shown = tcgetattr(&input)?;
     let mut hidden = shown.clone();
     hidden.local_flags.remove(LocalFlags::ECHO);
     tcsetattr(&input, SetArg::TCSAFLUSH, &hidden)?;
-    let token = first_line(input.lock());
+    let typed = tokio::task::spawn_blocking(|| first_line(stdin().lock()));
+    let token = tokio::select! {
+        token = typed => Ok(token?),
+        _ = interrupt.recv() => Err(SignalKind::interrupt()),
+        _ = quit.recv() => Err(SignalKind::quit()),
+        _ = terminate.recv() => Err(SignalKind::terminate()),
+    };
     tcsetattr(&input, SetArg::TCSAFLUSH, &shown)?;
     writeln!(stderr())?;
-    token
+    // The end of the runtime would wait for the line.
+    token.unwrap_or_else(|signal| std::process::exit(128 + signal.as_raw_value()))
 }
 
 fn first_line(mut input: impl BufRead) -> Result<Option<String>> {
@@ -330,6 +352,12 @@ mod tests {
         let work = infer::infer_with(&queen, QueenRequest::Other, never, |text| answer.add(text), &mut told);
         let outcome = tokio::time::timeout(std::time::Duration::from_secs(10), work).await.expect("it goes on");
         assert_eq!(format!("{:#}", answer.end(outcome, &mut tell).unwrap_err()), "Could not write the answer: broken pipe");
+    }
+
+    #[test]
+    fn a_question_is_a_message_of_the_user() {
+        let sent = serde_json::to_value(question("Why?".into())).unwrap();
+        assert_eq!(sent, json!({"messages": [{"role": "user", "content": "Why?"}]}));
     }
 
     #[test]

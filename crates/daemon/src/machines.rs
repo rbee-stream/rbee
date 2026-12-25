@@ -2,7 +2,7 @@
 //! ~/.config/rbee/machines.json, and those in `RBEE_HIVES`, which go before the file.
 
 use crate::settings::{read_if_present, write_private};
-use crate::{instance, Address, Source, State, HIVE};
+use crate::{instance, Address, Daemon, Source, HIVE};
 use anyhow::{bail, Context, Result};
 use rbee_contract::{ErrorCode, JobError, MachineSource};
 use serde::{Deserialize, Serialize};
@@ -14,35 +14,37 @@ use url::Url;
 /// Name of the machine that this program runs on
 pub const LOCALHOST: &str = "localhost";
 
-/// Installs the newest programs on this machine
-pub const INSTALL: &str = "curl -fsSL https://rbee.stream/install | sh";
+/// The command that installs the programs on the machine called `name`
+pub fn install_command(name: &str) -> String {
+    match name {
+        LOCALHOST => "curl -fsSL https://rbee.stream/install | sh".into(),
+        _ => format!("rbee hive install {name}"),
+    }
+}
+
+/// The command that gives a daemon on the machine called `name` the version of this program
+pub fn update_command(name: &str, daemon: &Daemon) -> String {
+    let install = install_command(name);
+    match name {
+        LOCALHOST => format!("{install} && rbee {} restart", daemon.name),
+        // This starts a hive that runs there again.
+        _ => install,
+    }
+}
 
 #[derive(Clone, PartialEq)]
 pub struct Machine {
     pub name: String,
-    /// Address of its hive; `None` for this machine while its hive does not run
-    pub url: Option<String>,
+    /// Where its hive answers, or why the one of this machine does not
+    pub address: Result<Address, JobError>,
     /// Name of the machine for ssh
     pub ssh: Option<String>,
-    /// What its hive asks for
-    pub token: Option<String>,
     pub source: MachineSource,
 }
 
 impl Machine {
-    /// Where its hive answers. An error when that does not run.
-    pub fn address(&self) -> Result<Address, JobError> {
-        let message = "The hive does not run on this machine. Start it with: rbee hive start";
-        let stopped = || JobError::new(ErrorCode::Unavailable, message);
-        Ok(Address { url: self.url.clone().ok_or_else(stopped)?, token: self.token.clone() })
-    }
-
-    /// The command that gives it the version of this program
-    pub fn update_command(&self) -> String {
-        match self.source {
-            MachineSource::Local => format!("{INSTALL} && rbee hive restart"),
-            _ => format!("rbee hive install {}", self.name),
-        }
+    pub fn url(&self) -> Option<&str> {
+        self.address.as_ref().ok().map(|address| address.url.as_str())
     }
 }
 
@@ -62,19 +64,17 @@ struct Entry {
 pub fn load(queen: &Source) -> Result<Vec<Machine>> {
     let mut machines = BTreeMap::new();
     for Entry { name, url, ssh, token } in read_file(&file(queen))? {
-        let machine = Machine { name, url: Some(url), ssh, token, source: MachineSource::File };
+        let machine = Machine { name, address: Ok(Address { url, token }), ssh, source: MachineSource::File };
         machines.insert(machine.name.clone(), machine);
     }
     for (name, url) in environment(queen)? {
         let token = queen.get("RBEE_TOKEN").map(str::to_string);
-        let machine = Machine { name, url: Some(url), ssh: None, token, source: MachineSource::Environment };
+        let address = Ok(Address { url, token });
+        let machine = Machine { name, address, ssh: None, source: MachineSource::Environment };
         machines.insert(machine.name.clone(), machine);
     }
-    let (url, token) = match instance::read(&queen.state_dir, &HIVE)? {
-        State::Running { record, .. } => (Some(record.url()), record.settings.token),
-        State::Starting { .. } | State::Stopped => (None, None),
-    };
-    let local = Machine { name: LOCALHOST.into(), url, ssh: None, token, source: MachineSource::Local };
+    let address = instance::read(&queen.state_dir, &HIVE)?.address(&HIVE);
+    let local = Machine { name: LOCALHOST.into(), address, ssh: None, source: MachineSource::Local };
     machines.insert(local.name.clone(), local);
     Ok(machines.into_values().collect())
 }
@@ -222,7 +222,11 @@ mod tests {
     /// Name, address, token and source of each machine but this one
     fn others(queen: &Source) -> Vec<(String, String, String, MachineSource)> {
         let others = load(queen).unwrap().into_iter().filter(|machine| machine.name != LOCALHOST);
-        others.map(|m| (m.name, m.url.unwrap(), m.token.unwrap_or_default(), m.source)).collect()
+        let row = |machine: Machine| {
+            let Address { url, token } = machine.address.unwrap();
+            (machine.name, url, token.unwrap_or_default(), machine.source)
+        };
+        others.map(row).collect()
     }
 
     fn machine(name: &str, url: &str, token: &str, source: MachineSource) -> (String, String, String, MachineSource) {
@@ -307,6 +311,15 @@ mod tests {
         assert!(others(&from_file).contains(&expected[1]));
         let error = remove(&from_file, "mac").unwrap_err().to_string();
         assert!(error.contains(&format!("in {}", folder.join("queen.env").display())), "{error}");
+    }
+
+    #[test]
+    fn each_machine_has_its_own_command_for_another_version() {
+        assert_eq!(update_command("gpu", &HIVE), "rbee hive install gpu");
+        let here = install_command(LOCALHOST);
+        assert_eq!(here, "curl -fsSL https://rbee.stream/install | sh");
+        assert_eq!(update_command(LOCALHOST, &HIVE), format!("{here} && rbee hive restart"));
+        assert_eq!(update_command(LOCALHOST, &QUEEN), format!("{here} && rbee queen restart"));
     }
 
     #[test]

@@ -84,7 +84,8 @@ RBEE_TOKEN=<the same token>
 ```
 
 Then start each with `queen-rbee start` and `rbee-hive start`. All hives in `RBEE_HIVES` share one token. A machine that is there
-goes before one with the same name on the list of `rbee`, and is changed only there.
+goes before one with the same name on the list of `rbee`, and is changed only there. When you reach it over ssh by its name,
+`rbee hive start`, `stop` and `restart` work for it too, and change none of these settings.
 
 ## Take it away
 
@@ -92,5 +93,5 @@ goes before one with the same name on the list of `rbee`, and is changed only th
 rbee hive uninstall gaming-pc
 ```
 
-This stops the hive, removes `rbee-hive` from the machine and takes it off the list. It prints the folders that stay there, with
-the settings, logs, models and worker programs.
+This stops the hive, removes `rbee-hive` from the machine and takes it off the list. It prints what stays there: the programs
+`rbee` and `queen-rbee`, and the folders with the settings, logs, models and worker programs.

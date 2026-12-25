@@ -199,8 +199,8 @@ export type WorkerState = "starting" | "ready" | "stopping" |
 
 <!-- /operations -->
 
-`request` of `infer` has a `model`, and either `messages` (each with `role` and `content`) or a `prompt`. It can have `max_tokens`,
-`temperature`, `top_p`, `top_k`, `repetition_penalty`, `seed` and `stop` (a list).
+`request` of `infer` has a `model`, and either `messages` (each with `role` and `content`) or a `prompt`. A `role` is
+`system`, `user` or `assistant`. It can have `max_tokens`, `temperature`, `top_p`, `top_k`, `repetition_penalty`, `seed` and `stop` (a list).
 
 ### Events of a job
 

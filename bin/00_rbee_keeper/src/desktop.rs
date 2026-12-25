@@ -35,6 +35,7 @@ fn window() -> Builder {
 
 /// Open the window. Returns when it is closed.
 pub(crate) fn run() -> anyhow::Result<()> {
+    let filter = crate::log_filter("info")?;
     let window = window();
     tauri::Builder::default()
         .invoke_handler(window.invoke_handler())
@@ -42,7 +43,7 @@ pub(crate) fn run() -> anyhow::Result<()> {
             window.mount_events(app);
             let app = app.handle().clone();
             tracing_subscriber::registry()
-                .with(crate::log_filter("info"))
+                .with(filter)
                 .with(tracing_subscriber::fmt::layer().with_writer(std::io::stderr))
                 // There is nobody to show it to when it fails.
                 .with(LogLayer(move |line: LogLine| drop(line.emit(&app))))

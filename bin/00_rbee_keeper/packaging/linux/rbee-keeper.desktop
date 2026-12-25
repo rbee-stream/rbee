@@ -9,5 +9,3 @@ Categories=Development;Utility;
 Keywords=llm;ai;model;rbee;
 StartupNotify=true
 StartupWMClass=rbee
-
-X-GNOME-UsesNotifications=true

@@ -1,4 +1,5 @@
 use axum::http::{header::AUTHORIZATION, HeaderMap};
+use rand::{rngs::OsRng, Rng};
 use std::hint::black_box;
 
 /// The token of an `Authorization: Bearer` header
@@ -14,9 +15,22 @@ pub fn same_secret(a: &str, b: &str) -> bool {
     a.len() == b.len() && difference == 0
 }
 
+/// A secret that nobody can guess: 64 hex digits
+pub fn new_secret() -> String {
+    let bytes: [u8; 32] = OsRng.gen();
+    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn each_new_secret_is_another() {
+        let secret = new_secret();
+        assert!(secret.len() == 64 && secret.bytes().all(|byte| byte.is_ascii_hexdigit()), "{secret}");
+        assert_ne!(new_secret(), secret);
+    }
 
     #[test]
     fn only_a_bearer_header_has_a_token() {

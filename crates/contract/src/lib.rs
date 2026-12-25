@@ -30,7 +30,7 @@ pub use access::{AccessCode, PairCode, PairRequest, Paired, Refusal, RefusalCode
 pub use hive::{
     HiveOperation, InstalledWorker, InstalledWorkers, ModelInfo, ModelList, ModelState, WorkerList, WorkerSpawned,
 };
-pub use infer::{ChatMessage, Finish, InferReport, InferRequest, Input, Sampling};
+pub use infer::{ChatMessage, Finish, InferReport, InferRequest, Input, Role, Sampling};
 pub use job::{
     ErrorCode, JobAccepted, JobError, JobEvent, CANCEL_WAIT, PROTOCOL, PROTOCOL_HEADER, PULSE, VERSION_HEADER,
 };

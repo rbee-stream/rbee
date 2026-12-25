@@ -14,7 +14,7 @@ pub struct InferRequest {
 /// goes to the model as it is, so there it is the token.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(specta::Type))]
-#[serde(untagged, expecting = "missing or invalid field `prompt` (a text) or `messages` (a list of role and content)")]
+#[serde(untagged, expecting = "missing or invalid field `prompt` (a text) or `messages` (a list of role, which is system, user or assistant, and content)")]
 pub enum Input {
     Messages { messages: Vec<ChatMessage> },
     Prompt { prompt: String },
@@ -23,9 +23,31 @@ pub enum Input {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(specta::Type))]
 pub struct ChatMessage {
-    /// "system", "user" or "assistant"
-    pub role: String,
+    pub role: Role,
     pub content: String,
+}
+
+/// Who says a message. Chat templates know only these.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(specta::Type))]
+#[serde(rename_all = "snake_case")]
+pub enum Role {
+    System,
+    User,
+    Assistant,
+}
+
+impl Role {
+    pub const ALL: [Self; 3] = [Self::System, Self::User, Self::Assistant];
+
+    /// As in the JSON and in chat templates
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::System => "system",
+            Self::User => "user",
+            Self::Assistant => "assistant",
+        }
+    }
 }
 
 /// What is left out gets the worker's default.

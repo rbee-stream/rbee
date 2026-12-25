@@ -144,21 +144,22 @@ impl Process<'_> {
 
     fn start(&self) -> Result<()> {
         let unit = has_unit(self.daemon, &self.env)?;
-        let settings = settings_for(self.daemon, &self.env, unit)?;
+        let next = settings_for(self.daemon, &self.env, unit)?;
         let _turn = self.turn()?;
-        self.start_with(unit, &settings)
+        self.start_with(unit, &next)
     }
 
     fn restart(&self) -> Result<()> {
         // Nothing is stopped when the next one could not start.
         let unit = has_unit(self.daemon, &self.env)?;
-        let settings = settings_for(self.daemon, &self.env, unit)?;
+        let next = settings_for(self.daemon, &self.env, unit)?;
         let _turn = self.turn()?;
         self.stop()?;
-        self.start_with(unit, &settings)
+        self.start_with(unit, &next)
     }
 
-    fn start_with(&self, unit: bool, settings: &Settings) -> Result<()> {
+    /// `next` is from [`settings_for`].
+    fn start_with(&self, unit: bool, (source, settings): &(Source, Settings)) -> Result<()> {
         let program = self.daemon.program;
         let late = Instant::now() + self.daemon.start_limit;
         let mut started = None;
@@ -194,7 +195,8 @@ impl Process<'_> {
             }
             sleep(POLL);
         };
-        let other = differences(&record, settings, self.version);
+        let mut other = differences(&record, settings, self.version);
+        other.extend(source.changed(self.daemon, &record.others));
         if !other.is_empty() {
             bail!(AlreadyRuns(format!(
                 "{program} already runs as process {pid} on {}, but not with the {} it would get now. To change that: \
@@ -270,7 +272,10 @@ impl Process<'_> {
         let state = self.state()?;
         let supervised = matches!(&state, State::Running { record, .. } if record.supervised);
         // One that is not ready can be of systemd too, and one that does not run can be about to be started again.
-        if (supervised || !matches!(state, State::Running { .. })) && has_unit(self.daemon, &self.env)? {
+        if (supervised || !matches!(state, State::Running { .. }))
+            && !in_other_folder(&self.env)?
+            && has_unit(self.daemon, &self.env)?
+        {
             systemctl(&["stop", &self.daemon.unit()])?;
         }
         let Some(pid) = self.pid()? else { return Ok(!matches!(state, State::Stopped)) };
@@ -340,9 +345,20 @@ pub(crate) fn take_turn(state_dir: &Path, daemon: &Daemon) -> Result<File> {
     take().with_context(|| format!("Could not lock {}", path.display()))
 }
 
+/// Whether `env` names a state folder of its own. The daemon there is not the one of the unit, which records itself in
+/// the usual folder.
+fn in_other_folder(env: &HashMap<String, String>) -> Result<bool> {
+    let usual = instance::state_dir(|name| env.get(name).filter(|_| name != "RBEE_STATE_DIR").cloned())?;
+    Ok(instance::state_dir(|name| env.get(name).cloned())? != usual)
+}
+
 /// The settings that the daemon gets when it is started now, with its unit or without. An error when the unit would not
 /// get those of `env`.
-pub(crate) fn settings_for(daemon: &'static Daemon, env: &HashMap<String, String>, unit: bool) -> Result<Settings> {
+pub(crate) fn settings_for(
+    daemon: &'static Daemon,
+    env: &HashMap<String, String>,
+    unit: bool,
+) -> Result<(Source, Settings)> {
     let source = Source::read(daemon, env.clone())?;
     if unit {
         let without = |names: &str| format!("systemd starts {} without the {names} of this command", daemon.unit());
@@ -350,14 +366,15 @@ pub(crate) fn settings_for(daemon: &'static Daemon, env: &HashMap<String, String
         if !names.is_empty() {
             bail!("{}. Put {names} in {} or unset it", without(&names), source.path.display());
         }
-        if env.get("RBEE_STATE_DIR").is_some_and(|folder| !folder.is_empty()) {
+        if in_other_folder(env)? {
             bail!("{}. Unset it", without("RBEE_STATE_DIR"));
         }
     }
-    Settings::read(daemon, &source, None)
+    let settings = Settings::read(daemon, &source, None)?;
+    Ok((source, settings))
 }
 
-/// What is not the same in the running daemon and one that would start now
+/// What is not the same in the version and the [`Settings`] of the running daemon and one that would start now
 fn differences(record: &Record, settings: &Settings, version: &str) -> Vec<&'static str> {
     let now = &record.settings;
     let differs = [

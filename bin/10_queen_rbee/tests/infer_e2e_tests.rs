@@ -8,9 +8,10 @@ use futures::{future::join_all, stream, StreamExt};
 use queen_rbee::{app, Machines, QueenState};
 use rbee_contract::{
     Backend, ChatMessage, ErrorCode, Finish, HiveOperation, HiveSnapshot, InferReport, InferRequest, Input, JobError,
-    JobEvent, MachineSource, MachineState, QueenRequest, QueenSnapshot, Sampling, WorkerInfo, WorkerKind, WorkerState,
+    JobEvent, MachineSource, MachineState, QueenRequest, QueenSnapshot, Role, Sampling, WorkerInfo, WorkerKind,
+    WorkerState,
 };
-use rbee_daemon::{Machine, Settings};
+use rbee_daemon::{Address, Machine, Settings};
 use rbee_jobs::{protocol_layer, routes, Cancel, ClientError, JobClient, JobCtx, Jobs, Policy, RemoteJob};
 use serde_json::{json, Value};
 use std::convert::Infallible;
@@ -139,9 +140,8 @@ async fn queen_of(urls: &[&str]) -> JobClient {
 async fn queen_until(urls: &[&str], stopping: CancellationToken) -> JobClient {
     let machine = |(name, url): (char, &&str)| Machine {
         name: name.into(),
-        url: Some(url.to_string()),
+        address: Ok(Address { url: url.to_string(), token: None }),
         ssh: None,
-        token: None,
         source: MachineSource::File,
     };
     let list: Vec<Machine> = ('a'..).zip(urls).map(machine).collect();
@@ -534,7 +534,7 @@ async fn openai_answers_tell_how_they_ended_and_what_they_used() {
         assert_eq!(chunks.last().unwrap()["choices"][0]["finish_reason"], reason);
         assert!(chunks.iter().all(|chunk| chunk.get("usage") == Some(&Value::Null)));
 
-        let messages = vec![ChatMessage { role: "user".into(), content: "Say hello".into() }];
+        let messages = vec![ChatMessage { role: Role::User, content: "Say hello".into() }];
         let expected =
             InferRequest { model: MODEL.into(), input: Input::Messages { messages }, sampling: Sampling::default() };
         assert_eq!(hive.requests.lock().unwrap()[0], expected);

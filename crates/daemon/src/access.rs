@@ -9,7 +9,7 @@
 //!
 //! No header opens a daemon that has a token: every program can send any Origin.
 
-use crate::{Daemon, Settings, HIVE};
+use crate::{Daemon, Settings};
 use axum::{
     extract::{Request, State},
     http::{header, HeaderMap, HeaderValue},
@@ -31,8 +31,8 @@ const WEBSITES: [&str; 5] = [
     "http://[::1]:7823",
 ];
 
-/// The window of the desktop app on Linux and macOS, and on Windows
-const APP: [&str; 3] = ["tauri://localhost", "http://tauri.localhost", "https://tauri.localhost"];
+/// The window of the desktop app
+const APP: &str = "tauri://localhost";
 
 /// The dev server of the desktop app's window, which tauri.conf.json opens
 const APP_DEV: &str = "http://localhost:7843";
@@ -56,8 +56,11 @@ struct Rule {
     hosts: HashSet<String>,
     /// From the settings, for the message that tells how to add one
     trusted_hosts: Vec<String>,
-    paired: Box<dyn Fn(&str) -> bool + Send + Sync>,
+    paired: Option<Paired>,
 }
+
+/// Tells whether a token is one that the daemon gave to a browser.
+pub type Paired = Box<dyn Fn(&str) -> bool + Send + Sync>;
 
 enum Caller {
     Website(String),
@@ -77,12 +80,8 @@ enum Denied {
 }
 
 impl Access {
-    /// `paired` tells whether a token is one that the daemon gave to a browser.
-    pub fn new(
-        daemon: &'static Daemon,
-        settings: &Settings,
-        paired: impl Fn(&str) -> bool + Send + Sync + 'static,
-    ) -> Self {
+    /// `paired` is for a daemon that gives tokens to browsers.
+    pub fn new(daemon: &'static Daemon, settings: &Settings, paired: Option<Paired>) -> Self {
         Self::with_hostname(daemon, settings, hostname(), paired)
     }
 
@@ -90,7 +89,7 @@ impl Access {
         daemon: &'static Daemon,
         settings: &Settings,
         hostname: Option<String>,
-        paired: impl Fn(&str) -> bool + Send + Sync + 'static,
+        paired: Option<Paired>,
     ) -> Self {
         let mut websites: HashSet<String> = WEBSITES.map(String::from).into();
         websites.extend(settings.allowed_origins.iter().cloned());
@@ -106,14 +105,14 @@ impl Access {
             websites,
             hosts,
             trusted_hosts: settings.trusted_hosts.clone(),
-            paired: Box::new(paired),
+            paired,
         }))
     }
 
     /// Whether a browser may show the answers to a page of this origin
     pub(crate) fn cors_allows(&self, origin: &HeaderValue) -> bool {
         let origin = origin.to_str().unwrap_or_default();
-        self.0.websites.contains(origin) || APP.contains(&origin)
+        self.0.websites.contains(origin) || origin == APP
     }
 
     /// The rule for `/v1/pair`: no token, but no page of an unknown origin
@@ -141,7 +140,7 @@ impl Access {
             return Ok(Caller::Website(origin));
         }
         let own_page = origin.split_once("://").is_some_and(|(_, host)| Some(host) == host_of(headers).as_deref());
-        if own_page || APP.contains(&origin.as_str()) {
+        if own_page || origin == APP {
             return Ok(Caller::Local);
         }
         Err(Denied::Origin(origin))
@@ -167,7 +166,8 @@ impl Access {
     fn check(&self, headers: &HeaderMap, token: Option<&str>) -> Result<(), Denied> {
         let Rule { token: shared, paired, .. } = &*self.0;
         let valid = |token: &str| {
-            shared.as_deref().is_some_and(|shared| same_secret(shared, token)) || paired(token)
+            shared.as_deref().is_some_and(|shared| same_secret(shared, token))
+                || paired.as_ref().is_some_and(|paired| paired(token))
         };
         match (self.caller(headers)?, token) {
             (Caller::Website(_), None) => Err(Denied::PairingRequired),
@@ -181,7 +181,7 @@ impl Access {
 
     fn refuse(&self, denied: Denied) -> Response {
         let Daemon { name, token_var, .. } = self.0.daemon;
-        let pairs = *self.0.daemon == HIVE;
+        let pairs = self.0.paired.is_some();
         let (code, message) = match denied {
             Denied::Origin(origin) => (
                 AccessCode::OriginNotAllowed,
@@ -237,7 +237,7 @@ pub(crate) async fn guard(State(access): State<Access>, request: Request, next: 
 
 /// What may show the pages in a frame, besides the page itself: the desktop app
 pub(crate) fn frame_ancestors() -> String {
-    format!("frame-ancestors 'self' {} {APP_DEV}", APP.join(" "))
+    format!("frame-ancestors 'self' {APP} {APP_DEV}")
 }
 
 fn host_of(headers: &HeaderMap) -> Option<String> {

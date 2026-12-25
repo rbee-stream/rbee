@@ -236,8 +236,8 @@ jobs:
 
       - name: Checksums
         run: |
-          cp install.sh dist/
-          cd dist && sha256sum $FILES install.sh > SHA256SUMS && cat SHA256SUMS
+          cp install.sh deploy/systemd/*.service dist/
+          cd dist && sha256sum $FILES install.sh *.service > SHA256SUMS && cat SHA256SUMS
 
       # Versions with a hyphen (v0.2.0-rc.1) are pre-releases, which "latest" skips.
       - uses: softprops/action-gh-release@v2
@@ -252,8 +252,9 @@ jobs:
             curl -fsSL https://rbee.stream/install | sh
             ```
 
-            Each `rbee-<platform>-<arch>.tar.gz` holds `rbee` (the command line), `queen-rbee` and `rbee-hive`. The `llm-worker-rbee-*` tarballs are the LLM workers; `rbee-hive` downloads the right one itself. The CPU worker for x86_64 needs a processor with AVX2 and FMA (most since 2013). The CUDA worker needs the CUDA 13 runtime libraries (cuBLAS, cuRAND, NVRTC) and an RTX 30-series or newer GPU. `SHA256SUMS` lists all checksums. See the [installation guide](https://docs.rbee.stream).
+            Each `rbee-<platform>-<arch>.tar.gz` holds `rbee` (the command line), `queen-rbee` and `rbee-hive`. The `llm-worker-rbee-*` tarballs are the LLM workers; `rbee-hive` downloads the right one itself. The CPU worker for x86_64 needs a processor with AVX2 and FMA (most since 2013). The CUDA worker needs the CUDA 13 runtime libraries (cuBLAS, cuRAND, NVRTC) and an RTX 30-series or newer GPU. The `.service` files let systemd run the queen and the hive; each lists its steps. `SHA256SUMS` lists all checksums. See the [installation guide](https://docs.rbee.stream).
           files: |
             dist/*.tar.gz
             dist/install.sh
+            dist/*.service
             dist/SHA256SUMS

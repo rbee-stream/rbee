@@ -3,7 +3,7 @@
 # Install as a user service and start it when you need it:
 #   curl -fsSL https://rbee.stream/install | sh
 #   mkdir -p ~/.config/systemd/user
-#   curl -fsSL https://raw.githubusercontent.com/rbee-stream/rbee/development/deploy/systemd/rbee-hive.service \
+#   curl -fsSL https://github.com/rbee-stream/rbee/releases/latest/download/rbee-hive.service \
 #     -o ~/.config/systemd/user/rbee-hive.service
 #   systemctl --user daemon-reload
 #   rbee-hive share       # only to use it from other machines

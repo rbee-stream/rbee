@@ -11,7 +11,7 @@ mod http;
 mod serve;
 mod server;
 
-pub use auth::{bearer, same_secret};
+pub use auth::{bearer, new_secret, same_secret};
 pub use client::{sse_events, ClientError, JobClient, RemoteJob, StreamError};
 pub use http::{protocol_layer, refusal, routes, sse, Body};
 pub use serve::{drain, log_to_stderr, serve, stop_on_signals, DRAIN};

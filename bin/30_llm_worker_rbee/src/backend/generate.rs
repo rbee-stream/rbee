@@ -146,7 +146,7 @@ mod tests {
     use crate::backend::gguf_tokenizer::tests::{llama2, with};
     use candle_core::quantized::gguf_file::Value;
     use candle_core::{Device, Tensor};
-    use rbee_contract::{ChatMessage, Input, Sampling};
+    use rbee_contract::{ChatMessage, Input, Role, Sampling};
 
     fn run(stops: &[&str], chunks: &[&str]) -> (String, bool) {
         let stops: Vec<String> = stops.iter().map(|s| s.to_string()).collect();
@@ -410,7 +410,7 @@ mod tests {
         let id = |letter: u8| u32::from(letter - b'a') + 5;
         let newline = 3;
         run.model.answer = vec![LETTER, newline, id(b'u'), id(b's'), id(b'e'), id(b'r'), colon, LETTER];
-        let messages = vec![ChatMessage { role: "user".into(), content: "hello".into() }];
+        let messages = vec![ChatMessage { role: Role::User, content: "hello".into() }];
         let prompt = run.text.render(&Input::Messages { messages }).unwrap();
         let (text, report) = run.answer(prompt, 100).unwrap();
         assert_eq!((text.as_str(), report.finish, report.completion_tokens), ("h", Finish::Stop, 7));

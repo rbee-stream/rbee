@@ -10,11 +10,10 @@ import {
   isLoopback,
   needsPairing,
   normalizeHiveUrl,
-  OtherVersionError,
 } from '@rbee/client'
 import Link from 'next/link'
 import { useState } from 'react'
-import { track, trackInstallSelectionCopy } from '@/lib/analytics'
+import { pairFailReason, track, trackInstallSelectionCopy } from '@/lib/analytics'
 import { DOCS_URL, INSTALL_COMMAND } from '@/lib/constants'
 import { BROWSERS, type Unreachable, unreachableReason } from '@/lib/reach'
 import { addMachine } from '@/lib/useMachines'
@@ -133,12 +132,12 @@ export function ConnectFlow() {
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
   const [blocked, setBlocked] = useState(false)
-  const [otherVersion, setOtherVersion] = useState<string | null>(null)
+  const [lookError, setLookError] = useState<string | null>(null)
 
   const lookFor = async (candidate: string) => {
     setNotFound(null)
     setBlocked(false)
-    setOtherVersion(null)
+    setLookError(null)
     setSaveError(null)
     const target = normalizeHiveUrl(candidate)
     setBadAddress(target === null)
@@ -153,16 +152,15 @@ export function ConnectFlow() {
         setDevices(await getDevices(target))
         setNeedsCode(false)
       } catch (error) {
-        setDevices([])
-        setNeedsCode(true)
-        const refused = error instanceof HivePairingError && !needsPairing(error)
-        if (refused || error instanceof OtherVersionError) {
-          track('machine_pair_fail', 'error')
-          setBlocked(refused)
-          if (!refused) setOtherVersion(error.message)
+        if (!needsPairing(error)) {
+          track('machine_pair_fail', pairFailReason(error, target))
+          if (error instanceof HivePairingError) setBlocked(true)
+          else setLookError(error instanceof Error ? error.message : 'The machine did not tell its devices.')
           setChecking(false)
           return
         }
+        setDevices([])
+        setNeedsCode(true)
       }
       setName(isLoopback(target) ? 'this-computer' : new URL(target).hostname)
       setStep('found')
@@ -315,12 +313,12 @@ export function ConnectFlow() {
               </p>
             )}
             {notFound && <NotFound {...notFound} />}
-            {otherVersion && (
+            {lookError && (
               <p
                 role="alert"
                 className="rounded border border-[#5c2a2a] bg-[#2a1414] p-4 text-sm leading-relaxed text-red-200"
               >
-                {otherVersion}
+                {lookError}
               </p>
             )}
             {blocked && (

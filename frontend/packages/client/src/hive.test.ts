@@ -10,7 +10,14 @@ import {
   stopWorker,
   unpairHive,
 } from './hive'
-import { authHeaders, type HivePairingError, needsPairing, OtherVersionError, takeTokenFromAddress } from './http'
+import {
+  authHeaders,
+  type HivePairingError,
+  needsPairing,
+  OtherVersionError,
+  setHiveToken,
+  takeTokenFromAddress,
+} from './http'
 import { type FakeHive, fakeHive, fixture, jobStream } from './testing'
 
 const TOKENS = 'rbee.hiveTokens.v1'
@@ -124,7 +131,7 @@ describe('models', () => {
 
 describe('workers', () => {
   it('are started without a device, which the hive chooses', async () => {
-    hive = await fakeHive((res) => res.end(jobStream('done')))
+    hive = await fakeHive(() => {})
     await spawnWorker(hive.url, 'org/repo')
     expect(hive.posted).toEqual([{ operation: 'worker_spawn', model: 'org/repo' }])
   })
@@ -187,6 +194,34 @@ describe('pairing', () => {
     await getDevices(hive.url)
     expect(seen).toEqual(['Bearer rbee_t'])
     expect(hive.requests.join()).not.toContain('rbee_t')
+  })
+
+  it.each(['blocked', 'full'])('lasts until the page is left when the storage of the browser is %s', async (state) => {
+    const seen: (string | undefined)[] = []
+    hive = await fakeHive(
+      (res, req) => {
+        seen.push(req.headers.authorization)
+        res.end(JSON.stringify(fixture('capabilities')))
+      },
+      { 'POST /v1/pair': (res) => res.end(JSON.stringify(fixture('paired'))) },
+    )
+    const refuse = () => {
+      throw new DOMException('no', state === 'full' ? 'QuotaExceededError' : 'SecurityError')
+    }
+    stored[TOKENS] = JSON.stringify({ [hive.url]: 'old', 'http://other:7835': 'kept' })
+    const { getItem, setItem } = window.localStorage
+    Object.assign(window.localStorage, { setItem: refuse, ...(state === 'blocked' && { getItem: refuse }) })
+    await pairHive(hive.url, 'JX6H-3KY4')
+    await getDevices(hive.url)
+    expect(seen).toEqual(['Bearer rbee_t'])
+
+    // Once there is room, the next change is stored with all of them.
+    Object.assign(window.localStorage, { getItem, setItem })
+    setHiveToken('http://new:7835', 'n')
+    const others = state === 'full' ? { 'http://other:7835': 'kept' } : {}
+    expect(JSON.parse(stored[TOKENS])).toEqual({ ...others, [hive.url]: 'rbee_t', 'http://new:7835': 'n' })
+    stored[TOKENS] = '{}'
+    expect(authHeaders(hive.url)).toEqual({})
   })
 
   it('ends on the hive first, and the token stays while the hive can not save that', async () => {

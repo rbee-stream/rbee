@@ -6,6 +6,7 @@
 
 import {
   canonicalLink,
+  httpsRedirect,
   type MarkdownRequest,
   markdownRequest,
   markdownResponse,
@@ -168,15 +169,8 @@ async function renderHtml(request: Request, url: URL, env: unknown, ctx: unknown
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown): Promise<Response> {
     const url = new URL(request.url)
-    // Plain HTTP would otherwise serve every page twice, with Link headers pointing at http://.
-    // The scheme headers come from Cloudflare's edge; `wrangler dev` presents requests as
-    // http://rbee.stream too but doesn't send them, so local development isn't redirected.
-    const visitorScheme =
-      request.headers.get('x-forwarded-proto') ?? request.headers.get('cf-visitor')?.match(/"scheme":"(\w+)"/)?.[1]
-    if (url.protocol === 'http:' && visitorScheme === 'http') {
-      url.protocol = 'https:'
-      return Response.redirect(url.href, 301)
-    }
+    const redirect = httpsRedirect(request)
+    if (redirect) return redirect
     // Falls through to the app, which answers with the redirect.
     if (request.method === 'GET' && isInstaller(url.pathname)) countInstallFetch(request, env, ctx)
 

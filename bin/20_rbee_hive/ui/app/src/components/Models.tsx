@@ -131,7 +131,9 @@ function UnfinishedModel({ model }: { model: HiveModel }) {
 }
 
 function ReadyModel({ model }: { model: HiveModel }) {
-  const start = useChange<void>((_, onProgress) => succeed(spawnWorker(HIVE_URL, model.id, onProgress)))
+  const start = useChange<void>(async (_, onProgress) => {
+    await succeed(followJob(HIVE_URL, await spawnWorker(HIVE_URL, model.id), onProgress))
+  })
   const remove = useChange(() => deleteModel(HIVE_URL, model.id))
   const busy = start.pending || remove.pending
   const users = model.used_by.length > 0 ? ` · used by ${model.used_by.join(', ')}` : ''

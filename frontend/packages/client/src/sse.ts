@@ -2,17 +2,21 @@ import { PULSE_MS } from './generated'
 
 /** The machine went silent or away. Work that it had accepted can go on. */
 export class LostConnectionError extends Error {
-  constructor() {
-    super('Lost the connection to the machine.')
+  constructor(message = 'Lost the connection to the machine.') {
+    super(message)
     this.name = 'LostConnectionError'
   }
 }
+
+/** Whether a request or the reading of its answer broke. The text differs in every browser; a timeout is an AbortError. */
+export const isBroken = (error: unknown) =>
+  error instanceof TypeError || (error instanceof Error && error.name === 'AbortError')
 
 const SILENCE_MS = 3 * PULSE_MS
 
 /**
  * The data of the events of a server-sent event stream, and null for a comment line, until the server closes it.
- * When no byte arrives for 30 s, the connection counts as lost.
+ * Throws a `LostConnectionError` when it breaks, or when no byte arrives for 30 s.
  */
 export async function* readEvents(body: ReadableStream<Uint8Array>): AsyncGenerator<string | null> {
   const reader = body.getReader()
@@ -39,6 +43,8 @@ export async function* readEvents(body: ReadableStream<Uint8Array>): AsyncGenera
         else if (field === 'data') data.push(text)
       }
     }
+  } catch (error) {
+    throw isBroken(error) ? new LostConnectionError() : error
   } finally {
     reader.cancel().catch(() => {})
   }

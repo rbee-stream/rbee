@@ -1,10 +1,11 @@
 'use client'
 
-import { cancelJob, type HiveModel, LostConnectionError, quantOf, spawnWorker } from '@rbee/client'
+import { cancelJob, type HiveModel, quantOf } from '@rbee/client'
 import Link from 'next/link'
 import { useState } from 'react'
 import { modelHref } from '@/lib/catalog'
 import { formatBytes } from '@/lib/format'
+import { startWorker } from '@/lib/startWorker'
 import { useFollowing } from '@/lib/useFollowing'
 import {
   type Failure,
@@ -82,15 +83,12 @@ function Start({ machineUrl, model, on }: { machineUrl: string; model: HiveModel
   const start = async () => {
     setAsked(true)
     setFailure(null)
-    const fail = (message: string) => setFailure({ doing: 'start', message })
     const signal = following()
     try {
-      const outcome = await spawnWorker(machineUrl, model.id, undefined, signal)
-      if (outcome.end === 'failed') fail(outcome.message)
+      await startWorker(machineUrl, model.id, signal)
     } catch (error) {
       if (signal.aborted) return
-      // Of a job whose stream was lost, the machine tells the rest.
-      if (!(error instanceof LostConnectionError)) fail(error instanceof Error ? error.message : 'Failed to start')
+      setFailure({ doing: 'start', message: error instanceof Error ? error.message : 'Failed to start' })
     }
     setAsked(false)
   }

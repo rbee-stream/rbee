@@ -15,9 +15,6 @@ const nextConfig: NextConfig = {
 
 const withNextra = nextra({
   defaultShowCopyCode: true,
-  search: {
-    codeblocks: false,
-  },
 })
 
 export default withNextra(nextConfig)

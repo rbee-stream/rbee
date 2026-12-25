@@ -1,6 +1,6 @@
 // For the Workers of rbee.stream and docs.rbee.stream, which have a Markdown version of every page. It is served for
 // `/<page>.md`, for `/<page>.txt` (as plain text, so browsers show it), and for `/<page>` when the request sends
-// `Accept: text/markdown`.
+// `Accept: text/markdown`. Both also send plain HTTP on to HTTPS.
 
 /** The q-value the Accept header gives `type` (0 when it isn't listed). */
 function quality(accept: string, type: string): number {
@@ -68,6 +68,20 @@ export function markdownResponse(markdown: string, type: MarkdownRequest['type']
     if (value) headers.set(name, value)
   }
   return new Response(markdown, { status: from.status, headers })
+}
+
+/**
+ * The answer to a visitor who came over plain HTTP, or null for the others. Without it every page is there twice.
+ * The scheme headers come from Cloudflare's edge; `wrangler dev` presents requests as http:// with the name of the site
+ * too but doesn't send them, so local development isn't redirected.
+ */
+export function httpsRedirect(request: Request): Response | null {
+  const url = new URL(request.url)
+  const visitorScheme =
+    request.headers.get('x-forwarded-proto') ?? request.headers.get('cf-visitor')?.match(/"scheme":"(\w+)"/)?.[1]
+  if (url.protocol !== 'http:' || visitorScheme !== 'http') return null
+  url.protocol = 'https:'
+  return Response.redirect(url.href, 301)
 }
 
 /** An HTML page that tells caches that the answer depends on Accept, and agents where its Markdown is. */

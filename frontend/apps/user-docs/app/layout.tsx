@@ -77,6 +77,7 @@ export default async function RootLayout({
           <main id="main">
             <Layout
               pageMap={pageMap}
+              search={null}
               docsRepositoryBase={`${GITHUB_URL}/tree/development/frontend/apps/user-docs/app`}
               sidebar={{
                 defaultMenuCollapseLevel: 1,

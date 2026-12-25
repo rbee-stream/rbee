@@ -64,9 +64,13 @@ export function subscribe<Snapshot extends HiveSnapshot | QueenSnapshot>(
 
 /** Store the key of a queen (its RBEE_API_KEY) for later requests, if the queen accepts it. */
 export async function signInToQueen(queenUrl: string, key: string): Promise<void> {
+  const wrong = new Error('That is not the key of this queen.')
   const headers = { Authorization: `Bearer ${key}` }
-  const res = await send(queenUrl, '/v1/models', { headers }, 8000)
-  if (res.status === 401) throw new Error('That is not the key of this queen.')
+  const res = await send(queenUrl, '/v1/models', { headers }, 8000).catch((error: unknown) => {
+    // The key has a character that no header can have, such as a curly quote
+    throw error instanceof TypeError ? wrong : error
+  })
+  if (res.status === 401) throw wrong
   await throwIfRefused(res, 'The queen did not answer')
   setHiveToken(queenUrl, key)
 }

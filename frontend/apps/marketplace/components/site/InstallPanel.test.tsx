@@ -237,6 +237,29 @@ it('lets a start that failed be tried again, and offers it again after the worke
   expect(screen.queryByRole('alert')).toBeNull()
 })
 
+it.each([
+  ['download', 'Install on one', []],
+  ['start', 'Start it', [READY]],
+])(
+  'says that the machine did not answer the request for a %s, until it tells that it does it',
+  async (_, name, models) => {
+    one.state = { ...one.state, models }
+    one.answers['POST /v1/jobs'] = () => {
+      throw new TypeError('Failed to fetch')
+    }
+    show()
+    fireEvent.click(await button(name))
+    expect((await screen.findByRole('alert')).textContent).toBe('The machine did not answer.')
+    expect(await button(name)).toBeTruthy()
+    // Nobody knows whether it did.
+    expect(failures()).toEqual([])
+    if (name === 'Start it') one.tell({ workers: [{ ...WORKER, state: 'starting' }] })
+    else one.tell({ models: [DOWNLOADING] })
+    await vi.waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+    expect(screen.queryByRole('button', { name })).toBeNull()
+  },
+)
+
 it('says of each machine and version what that one has', async () => {
   one.state = { ...one.state, models: [READY] }
   show()

@@ -7,12 +7,17 @@
 // Protocol: frontend/apps/user-docs/app/hive-api/page.md.
 import type { AccessCode, Refusal } from './generated'
 import { PROTOCOL, PROTOCOL_HEADER, VERSION_HEADER } from './generated'
+import { isBroken, LostConnectionError } from './sse'
 
 const TOKENS_KEY = 'rbee.hiveTokens.v1'
 
 type Where = 'localStorage' | 'sessionStorage'
 
+/** The tokens that could not be stored (private mode, no room). They last until this page is left. */
+const unsaved: Partial<Record<Where, Record<string, string>>> = {}
+
 function readTokens(where: Where): Record<string, string> {
+  if (unsaved[where]) return unsaved[where]
   try {
     const parsed = JSON.parse(window[where].getItem(TOKENS_KEY) ?? '{}') as unknown
     return parsed && typeof parsed === 'object' ? (parsed as Record<string, string>) : {}
@@ -24,8 +29,9 @@ function readTokens(where: Where): Record<string, string> {
 function writeTokens(where: Where, tokens: Record<string, string>) {
   try {
     window[where].setItem(TOKENS_KEY, JSON.stringify(tokens))
+    delete unsaved[where]
   } catch {
-    // Storage blocked (private mode): the user pairs again next visit.
+    unsaved[where] = tokens
   }
 }
 
@@ -155,9 +161,10 @@ export function localNetwork(baseUrl: string): RequestInit {
 }
 
 /**
- * Send a request to a hive or queen, with the token and the protocol of this page. Throws when the answer does not
- * start within `timeoutMs`, or comes from a program that speaks another protocol. It can be a refusal: see
- * `throwIfRefused`. A token that the hive does not know any more is forgotten.
+ * Send a request to a hive or queen, with the token and the protocol of this page. Throws a `LostConnectionError` when
+ * no answer starts within `timeoutMs`; the machine can still have got the request. Throws too when the answer comes
+ * from a program that speaks another protocol. It can be a refusal: see `throwIfRefused`. A token that the hive does
+ * not know any more is forgotten.
  */
 export async function send(
   baseUrl: string,
@@ -171,12 +178,14 @@ export async function send(
     ...authHeaders(baseUrl),
     ...init.headers,
   }
+  // Outside the try: a text that can not be a header is a TypeError too, but no lost connection
+  const sent = new Headers(headers)
   const timer = setTimeout(() => controller.abort(), timeoutMs)
   try {
     const res = await fetch(`${baseUrl}${path}`, {
       ...localNetwork(baseUrl),
       ...init,
-      headers,
+      headers: sent,
       signal: controller.signal,
     })
     checkProtocol(res)
@@ -184,6 +193,8 @@ export async function send(
       forgetRefusedToken(baseUrl, headers.Authorization)
     }
     return res
+  } catch (error) {
+    throw isBroken(error) ? new LostConnectionError('The machine did not answer.') : error
   } finally {
     clearTimeout(timer)
   }

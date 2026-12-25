@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { GET } from './app/agent-md/[...path]/route'
 import HuggingFaceModelDetailPage from './app/models/huggingface/[slug]/page'
 import ModelsPage from './app/models/page'
+import { GET as sitemap } from './app/sitemap.xml/route'
 import recorded from './lib/fixtures/huggingface.json'
 import worker from './worker'
 
@@ -127,4 +128,18 @@ it('answers 404 for the Markdown of a page that does not exist, and leaves the i
   app.fetch = async (request) => new Response(new URL(request.url).pathname, { status: 307 })
   const installer = await ask('/install', { accept: 'text/markdown' })
   expect([installer.status, await installer.text()]).toEqual([307, '/install'])
+})
+
+it('gives no sitemap without the popular models, and tells search engines to come back', async () => {
+  app.fetch = () => sitemap()
+  const popular = recorded.gated.model
+  upstream = { ...upstream, '/api/models?': () => Response.json([popular]) }
+  const whole = await ask('/sitemap.xml')
+  expect([whole.status, whole.headers.get('content-type')]).toEqual([200, 'application/xml'])
+  const text = await whole.text()
+  expect(text).toContain('<loc>https://rbee.stream/workers</loc>')
+  expect(text).toContain(`<loc>https://rbee.stream/models/huggingface/${encodeURIComponent(popular.id)}</loc>`)
+  upstream = { ...upstream, '/api/models?': refused }
+  const answer = await ask('/sitemap.xml')
+  expect([answer.status, answer.headers.get('retry-after')]).toEqual([503, '60'])
 })

@@ -3,7 +3,7 @@
 import type { Capabilities, Device, HiveOperation, ModelInfo, Paired, PairRequest } from './generated'
 import { HIVE_PORT } from './generated'
 import { authHeaders, forgetRefusedToken, localNetwork, send, setHiveToken, throwIfRefused } from './http'
-import { type JobOutcome, type OnProgress, runJob, startJob } from './jobs'
+import { followJob, startJob } from './jobs'
 
 export const DEFAULT_HIVE_URL = `http://localhost:${HIVE_PORT}`
 
@@ -101,7 +101,7 @@ export async function getDevices(hiveUrl: string): Promise<HiveDevice[]> {
 
 /** Run a job; an error when it failed. */
 async function succeed(hiveUrl: string, operation: HiveOperation): Promise<void> {
-  const outcome = await runJob(hiveUrl, operation)
+  const outcome = await followJob(hiveUrl, await startJob(hiveUrl, operation))
   if (outcome.end !== 'done') throw new Error(outcome.end === 'failed' ? outcome.message : 'Cancelled.')
 }
 
@@ -117,14 +117,9 @@ export async function deleteModel(hiveUrl: string, id: string): Promise<void> {
   await succeed(hiveUrl, { operation: 'model_delete', id })
 }
 
-/** Start a worker that serves `model`. The hive chooses the device. The signal stops following it, not the start. */
-export function spawnWorker(
-  hiveUrl: string,
-  model: string,
-  onProgress?: OnProgress,
-  signal?: AbortSignal,
-): Promise<JobOutcome> {
-  return runJob(hiveUrl, { operation: 'worker_spawn', model }, onProgress, signal)
+/** Begin the start of a worker that serves `model`, for `followJob`. The hive chooses the device. */
+export function spawnWorker(hiveUrl: string, model: string): Promise<string> {
+  return startJob(hiveUrl, { operation: 'worker_spawn', model })
 }
 
 /** Stop a worker, or forget one that failed. */

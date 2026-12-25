@@ -71,6 +71,7 @@ describe('subscribe', () => {
     )
     await vi.waitFor(() => expect(seen).toEqual(['false true']))
     await expect(signInToQueen(server.url, 'wrong')).rejects.toThrow('not the key')
+    await expect(signInToQueen(server.url, '“key”')).rejects.toThrow('not the key')
     expect(stored).toEqual({})
     await signInToQueen(server.url, 'key')
     await vi.waitFor(() => expect(seen).toEqual(['false true', 'true false']), 4000)

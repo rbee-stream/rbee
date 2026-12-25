@@ -9,18 +9,22 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useTheme } from 'next-themes'
 import { useState } from 'react'
+import pages from '@/app/_meta'
 import { GITHUB_URL, SITE_URL } from '@/lib/site'
 
-const LINKS = [
+const SITE_LINKS = [
   { label: 'Home', href: SITE_URL },
   { label: 'Models', href: `${SITE_URL}/models` },
-  { label: 'Docs', href: '/' },
-  { label: 'API', href: '/openai-api' },
 ]
+const BAR_LINKS = [...SITE_LINKS, { label: 'Docs', href: '/' }, { label: 'API', href: '/openai-api' }]
+/** The same as in the sidebar of Nextra, which a phone does not show */
+const PAGE_LINKS = Object.entries(pages).map(([name, label]) => ({ label, href: name === 'index' ? '/' : `/${name}` }))
 
-function Links({ className, onClick }: { className: string; onClick?: () => void }) {
+const MENU_LINK = 'block rounded-md p-2 hover:bg-accent'
+
+function Links({ links, className, onClick }: { links: typeof BAR_LINKS; className?: string; onClick?: () => void }) {
   const pathname = usePathname()
-  return LINKS.map(({ label, href }) => (
+  return links.map(({ label, href }) => (
     <Link
       key={href}
       href={href}
@@ -60,7 +64,7 @@ export function Navigation() {
           </Link>
 
           <div className="hidden md:flex items-center justify-center gap-4 font-sans">
-            <Links className="" />
+            <Links links={BAR_LINKS} />
           </div>
 
           <div className="flex items-center gap-3 justify-self-end col-start-3">
@@ -83,7 +87,9 @@ export function Navigation() {
                   <SheetTitle className="text-lg leading-10 font-semibold">Menu</SheetTitle>
                 </div>
                 <div className="p-4">
-                  <Links className="block rounded-md p-2 hover:bg-accent" onClick={closeMenu} />
+                  <Links links={SITE_LINKS} className={MENU_LINK} onClick={closeMenu} />
+                  <h2 className="mt-4 border-t border-border px-2 pt-4 pb-2 text-sm font-semibold">Documentation</h2>
+                  <Links links={PAGE_LINKS} className={MENU_LINK} onClick={closeMenu} />
                 </div>
               </SheetContent>
             </Sheet>

@@ -1,6 +1,6 @@
 // Writes the Markdown versions of the docs to out/ after `next build`: <page>.md for every page, llms.txt and
 // llms-full.txt. worker.ts serves them.
-import { readFile, writeFile } from 'node:fs/promises'
+import { readdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { frontMatter, markdownPath } from '@rbee/client/markdown'
@@ -30,6 +30,11 @@ async function readPage(name) {
   const title = heading.replace('# ', '')
   return { file: markdownPath(`/${name}`), title, description: description.replaceAll('\n', ' '), body, url }
 }
+
+const files = await readdir(path.join(ROOT, 'app'), { recursive: true })
+const folders = files.filter((file) => path.basename(file) === 'page.md').map(path.dirname)
+const unlisted = folders.filter((folder) => folder !== '.' && !(folder in order))
+if (unlisted.length) throw new Error(`Without a line in app/_meta.ts: ${unlisted.join(', ')}`)
 
 const pages = await Promise.all(Object.keys(order).map(readPage))
 const write = (file, text) => writeFile(path.join(ROOT, 'out', file), `${text.trim()}\n`)

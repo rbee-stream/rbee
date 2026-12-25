@@ -385,6 +385,40 @@ fn the_docs_have_the_kinds_of_files_that_are_chosen() {
     assert!(page.replace('\n', " ").contains(&list), "first-model: {list}");
 }
 
+#[test]
+fn the_docs_have_the_architectures_that_are_loaded() {
+    let page = read_to_string(repository().join(PAGES).join("first-model/page.md")).unwrap();
+    let names: Vec<String> =
+        rbee_contract::SUPPORTED_ARCHITECTURES.iter().map(|name| format!("`{name}`")).collect();
+    let (last, first) = names.split_last().unwrap();
+    let list = format!("GGUF files of the architectures {} and {last},", first.join(", "));
+    assert!(page.replace('\n', " ").contains(&list), "first-model: {list}");
+}
+
+#[test]
+fn the_docs_have_every_released_worker_and_no_other() {
+    let page = read_to_string(repository().join(PAGES).join("page.md")).unwrap();
+    let (_, section) = page.split_once("\n## What it runs on\n").unwrap();
+    let table = section.lines().skip_while(|line| !line.starts_with("|---")).skip(1);
+    let rows: Vec<&str> = table.take_while(|line| line.starts_with('|')).collect();
+    let builds = rbee_contract::RELEASED_BUILDS;
+    assert_eq!(rows.len(), builds.len(), "{rows:#?}");
+    for (row, build) in rows.iter().zip(builds) {
+        let (system, processor) = match (build.os, build.arch) {
+            ("linux", arch) => ("Linux", arch),
+            ("macos", "aarch64") => ("macOS", "Apple Silicon"),
+            ("macos", "x86_64") => ("macOS", "Intel"),
+            other => panic!("the page has no name for {other:?}"),
+        };
+        assert!(row.starts_with(&format!("| {system} | {processor}")), "{build:?}: {row}");
+        assert!(row.contains(&format!("| `{}`", build.backend)), "{build:?}: {row}");
+        let compute = build.min_compute.map(|(major, minor)| format!("capability {major}.{minor} "));
+        assert_eq!(row.contains("compute capability"), compute.is_some(), "{build:?}: {row}");
+        assert!(row.contains(&compute.unwrap_or_default()), "{build:?}: {row}");
+        assert_eq!(row.contains("AVX2"), build.avx2, "{build:?}: {row}");
+    }
+}
+
 /// The parts of a text that start with `start` and go on with letters that `goes_on` accepts
 fn names<'a>(
     text: &'a str,

@@ -23,6 +23,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   cleanup()
+  delete (window as { statsfor?: unknown }).statsfor
   vi.unstubAllGlobals()
 })
 
@@ -39,7 +40,7 @@ const setVisibility = (state: string) => {
 it('shows the size of a ready model, starts it, and says that it runs as long as it does', async () => {
   render(<MachinesDashboard />)
   const ready = await readyRow()
-  expect(ready.getByText(/379 MB/)).toBeTruthy()
+  expect(ready.getByText(/398 MB/)).toBeTruthy()
   fireEvent.click(ready.getByRole('button', { name: /^Start/ }))
   await vi.waitFor(() => expect(gpu.requests).toContain('GET /v1/jobs/worker_spawn/stream'))
   expect(gpu.operations).toEqual([{ operation: 'worker_spawn', model: READY?.id }])
@@ -73,6 +74,33 @@ it('keeps the Start button beside the reason of a failed start', async () => {
   fireEvent.click(start())
   expect(ready.queryByRole('alert')).toBeNull()
   await vi.waitFor(() => expect(gpu.operations).toHaveLength(2))
+})
+
+it.each([
+  ['done', { type: 'done' }, 'worker_spawn_done', undefined],
+  ['failed', { type: 'failed', code: 'internal', message: 'memory is full' }, 'worker_spawn_fail', 'memory is full'],
+  ['cancelled', { type: 'cancelled' }, 'worker_spawn_fail', 'It was stopped on the machine.'],
+])('counts a start that ends as %s, and says why there is no worker', async (_, event, counted, message) => {
+  render(<MachinesDashboard />)
+  const ready = await readyRow()
+  const start = ready.getByRole<HTMLButtonElement>('button', { name: /^Start/ })
+  fireEvent.click(start)
+  await vi.waitFor(() => expect(gpu.requests).toContain('GET /v1/jobs/worker_spawn/stream'))
+  gpu.job('worker_spawn', event)
+  await vi.waitFor(() => expect(start.disabled).toBe(false))
+  expect(ready.queryByRole('alert')?.textContent).toBe(message)
+  const { statsfor } = window as unknown as { statsfor: { q: unknown[][] } }
+  expect(statsfor.q.map(([name]) => name)).toEqual(['worker_spawn_start', counted])
+})
+
+it('says that the machine did not answer the request for a start', async () => {
+  gpu.answers['POST /v1/jobs'] = () => {
+    throw new TypeError('Failed to fetch')
+  }
+  render(<MachinesDashboard />)
+  const ready = await readyRow()
+  fireEvent.click(ready.getByRole('button', { name: /^Start/ }))
+  expect((await ready.findByRole('alert')).textContent).toBe('The machine did not answer.')
 })
 
 it('forgets why a start failed once the worker was started from another place', async () => {

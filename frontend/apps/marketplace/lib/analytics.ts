@@ -1,6 +1,6 @@
 // Funnel events for statsfor.app (the beacon is loaded in app/layout.tsx). An event is a name and
 // at most one word from a fixed list: never a machine name, address, code, token or error message.
-import { HiveBadCodeError } from '@rbee/client'
+import { HiveBadCodeError, LostConnectionError } from '@rbee/client'
 import { INSTALL_COMMAND } from './constants'
 import { unreachableReason } from './reach'
 
@@ -38,11 +38,7 @@ export function trackInstallSelectionCopy() {
 
 export function pairFailReason(error: unknown, hiveUrl: string) {
   if (error instanceof HiveBadCodeError) return 'bad_token'
-  // fetch rejects with TypeError when it can't connect, and AbortError when it times out.
-  if (error instanceof TypeError || (error instanceof Error && error.name === 'AbortError')) {
-    return unreachableReason(hiveUrl)
-  }
-  return 'error'
+  return error instanceof LostConnectionError ? unreachableReason(hiveUrl) : 'error'
 }
 
 // Checked against the repository name, so only these words are ever sent.

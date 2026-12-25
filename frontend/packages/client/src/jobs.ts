@@ -21,16 +21,6 @@ export async function startJob(hiveUrl: string, operation: HiveOperation): Promi
   return ((await res.json()) as JobAccepted).job_id
 }
 
-/** Start a job and follow it to its end. */
-export async function runJob(
-  hiveUrl: string,
-  operation: HiveOperation,
-  onProgress?: OnProgress,
-  signal?: AbortSignal,
-): Promise<JobOutcome> {
-  return followJob(hiveUrl, await startJob(hiveUrl, operation), onProgress, signal)
-}
-
 /**
  * Follow a job to its end. Aborting the signal only stops following it: this throws then, and the job runs on.
  * A `LostConnectionError` says nothing of the job either.
@@ -72,10 +62,6 @@ export async function followJob(
       }
     }
     throw new LostConnectionError()
-  } catch (error) {
-    // fetch and stream reads fail with a different text in every browser, and a timeout with AbortError.
-    const lost = error instanceof TypeError || (error instanceof Error && error.name === 'AbortError')
-    throw lost ? new LostConnectionError() : error
   } finally {
     signal?.removeEventListener('abort', leave)
   }

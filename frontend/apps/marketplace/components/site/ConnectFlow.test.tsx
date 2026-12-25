@@ -10,6 +10,7 @@ import { ConnectFlow } from './ConnectFlow'
 
 afterEach(() => {
   cleanup()
+  delete (window as { statsfor?: unknown }).statsfor
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
@@ -42,10 +43,37 @@ it('asks for the pairing code, but not in a browser that is already paired', asy
   expect(screen.queryByPlaceholderText('XXXX-XXXX')).toBeNull()
 })
 
-it('asks for the pairing code when the machine does not tell its devices', async () => {
-  find(() => new Response('bad gateway', { status: 502 }))
-  expect(await screen.findByRole('button', { name: 'Pair and save' })).toBeTruthy()
-  expect(screen.queryByRole('button', { name: 'Save machine' })).toBeNull()
+const lost = () => {
+  throw new TypeError('Failed to fetch')
+}
+const failures = () => {
+  const { statsfor } = window as unknown as { statsfor?: { q: unknown[][] } }
+  return (statsfor?.q ?? []).filter(([name]) => name === 'machine_pair_fail').map(([, options]) => options)
+}
+
+it.each([
+  ['answers with an error', () => new Response('disk is full', { status: 500 }), /disk is full/, 'error'],
+  ['is lost', lost, /The machine did not answer\./, 'unreachable'],
+])('asks for no code when the machine %s, and lets the user try again', async (_, devices, message, group) => {
+  let answer: () => Response = devices
+  find(() => answer())
+  expect((await screen.findByRole('alert')).textContent).toMatch(message)
+  expect(screen.queryByPlaceholderText('XXXX-XXXX')).toBeNull()
+  expect(failures()).toEqual([{ group }])
+  answer = () => Response.json(capabilities)
+  fireEvent.click(screen.getByRole('button', { name: /on this computer/ }))
+  expect(await screen.findByRole('button', { name: 'Save machine' })).toBeTruthy()
+  expect(screen.queryByRole('alert')).toBeNull()
+})
+
+it('says that the machine did not answer when it is lost during the pairing', async () => {
+  let answer: () => Response = () => refuse(refusals.pairing_required)
+  find(() => answer())
+  fireEvent.change(await screen.findByPlaceholderText('XXXX-XXXX'), { target: { value: 'JX6H-3KY4' } })
+  answer = lost
+  fireEvent.click(screen.getByRole('button', { name: 'Pair and save' }))
+  expect((await screen.findByRole('alert')).textContent).toBe('The machine did not answer.')
+  expect(failures()).toEqual([{ group: 'unreachable' }])
 })
 
 it('tells how to let this website in when the machine refuses it', async () => {

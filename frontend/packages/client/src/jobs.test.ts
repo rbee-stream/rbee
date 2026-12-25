@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { HiveOperation } from './generated'
-import { cancelJob, followJob, runJob } from './jobs'
+import { cancelJob, followJob, type OnProgress, startJob } from './jobs'
 import { LostConnectionError } from './sse'
 import { type Answer, type FakeHive, fakeHive, fixture, jobStream } from './testing'
 
@@ -15,10 +15,13 @@ afterEach(async () => {
   await hive.close()
 })
 
+const runJob = async (operation: HiveOperation, onProgress?: OnProgress, signal?: AbortSignal) =>
+  followJob(hive.url, await startJob(hive.url, operation), onProgress, signal)
+
 const run = async (stream: string | Answer) => {
   hive = await fakeHive(typeof stream === 'string' ? (res) => res.end(stream) : stream)
   const progress: [string, number | undefined][] = []
-  const outcome = runJob(hive.url, LIST, (message, percent) => progress.push([message, percent]))
+  const outcome = runJob(LIST, (message, percent) => progress.push([message, percent]))
   return { outcome, progress }
 }
 
@@ -73,13 +76,35 @@ describe('a hive', () => {
     hive = await fakeHive(() => {}, {
       'POST /v1/jobs': (res) => res.writeHead(status).end(JSON.stringify(body)),
     })
-    await expect(runJob(hive.url, { operation: 'model_dowload' } as unknown as HiveOperation)).rejects.toThrow(
+    await expect(runJob({ operation: 'model_dowload' } as unknown as HiveOperation)).rejects.toThrow(
       "Unknown operation 'model_dowload'.",
     )
   })
 })
 
 describe('the connection', () => {
+  it.each([
+    ['breaks', () => Promise.reject(new TypeError('Failed to fetch')), 0],
+    [
+      'does not answer in time',
+      (signal: AbortSignal) =>
+        new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason))),
+      15_000,
+    ],
+  ])('that %s is lost, for the start of a job, its stream and its end', async (_, answer, wait) => {
+    hive = await fakeHive(() => {})
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    vi.stubGlobal('fetch', (_: string, init: RequestInit) => answer(init.signal as AbortSignal))
+    const asked = [startJob(hive.url, LIST), followJob(hive.url, JOB), cancelJob(hive.url, JOB)]
+    const errors = Promise.all(asked.map((job) => job.catch((error: unknown) => error)))
+    await vi.advanceTimersByTimeAsync(wait)
+    for (const error of await errors) {
+      expect(error).toBeInstanceOf(LostConnectionError)
+      expect((error as Error).message).toBe('The machine did not answer.')
+    }
+    vi.unstubAllGlobals()
+  })
+
   it('a stream without an end event is an error', async () => {
     const { outcome } = await run(jobStream('progress', 'result'))
     await expect(outcome).rejects.toThrow(LostConnectionError)
@@ -133,7 +158,7 @@ describe('a job goes on', () => {
   it('when it is no longer followed', async () => {
     const { left } = await working()
     const leave = new AbortController()
-    await expect(runJob(hive.url, LIST, () => leave.abort(), leave.signal)).rejects.toThrow()
+    await expect(runJob(LIST, () => leave.abort(), leave.signal)).rejects.toThrow()
     await vi.waitFor(() => expect(left()).toBe(true))
     expect(hive.requests).toEqual(['POST /v1/jobs', `GET /v1/jobs/${JOB}/stream`])
   })
@@ -146,7 +171,7 @@ describe('a job goes on', () => {
         res.end(JSON.stringify(fixture('job_accepted')))
       },
     })
-    await expect(runJob(hive.url, LIST, undefined, leave.signal)).rejects.toThrow()
+    await expect(runJob(LIST, undefined, leave.signal)).rejects.toThrow()
     expect(hive.requests).toEqual(['POST /v1/jobs'])
   })
 

@@ -3,6 +3,6 @@ export { HIVE_PORT, QUEEN_PORT, RELEASED_BUILDS, SUPPORTED_ARCHITECTURES } from 
 export { chooseFile, isModelFile, isSplitPart, nameOf, quantOf, splitModelOf } from './gguf'
 export * from './hive'
 export { HivePairingError, isLoopback, needsPairing, OtherVersionError, takeTokenFromAddress } from './http'
-export { cancelJob, followJob, type JobOutcome, type OnProgress, startJob } from './jobs'
+export { cancelJob, followJob, type JobOutcome, type OnProgress } from './jobs'
 export { LostConnectionError } from './sse'
 export { signInToQueen, subscribe } from './state'

@@ -23,6 +23,9 @@ pub enum HiveOperation {
         worker: Option<Backend>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         device: Option<u32>,
+        /// Most tokens of a prompt and its answer together. By default 8192, and never more than the model was made for.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        context: Option<u32>,
     },
     WorkerList,
     /// Also takes a worker that failed off the list.

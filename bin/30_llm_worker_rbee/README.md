@@ -18,6 +18,10 @@ cargo build --release -p llm-worker-rbee --no-default-features --features cuda -
 llm-worker-rbee-cuda --model model.gguf --model-id org/repo:model.gguf --port 8090 --device 0
 ```
 
+The model is one GGUF file with the architecture `llama`, `qwen2`, `phi3` or `gemma3`. `--context` is the most tokens of a
+prompt and its answer together, by default 8192, and never more than the file says that the model was made for. The
+memory for a conversation grows with it.
+
 `--stop-with-parent` ends it as soon as its stdin closes. `--version` prints its version and that of the protocol.
 
 ## HTTP
@@ -26,7 +30,7 @@ It listens on 127.0.0.1 only, and before it loads the model.
 
 - `GET /health`, open to everybody: 503 `{"state":"loading","idle_ms":…}` while it loads the model, then 200
   `{"state":"ready","busy":…,"idle_ms":…,"model":…,"version":…}`. `idle_ms` is the time since the work last got a step
-  further: a read of the GGUF file, or a token. Safetensors are mapped into memory, so their reads do not count.
+  further: a read of the model file, a part of the prompt (512 tokens, or 16 on a CPU), or a token of the answer.
 - `POST /v1/jobs`, `GET /v1/jobs/{id}/stream` and `DELETE /v1/jobs/{id}`: the jobs of `crates/jobs`, with the one
   operation `infer`. One answer runs at a time and 32 can wait.
 
@@ -43,10 +47,16 @@ For developers, in the environment of the hive (a worker does not see its `hive.
 
 | Variable | Meaning |
 | --- | --- |
-| `RBEE_DTYPE` | Number type of safetensors weights: `f32`, `f16` or `bf16`. By default `bf16` on CUDA and `f32` elsewhere |
 | `RBEE_CUDA_FORCE_DMMV` | `0` uses Candle's faster CUDA kernels for quantized weights, which give wrong answers for some models |
 
 ## Tests
 
 `cargo test -p llm-worker-rbee` needs no model: `examples/fake_worker.rs` is the whole worker with an engine that
 repeats what it is asked. `tools/e2e.sh` runs it with a real queen and hive.
+The tests of the models write their own, with tiny random weights.
+
+`tests/gpu.rs` compares a GPU with the CPU, on a machine that has one:
+
+```bash
+cargo test -p llm-worker-rbee --no-default-features --features cuda --test gpu -- --ignored   # or metal
+```

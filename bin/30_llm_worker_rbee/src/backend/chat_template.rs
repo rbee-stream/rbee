@@ -1,14 +1,13 @@
 //! Chat templates: turn a list of messages into the prompt format a model was trained on.
 //!
-//! Templates are the Jinja `chat_template` that ships with the model, from
-//! `tokenizer_config.json` / `chat_template.jinja` next to safetensors weights, or from
-//! the `tokenizer.chat_template` key of a GGUF file. They are rendered with minijinja and
+//! Templates are the Jinja `tokenizer.chat_template` of a GGUF file. They are rendered with minijinja and
 //! its Python-compatible string methods, which HF templates rely on.
 
 use anyhow::{Context, Result};
+use candle_core::quantized::gguf_file::Value;
 use minijinja::{Environment, Error, ErrorKind};
 use rbee_contract::ChatMessage;
-use std::path::Path;
+use std::collections::HashMap;
 use tokenizers::Tokenizer;
 
 /// A model's chat template plus the special tokens it refers to
@@ -25,21 +24,15 @@ impl ChatTemplate {
         Self { source: source.into(), bos_token: bos_token.into(), eos_token: eos_token.into() }
     }
 
-    /// Find the chat template for a model path (safetensors directory or .gguf file)
-    pub fn find(model_path: &Path, tokenizer: &Tokenizer) -> Option<Self> {
-        let found = if model_path.extension().and_then(|e| e.to_str()) == Some("gguf") {
-            from_gguf(model_path, tokenizer)
-        } else {
-            let dir = if model_path.is_dir() { model_path } else { model_path.parent()? };
-            from_model_dir(dir)
+    /// The chat template of a model file, if it has one
+    pub fn from_metadata(metadata: &HashMap<String, Value>, tokenizer: &Tokenizer) -> Option<Self> {
+        let source = metadata.get("tokenizer.chat_template")?.to_string().ok()?;
+        let token = |key: &str| {
+            let id = metadata.get(key).and_then(|id| id.to_u32().ok());
+            id.and_then(|id| tokenizer.id_to_token(id)).unwrap_or_default()
         };
-        match found {
-            Ok(template) => template,
-            Err(e) => {
-                tracing::warn!("Ignoring unreadable chat template: {e:#}");
-                None
-            }
-        }
+        let (bos, eos) = (token("tokenizer.ggml.bos_token_id"), token("tokenizer.ggml.eos_token_id"));
+        Some(Self::new(source, bos, eos))
     }
 
     /// Render `messages` and open an assistant turn for the model to complete
@@ -80,56 +73,6 @@ pub fn plain_transcript(messages: &[ChatMessage]) -> String {
     }
     prompt.push_str("assistant:");
     prompt
-}
-
-fn from_model_dir(dir: &Path) -> Result<Option<ChatTemplate>> {
-    let config: serde_json::Value = match std::fs::read_to_string(dir.join("tokenizer_config.json")) {
-        Ok(text) => serde_json::from_str(&text).context("tokenizer_config.json is not valid JSON")?,
-        Err(_) => serde_json::Value::Null,
-    };
-
-    // Newer HF repos ship the template as its own file
-    let source = match std::fs::read_to_string(dir.join("chat_template.jinja")) {
-        Ok(source) => Some(source),
-        Err(_) => match &config["chat_template"] {
-            serde_json::Value::String(s) => Some(s.clone()),
-            // A list of named templates; "default" is the chat one
-            serde_json::Value::Array(list) => list
-                .iter()
-                .find(|t| t["name"] == "default")
-                .or_else(|| list.first())
-                .and_then(|t| t["template"].as_str())
-                .map(str::to_string),
-            _ => None,
-        },
-    };
-
-    Ok(source.map(|source| ChatTemplate::new(source, token_text(&config["bos_token"]), token_text(&config["eos_token"]))))
-}
-
-/// `bos_token`/`eos_token` are either a string or `{"content": "..."}`
-fn token_text(value: &serde_json::Value) -> String {
-    value.as_str().or_else(|| value["content"].as_str()).unwrap_or_default().to_string()
-}
-
-fn from_gguf(path: &Path, tokenizer: &Tokenizer) -> Result<Option<ChatTemplate>> {
-    let mut file = std::fs::File::open(path)?;
-    let content = candle_core::quantized::gguf_file::Content::read(&mut file)?;
-    let get = |key: &str| content.metadata.get(key);
-    let Some(source) = get("tokenizer.chat_template").and_then(|v| v.to_string().ok()) else {
-        return Ok(None);
-    };
-    let token = |key: &str| {
-        get(key)
-            .and_then(|v| v.to_u32().ok())
-            .and_then(|id| tokenizer.id_to_token(id))
-            .unwrap_or_default()
-    };
-    Ok(Some(ChatTemplate::new(
-        source.clone(),
-        token("tokenizer.ggml.bos_token_id"),
-        token("tokenizer.ggml.eos_token_id"),
-    )))
 }
 
 #[cfg(test)]
@@ -180,22 +123,15 @@ mod tests {
     }
 
     #[test]
-    fn reads_template_and_tokens_from_tokenizer_config() {
-        let dir = tempfile::tempdir().unwrap();
-        std::fs::write(
-            dir.path().join("tokenizer_config.json"),
-            serde_json::json!({
-                "chat_template": [{"name": "tool_use", "template": "x"}, {"name": "default", "template": CHATML}],
-                "bos_token": {"content": "<s>"},
-                "eos_token": "</s>",
-            })
-            .to_string(),
-        )
-        .unwrap();
+    fn reads_template_and_tokens_of_a_model_file() {
+        let mut metadata = crate::backend::gguf_tokenizer::tests::spm_metadata();
+        let tokenizer = crate::backend::gguf_tokenizer::tokenizer_from_metadata(&metadata).unwrap();
+        assert!(ChatTemplate::from_metadata(&metadata, &tokenizer).is_none());
 
-        let t = from_model_dir(dir.path()).unwrap().unwrap();
-        assert_eq!(t.source, CHATML);
-        assert_eq!((t.bos_token.as_str(), t.eos_token.as_str()), ("<s>", "</s>"));
+        metadata.insert("tokenizer.chat_template".into(), Value::String(CHATML.into()));
+        metadata.insert("tokenizer.ggml.eos_token_id".into(), Value::U32(2));
+        let t = ChatTemplate::from_metadata(&metadata, &tokenizer).unwrap();
+        assert_eq!((t.source.as_str(), t.bos_token.as_str(), t.eos_token.as_str()), (CHATML, "<s>", "</s>"));
     }
 
     #[test]

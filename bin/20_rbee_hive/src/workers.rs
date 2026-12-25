@@ -45,7 +45,7 @@ struct Limits {
 const LIMITS: Limits = Limits {
     look_starting: Duration::from_millis(500),
     look_ready: Duration::from_secs(5),
-    stuck: Duration::from_secs(10 * 60),
+    stuck: Duration::from_secs(3 * 60),
     stop: Duration::from_secs(15),
     still: Duration::from_secs(10),
 };
@@ -74,11 +74,15 @@ struct Spec {
     model: String,
     backend: Backend,
     device: u32,
+    /// The most tokens that the user asked for
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    context: Option<u32>,
 }
 
 #[derive(Clone)]
 struct Worker {
     info: WorkerInfo,
+    context: Option<u32>,
     /// It is in the list of workers that the next hive starts
     listed: bool,
     /// Cancels the job that starts it
@@ -99,7 +103,8 @@ struct Address {
 
 impl Worker {
     fn spec(&self) -> Spec {
-        Spec { model: self.info.model.clone(), backend: self.info.backend, device: self.info.device }
+        let WorkerInfo { model, backend, device, .. } = &self.info;
+        Spec { model: model.clone(), backend: *backend, device: *device, context: self.context }
     }
 
     fn runs(&self) -> bool {
@@ -143,6 +148,13 @@ impl List {
         self.write()
     }
 
+    fn replace(&mut self, old: &Spec, new: Spec) -> Result<()> {
+        if let Some(listed) = self.specs.iter_mut().find(|listed| *listed == old) {
+            *listed = new;
+        }
+        self.write()
+    }
+
     fn write(&self) -> Result<()> {
         let new = self.path.with_extension("json.new");
         std::fs::write(&new, serde_json::to_string_pretty(&self.specs)?)
@@ -158,6 +170,7 @@ struct Launch {
     model_path: PathBuf,
     /// The number of the device as the worker sees it
     device: u32,
+    context: Option<u32>,
     env: Vec<(&'static str, String)>,
 }
 
@@ -225,15 +238,19 @@ impl Workers {
         model: &str,
         backend: Option<Backend>,
         device: Option<u32>,
+        context: Option<u32>,
         job: &JobCtx,
     ) -> Result<WorkerSpawned> {
+        if context.is_some_and(|context| context < 2) {
+            bail!(JobError::new(ErrorCode::InvalidRequest, "A context has room for at least 2 tokens"));
+        }
         let devices = self.devices().await;
         let (device, passed) = self.builds.choose(&devices, backend, device).await?;
         if !passed.is_empty() {
             job.progress(passed.join("; "));
         }
         let model = self.models.find(model)?.id;
-        self.start(Spec { model, backend: device.backend, device: device.index }, false, job).await
+        self.start(Spec { model, backend: device.backend, device: device.index, context }, false, job).await
     }
 
     /// Download the program for this backend, unless this machine has it.
@@ -404,14 +421,22 @@ impl Workers {
         }
     }
 
-    /// Give a worker its record. It takes the place of one that failed at the same, also in the list. Returns its id,
-    /// whether it is in the list, and what stops it.
+    /// Give a worker its record. One that is not in the list takes the place of one that failed with the same model on
+    /// the same device, also in the list. Returns its id, whether it is in the list, and what stops it.
     fn register(&self, spec: &Spec, mut listed: bool, job: &JobCtx) -> (String, bool, CancellationToken) {
         let stop = CancellationToken::new();
         let mut id = String::new();
+        let mut list = self.list();
+        let mut replaced = None;
         self.table.send_modify(|workers| {
-            let failed = workers.iter().position(|worker| !worker.runs() && worker.spec() == *spec);
-            listed |= failed.map(|at| workers.remove(at)).is_some_and(|worker| worker.listed);
+            if !listed {
+                // The user can ask for another context because the last one was too large.
+                let same = |worker: &Worker| Spec { context: spec.context, ..worker.spec() } == *spec;
+                let failed = workers.iter().enumerate().filter(|(_, worker)| !worker.runs() && same(worker));
+                let nearest = failed.min_by_key(|(_, worker)| worker.context != spec.context).map(|(at, _)| at);
+                replaced = nearest.map(|at| workers.remove(at)).filter(|worker| worker.listed);
+                listed = replaced.is_some();
+            }
             while id.is_empty() || find(workers, &id).is_some() {
                 id = format!("{}{}-{:04x}", spec.backend, spec.device, rand::random::<u16>());
             }
@@ -427,6 +452,7 @@ impl Workers {
                     job_id: Some(job.id.clone()),
                     reason: None,
                 },
+                context: spec.context,
                 listed,
                 start: job.cancel.clone(),
                 stop: stop.clone(),
@@ -434,6 +460,9 @@ impl Workers {
                 address: None,
             });
         });
+        if let Some(Err(error)) = replaced.map(|worker| list.replace(&worker.spec(), spec.clone())) {
+            tracing::error!("The next hive will not start worker '{id}' as it is now: {error:#}");
+        }
         (id, listed, stop)
     }
 
@@ -446,7 +475,7 @@ impl Workers {
 
         let (device, env) = launch(device, &self.builds.library_path);
         let program = self.builds.ensure(WorkerKind::Llm, spec.backend, job).await?;
-        Ok(Launch { program, model: model.id, model_path: model.path, device, env })
+        Ok(Launch { program, model: model.id, model_path: model.path, device, context: spec.context, env })
     }
 
     /// Run a worker until it ends, and tell so in its record.
@@ -481,6 +510,7 @@ impl Workers {
             .arg("--model")
             .arg(&launch.model_path)
             .args(["--model-id", &launch.model, "--port", &port.to_string(), "--device", &launch.device.to_string()])
+            .args(launch.context.iter().flat_map(|context| ["--context".into(), context.to_string()]))
             .arg("--stop-with-parent")
             .envs(launch.env.iter().map(|(name, value)| (name, value)))
             .env("RBEE_WORKER_TOKEN", &token)

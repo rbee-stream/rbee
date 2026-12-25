@@ -79,6 +79,11 @@ jobs:
           cargo build --release --locked -p llm-worker-rbee --no-default-features \
             --features ${{ matrix.worker }} --bin llm-worker-rbee-${{ matrix.worker }}
 
+      # They need a GPU, which this machine does not promise.
+      - name: Compile the GPU tests
+        if: matrix.worker == 'metal'
+        run: cargo test --release --locked --no-run -p llm-worker-rbee --no-default-features --features metal --test gpu
+
       - name: Package
         id: package
         shell: bash
@@ -144,6 +149,10 @@ jobs:
           nvcc --version
           cargo build --release --locked -p llm-worker-rbee --no-default-features \
             --features cuda --bin llm-worker-rbee-cuda
+
+      # This machine has no GPU to run them.
+      - name: Compile the GPU tests
+        run: cargo test --release --locked --no-run -p llm-worker-rbee --no-default-features --features cuda --test gpu
 
       - name: Package
         run: |

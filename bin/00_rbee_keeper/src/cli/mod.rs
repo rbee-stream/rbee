@@ -189,6 +189,10 @@ pub(crate) enum WorkerAction {
         /// Number of the device among those of its backend (default: the first that can run it)
         #[arg(long)]
         device: Option<u32>,
+        /// Most tokens of a prompt and its answer together. More takes more memory (default: 8192, and never more than the
+        /// model was made for)
+        #[arg(long)]
+        context: Option<u32>,
     },
 
     /// List the workers that the hive started, with their state

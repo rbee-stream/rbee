@@ -78,7 +78,7 @@ export type HiveOperation =
  * Without `worker` the hive chooses the backend; without `device` it takes the first of that backend. The worker
  * runs until `worker_stop`: the hive starts it again when it starts itself.
  */
-{ operation: "worker_spawn"; model: string; worker?: Backend | null; device?: number | null } | { operation: "worker_list" } | 
+{ operation: "worker_spawn"; model: string; worker?: Backend | null; device?: number | null; context?: number | null } | { operation: "worker_list" } | 
 /**
  * Also takes a worker that failed off the list.
  */

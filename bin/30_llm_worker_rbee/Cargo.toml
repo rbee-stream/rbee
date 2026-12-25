@@ -133,17 +133,15 @@ axum = "0.8"
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 # Following TEAM_001_CANDLE_CATALOG_PLAN.md: Use Candle for math, our architecture
 # - candle-core: Tensor operations, Device abstraction
-# - candle-nn: Neural network functions (rms_norm, silu, softmax, etc.)
+# - candle-transformers: The models, and the choice of a token
 # - candle-kernels: Optimized CUDA kernels (automatic when CUDA enabled)
 # Modified by: TEAM-001
 # TEAM-488: Use local Candle fork for ROCm support
 # Note: Path dependencies required to access rocm feature
 
 candle-core = { path = "../../deps/candle/candle-core" }
-candle-nn = { path = "../../deps/candle/candle-nn" }
 candle-transformers = { path = "../../deps/candle/candle-transformers" }
 candle-kernels = { path = "../../deps/candle/candle-kernels", optional = true }
-candle-flash-attn = { path = "../../deps/candle/candle-flash-attn", optional = true }
 
 # HuggingFace tokenizers (used by Candle examples)
 tokenizers = { version = "0.20", default-features = false, features = ["onig"] }
@@ -169,7 +167,6 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 
 anyhow = "1.0"
 clap = { version = "4", features = ["derive"] }
-serde = "1.0"
 serde_json = "1.0"
 chrono = "0.4"
 libc = "0.2"
@@ -187,7 +184,7 @@ tokio = { version = "1", features = ["process", "test-util"] }
 
 # Named only by the GPU features below, never in the code.
 [package.metadata.cargo-machete]
-ignored = ["candle-kernels", "candle-flash-attn"]
+ignored = ["candle-kernels"]
 
 [features]
 # Default to CPU for development (most compatible)
@@ -199,15 +196,9 @@ default = ["cpu"]
 cpu = []
 # Build with `--no-default-features --features cuda`. With CUDA newer than 13.0, set
 # CUDARC_CUDA_VERSION=13000 (cudarc 0.17 only recognises toolkits up to 13.0).
-cuda = ["candle-kernels", "candle-core/cuda", "candle-nn/cuda"]
-metal = ["candle-core/metal", "candle-nn/metal"]
-rocm = ["candle-kernels", "candle-core/rocm", "candle-nn/rocm"]
-
-# TEAM-487: Flash Attention feature (2-4x faster inference on CUDA)
-# Automatically enabled with CUDA backend
-# Opt-in: needs the CUTLASS submodule (deps/candle/candle-flash-attn/cutlass) and a long
-# kernel compile. Use together with "cuda".
-flash-attn = ["candle-flash-attn", "candle-transformers/flash-attn"]
+cuda = ["candle-kernels", "candle-core/cuda", "candle-transformers/cuda"]
+metal = ["candle-core/metal", "candle-transformers/metal"]
+rocm = ["candle-kernels", "candle-core/rocm", "candle-transformers/rocm"]
 
 # Multi-backend binaries
 # Each binary is feature-gated to a specific backend

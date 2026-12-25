@@ -44,6 +44,7 @@ rbee infer --model Qwen/Qwen2.5-0.5B-Instruct-GGUF "Hello"
 
 rbee status                     # the machines, whether the queen reaches them, and their workers
 rbee status --json              # every command can print its result as JSON
+rbee worker spawn --model <model> --context 32768   # room for longer chats than the default of 8192 tokens; takes more memory
 rbee worker list
 rbee worker stop <id>
 ```

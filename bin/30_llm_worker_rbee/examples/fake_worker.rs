@@ -11,6 +11,7 @@ use std::time::{Duration, Instant};
 
 struct Echo {
     device: usize,
+    context: usize,
     /// It fails to give a first token
     fault: Option<Fault>,
 }
@@ -44,7 +45,11 @@ impl Engine for Echo {
             "for ever" => (u32::MAX, 100),
             _ => (3, 0),
         };
-        let text = if text == "where" { self.place() } else { text };
+        let text = match text.as_str() {
+            "where" => self.place(),
+            "context" => self.context.to_string(),
+            _ => text,
+        };
         let words = ["You", " said: ", &text];
         for index in 0..count {
             if ctx.cancel.is_cancelled() {
@@ -83,7 +88,7 @@ fn block() -> ! {
 
 fn main() {
     llm_worker_rbee::run_with(Backend::Cpu, |args, progress| {
-        let model = std::fs::read_to_string(&args.model).with_context(|| format!("no model file at {}", args.model))?;
+        let model = std::fs::read_to_string(&args.model).with_context(|| format!("no model file at {}", args.model.display()))?;
         let mut words = model.split_whitespace();
         let mut fault = None;
         while let Some(word) = words.next() {
@@ -108,6 +113,6 @@ fn main() {
                 other => bail!("The fake worker does not know '{other}'"),
             }
         }
-        Ok(Echo { device: args.device, fault })
+        Ok(Echo { device: args.device, context: args.context, fault })
     })
 }

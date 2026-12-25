@@ -60,8 +60,8 @@ async fn run(operation: HiveOperation, hive: HiveState, jobs: Jobs, job: JobCtx)
         HiveOperation::ModelDownload { .. } => unreachable!("`accept` starts it"),
         HiveOperation::ModelList => to_value(models.list(|id| workers.users_of(id)))?,
         HiveOperation::ModelDelete { id } => to_value(models.delete(&jobs, &id, |id| workers.users_of(id)).await?)?,
-        HiveOperation::WorkerSpawn { model, worker, device } => {
-            to_value(workers.spawn(&model, worker, device, &job).await?)?
+        HiveOperation::WorkerSpawn { model, worker, device, context } => {
+            to_value(workers.spawn(&model, worker, device, context, &job).await?)?
         }
         HiveOperation::WorkerList => to_value(WorkerList { workers: workers.changes().workers() })?,
         HiveOperation::WorkerStop { worker_id } => to_value(workers.stop(&worker_id).await?)?,
@@ -122,6 +122,7 @@ mod tests {
             (json!({"operation": "worker_remove", "backend": "cpu"}), ErrorCode::NotFound),
             (json!({"operation": "worker_spawn", "model": "org/repo", "worker": "cpu"}), ErrorCode::NotFound),
             (json!({"operation": "worker_spawn", "model": "org/repo", "device": 7}), ErrorCode::InvalidRequest),
+            (json!({"operation": "worker_spawn", "model": "org/repo", "context": 1}), ErrorCode::InvalidRequest),
             (json!({"operation": "worker_stop", "worker_id": "cpu0-1a2b"}), ErrorCode::NotFound),
             (
                 json!({"operation": "infer", "worker_id": "cpu0-1a2b", "request": {"model": "m", "prompt": "Hi"}}),

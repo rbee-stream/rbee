@@ -4,15 +4,12 @@
 //! - `"llama"`: SentencePiece BPE (Llama 1/2, Mistral, Gemma, TinyLlama). Merges are not
 //!   stored; they are derived from token scores, as llama.cpp and HF's converter do.
 //!   Spaces become `▁`, and unknown bytes fall back to `<0xNN>` tokens.
-//! - `"gpt2"`: byte-level BPE (Llama 3, Qwen, DeepSeek, Phi-3.5). Merges are stored, and
+//! - `"gpt2"`: byte-level BPE (Llama 3, Qwen, Phi-3.5). Merges are stored, and
 //!   `tokenizer.ggml.pre` names the pre-tokenizer regex.
-//!
-//! A `tokenizer.json` next to the GGUF file takes precedence, since it is exact.
 
 use anyhow::{bail, Context, Result};
-use candle_core::quantized::gguf_file::{Content, Value};
+use candle_core::quantized::gguf_file::Value;
 use std::collections::HashMap;
-use std::path::Path;
 use tokenizers::decoders::byte_fallback::ByteFallback;
 use tokenizers::decoders::byte_level::ByteLevel;
 use tokenizers::decoders::fuse::Fuse;
@@ -32,20 +29,6 @@ const QWEN2_PATTERN: &str = r"(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\r\n\p{L}\p{N}]?\p{
 /// llama.cpp token types
 const TOKEN_TYPE_CONTROL: i32 = 3;
 const TOKEN_TYPE_USER_DEFINED: i32 = 4;
-
-/// Load the tokenizer for a GGUF model file
-pub fn extract_tokenizer_from_gguf(gguf_path: &Path) -> Result<Tokenizer> {
-    if let Some(json) = gguf_path.parent().map(|p| p.join("tokenizer.json")).filter(|p| p.exists()) {
-        tracing::info!(path = %json.display(), "Using tokenizer.json next to the GGUF file");
-        return Tokenizer::from_file(&json).map_err(|e| anyhow::anyhow!("Failed to load tokenizer.json: {e}"));
-    }
-
-    let mut file = std::fs::File::open(gguf_path)
-        .with_context(|| format!("Failed to open GGUF file: {}", gguf_path.display()))?;
-    let content = Content::read(&mut file)
-        .with_context(|| format!("Failed to read GGUF metadata from {}", gguf_path.display()))?;
-    tokenizer_from_metadata(&content.metadata)
-}
 
 /// Build a tokenizer from GGUF metadata
 pub fn tokenizer_from_metadata(metadata: &HashMap<String, Value>) -> Result<Tokenizer> {
@@ -151,7 +134,7 @@ fn byte_level_bpe(tokens: &[String], merges: &[String], pre: &str) -> Result<Tok
 
     let mut tokenizer = Tokenizer::new(bpe);
     let pattern = match pre {
-        "llama-bpe" | "llama3" | "llama-v3" | "smaug-bpe" | "deepseek-llm" | "deepseek-coder" => Some(LLAMA3_PATTERN),
+        "llama-bpe" | "llama3" | "llama-v3" | "smaug-bpe" => Some(LLAMA3_PATTERN),
         "qwen2" => Some(QWEN2_PATTERN),
         _ => None, // GPT-2's own regex, built into ByteLevel
     };
@@ -209,7 +192,7 @@ fn ints(metadata: &HashMap<String, Value>, key: &str) -> Result<Option<Vec<i32>>
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     fn arr<T>(items: &[T], f: impl Fn(&T) -> Value) -> Value {
@@ -217,7 +200,7 @@ mod tests {
     }
 
     /// A tiny SentencePiece vocab: specials, byte fallbacks for '!' and '\n', and pieces
-    fn spm_metadata() -> HashMap<String, Value> {
+    pub(crate) fn spm_metadata() -> HashMap<String, Value> {
         let tokens = ["<unk>", "<s>", "</s>", "<0x0A>", "<0x21>", "▁", "h", "e", "l", "o", "w", "r", "d",
             "he", "ll", "llo", "hello", "▁hello", "wo", "or", "▁w", "▁wor", "ld", "▁world"];
         // Longer pieces score higher, so they merge first

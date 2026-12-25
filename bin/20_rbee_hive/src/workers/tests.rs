@@ -34,7 +34,7 @@ fn id_of_model(name: &str) -> String {
 }
 
 fn cpu(name: &str) -> Spec {
-    Spec { model: id_of_model(name), backend: Backend::Cpu, device: 0 }
+    Spec { model: id_of_model(name), backend: Backend::Cpu, device: 0, context: None }
 }
 
 /// The fake worker in `folder`, as the program for `backend`
@@ -367,6 +367,74 @@ async fn the_next_hive_starts_what_the_user_did_not_stop() {
         assert_eq!(states[&id_of_model("c")], WorkerState::Failed);
         assert_eq!(hive.listed(), [cpu("b"), cpu("c")]);
         tokio::join!(hive.jobs.shutdown(), hive.workers.clone().shutdown());
+    }
+}
+
+#[tokio::test]
+async fn a_worker_gets_the_context_that_was_asked_for_also_from_the_next_hive() {
+    let folder = tempfile::tempdir().unwrap();
+    let hive = Hive::new(folder.path()).await;
+    let usual = hive.ready("a", "").await;
+    assert_eq!(hive.answer(&usual, "context").await, "You said: 8192");
+    hive.stop(&usual).await.unwrap();
+
+    let spawn = json!({"operation": "worker_spawn", "model": "org/a", "worker": "cpu", "context": 2048});
+    let small = id_of(hive.start(spawn).await).await;
+    assert_eq!(hive.answer(&small, "context").await, "You said: 2048");
+    let listed = [Spec { context: Some(2048), ..cpu("a") }];
+    assert_eq!(hive.listed(), listed);
+    tokio::join!(hive.jobs.shutdown(), hive.workers.clone().shutdown());
+
+    let hive = Hive::new(folder.path()).await;
+    hive.workers.restore(&hive.jobs);
+    let restored = hive.until(WorkerState::Ready).await.id;
+    assert_eq!(hive.answer(&restored, "context").await, "You said: 2048");
+    assert_eq!(hive.listed(), listed);
+    hive.stop(&restored).await.unwrap();
+    assert_eq!(hive.listed(), []);
+}
+
+#[tokio::test]
+async fn a_worker_with_another_context_takes_the_place_of_one_that_failed() {
+    let folder = tempfile::tempdir().unwrap();
+    let hive = Hive::new(folder.path()).await;
+    hive.ready("a", "").await;
+    signal(processes(folder.path()).await, libc::SIGKILL);
+    hive.until(WorkerState::Failed).await;
+    assert_eq!(hive.listed(), [cpu("a")]);
+
+    let spawn = json!({"operation": "worker_spawn", "model": "org/a", "worker": "cpu", "context": 2048});
+    let small = id_of(hive.start(spawn).await).await;
+    let ids: Vec<_> = hive.infos().into_iter().map(|info| info.id).collect();
+    assert_eq!(ids, [small]);
+    assert_eq!(hive.listed(), [Spec { context: Some(2048), ..cpu("a") }]);
+    tokio::join!(hive.jobs.shutdown(), hive.workers.clone().shutdown());
+
+    let hive = Hive::new(folder.path()).await;
+    hive.workers.restore(&hive.jobs);
+    let restored = hive.until(WorkerState::Ready).await.id;
+    assert_eq!(hive.infos().len(), 1);
+    assert_eq!(hive.answer(&restored, "context").await, "You said: 2048");
+    hive.stop(&restored).await.unwrap();
+    assert_eq!(hive.listed(), []);
+}
+
+/// The list can hold a model twice on one device, and one of them can fail before the other gets its record.
+#[tokio::test]
+async fn workers_of_the_list_do_not_take_the_place_of_each_other() {
+    let folder = tempfile::tempdir().unwrap();
+    let hive = Hive::new(folder.path()).await;
+    let mut changes = hive.workers.changes();
+    // They fail, because the model is not here.
+    for (count, context) in [(1, None), (2, Some(2048))] {
+        let (workers, spec) = (hive.workers.clone(), Spec { context, ..cpu("a") });
+        assert!(hive.jobs.start(Policy::ToEnd, |job| async move { workers.start(spec, true, &job).await }).is_ok());
+        let failed = async {
+            while changes.workers().iter().filter(|worker| worker.state == WorkerState::Failed).count() < count {
+                changes.next().await;
+            }
+        };
+        timeout(Duration::from_secs(20), failed).await.unwrap_or_else(|_| panic!("{:?}", hive.infos()));
     }
 }
 

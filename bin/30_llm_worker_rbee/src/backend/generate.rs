@@ -1,22 +1,42 @@
 //! The token generation loop
 
 use super::inference::CandleInferenceBackend;
+use super::model::LanguageModel;
 use super::sampling;
 use crate::common::SamplingConfig;
 use crate::engine::Progress;
 use crate::token_output_stream::TokenOutputStream;
 use anyhow::{bail, Context, Result};
-use candle_core::{DType, Device, Tensor};
-use rbee_contract::{Finish, InferReport};
+use candle_core::{Device, Tensor};
+use rbee_contract::{ErrorCode, Finish, InferReport, JobError};
 use tokio_util::sync::CancellationToken;
 
 /// Generate a completion for `prompt`, passing text to `emit` as it is produced.
 ///
-/// `cancel` is looked at before the prompt and before each token, and makes this an error. `progress` is marked after
-/// each. `add_special_tokens` should be `false` when the prompt was produced by a chat template, which already contains
+/// `cancel` is looked at before each chunk of the prompt and before each token, and makes this an error. `progress` is
+/// marked after each. After an error, as when the device has no memory left, the next completion works again.
+/// `add_special_tokens` should be `false` when the prompt was produced by a chat template, which already contains
 /// the BOS token.
 pub fn generate(
-    backend: &mut CandleInferenceBackend,
+    backend: &mut CandleInferenceBackend<impl LanguageModel>,
+    prompt: &str,
+    add_special_tokens: bool,
+    config: &SamplingConfig,
+    cancel: &CancellationToken,
+    progress: &Progress,
+    emit: impl FnMut(String),
+) -> Result<InferReport> {
+    // An answer that panicked left its tokens.
+    backend.model.reset();
+    let answer = complete(backend, prompt, add_special_tokens, config, cancel, progress, emit);
+    if answer.is_err() {
+        backend.model.reset();
+    }
+    answer
+}
+
+fn complete(
+    backend: &mut CandleInferenceBackend<impl LanguageModel>,
     prompt: &str,
     add_special_tokens: bool,
     config: &SamplingConfig,
@@ -34,13 +54,16 @@ pub fn generate(
         bail!("Prompt is empty after tokenization");
     }
 
-    let context_len = backend.model.capabilities().max_context_length;
-    if prompt_len >= context_len {
-        bail!("Prompt is {prompt_len} tokens but the model's context length is {context_len}");
+    let context = backend.model.context();
+    if prompt_len >= context {
+        let message = format!(
+            "The prompt has {prompt_len} tokens, and this worker takes at most {}: its context is {context} tokens, \
+             the answer included",
+            context - 1
+        );
+        bail!(JobError::new(ErrorCode::InvalidRequest, message));
     }
-    let max_new = (config.max_tokens as usize).min(context_len - prompt_len);
-
-    backend.model.reset_cache().context("Failed to reset KV cache")?;
+    let max_new = (config.max_tokens as usize).min(context - prompt_len);
 
     let mut logits_processor = sampling::create_logits_processor(config);
     let mut decoder = TokenOutputStream::new(&backend.tokenizer);
@@ -51,20 +74,20 @@ pub fn generate(
         completion_tokens: (tokens.len() - prompt_len) as u32,
     };
 
-    for step in 0..max_new {
-        if cancel.is_cancelled() {
-            bail!("Cancelled");
+    let chunk_len = backend.model.chunk();
+    let mut position = 0;
+    for _ in 0..max_new {
+        // First the whole prompt, and later only the newest token
+        let mut logits = None;
+        for chunk in tokens[position..].chunks(chunk_len) {
+            if cancel.is_cancelled() {
+                bail!("Cancelled");
+            }
+            logits = Some(backend.model.forward(chunk, position)?);
+            progress.mark();
+            position += chunk.len();
         }
-        // The first step feeds the whole prompt; later steps feed only the newest token,
-        // at its absolute position so the KV cache and rotary embeddings line up.
-        let (input, index_pos) = if step == 0 {
-            (&tokens[..], 0)
-        } else {
-            (&tokens[tokens.len() - 1..], tokens.len() - 1)
-        };
-        let input_ids = Tensor::new(input, &backend.device)?.unsqueeze(0)?;
-        let logits = backend.model.forward(&input_ids, index_pos)?;
-        let logits = last_position_logits(&logits)?.to_dtype(DType::F32)?;
+        let logits = logits.context("There was no token to go on from")?;
 
         let logits = if config.repetition_penalty == 1.0 {
             logits
@@ -73,9 +96,7 @@ pub fn generate(
             apply_repeat_penalty(&logits, config.repetition_penalty, &tokens[start..])?
         };
 
-        // Waits for a GPU to finish the forward pass
         let next = logits_processor.sample(&logits)?;
-        progress.mark();
         if backend.eos_tokens.contains(&next) {
             let finish = flush(&decoder, &mut stops, &mut emit, Finish::Stop)?;
             return Ok(report(finish, &tokens));
@@ -120,17 +141,6 @@ fn flush(
         emit(out);
     }
     Ok(finish)
-}
-
-/// Logits for the last position, whether the model returned `[1, seq, vocab]`,
-/// `[1, vocab]` or `[vocab]`
-fn last_position_logits(logits: &Tensor) -> Result<Tensor> {
-    let mut logits = logits.clone();
-    while logits.rank() > 1 {
-        let n = logits.dim(0)?;
-        logits = logits.get(n - 1)?;
-    }
-    Ok(logits)
 }
 
 /// Divide positive logits (and multiply negative ones) of recently seen tokens by `penalty`
@@ -191,6 +201,8 @@ impl StopFilter {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::backend::gguf_tokenizer::tests::spm_metadata;
+    use crate::backend::gguf_tokenizer::tokenizer_from_metadata;
 
     fn run(stops: &[&str], chunks: &[&str]) -> (String, bool) {
         let stops: Vec<String> = stops.iter().map(|s| s.to_string()).collect();
@@ -239,11 +251,149 @@ mod tests {
         assert_eq!(out, vec![1.0, -4.0, 1.0]);
     }
 
+    /// Goes through a list of tokens as its answer, and notes what it is asked to compute
+    struct Fake {
+        context: usize,
+        chunk: usize,
+        answer: Vec<u32>,
+        /// First position and length of each chunk
+        chunks: Vec<(usize, usize)>,
+        resets: usize,
+        /// Fails or cancels at the chunk with this number
+        fail_at: Option<usize>,
+        cancel_at: Option<usize>,
+        cancel: CancellationToken,
+        marks: tokio::sync::watch::Receiver<(crate::engine::Phase, std::time::Instant)>,
+    }
+
+    impl LanguageModel for Fake {
+        fn context(&self) -> usize {
+            self.context
+        }
+
+        fn chunk(&self) -> usize {
+            self.chunk
+        }
+
+        fn forward(&mut self, tokens: &[u32], position: usize) -> Result<Tensor> {
+            assert_eq!(self.marks.has_changed().unwrap(), !self.chunks.is_empty(), "a mark after each chunk");
+            self.marks.mark_unchanged();
+            let number = self.chunks.len();
+            self.chunks.push((position, tokens.len()));
+            if self.cancel_at == Some(number) {
+                self.cancel.cancel();
+            }
+            if self.fail_at == Some(number) {
+                bail!("out of memory");
+            }
+            let next = self.answer.get(self.chunks.iter().filter(|(_, length)| *length == 1).count());
+            let mut logits = [0f32; 24];
+            logits[next.copied().unwrap_or(LETTER) as usize] = 1.;
+            Ok(Tensor::new(&logits, &Device::Cpu)?)
+        }
+
+        fn reset(&mut self) {
+            self.resets += 1;
+        }
+    }
+
+    /// Of the vocabulary of [`spm_metadata`]
+    const LETTER: u32 = 6;
+    const END: u32 = 2;
+
+    struct Run {
+        backend: CandleInferenceBackend<Fake>,
+        progress: Progress,
+        cancel: CancellationToken,
+    }
+
+    impl Run {
+        fn new(context: usize, answer: &[u32]) -> Self {
+            let (progress, cancel) = (Progress::new(), CancellationToken::new());
+            let model = Fake {
+                context,
+                chunk: 512,
+                answer: answer.to_vec(),
+                chunks: Vec::new(),
+                resets: 0,
+                fail_at: None,
+                cancel_at: None,
+                cancel: cancel.clone(),
+                marks: progress.0.subscribe(),
+            };
+            let tokenizer = tokenizer_from_metadata(&spm_metadata()).unwrap();
+            let backend = CandleInferenceBackend { model, tokenizer, eos_tokens: vec![END], chat_template: None };
+            Self { backend, progress, cancel }
+        }
+
+        /// The answer to a prompt of `length` tokens
+        fn ask(&mut self, length: usize, max_tokens: u32) -> Result<(String, InferReport)> {
+            let model = &mut self.backend.model;
+            (model.chunks, model.resets) = (Vec::new(), 0);
+            model.marks.mark_unchanged();
+            // The space before the text is a token too.
+            let prompt = "h".repeat(length - 1);
+            let config = SamplingConfig { temperature: 0., max_tokens, ..Default::default() };
+            let mut text = String::new();
+            let emit = |part: String| text.push_str(&part);
+            let report = generate(&mut self.backend, &prompt, false, &config, &self.cancel, &self.progress, emit)?;
+            Ok((text, report))
+        }
+    }
+
+    fn report(finish: Finish, prompt_tokens: u32, completion_tokens: u32) -> InferReport {
+        InferReport { finish, prompt_tokens, completion_tokens }
+    }
+
     #[test]
-    fn last_position_logits_handles_all_shapes() {
-        let t = Tensor::new(&[[[1f32, 2.], [3., 4.]]], &Device::Cpu).unwrap();
-        assert_eq!(last_position_logits(&t).unwrap().to_vec1::<f32>().unwrap(), vec![3., 4.]);
-        let t = Tensor::new(&[[5f32, 6.]], &Device::Cpu).unwrap();
-        assert_eq!(last_position_logits(&t).unwrap().to_vec1::<f32>().unwrap(), vec![5., 6.]);
+    fn a_prompt_goes_in_chunks_and_an_answer_token_by_token() {
+        let mut run = Run::new(8192, &[LETTER, LETTER, END]);
+        let (text, answer) = run.ask(1100, 10).unwrap();
+        assert_eq!((text.as_str(), answer), ("hh", report(Finish::Stop, 1100, 2)));
+        assert_eq!(run.backend.model.chunks, [(0, 512), (512, 512), (1024, 76), (1100, 1), (1101, 1)]);
+        assert_eq!(run.backend.model.resets, 1);
+        assert!(run.backend.model.marks.has_changed().unwrap());
+
+        run.ask(1024, 1).unwrap();
+        assert_eq!(run.backend.model.chunks, [(0, 512), (512, 512)]);
+
+        run.backend.model.chunk = 16;
+        run.ask(40, 1).unwrap();
+        assert_eq!(run.backend.model.chunks, [(0, 16), (16, 16), (32, 8)]);
+    }
+
+    #[test]
+    fn an_answer_ends_with_max_tokens_or_the_context() {
+        let mut run = Run::new(20, &[]);
+        assert_eq!(run.ask(10, 3).unwrap().1, report(Finish::Length, 10, 3));
+        assert_eq!(run.ask(10, 500).unwrap().1, report(Finish::Length, 10, 10));
+        assert_eq!(run.backend.model.chunks.last(), Some(&(18, 1)));
+        assert_eq!(run.ask(19, 500).unwrap().1, report(Finish::Length, 19, 1));
+
+        let error = run.ask(20, 500).unwrap_err().downcast::<JobError>().unwrap();
+        assert_eq!(error.code, ErrorCode::InvalidRequest);
+        assert!(error.message.contains("20 tokens") && error.message.contains("at most 19"), "{error}");
+        assert!(run.backend.model.chunks.is_empty());
+    }
+
+    #[test]
+    fn a_cancel_ends_a_prompt_between_its_chunks() {
+        let mut run = Run::new(8192, &[]);
+        run.backend.model.cancel_at = Some(1);
+        assert_eq!(run.ask(5000, 10).unwrap_err().to_string(), "Cancelled");
+        assert_eq!(run.backend.model.chunks, [(0, 512), (512, 512)]);
+        assert_eq!(run.backend.model.resets, 2, "its memory is free");
+    }
+
+    #[test]
+    fn a_device_without_memory_fails_one_request() {
+        let mut run = Run::new(8192, &[LETTER, END]);
+        for chunk in [0, 2, 3] {
+            run.backend.model.fail_at = Some(chunk);
+            assert_eq!(run.ask(1100, 10).unwrap_err().to_string(), "out of memory");
+            assert_eq!(run.backend.model.resets, 2, "its memory is free");
+            run.backend.model.fail_at = None;
+            assert_eq!(run.ask(1100, 10).unwrap().0, "h");
+        }
     }
 }

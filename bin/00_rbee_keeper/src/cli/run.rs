@@ -108,8 +108,8 @@ async fn worker(hive: &str, action: WorkerAction, show: Show) -> Result<()> {
             tell(&format!("Removed the {backend} worker"));
             Ok(())
         }
-        WorkerAction::Spawn { model, worker, device } => {
-            let spawned = workers::spawn(hive, model, worker, device, interrupted(), &mut tell).await?;
+        WorkerAction::Spawn { model, worker, device, context } => {
+            let spawned = workers::spawn(hive, model, worker, device, context, interrupted(), &mut tell).await?;
             show.result(&spawned, |spawned| spawned.worker_id.clone())
         }
         WorkerAction::List => show.result(&workers::list(hive).await?, |list| text::workers(&list.workers)),

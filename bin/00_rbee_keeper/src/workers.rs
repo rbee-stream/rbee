@@ -17,10 +17,11 @@ pub(crate) async fn spawn(
     model: String,
     worker: Option<Backend>,
     device: Option<u32>,
+    context: Option<u32>,
     cancelled: impl Future<Output = ()>,
     tell: Tell<'_>,
 ) -> Result<WorkerSpawned> {
-    let operation = HiveOperation::WorkerSpawn { model, worker, device };
+    let operation = HiveOperation::WorkerSpawn { model, worker, device, context };
     job::follow(&hive_client(machine)?, &operation, cancelled, tell).await
 }
 

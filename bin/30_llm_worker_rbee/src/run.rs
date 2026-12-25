@@ -1,15 +1,18 @@
 //! The start and the end of a worker, the same for every backend
 
+use crate::backend::model::DEFAULT_CONTEXT;
 use crate::backend::CandleInferenceBackend;
 use crate::engine::{self, Engine, Progress, Queue};
 use crate::http::{routes, Worker};
 use anyhow::{anyhow, Context, Result};
+use clap::builder::RangedU64ValueParser;
 use clap::Parser;
 use rbee_contract::{worker_version, Backend, EXIT_PORT_TAKEN};
 use rbee_jobs::Jobs;
 use std::future::IntoFuture;
 use std::io::{ErrorKind, IsTerminal, Write};
 use std::net::Ipv4Addr;
+use std::path::PathBuf;
 use std::time::Duration;
 use tokio::net::TcpListener;
 use tokio::signal::unix::{signal, SignalKind};
@@ -26,9 +29,9 @@ const DRAIN: Duration = Duration::from_secs(5);
 #[derive(Parser, Debug)]
 #[command(version = version())]
 pub struct Args {
-    /// Model file (.gguf), or a folder with safetensors
+    /// Model file (.gguf)
     #[arg(long)]
-    pub model: String,
+    pub model: PathBuf,
 
     /// Id of the model, which requests must ask for: org/repo:file.gguf
     #[arg(long)]
@@ -42,6 +45,10 @@ pub struct Args {
     #[arg(long, default_value_t = 0)]
     pub device: usize,
 
+    /// Most tokens of a prompt and its answer together. A model that was made for fewer gets those
+    #[arg(long, default_value_t = DEFAULT_CONTEXT, value_parser = RangedU64ValueParser::<usize>::new().range(2..))]
+    pub context: usize,
+
     /// Stop at once when stdin closes, as it does when the program that started this worker is gone
     #[arg(long)]
     pub stop_with_parent: bool,
@@ -54,7 +61,7 @@ fn version() -> &'static str {
 /// The whole program of a worker for `backend`
 pub fn run(backend: Backend) -> ! {
     run_with(backend, move |args, progress| {
-        CandleInferenceBackend::load(&args.model, backend, args.device, progress)
+        CandleInferenceBackend::load(&args.model, backend, args.device, args.context, progress)
     })
 }
 
@@ -107,7 +114,7 @@ fn start<E: Engine>(
         let listener = TcpListener::bind(address)
             .await
             .with_context(|| format!("Could not listen on {}:{}", address.0, address.1))?;
-        tracing::info!("Listening on port {}, loading {} on {backend} {}", args.port, args.model, args.device);
+        tracing::info!("Listening on port {}, loading {} on {backend} {}", args.port, args.model.display(), args.device);
         let model = args.model_id.clone();
         serve(listener, model, token, move |progress| load(&args, progress), stopping).await
     })

@@ -15,12 +15,17 @@ fn a_hive_gets_an_operation_with_only_what_was_asked() {
         (json!({"operation": "model_list"}), HiveOperation::ModelList),
         (json!({"operation": "model_download", "model": MODEL}), HiveOperation::ModelDownload { model: MODEL.into() }),
         (
-            json!({"operation": "worker_spawn", "model": MODEL, "worker": "cuda", "device": 1}),
-            HiveOperation::WorkerSpawn { model: MODEL.into(), worker: Some(Backend::Cuda), device: Some(1) },
+            json!({"operation": "worker_spawn", "model": MODEL, "worker": "cuda", "device": 1, "context": 2048}),
+            HiveOperation::WorkerSpawn {
+                model: MODEL.into(),
+                worker: Some(Backend::Cuda),
+                device: Some(1),
+                context: Some(2048),
+            },
         ),
         (
             json!({"operation": "worker_spawn", "model": MODEL}),
-            HiveOperation::WorkerSpawn { model: MODEL.into(), worker: None, device: None },
+            HiveOperation::WorkerSpawn { model: MODEL.into(), worker: None, device: None, context: None },
         ),
         (json!({"operation": "worker_install", "backend": "cuda"}), HiveOperation::WorkerInstall { backend: Backend::Cuda }),
         (json!({"operation": "worker_remove", "backend": "cpu"}), HiveOperation::WorkerRemove { backend: Backend::Cpu }),

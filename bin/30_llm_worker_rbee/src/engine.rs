@@ -38,10 +38,10 @@ pub(crate) enum Phase {
 
 /// What the engine thread does, and when it last got on with it
 #[derive(Clone)]
-pub struct Progress(watch::Sender<(Phase, Instant)>);
+pub struct Progress(pub(crate) watch::Sender<(Phase, Instant)>);
 
 impl Progress {
-    pub(crate) fn new() -> Self {
+    pub fn new() -> Self {
         Self(watch::Sender::new((Phase::Loading, Instant::now())))
     }
 

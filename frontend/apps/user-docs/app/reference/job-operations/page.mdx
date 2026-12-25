@@ -204,6 +204,12 @@ curl -X POST http://localhost:7835/v1/jobs \
       type: 'number',
       required: true,
       description: 'Device index (0, 1, 2...)'
+    },
+    {
+      name: 'context',
+      type: 'number',
+      required: false,
+      description: 'Most tokens of a prompt and its answer together. By default 8192, and never more than the model was made for. More takes more memory'
     }
   ]}
 />

@@ -3,7 +3,7 @@
 import { cancelJob, type HiveModel, quantOf } from '@rbee/client'
 import Link from 'next/link'
 import { useState } from 'react'
-import { modelHref } from '@/lib/catalog'
+import { download } from '@/lib/download'
 import { formatBytes } from '@/lib/format'
 import { startWorker } from '@/lib/startWorker'
 import { useFollowing } from '@/lib/useFollowing'
@@ -30,20 +30,55 @@ const STATE_LABEL: Record<MachineState['kind'], string> = {
   ready: 'Online',
 }
 
-function Download({ machineUrl, name, on }: { machineUrl: string; name: string; on: ModelOnMachine }) {
-  const [cancelling, setCancelling] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+/** A download, or the part that is left of one. One component for both, so that why a download failed stays here. */
+function Download({
+  machineUrl,
+  model,
+  on,
+  following,
+}: {
+  machineUrl: string
+  model: HiveModel
+  on: ModelOnMachine
+  /** Of the card, because this ends when the model is ready, which can be before the job tells its end */
+  following: () => AbortSignal
+}) {
+  const [asked, setAsked] = useState(false)
+  const [failure, setFailure] = useState<Failure | null>(null)
+  if (failure && isOvertaken(failure, on)) setFailure(null)
+  /** The last job that was cancelled from here, with the reason when that failed */
+  const [cancelled, setCancelled] = useState<{ jobId: string; error?: string } | null>(null)
   const { jobId, percent } = on
+  const name = model.name || model.id
+  const stopped = on.stage === 'absent'
+  const cancel = cancelled?.jobId === jobId ? cancelled : null
+  const cancelling = cancel !== null && !cancel.error
+  const error = stopped ? failure?.message : cancel?.error
 
-  const cancel = async (jobId: string) => {
-    setCancelling(true)
-    setError(null)
+  const goOn = async () => {
+    setAsked(true)
+    setFailure(null)
+    const signal = following()
+    let accepted: string | undefined
+    try {
+      await download(machineUrl, model.id, signal, (jobId) => {
+        accepted = jobId
+      })
+    } catch (error) {
+      if (signal.aborted) return
+      const message = error instanceof Error ? error.message : 'It failed.'
+      setFailure({ doing: 'download', jobId: accepted, message })
+    }
+    setAsked(false)
+  }
+
+  const stop = async (jobId: string) => {
+    setCancelled({ jobId })
     try {
       // The machine then tells that the model is gone.
       await cancelJob(machineUrl, jobId)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not cancel.')
-      setCancelling(false)
+      setCancelled({ jobId, error: err instanceof Error ? err.message : 'Could not cancel.' })
     }
   }
 
@@ -55,13 +90,24 @@ function Download({ machineUrl, name, on }: { machineUrl: string; name: string; 
         </span>
       ) : (
         <span className="text-xs text-amber-300">
-          {percent === undefined ? 'Downloading…' : `Downloading ${percent}%`}
+          {stopped ? `Stopped at ${percent ?? 0}%` : percent === undefined ? 'Downloading…' : `Downloading ${percent}%`}
         </span>
       )}
-      {jobId && (
+      {stopped && (
         <button
           type="button"
-          onClick={() => cancel(jobId)}
+          onClick={goOn}
+          disabled={asked}
+          aria-label={`Go on with the download of ${name}`}
+          className="h-9 min-w-16 rounded border border-[#33425c] px-3 text-[13px] hover:border-amber-400 disabled:opacity-60"
+        >
+          Go on
+        </button>
+      )}
+      {!stopped && jobId && (
+        <button
+          type="button"
+          onClick={() => stop(jobId)}
           disabled={cancelling}
           aria-label={`Cancel the download of ${name}`}
           className="h-9 min-w-16 rounded border border-[#33425c] px-3 text-[13px] text-red-300 hover:border-red-300 disabled:opacity-60"
@@ -121,6 +167,7 @@ function Start({ machineUrl, model, on }: { machineUrl: string; model: HiveModel
 function MachineCard({ machine }: { machine: KnownMachine }) {
   const { state, snapshot } = machine
   const online = state.kind === 'ready'
+  const following = useFollowing()
   const [removing, setRemoving] = useState(false)
   const [removeError, setRemoveError] = useState<string | null>(null)
 
@@ -189,15 +236,8 @@ function MachineCard({ machine }: { machine: KnownMachine }) {
                       {quantOf(m.id.split(':')[1] ?? '') ?? 'GGUF'} · {formatBytes(m.size)}
                     </span>
                   </div>
-                  {on.stage === 'downloading' ? (
-                    <Download key={on.jobId} machineUrl={machine.url} name={m.name || m.id} on={on} />
-                  ) : on.stage === 'absent' ? (
-                    <Link
-                      href={modelHref(m.id.split(':')[0] ?? m.id)}
-                      className="shrink-0 text-[13px] text-amber-400 hover:text-amber-300"
-                    >
-                      Stopped at {on.percent ?? 0}%
-                    </Link>
+                  {on.stage === 'downloading' || on.stage === 'absent' ? (
+                    <Download machineUrl={machine.url} model={m} on={on} following={following} />
                   ) : (
                     <Start machineUrl={machine.url} model={m} on={on} />
                   )}

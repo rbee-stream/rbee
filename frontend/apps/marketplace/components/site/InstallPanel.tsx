@@ -3,10 +3,11 @@
 // "Install on a machine" panel for a HuggingFace model page.
 // Picks the GGUF file that suits the chosen machine, sends model_download for exactly that file
 // to the machine's rbee-hive, and streams its progress here. The download goes on when the page is left.
-import { cancelJob, LostConnectionError, startDownload } from '@rbee/client'
+import { cancelJob } from '@rbee/client'
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
-import { modelFamily, track } from '@/lib/analytics'
+import { track } from '@/lib/analytics'
+import { download } from '@/lib/download'
 import { formatBytes } from '@/lib/format'
 import {
   GATED_NOTE,
@@ -18,7 +19,7 @@ import {
   pickGgufFile,
 } from '@/lib/gguf'
 import type { HuggingFaceModel } from '@/lib/huggingface'
-import { followAccepted, startWorker } from '@/lib/startWorker'
+import { startWorker } from '@/lib/startWorker'
 import { useFollowing } from '@/lib/useFollowing'
 import { type Failure, isOvertaken, type Machine, modelOn, useMachines } from '@/lib/useMachines'
 import { modelMemory, workerWarning } from '@/lib/workers'
@@ -160,24 +161,21 @@ export function InstallPanel({
       setRequest(order)
     } catch (error) {
       if (signal.aborted) return
-      if (doing === 'download' && !(error instanceof LostConnectionError)) track('model_download_fail', 'error')
       const message = error instanceof Error ? error.message : 'It failed.'
       setRequest((last) => ({ ...order, failure: { doing, jobId: last?.jobId, message } }))
     }
   }
 
   const install = (order: Order) =>
-    follow(order, 'download', async (signal) => {
-      const family = modelFamily(model.id)
-      track('model_download_start', family)
-      const { url } = order.machine
-      const jobId = await startDownload(url, order.model)
-      setRequest({ ...order, doing: 'download', jobId })
-      const outcome = await followAccepted(url, jobId, signal, pushLog)
-      if (outcome?.end === 'failed') throw new Error(outcome.message)
-      if (outcome?.end === 'done') track('model_download_done', family)
-      if (outcome?.end === 'cancelled') track('model_download_fail', 'cancelled')
-    })
+    follow(order, 'download', (signal) =>
+      download(
+        order.machine.url,
+        order.model,
+        signal,
+        (jobId) => setRequest({ ...order, doing: 'download', jobId }),
+        pushLog,
+      ),
+    )
 
   const start = (order: Order) =>
     follow(order, 'start', (signal) => startWorker(order.machine.url, order.model, signal, pushLog))

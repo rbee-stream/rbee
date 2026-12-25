@@ -149,13 +149,44 @@ it('shows the percentage of a downloading model, with Cancel instead of Start', 
   await vi.waitFor(() => expect(gpu.requests).toContain('DELETE /v1/jobs/job-8a1d3b4e-2f50-4c0b-8b57-0d6f5b2f9a10'))
 })
 
-it('shows where a download stopped, with the way to go on instead of Start', async () => {
-  gpu.state = { ...gpu.state, models: FREE.map((model) => ({ ...model, state: 'partial', percent: 42.5 })) }
+it('goes on with a stopped download on its own machine, and says why it stopped again', async () => {
+  const { other, gpu } = fakeHives('other', 'gpu')
+  const partial = FREE.slice(1).map((model) => ({ ...model, state: 'partial' as const, percent: 42.5, job_id: null }))
+  other.state = { ...STATE, models: [], workers: [] }
+  gpu.state = { ...STATE, models: partial, workers: [] }
   render(<MachinesDashboard />)
   const stopped = await row('Llama-3.2-3B-Instruct-GGUF')
-  const link = stopped.getByRole('link', { name: 'Stopped at 43%' })
-  expect(link.getAttribute('href')).toBe('/models/huggingface/bartowski%2FLlama-3.2-3B-Instruct-GGUF')
-  expect(stopped.queryByRole('button')).toBeNull()
+  expect(stopped.getByText('Stopped at 43%')).toBeTruthy()
+  expect(stopped.queryByRole('button', { name: /^Start/ })).toBeNull()
+  const goOn = () => stopped.getByRole<HTMLButtonElement>('button', { name: /^Go on/ })
+  fireEvent.click(goOn())
+  expect(goOn().disabled).toBe(true)
+  await vi.waitFor(() => expect(gpu.requests).toContain('GET /v1/jobs/model_download/stream'))
+  expect(gpu.operations).toEqual([{ operation: 'model_download', model: DOWNLOADING?.id }])
+  expect(other.operations).toEqual([])
+
+  gpu.tell({ models: partial.map((model) => ({ ...model, state: 'downloading', job_id: 'model_download' })) })
+  expect(await stopped.findByRole('button', { name: /^Cancel/ })).toBeTruthy()
+  gpu.tell({ models: partial })
+  gpu.job('model_download', { type: 'failed', code: 'internal', message: 'the disk is full' })
+  expect((await stopped.findByRole('alert')).textContent).toBe('the disk is full')
+  expect(goOn().disabled).toBe(false)
+})
+
+it('counts a download that went on as done, also when the machine has the model before the job ends', async () => {
+  const partial = FREE.slice(1).map((model) => ({ ...model, state: 'partial' as const, percent: 42.5, job_id: null }))
+  gpu.state = { ...gpu.state, models: partial }
+  render(<MachinesDashboard />)
+  const stopped = await row('Llama-3.2-3B-Instruct-GGUF')
+  fireEvent.click(stopped.getByRole('button', { name: /^Go on/ }))
+  await vi.waitFor(() => expect(gpu.requests).toContain('GET /v1/jobs/model_download/stream'))
+  gpu.tell({ models: partial.map((model) => ({ ...model, state: 'ready', percent: null })) })
+  await stopped.findByRole('button', { name: /^Start/ })
+  gpu.job('model_download', { type: 'done' })
+  const { statsfor } = window as unknown as { statsfor: { q: unknown[][] } }
+  await vi.waitFor(() =>
+    expect(statsfor.q.map(([name]) => name)).toEqual(['model_download_start', 'model_download_done']),
+  )
 })
 
 it('says which side to update when a machine speaks another protocol, and offers nothing there', async () => {

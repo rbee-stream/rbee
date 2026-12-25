@@ -1,4 +1,11 @@
 {
   "extends": "@repo/typescript-config/vite.json",
-  "include": ["vite.config.ts"]
+  "compilerOptions": { "allowImportingTsExtensions": true },
+  "include": [
+    "vite.config.ts",
+    "../tauri.conf.json",
+    "../../10_queen_rbee/ui/app/vite.config.ts",
+    "../../20_rbee_hive/ui/app/vite.config.ts",
+    "../../../frontend/packages/client/src/generated.ts"
+  ]
 }

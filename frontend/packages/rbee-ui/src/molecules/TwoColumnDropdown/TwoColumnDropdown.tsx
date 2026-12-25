@@ -1,16 +1,16 @@
 // TEAM-463: Two-column dropdown component for navbar
 'use client'
 
-import {
-  NavigationMenuItem,
-  NavigationMenuTrigger,
-  NavigationMenuContent,
-  NavigationMenuLink,
-} from '@rbee/ui/atoms/NavigationMenu'
 import { Button } from '@rbee/ui/atoms/Button'
-import Link from 'next/link'
+import {
+  NavigationMenuContent,
+  NavigationMenuItem,
+  NavigationMenuLink,
+  NavigationMenuTrigger,
+} from '@rbee/ui/atoms/NavigationMenu'
+import type { TwoColumnDropdownSection } from '@rbee/ui/organisms/Navigation'
 import * as LucideIcons from 'lucide-react'
-import type { TwoColumnDropdownSection } from '@rbee/ui/organisms/Navigation/types'
+import Link from 'next/link'
 
 export interface TwoColumnDropdownProps extends Omit<TwoColumnDropdownSection, 'type'> {}
 
@@ -58,14 +58,10 @@ export function TwoColumnDropdown({ title, leftColumn, rightColumn, cta }: TwoCo
       <NavigationMenuContent className="animate-fade-in md:motion-safe:animate-slide-in-down border border-border">
         <div className="grid grid-cols-2 gap-4 p-4 w-[720px]">
           {/* Left Column */}
-          <div>
-            {leftSections.map((section) => renderSection(section))}
-          </div>
+          <div>{leftSections.map((section) => renderSection(section))}</div>
 
           {/* Right Column */}
-          <div>
-            {rightSections.map((section) => renderSection(section))}
-          </div>
+          <div>{rightSections.map((section) => renderSection(section))}</div>
         </div>
 
         {/* CTA at bottom */}

@@ -1,7 +1,7 @@
 // Turns a rendered rbee.stream page into Markdown for AI agents (see worker.ts).
 //
 // Only <main> is converted: the nav and footer are the same on every page. Pages steer the output
-// with data-md attributes (or the <ForAgents> / <ForHumans> components that set them):
+// with data-md attributes:
 //   data-md="skip"  dropped from the Markdown (visual-only or browser-only UI)
 //   data-md="only"  kept in the Markdown even though the element is hidden on the site
 // Elements hidden on the site (`hidden`, aria-hidden) are dropped unless they carry data-md="only".
@@ -51,7 +51,7 @@ function textOf(node: HastNodes): string {
 }
 
 /** The Markdown URL of a page, for links an agent will follow. Other links stay as they are. */
-export function markdownUrl(href: string, base: URL): string {
+function markdownUrl(href: string, base: URL): string {
   let url: URL
   try {
     url = new URL(href, base)

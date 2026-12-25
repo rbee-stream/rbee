@@ -13,7 +13,7 @@ jobs:
     name: Check and test workspace
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       # The worker crates name candle by path, so cargo needs the forks even for crates
       # that don't use them. The frontend submodules are private and not needed.
@@ -30,6 +30,8 @@ jobs:
             libjavascriptcoregtk-4.1-dev librsvg2-dev libayatana-appindicator3-dev
 
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
 
       - uses: Swatinem/rust-cache@v2
 
@@ -39,15 +41,33 @@ jobs:
           cargo install cargo-machete@0.10.1 --locked
           cargo machete --with-metadata --skip deps --skip bin/31_sd_worker_rbee
 
-      - name: Check every target
-        run: cargo check --workspace --all-targets --features llm-worker-rbee/cpu,sd-worker-rbee/cpu
+      # What the desktop app has inside. The queen and the hive too, so that their tests see a page.
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Build the web pages
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm turbo run build --filter='./bin/*/ui/**'
 
+      # The parked image worker only has to compile.
+      - name: Clippy
+        run: |
+          cargo clippy --locked --workspace --exclude sd-worker-rbee --all-targets --features llm-worker-rbee/cpu -- -D warnings
+          cargo clippy --locked -p rbee-keeper --no-default-features --all-targets -- -D warnings
+          cargo check --locked -p sd-worker-rbee --all-targets --features cpu
+
+      # Also that the generated files of rbee-contract and rbee-keeper are up to date
       - name: Test
-        run: cargo test --workspace --no-fail-fast --features llm-worker-rbee/cpu,sd-worker-rbee/cpu
+        run: cargo test --locked --workspace --no-fail-fast --features llm-worker-rbee/cpu,sd-worker-rbee/cpu
 
       - name: Queen, hive and a fake worker together
         run: tools/e2e.sh
 
-      # What the release tarballs ship: the CLI without the desktop app.
-      - name: Check rbee without the desktop app
-        run: cargo check -p rbee-keeper --no-default-features
+      - name: The queen and the hive answer with their page
+        run: tools/check-pages.sh target/debug
+
+      - name: Build the desktop app
+        run: cargo build --locked -p rbee-keeper --features packaged

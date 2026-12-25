@@ -1,5 +1,7 @@
 //! The hive as a process: its settings, its record and its end
 
+use nix::sys::signal::{kill, Signal};
+use nix::unistd::Pid;
 use rbee_contract::{
     ErrorCode, InferReport, JobEvent, WorkerInfo, WorkerList, WorkerSpawned, WorkerState, RELEASED_BUILDS,
 };
@@ -28,6 +30,11 @@ fn hive(home: &Path, env: &[(&str, &str)]) -> Command {
     command.args(["--port", "0"]).env_clear().env("HOME", home).envs(env.iter().copied());
     command.stdout(Stdio::null()).stderr(Stdio::piped()).kill_on_drop(true);
     command
+}
+
+/// Ask it to stop. It was not waited for, so the number is still its own.
+fn stop(process: &Child) {
+    kill(Pid::from_raw(process.id().unwrap() as i32), Signal::SIGTERM).unwrap();
 }
 
 /// What a hive that does not start says, and its exit code
@@ -85,8 +92,7 @@ async fn it_runs_and_stops_when_its_log_can_not_be_written() {
     let second = unread(&mut hive(home.path(), &[])).wait().await.unwrap();
     assert_eq!(second.code(), Some(ALREADY_RUNS));
 
-    // SAFETY: a signal to a process that this test started and has not waited for.
-    unsafe { libc::kill(process.id().unwrap() as i32, libc::SIGTERM) };
+    stop(&process);
     let status = timeout(Duration::from_secs(10), process.wait()).await.expect("it still runs").unwrap();
     assert_eq!(status.code(), Some(0));
 }
@@ -115,8 +121,7 @@ async fn a_stop_ends_its_jobs_and_its_record() {
     let mut job = client.start(&json!({"operation": "worker_install", "backend": build.backend})).await.unwrap();
     let _question = timeout(Duration::from_secs(10), release.accept()).await.unwrap().unwrap();
 
-    // SAFETY: a signal to a process that this test started and has not waited for.
-    unsafe { libc::kill(process.id().unwrap() as i32, libc::SIGTERM) };
+    stop(&process);
     let end = loop {
         match timeout(Duration::from_secs(12), job.next()).await.expect("the stream is still open") {
             Err(error) => break error,
@@ -217,8 +222,7 @@ async fn a_killed_hive_takes_its_worker_along_and_the_next_one_starts_it_again()
     assert_eq!(serde_json::from_str::<serde_json::Value>(&file).unwrap(), wanted);
 
     // It does not listen to the end of the hive either, and gets 15 s.
-    // SAFETY: a signal to a process that this test started and has not waited for.
-    unsafe { libc::kill(process.id().unwrap() as i32, libc::SIGTERM) };
+    stop(&process);
     let status = timeout(Duration::from_secs(25), process.wait()).await.expect("it still runs").unwrap();
     assert_eq!((status.code(), workers(home.path()).await), (Some(0), vec![]));
 }

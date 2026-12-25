@@ -12,6 +12,9 @@
     "dev:product": "turbo dev --concurrency 32 --filter=@rbee/ui --filter=@rbee/keeper-ui --filter=@rbee/queen-rbee-ui --filter=@rbee/rbee-hive-ui",
     "dev:all": "turbo dev --concurrency 32",
     "build": "turbo run build",
+    "test": "turbo run test",
+    "typecheck": "turbo run typecheck",
+    "check:web": "node tools/check-web.mjs",
     "build:ui": "pnpm --filter @rbee/ui run build",
     "build:commercial": "pnpm run build:ui && pnpm --filter @rbee/commercial run build",
     "build:docs": "pnpm run build:ui && pnpm --filter @rbee/user-docs run build",
@@ -24,9 +27,8 @@
   "devDependencies": {
     "@biomejs/biome": "^2.3.5",
     "@types/node": "^24.10.1",
-    "concurrently": "^9.2.1",
-    "playwright": "^1.56.1",
-    "turbo": "^2.6.1"
+    "turbo": "^2.6.1",
+    "typescript": "^5.9.3"
   },
   "packageManager": "pnpm@10.23.0",
   "engines": {
@@ -36,8 +38,5 @@
     "overrides": {
       "vite": "npm:rolldown-vite@7.1.14"
     }
-  },
-  "dependencies": {
-    "typescript": "^5.9.3"
   }
 }

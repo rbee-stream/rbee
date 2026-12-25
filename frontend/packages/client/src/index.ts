@@ -1,5 +1,5 @@
-export { RELEASED_BUILDS, SUPPORTED_ARCHITECTURES } from './generated'
-export type { HiveSnapshot, InstalledWorker, MachineStatus, QueenSnapshot, WorkerInfo } from './generated'
+export type { Backend, HiveSnapshot, InstalledWorker, MachineStatus, QueenSnapshot, WorkerInfo } from './generated'
+export { HIVE_PORT, QUEEN_PORT, RELEASED_BUILDS, SUPPORTED_ARCHITECTURES } from './generated'
 export * from './hive'
 export { HivePairingError, type HivePairingReason, needsPairing, takeTokenFromAddress } from './http'
 export { cancelJob, followJob, type JobOutcome, type OnProgress, runJob } from './jobs'

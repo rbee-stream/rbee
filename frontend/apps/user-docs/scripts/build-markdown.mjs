@@ -23,7 +23,7 @@ import { SKIP, visit } from 'unist-util-visit'
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 const APP_DIR = path.join(ROOT, 'app')
 const OUT_DIR = path.join(ROOT, 'out')
-const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'https://docs.rbee.stream').replace(/\/$/, '')
+const SITE_URL = 'https://docs.rbee.stream'
 const SITE_TITLE = 'rbee stream Documentation'
 const SITE_SUMMARY =
   'rbee stream is a self-hosted AI orchestration system that turns every GPU you own into one OpenAI-compatible AI cloud. ' +

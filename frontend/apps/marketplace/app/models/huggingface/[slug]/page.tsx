@@ -1,14 +1,11 @@
-import { HFModelDetail } from '@rbee/ui/marketplace'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
+import { HFModelDetail } from '@/components/models/HFModelDetail'
 import { InstallPanel } from '@/components/site/InstallPanel'
 import { modelHref } from '@/lib/catalog'
 import { fetchGgufFiles, fetchModel, fetchReadme, huggingFaceId } from '@/lib/huggingface'
 import { notFoundMetadata, pageMetadata, snippet } from '@/lib/seo'
 import { INCOMPLETE, isMissing } from '@/lib/upstream'
-
-// Cache for 1 hour
-export const revalidate = 3600
 
 interface Props {
   params: Promise<{ slug: string }>
@@ -78,8 +75,8 @@ export default async function HuggingFaceModelDetailPage(props: Props) {
           createdAt: model.createdAt,
           lastModified: model.updatedAt,
           externalUrl: model.url,
-          ...(model.license && { cardData: { license: model.license } }),
-          ...(readme && { readmeMarkdown: readme }),
+          license: model.license,
+          readmeMarkdown: readme ?? undefined,
         }}
       />
     </div>

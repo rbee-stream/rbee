@@ -5,6 +5,8 @@ use crate::devices::Devices;
 use crate::models::Models;
 use crate::worker_builds::{self, WorkerBuilds};
 use anyhow::{bail, Context, Result};
+use nix::sys::signal::{kill, Signal};
+use nix::unistd::Pid;
 use rbee_contract::{
     Backend, Device, ErrorCode, InferRequest, InstalledWorker, InstalledWorkers, JobError, WorkerHealth, WorkerInfo,
     WorkerKind, WorkerRequest, WorkerSpawned, WorkerState, EXIT_PORT_TAKEN,
@@ -705,8 +707,8 @@ fn launch(device: &Device, library_path: &str) -> (u32, Vec<(&'static str, Strin
 /// End a process: ask it to, and after `patience` make it.
 async fn stop_process(child: &mut Child, patience: Duration) -> Result<()> {
     if let Some(pid) = child.id().filter(|_| !patience.is_zero()) {
-        // SAFETY: a signal to a child that was not waited for, so the number is still its own.
-        unsafe { libc::kill(pid as i32, libc::SIGTERM) };
+        // The child was not waited for, so the number is still its own.
+        let _ = kill(Pid::from_raw(pid as i32), Signal::SIGTERM);
         if let Ok(ended) = timeout(patience, child.wait()).await {
             ended?;
             return Ok(());

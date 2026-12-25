@@ -5,7 +5,6 @@
  * Works in Next.js, Storybook, and any other context.
  *
  * Using CDN for Geist fonts to avoid bundler path resolution issues.
- * The geist package is kept as a dependency for version locking.
  */
 
 /* @import statements must come first (after @charset only) */

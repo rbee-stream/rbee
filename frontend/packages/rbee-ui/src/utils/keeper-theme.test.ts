@@ -1,7 +1,9 @@
 import { beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import { followKeeperTheme } from './keeper-theme'
 
-const post = (origin: string, data: unknown) => window.dispatchEvent(new MessageEvent('message', { origin, data }))
+const keeper = new MessageChannel().port1
+const post = (source: MessageEventSource, data: unknown) =>
+  window.dispatchEvent(new MessageEvent('message', { source, data }))
 const theme = () => document.documentElement.className
 
 beforeAll(() => {
@@ -9,24 +11,28 @@ beforeAll(() => {
   followKeeperTheme()
 })
 beforeEach(() => {
+  vi.stubGlobal('parent', keeper)
   document.documentElement.className = 'light'
 })
 
-it.each(['http://localhost:7843', 'tauri://localhost', 'http://tauri.localhost', 'https://tauri.localhost'])(
-  'follows the keeper at %s',
-  (origin) => {
-    post(origin, { type: 'theme', theme: 'dark' })
-    expect(theme()).toBe('dark')
-    expect(localStorage.setItem).toHaveBeenLastCalledWith('theme', 'dark')
-  },
-)
+it('follows the page that has it in a frame', () => {
+  post(keeper, { type: 'theme', theme: 'dark' })
+  expect(theme()).toBe('dark')
+  expect(localStorage.setItem).toHaveBeenLastCalledWith('theme', 'dark')
+})
 
 it.each([
-  ['another page', 'http://localhost:9999', { type: 'theme', theme: 'dark' }],
-  ['another message', 'tauri://localhost', { type: 'other', theme: 'dark' }],
-  ['an unknown theme', 'tauri://localhost', { type: 'theme', theme: 'x y' }],
-  ['no data', 'tauri://localhost', null],
-])('ignores %s', (_, origin, data) => {
-  post(origin, data)
+  ['another page', new MessageChannel().port1, { type: 'theme', theme: 'dark' }],
+  ['another message', keeper, { type: 'other', theme: 'dark' }],
+  ['an unknown theme', keeper, { type: 'theme', theme: 'x y' }],
+  ['no data', keeper, null],
+])('ignores %s', (_, source, data) => {
+  post(source, data)
+  expect(theme()).toBe('light')
+})
+
+it('takes no theme when it is in no frame', () => {
+  vi.stubGlobal('parent', window)
+  post(window, { type: 'theme', theme: 'dark' })
   expect(theme()).toBe('light')
 })

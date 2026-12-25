@@ -4,6 +4,7 @@ use crate::download;
 use crate::gguf::Header;
 use crate::huggingface::{is_split_part, HuggingFace, RemoteFile};
 use anyhow::{ensure, Context, Result};
+use nix::sys::statvfs::statvfs;
 use rbee_contract::{resolve, ErrorCode, JobError, ModelId, ModelInfo, ModelList, ModelState, NoSingleModel};
 use rbee_jobs::{JobCtx, Jobs, Policy};
 use reqwest::header::CONTENT_RANGE;
@@ -11,8 +12,6 @@ use reqwest::{Response, StatusCode};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use std::ffi::CString;
-use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
@@ -614,18 +613,9 @@ fn write_json(path: &Path, value: &impl Serialize) -> std::io::Result<()> {
 
 /// Bytes that this account can write in a folder
 fn free_space(folder: &Path) -> Result<u64> {
-    let path = CString::new(folder.as_os_str().as_bytes())?;
-    let mut found = std::mem::MaybeUninit::<libc::statvfs>::uninit();
-    // SAFETY: the path ends with a zero, and `found` is read only after the call has filled it.
-    let found = unsafe {
-        if libc::statvfs(path.as_ptr(), found.as_mut_ptr()) != 0 {
-            let error = std::io::Error::last_os_error();
-            return Err(error).with_context(|| format!("Could not see the free space of {}", folder.display()));
-        }
-        found.assume_init()
-    };
+    let found = statvfs(folder).with_context(|| format!("Could not see the free space of {}", folder.display()))?;
     #[allow(clippy::unnecessary_cast)] // Other types on macOS
-    Ok(found.f_bavail as u64 * found.f_frsize as u64)
+    Ok(found.blocks_available() as u64 * found.fragment_size() as u64)
 }
 
 fn check_space(folder: &Path, needed: u64, free: u64) -> Result<(), JobError> {

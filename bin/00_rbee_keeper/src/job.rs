@@ -62,7 +62,7 @@ pub(crate) mod tests {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let url = format!("http://{}", listener.local_addr().unwrap());
         tokio::spawn(async move { axum::serve(listener, routes.layer(protocol_layer("test"))).await.unwrap() });
-        client(Address { url, token: None }, "queen".into(), "".into())
+        client(Address { url, token: None }, "queen".into(), String::new())
     }
 
     /// Client for a queen or hive whose jobs do this `work`

@@ -812,7 +812,9 @@ async fn only_what_the_files_say_makes_a_model() {
         let folder = test.models.dir.join(name);
         std::fs::create_dir(&folder).unwrap();
         std::fs::write(folder.join(FILE), "x").unwrap();
-        metadata.map(|text| std::fs::write(folder.join(METADATA), text).unwrap());
+        if let Some(text) = metadata {
+            std::fs::write(folder.join(METADATA), text).unwrap();
+        }
     };
     folder("any-name", Some(r#"{"id": "a/b:x.gguf"}"#));
     folder("no-file", Some(r#"{"id": "a/b"}"#));

@@ -107,7 +107,7 @@ export const Warning: Story = {
   },
 }
 
-export const Error: Story = {
+export const WithError: Story = {
   args: {
     timestamp: 't+100ms',
     title: <span className="text-destructive">Connection failed</span>,

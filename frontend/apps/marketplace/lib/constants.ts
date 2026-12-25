@@ -1,7 +1,5 @@
-// Addresses, ports and the install line. The port of a hive is HIVE_PORT of @rbee/client.
+// Addresses and the install line. The ports of the queen and the hive are in @rbee/client.
 // next.config.ts reads this file too, so it imports nothing.
-
-export const QUEEN_PORT = 7833
 
 export const SITE_URL = 'https://rbee.stream'
 export const DOCS_URL = 'https://docs.rbee.stream'

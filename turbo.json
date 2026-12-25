@@ -4,7 +4,7 @@
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
-      "outputs": ["dist/**", ".next/**", "!.next/cache/**", "storybook-static/**"]
+      "outputs": ["dist/**", ".next/**", "!.next/cache/**", "out/**", "storybook-static/**"]
     },
     "dev": {
       "cache": false,
@@ -16,13 +16,14 @@
     },
     "test": {
       "cache": true,
-      "outputs": ["coverage/**"]
+      "outputs": [],
+      "dependsOn": ["^build"]
+    },
+    "typecheck": {
+      "dependsOn": ["^build", "build"],
+      "outputs": []
     },
     "test:e2e": {
-      "dependsOn": ["^build"],
-      "outputs": ["playwright-report/**", "test-results/**"]
-    },
-    "test:ct": {
       "dependsOn": ["^build"],
       "outputs": ["playwright-report/**", "test-results/**"]
     },

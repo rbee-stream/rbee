@@ -1,9 +1,7 @@
 // rbee.stream: model catalog plus a manager for the user's own machines.
 import type { Metadata, Viewport } from 'next'
 import type React from 'react'
-// App CSS first (Tailwind JIT for app files), then @rbee/ui's pre-built tokens and fonts.
 import './globals.css'
-import '@rbee/ui/styles.css'
 import { ThemeProvider } from '@/components/providers/ThemeProvider'
 import { SiteFooter } from '@/components/site/SiteFooter'
 import { SiteNav } from '@/components/site/SiteNav'

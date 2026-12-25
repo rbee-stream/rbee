@@ -11,7 +11,7 @@ use rbee_jobs::{Cancel, Jobs, Policy};
 use std::convert::Infallible;
 use tokio::sync::{oneshot, watch};
 
-const LINUX: Platform = ("linux", "x86_64");
+const LINUX: Platform = Platform { os: "linux", arch: "x86_64", avx2: true };
 const CPU_ARCHIVE: &str = "llm-worker-rbee-linux-x86_64-cpu.tar.gz";
 const CPU_PROGRAM: &str = "llm-worker-rbee-cpu";
 
@@ -57,7 +57,7 @@ async fn serve(State(release): State<Release>, UrlPath(name): UrlPath<String>) -
         Some(Served::Stalled) => Body::from_stream(futures::stream::pending::<Result<Bytes, Infallible>>()).into_response(),
         Some(Served::Endless) => {
             release.sending.send_modify(|count| *count += 1);
-            let sending = Sending(release.sending.clone());
+            let sending = Sending(release.sending);
             let parts = futures::stream::unfold(sending, |sending| async {
                 tokio::time::sleep(Duration::from_millis(1)).await;
                 Some((Ok::<_, Infallible>(Bytes::from(vec![0; 1024])), sending))
@@ -284,6 +284,22 @@ async fn a_backend_without_a_released_worker_is_refused_without_a_question() {
 }
 
 #[tokio::test]
+async fn a_processor_without_avx2_gets_no_released_cpu_worker_and_uses_none() {
+    let mut test = Test::with_archive(good_archive()).await;
+    let installed = test.ensure(Backend::Cpu).await.unwrap();
+    test.asked();
+    // The home folder can come from another machine.
+    let builds = Arc::get_mut(&mut test.builds).unwrap();
+    builds.platform.avx2 = false;
+    let error = test.ensure(Backend::Cpu).await.unwrap_err().downcast::<JobError>().unwrap();
+    assert!(error.code == ErrorCode::InvalidRequest && error.message.contains("AVX2"), "{error:?}");
+    assert!(installed.is_file());
+    assert_eq!(test.asked(), [""; 0]);
+    let beside = test.add_beside(&worker_version(VERSION));
+    assert_eq!(test.ensure(Backend::Cpu).await.unwrap(), beside);
+}
+
+#[tokio::test]
 async fn only_a_program_of_the_same_version_beside_the_hive_is_used() {
     let test = Test::with_archive(good_archive()).await;
     let beside = test.add_beside(&worker_version(VERSION));
@@ -339,9 +355,12 @@ const BOTH: &str = "0, GPU-b, GTX 1080, 8192, 6.1\n1, GPU-a, RTX 3090, 24576, 8.
 #[test]
 fn a_worker_runs_on_what_was_asked_or_on_the_best_device_that_can() {
     use Backend::{Cpu, Cuda, Metal, Rocm};
-    const MAC: Platform = ("macos", "aarch64");
-    const ARM: Platform = ("linux", "aarch64");
+    const MAC: Platform = Platform { os: "macos", arch: "aarch64", avx2: false };
+    const ARM: Platform = Platform { os: "linux", arch: "aarch64", avx2: false };
+    const NO_AVX2: Platform = Platform { avx2: false, ..LINUX };
     const OLD: &str = "GTX 1080: its compute capability is 6.1, the released cuda worker needs 8.0";
+    const NEEDS_AVX2: &str = "CPU (8 cores): the released cpu worker needs a processor with AVX2 and FMA (most since \
+        2013), which this one does not have. Build llm-worker-rbee-cpu on this machine and put it beside rbee-hive";
     let unknown = "0, GPU-c, T4, [N/A], [N/A]\n";
     // Cards, own builds, platform, asked backend and number; the device and what was passed over, or the error
     type Case<'a> = (&'a str, &'a [Backend], Platform, Option<Backend>, Option<u32>, Result<(Backend, u32, &'a str), &'a str>);
@@ -363,6 +382,10 @@ fn a_worker_runs_on_what_was_asked_or_on_the_best_device_that_can() {
         (BOTH, &[], LINUX, Some(Cpu), Some(0), Ok((Cpu, 0, ""))),
         (unknown, &[], LINUX, Some(Cuda), None, Err("T4: its compute capability is unknown, the released cuda worker needs 8.0")),
         (RTX_3090, &[], ARM, None, None, Ok((Cpu, 0, "RTX 3090: no cuda worker is released for linux aarch64"))),
+        ("", &[], NO_AVX2, None, None, Err(NEEDS_AVX2)),
+        ("", &[Cpu], NO_AVX2, None, None, Ok((Cpu, 0, ""))),
+        (RTX_3090, &[], NO_AVX2, None, None, Ok((Cuda, 0, ""))),
+        ("", &[], ARM, None, None, Ok((Cpu, 0, ""))),
         (RTX_3090, &[], LINUX, None, Some(1), Err("This machine has no device 1")),
         (RTX_3090, &[], LINUX, Some(Cuda), Some(1), Err("This machine has no cuda device 1")),
         (RTX_3090, &[], LINUX, Some(Rocm), None, Err("This machine has no rocm device 0")),

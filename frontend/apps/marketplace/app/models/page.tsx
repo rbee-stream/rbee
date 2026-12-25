@@ -4,8 +4,6 @@ import { loadCatalog } from '@/lib/catalog'
 import { pageMetadata } from '@/lib/seo'
 import { INCOMPLETE } from '@/lib/upstream'
 
-export const revalidate = 3600
-
 export const metadata: Metadata = pageMetadata({
   title: 'Models',
   description:

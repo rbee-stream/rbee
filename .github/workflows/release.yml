@@ -50,11 +50,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # worker_cpu: the oldest processor its worker runs on. x86-64-v3 has AVX2 and FMA, which make the CPU worker
+        # several times faster; a hive checks for them (`avx2` in RELEASED_BUILDS).
         include:
-          - { platform: linux, arch: x86_64, os: ubuntu-22.04, worker: cpu }
+          - { platform: linux, arch: x86_64, os: ubuntu-22.04, worker: cpu, worker_cpu: x86-64-v3 }
           - { platform: linux, arch: aarch64, os: ubuntu-22.04-arm, worker: cpu }
           - { platform: macos, arch: aarch64, os: macos-15, worker: metal }
-          - { platform: macos, arch: x86_64, os: macos-15-intel, worker: cpu }
+          - { platform: macos, arch: x86_64, os: macos-15-intel, worker: cpu, worker_cpu: x86-64-v3 }
     steps:
       - uses: actions/checkout@v5
         with:
@@ -72,10 +74,33 @@ jobs:
         with:
           key: release-${{ matrix.platform }}-${{ matrix.arch }}
 
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+
+      # The queen and the hive have their page inside.
+      - name: Build the web pages
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm turbo run build --filter=@rbee/queen-rbee-ui --filter=@rbee/rbee-hive-ui
+          test -f bin/10_queen_rbee/ui/app/dist/index.html
+          test -f bin/20_rbee_hive/ui/app/dist/index.html
+
       - name: Build
         run: |
           cargo build --release --locked -p rbee-keeper --no-default-features
           cargo build --release --locked -p queen-rbee -p rbee-hive
+
+      - name: The queen and the hive answer with their page
+        run: tools/check-pages.sh target/release
+
+      - name: Build the worker
+        env:
+          RUSTFLAGS: ${{ matrix.worker_cpu && format('-C target-cpu={0}', matrix.worker_cpu) || '' }}
+        run: |
           cargo build --release --locked -p llm-worker-rbee --no-default-features \
             --features ${{ matrix.worker }} --bin llm-worker-rbee-${{ matrix.worker }}
 
@@ -227,7 +252,7 @@ jobs:
             curl -fsSL https://rbee.stream/install | sh
             ```
 
-            Each `rbee-<platform>-<arch>.tar.gz` holds `rbee` (the command line), `queen-rbee` and `rbee-hive`. The `llm-worker-rbee-*` tarballs are the LLM workers; `rbee-hive` downloads the right one itself. The CUDA worker needs the CUDA 13 runtime libraries (cuBLAS, cuRAND, NVRTC) and an RTX 30-series or newer GPU. `SHA256SUMS` lists all checksums. See the [installation guide](https://docs.rbee.stream/getting-started/installation).
+            Each `rbee-<platform>-<arch>.tar.gz` holds `rbee` (the command line), `queen-rbee` and `rbee-hive`. The `llm-worker-rbee-*` tarballs are the LLM workers; `rbee-hive` downloads the right one itself. The CPU worker for x86_64 needs a processor with AVX2 and FMA (most since 2013). The CUDA worker needs the CUDA 13 runtime libraries (cuBLAS, cuRAND, NVRTC) and an RTX 30-series or newer GPU. `SHA256SUMS` lists all checksums. See the [installation guide](https://docs.rbee.stream/getting-started/installation).
           files: |
             dist/*.tar.gz
             dist/install.sh

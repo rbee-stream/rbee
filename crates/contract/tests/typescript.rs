@@ -29,6 +29,8 @@ fn generated_types_are_current() {
         .bigint(BigIntExportBehavior::Number)
         .export(&types)
         .unwrap();
+    expected += &constant("QUEEN_PORT", QUEEN_PORT);
+    expected += &constant("HIVE_PORT", HIVE_PORT);
     expected += &constant("RELEASED_BUILDS", RELEASED_BUILDS);
     expected += &constant("SUPPORTED_ARCHITECTURES", SUPPORTED_ARCHITECTURES);
 

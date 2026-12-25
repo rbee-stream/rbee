@@ -64,6 +64,7 @@ export function TerminalWindow({
           </div>
           {copyable && (
             <button
+              type="button"
               onClick={handleCopy}
               className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors rounded-md hover:bg-accent/50"
               aria-label="Copy to clipboard"

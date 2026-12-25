@@ -33,7 +33,7 @@ impl HiveState {
             beside: dir.join("beside"),
             folder: dir.join("workers"),
             release_url: "http://127.0.0.1:1".into(),
-            platform: ("linux", "x86_64"),
+            platform: crate::worker_builds::Platform { os: "linux", arch: "x86_64", avx2: true },
             library_path: "/made/up".into(),
             http: rbee_jobs::JobClient::http(),
             locks: Default::default(),

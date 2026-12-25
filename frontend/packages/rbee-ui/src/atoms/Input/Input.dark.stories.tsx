@@ -1,9 +1,8 @@
-// Dark Mode Polish Showcase for Input/Select/Textarea
+// Dark Mode Polish Showcase for Input/Select
 import type { Meta, StoryObj } from '@storybook/nextjs'
 import { Button } from '../Button/Button'
 import { Input } from '../Input/Input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../Select/Select'
-import { Textarea } from '../Textarea/Textarea'
 
 const meta: Meta<typeof Input> = {
   title: 'Atoms/Forms/Dark Mode Polish',
@@ -106,30 +105,6 @@ export const SelectStates: Story = {
   },
 }
 
-export const TextareaStates: Story = {
-  render: () => (
-    <div className="bg-[#0b1220] p-8 rounded space-y-6 max-w-md">
-      <div className="space-y-2">
-        <label className="text-sm font-medium">Textarea</label>
-        <Textarea placeholder="Type multiple lines..." rows={4} />
-        <p className="text-xs text-muted-foreground">Same caret, selection, and inset shadow as Input.</p>
-      </div>
-
-      <div className="space-y-2">
-        <label className="text-sm font-medium">Disabled Textarea</label>
-        <Textarea placeholder="Disabled..." rows={3} disabled />
-      </div>
-    </div>
-  ),
-  parameters: {
-    docs: {
-      description: {
-        story: 'Textarea with consistent styling across all form inputs.',
-      },
-    },
-  },
-}
-
 export const FormComplete: Story = {
   render: () => (
     <div className="bg-[#0b1220] p-8 rounded">
@@ -164,13 +139,6 @@ export const FormComplete: Story = {
                 <SelectItem value="feedback">Feedback</SelectItem>
               </SelectContent>
             </Select>
-          </div>
-
-          <div className="space-y-2">
-            <label htmlFor="message" className="text-sm font-medium">
-              Message
-            </label>
-            <Textarea id="message" placeholder="Your message..." rows={4} />
           </div>
 
           <div className="flex gap-2 pt-2">

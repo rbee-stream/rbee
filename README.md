@@ -127,7 +127,7 @@ cd rbee
 git -c url."https://github.com/".insteadOf="git@github.com:" submodule update --init deps/candle deps/rocm-rs
 
 # The web pages of queen and hive. Without this step they have none.
-pnpm install && pnpm --filter @rbee/queen-rbee-ui --filter @rbee/rbee-hive-ui build
+pnpm install && pnpm exec turbo run build --filter=@rbee/queen-rbee-ui --filter=@rbee/rbee-hive-ui
 
 cargo build --release -p rbee-keeper --no-default-features
 cargo build --release -p queen-rbee -p rbee-hive

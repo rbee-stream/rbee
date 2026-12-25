@@ -1,12 +1,12 @@
 // rbee.stream home: what rbee stream does for you, what it runs on, how it works and how to start.
 // Leads with what the reader gets; the architecture comes after. The model catalog and machine
 // dashboard are extras this website offers on top. Artwork: public/home (see components/site/Photo).
-import { HIVE_PORT } from '@rbee/client'
+import { HIVE_PORT, QUEEN_PORT } from '@rbee/client'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Photo } from '@/components/site/Photo'
 import { TrackInstallCopy } from '@/components/site/TrackInstallCopy'
-import { GITHUB_URL, INSTALL_COMMAND, INSTALL_DOCS_URL, QUEEN_PORT } from '@/lib/constants'
+import { GITHUB_URL, INSTALL_COMMAND, INSTALL_DOCS_URL } from '@/lib/constants'
 import { SUPPORTED_FAMILIES } from '@/lib/gguf'
 import { pageMetadata, SITE } from '@/lib/seo'
 

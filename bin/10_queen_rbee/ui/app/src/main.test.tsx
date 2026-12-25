@@ -1,6 +1,8 @@
 import state from '@rbee/client/fixtures/queen_state.json'
 import { screen } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
+// Loaded here, since on a busy machine that takes longer than a test may.
+import './App.tsx'
 
 it('uses the token that the desktop app puts in its address, and clears that', async () => {
   vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} })

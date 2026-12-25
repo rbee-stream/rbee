@@ -1,11 +1,11 @@
 // Markdown written for AI agents, for the pages whose HTML is mostly cards, filters and browser-only
 // controls: the model catalog, model pages and worker pages. Built from the same data as the pages.
 // Every other page is converted from its HTML (lib/agent-markdown.ts). See worker.ts.
-import { formatBytes } from '@rbee/ui/utils'
 import { htmlFragmentToMarkdown } from '@/lib/agent-markdown'
 import { type CatalogModel, KIND_LABEL, loadCatalog, modelHref } from '@/lib/catalog'
 import { civitaiId, fetchCivitAIModel, fetchCivitAIModels, mainFile } from '@/lib/civitai'
 import { CIVITAI_URL, DOCS_URL } from '@/lib/constants'
+import { formatBytes } from '@/lib/format-bytes'
 import {
   type GgufFiles,
   isSupported,
@@ -27,7 +27,7 @@ import {
 import { readSearch, SORTS, writeSearch } from '@/lib/huggingface-search'
 import { SITE } from '@/lib/seo'
 import { isMissing } from '@/lib/upstream'
-import { WORKERS, workerById } from '@/lib/workers'
+import { BACKENDS, WORKERS, workerById } from '@/lib/workers'
 
 export interface MarkdownPage {
   title: string
@@ -327,7 +327,7 @@ function workersPage(): MarkdownPage {
         ['Worker', 'Backends', 'What it runs'],
         WORKERS.map((w) => [
           `[${w.name}](${mdUrl(`/workers/${w.id}`)})`,
-          w.builds.map((build) => build.label).join(', '),
+          w.builds.map(({ backend }) => BACKENDS[backend].label).join(', '),
           w.description,
         ]),
       ),
@@ -349,7 +349,7 @@ function workerPage(id: string): MarkdownPage | null {
       '',
       table(
         ['Backend', 'Platforms', 'Needs'],
-        worker.builds.map((build) => [build.label, build.platforms, build.needs]),
+        worker.builds.map((build) => [BACKENDS[build.backend].label, build.platforms, build.needs]),
       ),
       '',
       `Model formats: ${worker.formats.join(', ')}. License: ${worker.license}. Source: ${worker.source}`,

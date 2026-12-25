@@ -1,11 +1,11 @@
 'use client'
 
+import { urls } from '@rbee/env-config'
 import { Button } from '@rbee/ui/atoms/Button'
 import { Input } from '@rbee/ui/atoms/Input'
 import { DiscordIcon, GitHubIcon, XTwitterIcon } from '@rbee/ui/icons'
 import { BrandLogo, FooterColumn } from '@rbee/ui/molecules'
 import { MessageCircle } from 'lucide-react'
-import { urls } from '@rbee/env-config'
 
 export function Footer() {
   const handleNewsletterSubmit = (e: React.FormEvent<HTMLFormElement>) => {
@@ -45,12 +45,7 @@ export function Footer() {
               <a href={urls.docs}>Documentation</a>
             </Button>
             <Button asChild variant="outline" size="sm" className="h-9">
-              <a
-                href={urls.github.repo}
-                target="_blank"
-                rel="noreferrer"
-                title="Opens in a new tab"
-              >
+              <a href={urls.github.repo} target="_blank" rel="noreferrer" title="Opens in a new tab">
                 Star on GitHub
               </a>
             </Button>

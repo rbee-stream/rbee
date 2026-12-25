@@ -292,8 +292,8 @@ mod tests {
     fn a_repository_finds_its_only_running_file() {
         let q4 = online("a", vec![worker("w", "org/repo:q4.gguf", 0), worker("x", "org/repo:q4.gguf", 0)]);
         let ask = |machines: &[MachineStatus], model: &'static str| found(machines, Want { model, ..LLAMA });
-        assert_eq!(ask(&[q4.clone()], "org/repo"), Ok(target("a", "w")));
-        assert_eq!(ask(&[q4.clone()], "hf:org/repo:q4.gguf"), Ok(target("a", "w")));
+        assert_eq!(ask(std::slice::from_ref(&q4), "org/repo"), Ok(target("a", "w")));
+        assert_eq!(ask(std::slice::from_ref(&q4), "hf:org/repo:q4.gguf"), Ok(target("a", "w")));
 
         let machines = [q4, online("b", vec![worker("w", "org/repo:q8.gguf", 0)])];
         let files = ["org/repo:q4.gguf".to_string(), "org/repo:q8.gguf".to_string()];

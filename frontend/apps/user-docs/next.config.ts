@@ -4,7 +4,7 @@ import nextra from 'nextra'
 const nextConfig: NextConfig = {
   // TEAM-427: Static export for Cloudflare Pages
   output: 'export',
-  
+
   typescript: {
     ignoreBuildErrors: true,
   },

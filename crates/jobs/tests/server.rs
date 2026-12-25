@@ -1,6 +1,6 @@
 mod common;
 
-use anyhow::Context;
+use anyhow::{anyhow, Context};
 use common::*;
 use rbee_contract::{ErrorCode, JobError, JobEvent};
 use rbee_jobs::{sse, sse_events, Jobs, Policy};
@@ -61,7 +61,7 @@ async fn a_job_runs_without_a_reader_and_every_reader_gets_all_of_it() {
 async fn a_job_that_nobody_reads_does_its_work() {
     let jobs = Jobs::default();
     let (done, is_done) = tokio::sync::oneshot::channel();
-    jobs.start(Policy::ToEnd, |_| async move { Ok(done.send(()).unwrap()) }).unwrap();
+    jobs.start(Policy::ToEnd, |_| async move { done.send(()).map_err(|()| anyhow!("nobody waits")) }).unwrap();
     timeout(Duration::from_secs(5), is_done).await.unwrap().unwrap();
 }
 
@@ -123,7 +123,7 @@ async fn a_cancel_that_races_the_finish_reports_the_one_end() {
             .unwrap();
         sleep(Duration::from_micros(1500)).await;
         let answer = ended(jobs.cancel(&id).await);
-        assert_eq!(ends(&client, &id).await, [answer.clone()]);
+        assert_eq!(ends(&client, &id).await, std::slice::from_ref(&answer));
         seen.insert(format!("{answer:?}"));
     }
     assert_eq!(seen.into_iter().collect::<Vec<_>>(), ["Cancelled", "Done"]);

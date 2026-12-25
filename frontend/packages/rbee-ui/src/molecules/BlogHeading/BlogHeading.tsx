@@ -1,6 +1,6 @@
 import { cn } from '@rbee/ui/utils'
-import { cva } from 'class-variance-authority'
 import type { VariantProps } from 'class-variance-authority'
+import { cva } from 'class-variance-authority'
 import type * as React from 'react'
 import type { ElementType } from 'react'
 

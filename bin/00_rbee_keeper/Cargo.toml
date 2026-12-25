@@ -25,6 +25,9 @@ gui = [
 # opens the dev server of that page. `cargo tauri build` sets the feature of tauri by itself.
 packaged = ["gui", "tauri/custom-protocol"]
 
+[lints]
+workspace = true
+
 [dependencies]
 anyhow = "1.0"
 clap = { version = "4", features = ["derive"] }

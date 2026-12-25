@@ -187,7 +187,7 @@ impl Jobs {
     {
         let id = format!("job-{}", uuid::Uuid::new_v4());
         let cancel = CancellationToken::new();
-        let job = Arc::new(Job { log: watch::Sender::new(Log::default()), cancel: cancel.clone() });
+        let job = Arc::new(Job { log: watch::Sender::new(Log::default()), cancel });
         {
             let mut table = self.table();
             if table.stopping {

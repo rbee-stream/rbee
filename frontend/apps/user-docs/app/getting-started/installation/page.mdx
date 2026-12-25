@@ -61,7 +61,7 @@ You don't install workers yourself. The first time you start a model on a machin
 
 | Backend | Platforms | Needs |
 |---|---|---|
-| CPU | Linux and macOS, x86_64 and ARM | nothing extra |
+| CPU | Linux and macOS, x86_64 and ARM | on x86_64 a processor with AVX2 and FMA (most since 2013), on ARM nothing extra |
 | Metal | macOS on Apple Silicon | nothing extra |
 | CUDA | Linux x86_64 | an RTX 30-series or newer GPU, a driver for CUDA 13, and the CUDA 13 runtime libraries (cuBLAS, cuRAND, NVRTC) |
 
@@ -104,7 +104,7 @@ git -c url."https://github.com/".insteadOf="git@github.com:" \
   submodule update --init deps/candle deps/rocm-rs
 
 # 2. Build the binaries. For the web pages of queen-rbee and rbee-hive, first run (needs pnpm):
-#    pnpm install && pnpm --filter @rbee/queen-rbee-ui --filter @rbee/rbee-hive-ui build
+#    pnpm install && pnpm exec turbo run build --filter=@rbee/queen-rbee-ui --filter=@rbee/rbee-hive-ui
 cargo build --release -p rbee-keeper --no-default-features
 cargo build --release -p queen-rbee -p rbee-hive
 

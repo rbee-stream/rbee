@@ -221,11 +221,15 @@ export function TemplateContainer({
     <TemplateBackground
       variant={resolvedBackground.variant}
       {...(resolvedBackground.decoration ? { decoration: resolvedBackground.decoration } : {})}
-      {...(resolvedBackground.overlayOpacity !== undefined ? { overlayOpacity: resolvedBackground.overlayOpacity } : {})}
+      {...(resolvedBackground.overlayOpacity !== undefined
+        ? { overlayOpacity: resolvedBackground.overlayOpacity }
+        : {})}
       {...(resolvedBackground.overlayColor ? { overlayColor: resolvedBackground.overlayColor } : {})}
       {...(resolvedBackground.blur !== undefined ? { blur: resolvedBackground.blur } : {})}
       {...(resolvedBackground.patternSize !== undefined ? { patternSize: resolvedBackground.patternSize } : {})}
-      {...(resolvedBackground.patternOpacity !== undefined ? { patternOpacity: resolvedBackground.patternOpacity } : {})}
+      {...(resolvedBackground.patternOpacity !== undefined
+        ? { patternOpacity: resolvedBackground.patternOpacity }
+        : {})}
       {...(className ? { className } : {})}
     >
       <section

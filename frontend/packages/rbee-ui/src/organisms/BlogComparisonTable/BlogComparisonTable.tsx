@@ -1,5 +1,5 @@
-import { Card, CardContent, CardHeader, CardTitle } from '@rbee/ui/atoms/Card'
 import { Badge } from '@rbee/ui/atoms/Badge'
+import { Card, CardContent, CardHeader, CardTitle } from '@rbee/ui/atoms/Card'
 import { cn } from '@rbee/ui/utils'
 import { Check, X } from 'lucide-react'
 
@@ -26,7 +26,7 @@ export interface BlogComparisonTableProps {
 /**
  * BlogComparisonTable - Specialized comparison table for blog posts
  * Supports highlighting a specific column (e.g., "rbee" vs competitors)
- * 
+ *
  * @example
  * <BlogComparisonTable
  *   title="Deployment Comparison"
@@ -38,13 +38,7 @@ export interface BlogComparisonTableProps {
  *   ]}
  * />
  */
-export function BlogComparisonTable({
-  title,
-  columns,
-  highlightColumn,
-  rows,
-  className,
-}: BlogComparisonTableProps) {
+export function BlogComparisonTable({ title, columns, highlightColumn, rows, className }: BlogComparisonTableProps) {
   const renderCell = (value: string | boolean | React.ReactNode) => {
     if (typeof value === 'boolean') {
       return value ? (
@@ -102,10 +96,7 @@ export function BlogComparisonTable({
                   {row.values.map((value, colIdx) => (
                     <td
                       key={colIdx}
-                      className={cn(
-                        'px-4 py-3 text-sm',
-                        highlightColumn === colIdx && 'bg-primary/5 font-medium',
-                      )}
+                      className={cn('px-4 py-3 text-sm', highlightColumn === colIdx && 'bg-primary/5 font-medium')}
                     >
                       {renderCell(value)}
                     </td>

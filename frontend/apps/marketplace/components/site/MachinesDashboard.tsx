@@ -1,9 +1,9 @@
 'use client'
 
 import { cancelJob, type HiveModel, listModels, needsPairing, spawnWorker } from '@rbee/client'
-import { formatBytes } from '@rbee/ui/utils'
 import Link from 'next/link'
 import { useCallback, useEffect, useState } from 'react'
+import { formatBytes } from '@/lib/format-bytes'
 import { quantOf } from '@/lib/gguf'
 import { type Machine, type MachineStatus, removeMachine, useMachines } from '@/lib/useMachines'
 import { workerWarning } from '@/lib/workers'

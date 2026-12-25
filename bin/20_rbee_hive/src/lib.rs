@@ -114,7 +114,7 @@ fn app(
     let workers = hive.workers.clone();
     let routes = Router::new()
         .route("/v1/capabilities", get(|| async move { Json(Capabilities { devices: workers.devices().await }) }))
-        .merge(state::routes(hive.workers.clone(), stopping.clone()))
+        .merge(state::routes(hive.workers.clone(), stopping))
         .merge(rbee_jobs::routes(jobs, move |operation| job_router::accept(&starter, &hive, operation)))
         .merge(pairing::routes(pairing, access.clone()));
     rbee_daemon::app::<Page>(routes, access, VERSION)

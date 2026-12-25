@@ -1,14 +1,15 @@
+import { QUEEN_PORT } from '@rbee/client/generated'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
 // Host stays the page's own, so that the queen sees a page of its own origin. Vite changes it for a plain string.
-const QUEEN = { target: 'http://localhost:7833', changeOrigin: false }
+const QUEEN = { target: `http://localhost:${QUEEN_PORT}`, changeOrigin: false }
 
 // https://vite.dev/config/
 export default defineConfig({
   server: {
-    port: 7844, // queen-rbee UI dev server
+    port: 7844,
     strictPort: true,
     proxy: { '/v1': QUEEN, '/health': QUEEN },
   },

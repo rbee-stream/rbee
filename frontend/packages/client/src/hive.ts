@@ -9,11 +9,10 @@ import type {
   ModelInfo,
   ModelList,
 } from './generated'
+import { HIVE_PORT } from './generated'
 import { authHeaders, fetchWithTimeout, forgetHiveToken, setHiveToken, throwIfRefused } from './http'
 import { type JobOutcome, type OnProgress, runJob } from './jobs'
 
-/** Port rbee-hive listens on (crates/daemon, default 7835). */
-export const HIVE_PORT = 7835
 export const DEFAULT_HIVE_URL = `http://localhost:${HIVE_PORT}`
 
 export type HiveDevice = Device

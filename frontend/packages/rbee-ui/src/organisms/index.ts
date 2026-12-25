@@ -3,6 +3,11 @@
 // Card organisms
 export * from './AudienceCard/AudienceCard'
 export * from './BeeArchitecture/BeeArchitecture'
+// Blog-specific organisms
+export * from './BlogCallout'
+export * from './BlogComparisonTable'
+export * from './BlogCostBreakdown'
+export * from './BlogRoadmap'
 export * from './CTABanner/CTABanner'
 export * from './CTAOptionCard/CTAOptionCard'
 export * from './EarningsBreakdownCard/EarningsBreakdownCard'
@@ -19,9 +24,3 @@ export * from './SectionCTAs/SectionCTAs'
 export * from './SecurityCard/SecurityCard'
 export { TemplateBackground, type TemplateBackgroundProps } from './TemplateBackground/TemplateBackground'
 export * from './TimelineCard/TimelineCard'
-
-// Blog-specific organisms
-export * from './BlogCallout'
-export * from './BlogComparisonTable'
-export * from './BlogCostBreakdown'
-export * from './BlogRoadmap'

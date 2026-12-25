@@ -18,7 +18,15 @@ export const DeploymentComparison: Story = {
     rows: [
       { feature: 'Setup Time', values: ['5 minutes', '2-6 months', '1-2 weeks', 'Varies'] },
       { feature: 'Complexity', values: ['Low', 'Very High', 'Medium', 'High'] },
-      { feature: 'Prerequisites', values: ['SSH access', 'K8s cluster, DevOps expertise', 'Docker registry, networking', 'Custom tooling, maintenance'] },
+      {
+        feature: 'Prerequisites',
+        values: [
+          'SSH access',
+          'K8s cluster, DevOps expertise',
+          'Docker registry, networking',
+          'Custom tooling, maintenance',
+        ],
+      },
       { feature: 'Multi-GPU Support', values: [true, true, true, false] },
       { feature: 'Heterogeneous Hardware', values: [true, false, false, false] },
     ],

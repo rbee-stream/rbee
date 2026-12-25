@@ -118,6 +118,8 @@ pub struct Build {
     pub backend: Backend,
     /// Lowest CUDA compute capability it runs on
     pub min_compute: Option<(u8, u8)>,
+    /// It is built for x86-64-v3, so the processor needs AVX2 and FMA
+    pub avx2: bool,
 }
 
 impl Build {
@@ -127,17 +129,17 @@ impl Build {
     }
 }
 
-const fn llm(os: &'static str, arch: &'static str, backend: Backend, min_compute: Option<(u8, u8)>) -> Build {
-    Build { os, arch, kind: WorkerKind::Llm, backend, min_compute }
+const fn llm(os: &'static str, arch: &'static str, backend: Backend) -> Build {
+    Build { os, arch, kind: WorkerKind::Llm, backend, min_compute: None, avx2: false }
 }
 
 /// What .github/workflows/release.yml builds, see tests/release.rs.
 pub const RELEASED_BUILDS: &[Build] = &[
-    llm("linux", "x86_64", Backend::Cpu, None),
-    llm("linux", "x86_64", Backend::Cuda, Some((8, 0))),
-    llm("linux", "aarch64", Backend::Cpu, None),
-    llm("macos", "aarch64", Backend::Metal, None),
-    llm("macos", "x86_64", Backend::Cpu, None),
+    Build { avx2: true, ..llm("linux", "x86_64", Backend::Cpu) },
+    Build { min_compute: Some((8, 0)), ..llm("linux", "x86_64", Backend::Cuda) },
+    llm("linux", "aarch64", Backend::Cpu),
+    llm("macos", "aarch64", Backend::Metal),
+    Build { avx2: true, ..llm("macos", "x86_64", Backend::Cpu) },
 ];
 
 /// `general.architecture` of the GGUF files the text worker loads.

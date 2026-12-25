@@ -1,6 +1,6 @@
 import { Alert, AlertDescription, AlertTitle } from '@rbee/ui/atoms/Alert'
 import { cn } from '@rbee/ui/utils'
-import { AlertCircle, CheckCircle, Info, Lightbulb, AlertTriangle, Rocket, DollarSign } from 'lucide-react'
+import { AlertCircle, AlertTriangle, CheckCircle, DollarSign, Info, Lightbulb, Rocket } from 'lucide-react'
 import type * as React from 'react'
 
 export interface BlogCalloutProps {
@@ -55,7 +55,7 @@ const variantConfig = {
 /**
  * BlogCallout - Enhanced callout boxes for blog posts
  * Provides consistent styling for tips, warnings, examples, and more
- * 
+ *
  * @example
  * <BlogCallout variant="tip" title="Pro Tip">
  *   Use worker metadata to tag workers with custom properties.
@@ -68,7 +68,9 @@ export function BlogCallout({ variant = 'info', title, children, className }: Bl
   return (
     <Alert variant={config.variant} className={cn('my-6', className)}>
       <Icon className="h-4 w-4" />
-      <AlertTitle>{config.emoji} {title}</AlertTitle>
+      <AlertTitle>
+        {config.emoji} {title}
+      </AlertTitle>
       <AlertDescription>{children}</AlertDescription>
     </Alert>
   )

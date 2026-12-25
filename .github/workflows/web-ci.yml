@@ -1,0 +1,33 @@
+name: Web CI
+
+on:
+  push:
+    branches: [development]
+  pull_request:
+
+jobs:
+  web:
+    name: Check, test and build the web pages
+    runs-on: ubuntu-latest
+    steps:
+      # Without the private submodules commercial and admin, which rbee does not ship
+      - uses: actions/checkout@v5
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Lint and format
+        run: pnpm run format-and-lint
+
+      - name: Nothing unused
+        run: pnpm run check:web
+
+      # The order between them is in turbo.json.
+      - name: Build, typecheck and test
+        run: pnpm turbo run build typecheck test

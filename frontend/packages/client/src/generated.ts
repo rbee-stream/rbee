@@ -14,7 +14,11 @@ export type Build = { os: string; arch: string; kind: WorkerKind; backend: Backe
 /**
  * Lowest CUDA compute capability it runs on
  */
-min_compute: [number, number] | null }
+min_compute: [number, number] | null; 
+/**
+ * It is built for x86-64-v3, so the processor needs AVX2 and FMA
+ */
+avx2: boolean }
 
 /**
  * Answer of a hive's `/v1/capabilities`.
@@ -259,13 +263,18 @@ export type WorkerState = "starting" | "ready" | "stopping" |
 "failed"
 
 
+export const QUEEN_PORT = 7833 as const
+
+export const HIVE_PORT = 7835 as const
+
 export const RELEASED_BUILDS = [
   {
     "os": "linux",
     "arch": "x86_64",
     "kind": "llm",
     "backend": "cpu",
-    "min_compute": null
+    "min_compute": null,
+    "avx2": true
   },
   {
     "os": "linux",
@@ -275,28 +284,32 @@ export const RELEASED_BUILDS = [
     "min_compute": [
       8,
       0
-    ]
+    ],
+    "avx2": false
   },
   {
     "os": "linux",
     "arch": "aarch64",
     "kind": "llm",
     "backend": "cpu",
-    "min_compute": null
+    "min_compute": null,
+    "avx2": false
   },
   {
     "os": "macos",
     "arch": "aarch64",
     "kind": "llm",
     "backend": "metal",
-    "min_compute": null
+    "min_compute": null,
+    "avx2": false
   },
   {
     "os": "macos",
     "arch": "x86_64",
     "kind": "llm",
     "backend": "cpu",
-    "min_compute": null
+    "min_compute": null,
+    "avx2": true
   }
 ] as const
 

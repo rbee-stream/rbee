@@ -2,6 +2,12 @@
 //!
 //! Each daemon accepts only its own request type: [`QueenRequest`], [`HiveOperation`], [`WorkerRequest`].
 
+/// The queen listens on this port when nothing else is set.
+pub const QUEEN_PORT: u16 = 7833;
+
+/// The hive listens on this port when nothing else is set.
+pub const HIVE_PORT: u16 = 7835;
+
 mod hive;
 mod infer;
 mod job;

@@ -29,8 +29,7 @@ beforeEach(() => {
     return new Response(
       new ReadableStream({
         start(controller) {
-          send = (event) =>
-            controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(event)}\n\n`))
+          send = (event) => controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(event)}\n\n`))
           drop = () => controller.close()
           send(state)
         },

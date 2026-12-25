@@ -1,2 +1,2 @@
-export { DirectLink } from './DirectLink'
 export type { DirectLinkProps } from './DirectLink'
+export { DirectLink } from './DirectLink'

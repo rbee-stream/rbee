@@ -1,14 +1,15 @@
+import { HIVE_PORT } from '@rbee/client/generated'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
 // Host stays the page's own, so that the hive sees a page of its own origin. Vite changes it for a plain string.
-const HIVE = { target: 'http://localhost:7835', changeOrigin: false }
+const HIVE = { target: `http://localhost:${HIVE_PORT}`, changeOrigin: false }
 
 // https://vite.dev/config/
 export default defineConfig({
   server: {
-    port: 7845, // rbee-hive UI dev server
+    port: 7845,
     strictPort: true,
     proxy: { '/v1': HIVE, '/health': HIVE },
   },

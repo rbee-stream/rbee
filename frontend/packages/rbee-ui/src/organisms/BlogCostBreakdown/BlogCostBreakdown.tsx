@@ -1,5 +1,5 @@
-import { Card, CardContent, CardHeader, CardTitle } from '@rbee/ui/atoms/Card'
 import { Badge } from '@rbee/ui/atoms/Badge'
+import { Card, CardContent, CardHeader, CardTitle } from '@rbee/ui/atoms/Card'
 import { cn } from '@rbee/ui/utils'
 import { TrendingDown, TrendingUp } from 'lucide-react'
 
@@ -34,7 +34,7 @@ export interface BlogCostBreakdownProps {
 /**
  * BlogCostBreakdown - ROI and cost analysis component for blog posts
  * Shows before/after scenarios with detailed cost breakdowns
- * 
+ *
  * @example
  * <BlogCostBreakdown
  *   title="SaaS Startup Use Case"
@@ -123,12 +123,7 @@ export function BlogCostBreakdown({
             {summary.map((item, idx) => (
               <div key={idx} className="flex items-center justify-between">
                 <span className="font-medium">{item.label}:</span>
-                <span
-                  className={cn(
-                    'font-bold',
-                    item.isSavings && 'text-green-600 dark:text-green-400',
-                  )}
-                >
+                <span className={cn('font-bold', item.isSavings && 'text-green-600 dark:text-green-400')}>
                   {item.value}
                 </span>
               </div>

@@ -12,6 +12,9 @@ build = "build.rs"
 name = "queen-rbee"
 path = "src/main.rs"
 
+[lints]
+workspace = true
+
 [dependencies]
 # HTTP framework
 axum = { workspace = true }

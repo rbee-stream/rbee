@@ -1,2 +1,2 @@
-export { BlogDefinitionList, blogDefinitionListVariants, blogDefinitionItemVariants } from './BlogDefinitionList'
-export type { BlogDefinitionListProps, BlogDefinitionItem } from './BlogDefinitionList'
+export type { BlogDefinitionItem, BlogDefinitionListProps } from './BlogDefinitionList'
+export { BlogDefinitionList, blogDefinitionItemVariants, blogDefinitionListVariants } from './BlogDefinitionList'

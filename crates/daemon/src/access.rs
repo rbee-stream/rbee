@@ -23,7 +23,7 @@ use std::collections::HashSet;
 use std::net::IpAddr;
 use std::sync::Arc;
 
-/// rbee.stream and its dev server (frontend/packages/shared-config/src/ports.ts)
+/// rbee.stream and its dev server
 const WEBSITES: [&str; 5] = [
     "https://rbee.stream",
     "https://www.rbee.stream",
@@ -37,9 +37,6 @@ const APP: [&str; 3] = ["tauri://localhost", "http://tauri.localhost", "https://
 
 /// The dev server of the desktop app's window, which tauri.conf.json opens
 const APP_DEV: &str = "http://localhost:7843";
-
-/// The dev servers of the desktop app, the queen page and the hive page
-const DEV_PORTS: [u16; 3] = [7843, 7844, 7845];
 
 /// Names by which a container reaches the machine it runs on
 const CONTAINER_HOSTS: [&str; 2] = ["host.docker.internal", "host.containers.internal"];
@@ -57,7 +54,6 @@ struct Rule {
     daemon: &'static Daemon,
     token: Option<String>,
     websites: HashSet<String>,
-    apps: HashSet<String>,
     hosts: HashSet<String>,
     /// From the settings, for the message that tells how to add one
     trusted_hosts: Vec<String>,
@@ -99,12 +95,6 @@ impl Access {
     ) -> Self {
         let mut websites: HashSet<String> = WEBSITES.map(String::from).into();
         websites.extend(settings.allowed_origins.iter().cloned());
-        let mut apps: HashSet<String> = APP.map(String::from).into();
-        if cfg!(debug_assertions) {
-            apps.extend(DEV_PORTS.iter().flat_map(|port| {
-                ["localhost", "127.0.0.1", "[::1]"].map(|host| format!("http://{host}:{port}"))
-            }));
-        }
         let mut hosts: HashSet<String> = CONTAINER_HOSTS.map(String::from).into();
         hosts.insert("localhost".into());
         if let Some(name) = hostname.map(|name| name.to_ascii_lowercase()) {
@@ -115,7 +105,6 @@ impl Access {
             daemon,
             token: settings.token.clone(),
             websites,
-            apps,
             hosts,
             trusted_hosts: settings.trusted_hosts.clone(),
             paired: Box::new(paired),
@@ -125,7 +114,7 @@ impl Access {
     /// Whether a browser may show the answers to a page of this origin
     pub(crate) fn cors_allows(&self, origin: &HeaderValue) -> bool {
         let origin = origin.to_str().unwrap_or_default();
-        self.0.websites.contains(origin) || self.0.apps.contains(origin)
+        self.0.websites.contains(origin) || APP.contains(&origin)
     }
 
     /// The rule for `/v1/pair`: no token, but no page of an unknown origin
@@ -153,7 +142,7 @@ impl Access {
             return Ok(Caller::Website(origin));
         }
         let own_page = origin.split_once("://").is_some_and(|(_, host)| Some(host) == host_of(headers).as_deref());
-        if own_page || self.0.apps.contains(&origin) {
+        if own_page || APP.contains(&origin.as_str()) {
             return Ok(Caller::Local);
         }
         Err(Refusal::Origin(origin))
@@ -210,7 +199,7 @@ impl Access {
                 "host_not_allowed",
                 format!(
                     "This {name} does not know the name '{host}'. If it is yours, set RBEE_TRUSTED_HOSTS={}",
-                    [&self.0.trusted_hosts[..], &[host.clone()]].concat().join(",")
+                    [&self.0.trusted_hosts[..], std::slice::from_ref(&host)].concat().join(",")
                 ),
             ),
             Refusal::TokenRequired => (
@@ -292,5 +281,19 @@ fn without_port(host: &str) -> &str {
             if name.contains(':') && !name.ends_with(']') { host } else { name }
         }
         _ => host,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_dev_servers_have_the_ports_of_their_apps() {
+        let site = include_str!("../../../frontend/apps/marketplace/package.json");
+        let port = WEBSITES[2].rsplit_once(':').unwrap().1;
+        assert!(site.contains(&format!("next dev -p {port}\"")));
+        let window = include_str!("../../../bin/00_rbee_keeper/tauri.conf.json");
+        assert!(window.contains(&format!("\"devUrl\": \"{APP_DEV}\"")));
     }
 }

@@ -9,6 +9,9 @@ description = "Everything that crosses a process: requests, results, events and 
 # TypeScript types for frontend/packages/client/src/generated.ts, see tests/typescript.rs
 ts = ["dep:specta"]
 
+[lints]
+workspace = true
+
 [dependencies]
 serde = { workspace = true }
 serde_json = { workspace = true }

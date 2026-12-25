@@ -39,7 +39,10 @@ describe('MarkdownContent', () => {
     )
     expect(container.querySelector('a')?.getAttribute('href')).toBe(`${BLOB}Model-Q4_K_M.gguf`)
     const images = [...container.querySelectorAll('img')]
-    expect(images.map((img) => img.getAttribute('src'))).toEqual([`${RESOLVE}assets/plot.png`, `${RESOLVE}assets/logo.png`])
+    expect(images.map((img) => img.getAttribute('src'))).toEqual([
+      `${RESOLVE}assets/plot.png`,
+      `${RESOLVE}assets/logo.png`,
+    ])
     expect(images.map((img) => img.getAttribute('alt'))).toEqual(['plot', 'logo'])
   })
 })
@@ -71,11 +74,13 @@ describe('MarkdownContent with hostile content', () => {
     const { container } = render(
       <MarkdownContent
         asCard={false}
-        markdown={'[one](#files)\n\n[two](#how-to-run)\n\n<div id="files">Files</div>\n\n<a id="how-to-run"></a>\n\n## How to run'}
+        markdown={
+          '[one](#files)\n\n[two](#how-to-run)\n\n<div id="files">Files</div>\n\n<a id="how-to-run"></a>\n\n## How to run'
+        }
       />,
     )
-    const targets = [...container.querySelectorAll('p > a[href]')].map((a) =>
-      container.querySelector(a.getAttribute('href') ?? '')?.firstChild?.textContent,
+    const targets = [...container.querySelectorAll('p > a[href]')].map(
+      (a) => container.querySelector(a.getAttribute('href') ?? '')?.firstChild?.textContent,
     )
     expect(targets).toEqual(['Files', 'How to run'])
   })

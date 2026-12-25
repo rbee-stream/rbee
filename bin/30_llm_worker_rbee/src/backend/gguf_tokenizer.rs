@@ -135,7 +135,7 @@ impl Vocabulary {
         Ok(Self { tokenizer, tokens, types, bytes, space_prefix, bos, controls, control_ids })
     }
 
-    pub fn len(&self) -> usize {
+    pub fn size(&self) -> usize {
         self.tokens.len()
     }
 

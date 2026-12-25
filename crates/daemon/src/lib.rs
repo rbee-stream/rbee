@@ -53,7 +53,7 @@ impl Daemon {
 pub static HIVE: Daemon = Daemon {
     name: "hive",
     program: "rbee-hive",
-    default_port: 7835,
+    default_port: rbee_contract::HIVE_PORT,
     port_var: "HIVE_PORT",
     token_var: "RBEE_TOKEN",
     settings: &[
@@ -76,7 +76,7 @@ pub static HIVE: Daemon = Daemon {
 pub static QUEEN: Daemon = Daemon {
     name: "queen",
     program: "queen-rbee",
-    default_port: 7833,
+    default_port: rbee_contract::QUEEN_PORT,
     port_var: "QUEEN_PORT",
     token_var: "RBEE_API_KEY",
     settings: &[

@@ -137,6 +137,7 @@ export function CodeBlock({
           {copyable && (
             <>
               <button
+                type="button"
                 onClick={handleCopy}
                 className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium font-sans text-muted-foreground hover:text-foreground transition-colors rounded-md hover:bg-accent/50"
                 aria-label="Copy code to clipboard"

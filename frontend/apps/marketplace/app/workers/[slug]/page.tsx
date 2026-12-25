@@ -1,6 +1,6 @@
-import { WorkerDetail } from '@rbee/ui/marketplace'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
+import { WorkerDetail } from '@/components/workers/WorkerDetail'
 import { notFoundMetadata, pageMetadata, snippet } from '@/lib/seo'
 import { workerById } from '@/lib/workers'
 

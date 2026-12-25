@@ -1,10 +1,10 @@
 'use client'
 
-import { formatBytes } from '@rbee/ui/utils'
 import { Search } from 'lucide-react'
 import Link from 'next/link'
 import { useMemo, useState } from 'react'
 import { type CatalogModel, KIND_LABEL, type ModelKind, modelHref } from '@/lib/catalog'
+import { formatBytes } from '@/lib/format-bytes'
 import { useMachines } from '@/lib/useMachines'
 import { modelMemory } from '@/lib/workers'
 

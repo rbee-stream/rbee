@@ -4502,7 +4502,7 @@ dependencies = [
  "clap",
  "flate2",
  "futures",
- "libc",
+ "nix",
  "rand 0.8.8",
  "rbee-contract",
  "rbee-daemon",

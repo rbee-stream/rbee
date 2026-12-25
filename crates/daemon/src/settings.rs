@@ -1,5 +1,5 @@
 use crate::{instance, Daemon, HIVE, QUEEN};
-use anyhow::{bail, Context, Result};
+use anyhow::{bail, ensure, Context, Result};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fmt::Display;
@@ -212,15 +212,11 @@ fn check_bind(daemon: &Daemon, source: &Source, bind: IpAddr, has_token: bool) -
 /// `text` as a browser sends it in the Origin header
 fn origin_of(text: &str) -> Result<String> {
     let origin = text.trim_end_matches('/').to_ascii_lowercase();
-    match origin.split_once("://") {
-        Some((scheme, host)) if !scheme.is_empty() && !host.is_empty() => {
-            if !host.contains(['/', '*', '?', '#', '@']) {
-                return Ok(origin);
-            }
-        }
-        _ => {}
-    }
-    bail!("RBEE_ALLOWED_ORIGINS: {text} is not an origin like https://app.example")
+    let valid = origin.split_once("://").is_some_and(|(scheme, host)| {
+        !scheme.is_empty() && !host.is_empty() && !host.contains(['/', '*', '?', '#', '@'])
+    });
+    ensure!(valid, "RBEE_ALLOWED_ORIGINS: {text} is not an origin like https://app.example");
+    Ok(origin)
 }
 
 #[cfg(test)]

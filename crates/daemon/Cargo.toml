@@ -5,6 +5,9 @@ edition = "2021"
 license = "GPL-3.0-or-later"
 description = "What queen and hive share: settings, who may call, the server, and how they start, stop and are found"
 
+[lints]
+workspace = true
+
 [dependencies]
 anyhow = { workspace = true }
 axum = { workspace = true }

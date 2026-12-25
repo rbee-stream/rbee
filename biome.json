@@ -1,12 +1,23 @@
 {
-  "$schema": "https://biomejs.dev/schemas/2.2.6/schema.json",
+  "$schema": "https://biomejs.dev/schemas/2.3.5/schema.json",
   "vcs": {
     "enabled": true,
     "clientKind": "git",
     "useIgnoreFile": true
   },
   "files": {
-    "ignoreUnknown": false
+    "ignoreUnknown": false,
+    "includes": [
+      "**",
+      "!frontend/apps/admin",
+      "!frontend/apps/commercial",
+      "!bin/31_sd_worker_rbee",
+      "!deps",
+      "!target",
+      "!tools/untangle",
+      "!frontend/packages/client/src/generated.ts",
+      "!bin/00_rbee_keeper/ui/src/generated"
+    ]
   },
   "formatter": {
     "enabled": true,
@@ -33,7 +44,7 @@
       "!**/wrangler.jsonc",
       "!**/components.json",
       "!**/generated.ts",
-      "!reference/**"
+      "!**/worker-configuration.d.ts"
     ]
   },
   "linter": {
@@ -64,9 +75,7 @@
       "!**/components.json",
       "!**/generated.ts",
       "!**/globals.css",
-      "!**/test-results/",
-      "!**/playwright-report/",
-      "!reference/**"
+      "!**/worker-configuration.d.ts"
     ]
   },
   "javascript": {
@@ -82,9 +91,32 @@
       "bracketSpacing": true
     }
   },
-  "html": { "formatter": { "selfCloseVoidElements": "always" } },
+  "html": {
+    "formatter": {
+      "selfCloseVoidElements": "always"
+    }
+  },
   "assist": {
     "enabled": true,
-    "actions": { "source": { "organizeImports": "on" } }
-  }
+    "actions": {
+      "source": {
+        "organizeImports": "on"
+      }
+    }
+  },
+  "css": {
+    "parser": {
+      "tailwindDirectives": true
+    }
+  },
+  "overrides": [
+    {
+      "includes": ["frontend/packages/rbee-ui/src/**"],
+      "linter": {
+        "rules": {
+          "a11y": "warn"
+        }
+      }
+    }
+  ]
 }

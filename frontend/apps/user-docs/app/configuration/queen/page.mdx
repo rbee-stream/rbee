@@ -56,11 +56,9 @@ RBEE_BIND_ADDR=192.168.1.100 RBEE_API_KEY=$SECRET queen-rbee
 
 Who may call it is told in [Security](/configuration/security).
 
-### Port Range
+### Port
 
-**Default Ports:**
-- **Queen API:** `7833`
-- **Queen UI (dev):** `7834` (proxied in production)
+`7833`, for the API and its web page.
 
 <Separator />
 
@@ -159,11 +157,6 @@ cargo build --release --bin queen-rbee
     title="Security Configuration"
     description="Authentication and TLS setup"
     href="/configuration/security"
-  />
-  <LinkCard
-    title="Port Configuration"
-    description="Complete port reference"
-    href="https://github.com/rbee-dev/rbee/blob/main/PORT_CONFIGURATION.md"
   />
 </CardGrid>
 

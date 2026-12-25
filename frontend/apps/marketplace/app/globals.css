@@ -1,21 +1,12 @@
 /**
- * Marketplace App - Global Styles
- *
- * ALL CSS variables inherited from @rbee/ui/styles.css (imported in layout.tsx)
- * ALL components imported from @rbee/ui/marketplace
- *
- * This file exists only because Next.js requires it for the app router.
+ * The site's only style sheet: the theme, fonts and controls of @rbee/ui from their source, compiled together with
+ * the classes of this app. With the pre-built @rbee/ui/styles.css beside it there would be two sheets of utilities,
+ * and a plain class of the later one (flex-col) beats a responsive class of the other (lg:flex-row).
  */
 
-@import "tailwindcss";
-@import "@repo/tailwind-config/shared-styles.css";
+@import "@rbee/ui/globals";
 @import "tw-animate-css";
 
-/**
- * Tailwind v4 JIT: Scan app files for arbitrary values like translate-y-[2rem]
- * This enables custom values in the marketplace app itself.
- * The @rbee/ui package scans its own files separately.
- */
 @source "../app/**/*.{ts,tsx}";
 @source "../components/**/*.{ts,tsx}";
 
@@ -23,23 +14,22 @@
  * rbee.stream look (see the "rbee.stream redesign" canvas).
  * The site runs in the dark theme only. These overrides brighten the
  * brand amber for buttons and soften borders; everything else comes
- * from @rbee/ui's theme tokens. `html.dark` outranks the `.dark` block in
- * @rbee/ui/styles.css, which loads after this file.
+ * from @rbee/ui's theme tokens.
  */
 html.dark {
-  --background: #0b1220;
-  --card: #141c2a;
-  --muted: #0e1726;
-  --muted-foreground: #a9b4c5;
-  --primary: #f59e0b;
-  --primary-foreground: #0b1220;
-  --accent: #fbbf24;
-  --accent-foreground: #0b1220;
-  --border: #22304a;
-  --input: #496288;
-  --ring: #f59e0b;
+    --background: #0b1220;
+    --card: #141c2a;
+    --muted: #0e1726;
+    --muted-foreground: #a9b4c5;
+    --primary: #f59e0b;
+    --primary-foreground: #0b1220;
+    --accent: #fbbf24;
+    --accent-foreground: #0b1220;
+    --border: #22304a;
+    --input: #496288;
+    --ring: #f59e0b;
 }
 
 html {
-  color-scheme: dark;
+    color-scheme: dark;
 }

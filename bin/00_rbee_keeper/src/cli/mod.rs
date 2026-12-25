@@ -282,7 +282,7 @@ mod tests {
             let cli = Cli::try_parse_from(args).unwrap();
             match cli.command {
                 Some(Command::Model { hive_id, .. } | Command::Worker { hive_id, .. }) => {
-                    assert_eq!((hive_id.as_str(), cli.json), expected, "{args:?}")
+                    assert_eq!((hive_id.as_str(), cli.json), expected, "{args:?}");
                 }
                 _ => panic!("{args:?}"),
             }

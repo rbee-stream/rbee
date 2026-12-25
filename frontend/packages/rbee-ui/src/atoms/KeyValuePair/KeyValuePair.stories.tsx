@@ -67,7 +67,7 @@ export const Warning: Story = {
   },
 }
 
-export const Error: Story = {
+export const WithError: Story = {
   args: {
     label: 'Error Rate',
     value: '12%',

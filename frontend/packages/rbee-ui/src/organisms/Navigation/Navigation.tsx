@@ -8,7 +8,15 @@ import { IconButton } from '@rbee/ui/atoms/IconButton'
 import { NavigationMenu, NavigationMenuList } from '@rbee/ui/atoms/NavigationMenu'
 import { Separator } from '@rbee/ui/atoms/Separator'
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@rbee/ui/atoms/Sheet'
-import { BrandLogo, DirectLink, LinkGroup, NavigationActions, NavigationDropdown, NavLink, TwoColumnDropdown } from '@rbee/ui/molecules'
+import {
+  BrandLogo,
+  DirectLink,
+  LinkGroup,
+  NavigationActions,
+  NavigationDropdown,
+  NavLink,
+  TwoColumnDropdown,
+} from '@rbee/ui/molecules'
 import { Menu, X } from 'lucide-react'
 import Link from 'next/link'
 import { useState } from 'react'

@@ -7,13 +7,8 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     globals: true,
+    include: ['src/**/*.test.{ts,tsx}'],
     setupFiles: ['./src/test/setup.ts'],
-    watch: false, // Disable watch mode by default
-    coverage: {
-      provider: 'v8',
-      reporter: ['text', 'json', 'html'],
-      exclude: ['node_modules/', 'src/test/', '**/*.stories.tsx', '**/*.test.tsx', '**/*.test.ts'],
-    },
   },
   resolve: {
     alias: {

@@ -57,7 +57,7 @@ impl Tiny {
     /// The model on `device`, for at most `max_context` tokens
     pub fn load(&self, device: &Device, max_context: usize) -> anyhow::Result<Model> {
         let file = self.write();
-        Model::load(ModelFile::open(file.path(), &Progress::new())?, device.clone(), max_context)
+        Model::load(ModelFile::open(file.path(), &Progress::default())?, device.clone(), max_context)
     }
 
     fn head(&self) -> usize {

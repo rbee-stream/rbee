@@ -219,7 +219,7 @@ async fn a_worker_that_ends_at_once_failed_with_the_end_of_its_log() {
     assert_eq!(ids(&hive), [other.clone(), again.clone()]);
 
     // A stop takes one that failed off the list.
-    signal(processes(folder.path()).await, libc::SIGKILL);
+    signal(processes(folder.path()).await, Signal::SIGKILL);
     let mut changes = hive.workers.changes();
     while !changes.workers().iter().all(|worker| worker.state == WorkerState::Failed) {
         timeout(Duration::from_secs(5), changes.next()).await.unwrap();
@@ -229,10 +229,9 @@ async fn a_worker_that_ends_at_once_failed_with_the_end_of_its_log() {
     assert_eq!((ids(&hive), hive.listed()), (vec![again], vec![cpu("a")]));
 }
 
-fn signal(pids: Vec<i32>, signal: i32) {
+fn signal(pids: Vec<i32>, signal: Signal) {
     for pid in pids {
-        // SAFETY: a signal to a worker that this test started.
-        unsafe { libc::kill(pid, signal) };
+        kill(Pid::from_raw(pid), signal).unwrap();
     }
 }
 
@@ -271,7 +270,7 @@ async fn a_worker_that_is_frozen_is_stuck() {
     let folder = tempfile::tempdir().unwrap();
     let hive = Hive::new(folder.path()).await;
     hive.ready("a", "").await;
-    signal(processes(folder.path()).await, libc::SIGSTOP);
+    signal(processes(folder.path()).await, Signal::SIGSTOP);
     // The question that is under way has its own limit of 5 s.
     let failed = hive.until(WorkerState::Failed).await;
     assert!(failed.reason.unwrap().contains("stuck"));
@@ -399,7 +398,7 @@ async fn a_worker_with_another_context_takes_the_place_of_one_that_failed() {
     let folder = tempfile::tempdir().unwrap();
     let hive = Hive::new(folder.path()).await;
     hive.ready("a", "").await;
-    signal(processes(folder.path()).await, libc::SIGKILL);
+    signal(processes(folder.path()).await, Signal::SIGKILL);
     hive.until(WorkerState::Failed).await;
     assert_eq!(hive.listed(), [cpu("a")]);
 

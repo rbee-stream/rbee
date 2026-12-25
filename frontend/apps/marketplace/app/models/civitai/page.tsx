@@ -1,8 +1,8 @@
-import { ModelCardVertical } from '@rbee/ui/marketplace'
-import { formatBytes } from '@rbee/ui/utils'
-import { CivitAIFilterBar } from '@/components/CivitAIFilterBar'
+import { CivitAIFilterBar } from '@/components/filters/CivitAIFilterBar'
+import { ModelCardVertical } from '@/components/models/ModelCardVertical'
 import { fetchCivitAIModels, mainFile } from '@/lib/civitai'
 import { civitaiImage } from '@/lib/civitai-image'
+import { formatBytes } from '@/lib/format-bytes'
 
 /** The beginning of a description without its HTML */
 const plain = (html = '') =>

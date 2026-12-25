@@ -157,7 +157,7 @@ pub async fn serve<E: Engine>(
     load: impl FnOnce(&Progress) -> Result<E> + Send + 'static,
     stopping: CancellationToken,
 ) -> Result<()> {
-    let progress = Progress::new();
+    let progress = Progress::default();
     let (queue, requests) = Queue::new(stopping.clone());
     let mut failure = engine::start(load, progress.clone(), requests)?;
 

@@ -8,10 +8,10 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint .",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "typecheck": "tsc -b"
   },
   "dependencies": {
-    "@rbee/shared-config": "workspace:*",
     "@rbee/ui": "workspace:*",
     "@tanstack/react-query": "^5.90.7",
     "@tauri-apps/api": "^2.9.0",

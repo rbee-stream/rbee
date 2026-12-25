@@ -50,7 +50,7 @@ mod tests {
     fn get_gives_the_model_that_is_meant() {
         let model = |id: &str| ModelInfo {
             id: id.into(),
-            name: "".into(),
+            name: String::new(),
             size: 1,
             state: ModelState::Ready,
             percent: None,

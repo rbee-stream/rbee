@@ -24,9 +24,7 @@ export function parseInlineMarkdown(text: string): ReactNode[] {
   // IMPORTANT: Bold (**) must come before italic (*) in the alternation
   const combinedRegex = /(\*\*([^*]+?)\*\*)|(\*([^*]+?)\*)|(\[([^\]]+?)\]\(([^)]+?)\))/g
 
-  let match: RegExpExecArray | null
-
-  while ((match = combinedRegex.exec(text)) !== null) {
+  for (const match of text.matchAll(combinedRegex)) {
     // Add text before this match
     if (match.index > currentIndex) {
       parts.push(text.slice(currentIndex, match.index))

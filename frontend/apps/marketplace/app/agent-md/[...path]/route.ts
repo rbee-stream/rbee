@@ -3,8 +3,6 @@
 import { pageToMarkdown, renderMarkdownPage } from '@/lib/markdown-pages'
 import { unavailable } from '@/lib/upstream'
 
-export const revalidate = 3600
-
 export async function GET(request: Request) {
   const url = new URL(request.url)
   url.pathname = url.pathname.replace(/^\/agent-md/, '') || '/'

@@ -270,10 +270,8 @@ impl Process<'_> {
         let state = self.state()?;
         let supervised = matches!(&state, State::Running { record, .. } if record.supervised);
         // One that is not ready can be of systemd too, and one that does not run can be about to be started again.
-        if supervised || !matches!(state, State::Running { .. }) {
-            if has_unit(self.daemon, &self.env)? {
-                systemctl(&["stop", &self.daemon.unit()])?;
-            }
+        if (supervised || !matches!(state, State::Running { .. })) && has_unit(self.daemon, &self.env)? {
+            systemctl(&["stop", &self.daemon.unit()])?;
         }
         let Some(pid) = self.pid()? else { return Ok(!matches!(state, State::Stopped)) };
         if supervised {
@@ -435,6 +433,7 @@ impl Handle {
         // SAFETY: the call takes two numbers and returns a new file descriptor, which nobody else has.
         let fd = unsafe { libc::syscall(libc::SYS_pidfd_open, pid, 0) };
         match fd {
+            // SAFETY: as above, this is its only owner.
             0.. => Ok(Some(Self(unsafe { std::os::fd::OwnedFd::from_raw_fd(fd as i32) }))),
             _ => none_if_gone(std::io::Error::last_os_error()),
         }

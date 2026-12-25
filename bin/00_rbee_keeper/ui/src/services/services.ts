@@ -1,6 +1,5 @@
 // The queen and the hives: how the window asks for their state and gives them commands
 
-import { getIframeUrl } from '@rbee/shared-config'
 import {
   type Mutation,
   type QueryKey,
@@ -89,8 +88,8 @@ export function usePage(service: Service) {
     queryKey: [...service.key, 'page'],
     queryFn: async () => {
       const page = await unwrap(service.page())
-      // In development its Vite server has the page.
-      return import.meta.env.DEV && service.local ? { ...page, url: getIframeUrl(service.local, true) } : page
+      const devPage = service.local && import.meta.env.DEV_PAGES?.[service.local]
+      return devPage ? { ...page, url: devPage } : page
     },
     // It can be started from a terminal too.
     refetchInterval: ({ state }) => (state.status === 'error' ? 1000 : false),

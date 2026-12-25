@@ -2,17 +2,14 @@
 // Fetches raw CivitAI API data to show versions, all images, files, stats
 // Uses CivitAIModelDetail template (3-column design with version selector)
 
-import { CivitAIModelDetail } from '@rbee/ui/marketplace'
-import { formatBytes } from '@rbee/ui/utils'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
+import { CivitAIModelDetail } from '@/components/models/CivitAIModelDetail'
 import { type CivitAIModel, type CivitAIVersion, civitaiId, fetchCivitAIModel, mainFile } from '@/lib/civitai'
 import { CIVITAI_URL } from '@/lib/constants'
+import { formatBytes } from '@/lib/format-bytes'
 import { notFoundMetadata, pageMetadata, snippet } from '@/lib/seo'
 import { isMissing } from '@/lib/upstream'
-
-// Cache for 1 hour
-export const revalidate = 3600
 
 interface Props {
   params: Promise<{ slug: string }>

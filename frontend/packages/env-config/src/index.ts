@@ -1,12 +1,5 @@
-// TEAM-457: Shared environment configuration for all rbee apps
-// Automatically detects dev/prod and provides consistent URL configuration
-//
-// HIERARCHY:
-// 1. PORT_CONFIGURATION.md = Canonical source of truth (human-readable)
-// 2. @rbee/shared-config = Programmatic source of truth (ports)
-// 3. @rbee/env-config = Environment-aware wrapper (this file)
-
-import { PORTS as SHARED_PORTS } from '@rbee/shared-config'
+// Addresses of the rbee sites, in development and in production. Used only by the private apps commercial and admin
+// (submodules) and by the footer of @rbee/ui, which only they show.
 
 /**
  * Environment detection
@@ -15,18 +8,11 @@ export const isDev = process.env.NODE_ENV === 'development'
 export const isProd = process.env.NODE_ENV === 'production'
 export const isTest = process.env.NODE_ENV === 'test'
 
-/**
- * Port configuration (from @rbee/shared-config)
- * Source: PORT_CONFIGURATION.md → shared-config/src/ports.ts
- */
+/** The dev server of each site, as in the `dev` script of its package.json */
 export const PORTS = {
-  commercial: SHARED_PORTS.commercial.dev,
-  marketplace: SHARED_PORTS.marketplace.dev,
-  userDocs: SHARED_PORTS.userDocs.dev,
-  queen: SHARED_PORTS.queen.backend,
-  hive: SHARED_PORTS.hive.backend,
-  llmWorker: SHARED_PORTS.worker.llm.backend,
-  sdWorker: SHARED_PORTS.worker.sd.backend,
+  commercial: 7822,
+  marketplace: 7823,
+  userDocs: 7824,
 } as const
 
 /**
@@ -128,7 +114,11 @@ export const corsOrigins = {
 } as const
 
 // Build-time validation and logging (only in development, server-side only)
-if (isDev && typeof globalThis !== 'undefined' && typeof (globalThis as Record<string, unknown>).window === 'undefined') {
+if (
+  isDev &&
+  typeof globalThis !== 'undefined' &&
+  typeof (globalThis as Record<string, unknown>).window === 'undefined'
+) {
   console.log('[env-config] Environment configuration loaded:', {
     NODE_ENV: process.env.NODE_ENV,
     commercialUrl: env.commercialUrl,
@@ -150,7 +140,7 @@ if (isDev && typeof globalThis !== 'undefined' && typeof (globalThis as Record<s
     console.warn('⚠️  Update .env.local to use localhost URLs:')
     console.warn('⚠️    NEXT_PUBLIC_SITE_URL=http://localhost:7822')
     console.warn('⚠️    NEXT_PUBLIC_MARKETPLACE_URL=http://localhost:7823')
-    console.warn('⚠️    NEXT_PUBLIC_DOCS_URL=http://localhost:7811')
+    console.warn('⚠️    NEXT_PUBLIC_DOCS_URL=http://localhost:7824')
     console.warn('')
   }
 }

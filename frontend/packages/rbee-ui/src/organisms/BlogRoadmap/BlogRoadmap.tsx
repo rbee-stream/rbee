@@ -1,5 +1,5 @@
-import { Card, CardContent } from '@rbee/ui/atoms/Card'
 import { Badge } from '@rbee/ui/atoms/Badge'
+import { Card, CardContent } from '@rbee/ui/atoms/Card'
 import { cn } from '@rbee/ui/utils'
 import { Calendar, CheckCircle, Clock } from 'lucide-react'
 
@@ -26,7 +26,7 @@ export interface BlogRoadmapProps {
 /**
  * BlogRoadmap - Product roadmap timeline for blog posts
  * Shows milestones with visual progress indicators
- * 
+ *
  * @example
  * <BlogRoadmap
  *   items={[
@@ -85,14 +85,7 @@ export function BlogRoadmap({ items, className }: BlogRoadmapProps) {
         const opacity = item.status === 'planned' ? 'opacity-70' : 'opacity-100'
 
         return (
-          <Card
-            key={idx}
-            className={cn(
-              'border-l-4 transition-all hover:shadow-md',
-              config.bgColor,
-              opacity,
-            )}
-          >
+          <Card key={idx} className={cn('border-l-4 transition-all hover:shadow-md', config.bgColor, opacity)}>
             <CardContent className="p-4 sm:p-5">
               <div className="flex items-start justify-between gap-3 mb-2">
                 <div className="flex items-center gap-2">

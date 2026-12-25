@@ -190,7 +190,7 @@ gpu      cpu0-22  failed  2        org/repo:a.gguf  no memory";
     fn a_model_tells_its_size_and_how_far_its_download_is() {
         let model = |id: &str, size, state, percent| ModelInfo {
             id: id.into(),
-            name: "".into(),
+            name: String::new(),
             size,
             state,
             percent,

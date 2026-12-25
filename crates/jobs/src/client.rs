@@ -330,7 +330,7 @@ impl RemoteJob {
         let cancelled = async {
             ctx.cancel.cancelled().await;
             if ctx.is_stopping() {
-                std::future::pending().await
+                std::future::pending::<()>().await;
             }
         };
         Ok(self.finish_unless(cancelled, |event| ctx.forward(event)).await?)

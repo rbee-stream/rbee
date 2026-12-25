@@ -6,7 +6,6 @@ use rbee_contract::{Finish, InferReport, InferRequest, Input, QueenRequest, Quee
 use rbee_daemon::{Status, STOPPED};
 use serde::Serialize;
 use serde_json::json;
-use std::future::Future;
 use std::io::{self, stderr, stdin, stdout, BufRead, IsTerminal, Write};
 use std::process::ExitCode;
 
@@ -73,7 +72,7 @@ async fn hive(action: HiveAction, show: Show) -> Result<ExitCode> {
         HiveAction::Status { name } => return show.status(&hives::status(&name).await?),
         HiveAction::PairCode { name } => {
             let code = hives::pairing_code(&name).await?;
-            show.result(&json!({ "code": code }), |_| code.clone())?
+            show.result(&json!({ "code": code }), |_| code.clone())?;
         }
         HiveAction::Install { name, binary, start: true } => {
             let running = hives::install_and_start(&name, binary.as_deref(), &mut tell).await?;
@@ -208,17 +207,15 @@ impl<Out: Write> Answer<Out> {
 }
 
 /// Completes at Ctrl+C. The next one ends this program without waiting for the cancel.
-fn interrupted() -> impl Future<Output = ()> {
-    async {
-        if tokio::signal::ctrl_c().await.is_err() {
-            return std::future::pending().await;
-        }
-        tell("\nCancelling");
-        tokio::spawn(async {
-            let _ = tokio::signal::ctrl_c().await;
-            std::process::exit(130);
-        });
+async fn interrupted() {
+    if tokio::signal::ctrl_c().await.is_err() {
+        return std::future::pending().await;
     }
+    tell("\nCancelling");
+    tokio::spawn(async {
+        let _ = tokio::signal::ctrl_c().await;
+        std::process::exit(130);
+    });
 }
 
 /// Whether the machines that the queen reaches have no worker. What runs on the others is not known.
@@ -258,6 +255,7 @@ mod tests {
     use rbee_contract::{ErrorCode, JobError, WorkerState};
     use rbee_jobs::JobCtx;
     use serde_json::Value;
+    use std::future::Future;
 
     /// What `rbee infer` prints on stdout and what it tells, for an answer with this `work`
     async fn answer<F>(json: bool, work: fn(JobCtx) -> F) -> (String, Vec<String>, Result<()>)

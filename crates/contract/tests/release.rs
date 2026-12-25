@@ -28,6 +28,8 @@ fn the_workflow_builds_the_released_workers() {
     };
     let built: BTreeSet<String> = matrix().into_iter().map(archive).collect();
     assert_eq!(built, archives(RELEASED_BUILDS.iter().filter(|build| build.backend != Backend::Cuda)));
+    let for_avx2 = matrix().into_iter().filter(|line| line.contains("worker_cpu: x86-64-v3")).map(archive);
+    assert_eq!(for_avx2.collect::<BTreeSet<_>>(), archives(RELEASED_BUILDS.iter().filter(|build| build.avx2)));
 
     let cuda: Vec<&Build> = RELEASED_BUILDS.iter().filter(|build| build.backend == Backend::Cuda).collect();
     let [cuda] = cuda[..] else { panic!("the workflow has one job for CUDA: {cuda:?}") };

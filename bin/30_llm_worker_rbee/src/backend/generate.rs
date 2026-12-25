@@ -285,7 +285,7 @@ mod tests {
 
     impl Run {
         fn new(context: usize, answer: &[u32]) -> Self {
-            let (progress, cancel) = (Progress::new(), CancellationToken::new());
+            let (progress, cancel) = (Progress::default(), CancellationToken::new());
             let model = Fake {
                 context,
                 chunk: 512,

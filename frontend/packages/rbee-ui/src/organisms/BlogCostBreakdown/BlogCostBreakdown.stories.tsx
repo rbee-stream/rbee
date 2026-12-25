@@ -98,9 +98,7 @@ export const MinimalExample: Story = {
       { label: 'Initial investment', value: '$1,000', oneTime: true },
       { label: 'Monthly cost', value: '$50' },
     ],
-    summary: [
-      { label: 'Monthly savings', value: '$450', isSavings: true },
-    ],
+    summary: [{ label: 'Monthly savings', value: '$450', isSavings: true }],
   },
 }
 

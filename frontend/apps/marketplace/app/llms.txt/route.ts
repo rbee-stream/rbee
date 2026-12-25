@@ -6,8 +6,6 @@ import { SUPPORTED_FAMILIES } from '@/lib/gguf'
 import { SITE } from '@/lib/seo'
 import { WORKERS } from '@/lib/workers'
 
-export const revalidate = 86400
-
 const md = (path: string) => `${SITE.url}${path === '/' ? '/index' : path}.md`
 
 export async function GET() {

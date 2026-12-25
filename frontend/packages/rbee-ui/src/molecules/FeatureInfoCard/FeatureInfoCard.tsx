@@ -203,13 +203,13 @@ export function FeatureInfoCard({
         className: cn(icon.props.className, iconVariants({ tone, variant })),
       })
     }
-    
+
     // Check for component reference (works in CSR, may fail in SSR/SSG)
     if (typeof icon === 'function') {
       const IconComponent = icon as React.ComponentType<{ className?: string }>
       return <IconComponent className={iconVariants({ tone, variant })} />
     }
-    
+
     // Fallback: render as-is (shouldn't happen, but prevents crashes)
     return icon
   }

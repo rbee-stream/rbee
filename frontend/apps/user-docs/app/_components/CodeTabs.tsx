@@ -48,7 +48,7 @@ export function CodeTabs({ tabs, defaultTab, storageKey = 'code-tabs-preference'
       </TabsList>
       {tabs.map((tab) => (
         <TabsContent key={tab.label} value={tab.label} className="mt-0">
-          <CodeBlock code={tab.code} language={tab.language} title={tab.title} copyable={true} />
+          <CodeBlock code={tab.code} language={tab.language} {...(tab.title && { title: tab.title })} copyable={true} />
         </TabsContent>
       ))}
     </Tabs>

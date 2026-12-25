@@ -5,6 +5,8 @@
  *
  * ✅ Storybook imports THIS file directly (enables JIT for arbitrary values)
  * ✅ Apps import the pre-built CSS: import '@rbee/ui/styles.css'
+ * ✅ An app with many classes of its own imports THIS file in its sheet, so that all utilities stand in one
+ *    sheet, in Tailwind's order (the marketplace does)
  * ✅ @source directive scans UI package files for Tailwind classes
  * ✅ Vite plugin (@tailwindcss/vite) handles JIT compilation
  *

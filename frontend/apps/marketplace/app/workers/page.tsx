@@ -1,5 +1,5 @@
-import { WorkerListCard } from '@rbee/ui/marketplace'
 import type { Metadata } from 'next'
+import { WorkerListCard } from '@/components/workers/WorkerListCard'
 import { pageMetadata } from '@/lib/seo'
 import { WORKERS } from '@/lib/workers'
 
@@ -20,16 +20,7 @@ export default function WorkersPage() {
       </div>
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         {WORKERS.map((worker) => (
-          <WorkerListCard
-            key={worker.id}
-            href={`/workers/${worker.id}`}
-            worker={{
-              name: worker.name,
-              description: worker.description,
-              backends: worker.builds.map((build) => build.label),
-              imageUrl: worker.image,
-            }}
-          />
+          <WorkerListCard key={worker.id} worker={worker} />
         ))}
       </div>
     </div>

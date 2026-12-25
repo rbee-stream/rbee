@@ -64,8 +64,7 @@ function parseThemeTokens(cssContent) {
   if (rootMatch) {
     const rootContent = rootMatch[1]
     const tokenRegex = /--([a-z-]+):\s*(#[0-9a-fA-F]{6})/g
-    let match
-    while ((match = tokenRegex.exec(rootContent)) !== null) {
+    for (const match of rootContent.matchAll(tokenRegex)) {
       light[match[1]] = match[2]
     }
   }
@@ -75,8 +74,7 @@ function parseThemeTokens(cssContent) {
   if (darkMatch) {
     const darkContent = darkMatch[1]
     const tokenRegex = /--([a-z-]+):\s*(#[0-9a-fA-F]{6})/g
-    let match
-    while ((match = tokenRegex.exec(darkContent)) !== null) {
+    for (const match of darkContent.matchAll(tokenRegex)) {
       dark[match[1]] = match[2]
     }
   }
@@ -186,7 +184,7 @@ function main() {
   // Print warnings
   if (allWarnings.length > 0) {
     console.log('\n━━━ WARNINGS ━━━\n')
-    allWarnings.forEach((w) => console.warn(w))
+    for (const warning of allWarnings) console.warn(warning)
   }
 
   // Summary

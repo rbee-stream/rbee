@@ -6,8 +6,6 @@ import { loadCatalog, modelHref } from '@/lib/catalog'
 import { SITE } from '@/lib/seo'
 import { WORKERS } from '@/lib/workers'
 
-export const revalidate = 86400
-
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const now = new Date()
   const page = (path: string, priority: number, changeFrequency: 'daily' | 'weekly' | 'monthly') => ({

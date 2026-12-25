@@ -211,7 +211,7 @@ fn a_restart_opens_nothing_and_a_failed_one_changes_no_list() {
     test.rbee(&["hive", "add", "box", &chosen]);
     test.write("box/bind", "127.0.0.1");
     assert_eq!(test.rbee(&["hive", "restart", "box"]).code, 0);
-    assert_eq!((test.read("box/bind").as_str(), &test.listed()["url"]), ("127.0.0.1", &chosen.clone().into()));
+    assert_eq!((test.read("box/bind").as_str(), &test.listed()["url"]), ("127.0.0.1", &chosen.into()));
     assert!(!test.read("box/hive.log").contains("share\n"));
 
     let list = test.read("home/.config/rbee/machines.json");

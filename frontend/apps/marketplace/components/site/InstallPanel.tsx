@@ -4,10 +4,10 @@
 // Picks the GGUF file that suits the chosen machine, sends model_download for exactly that file
 // to the machine's rbee-hive, and streams its progress here.
 import { downloadModel, spawnWorker } from '@rbee/client'
-import { formatBytes } from '@rbee/ui/utils'
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import { modelFamily, track } from '@/lib/analytics'
+import { formatBytes } from '@/lib/format-bytes'
 import { type GgufFile, type GgufFiles, memoryForGb, obstacleTo, otherVersionsHref, pickGgufFile } from '@/lib/gguf'
 import type { HuggingFaceModel } from '@/lib/huggingface'
 import { type Machine, useMachines } from '@/lib/useMachines'

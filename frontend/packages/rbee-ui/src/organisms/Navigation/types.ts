@@ -59,7 +59,12 @@ export interface TwoColumnDropdownSection {
   cta?: NavigationCTA
 }
 
-export type NavigationSection = DropdownSection | LinkGroupSection | SeparatorSection | DirectLinkSection | TwoColumnDropdownSection
+export type NavigationSection =
+  | DropdownSection
+  | LinkGroupSection
+  | SeparatorSection
+  | DirectLinkSection
+  | TwoColumnDropdownSection
 
 export interface NavigationActions {
   docs?: {

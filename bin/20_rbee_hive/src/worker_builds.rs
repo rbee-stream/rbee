@@ -25,8 +25,26 @@ const SUMS: &str = "SHA256SUMS";
 /// How long a program may take to tell its version
 const VERSION_LIMIT: Duration = Duration::from_secs(10);
 
-/// An operating system and a processor, named as in `std::env::consts`
-type Platform = (&'static str, &'static str);
+/// What this machine is, for the choice of a released program
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Platform {
+    /// Named as in `std::env::consts`
+    pub(crate) os: &'static str,
+    /// Named as in `std::env::consts`
+    pub(crate) arch: &'static str,
+    /// The processor has AVX2 and FMA
+    pub(crate) avx2: bool,
+}
+
+impl Platform {
+    fn of_this_machine() -> Self {
+        #[cfg(target_arch = "x86_64")]
+        let avx2 = std::arch::is_x86_feature_detected!("avx2") && std::arch::is_x86_feature_detected!("fma");
+        #[cfg(not(target_arch = "x86_64"))]
+        let avx2 = false;
+        Self { os: std::env::consts::OS, arch: std::env::consts::ARCH, avx2 }
+    }
+}
 
 pub(crate) struct WorkerBuilds {
     /// Folder of the hive's own program
@@ -54,7 +72,7 @@ impl WorkerBuilds {
             beside: program.parent().context("The program of this hive is in no folder")?.to_path_buf(),
             folder: source.data_dir.join("workers"),
             release_url,
-            platform: (std::env::consts::OS, std::env::consts::ARCH),
+            platform: Platform::of_this_machine(),
             library_path: source.get("LD_LIBRARY_PATH").unwrap_or_default().to_string(),
             http: rbee_jobs::JobClient::http(),
             locks: Mutex::default(),
@@ -86,24 +104,25 @@ impl WorkerBuilds {
             Some(Err(reason)) => Some(reason),
             None => None,
         };
+        let released = self.released(kind, backend, job).await;
+        match not_used {
+            Some(reason) => released.context(reason),
+            None => released,
+        }
+    }
+
+    /// The program of the release, downloaded when it is not here yet
+    async fn released(&self, kind: WorkerKind, backend: Backend, job: &JobCtx) -> Result<PathBuf> {
+        let build = released(kind, backend, self.platform)
+            .map_err(|reason| JobError::new(ErrorCode::InvalidRequest, reason))?;
         let path = self.path(kind, backend);
         let lock = self.lock(&path);
         let _lock = job.cancel.run_until_cancelled(lock.lock()).await.context("Cancelled")?;
-        if path.is_file() {
-            return Ok(path);
+        if !path.is_file() {
+            let done = self.install(build, &path, job).await;
+            done.with_context(|| format!("Could not install the {backend} worker"))?;
+            self.remove_other_versions();
         }
-        let installed = match released(kind, backend, self.platform) {
-            Some(build) => {
-                let done = self.install(build, &path, job).await;
-                done.with_context(|| format!("Could not install the {backend} worker"))
-            }
-            None => Err(JobError::new(ErrorCode::InvalidRequest, not_released(backend, self.platform)).into()),
-        };
-        match not_used {
-            Some(reason) => installed.context(reason)?,
-            None => installed?,
-        }
-        self.remove_other_versions();
         Ok(path)
     }
 
@@ -253,13 +272,22 @@ pub(crate) fn libraries(backend: Backend, library_path: &str) -> Option<(&'stati
     (backend == Backend::Cuda).then(|| ("LD_LIBRARY_PATH", all.join(":")))
 }
 
-fn released(kind: WorkerKind, backend: Backend, (os, arch): Platform) -> Option<&'static Build> {
+/// The released worker for this machine, or why it has none
+fn released(kind: WorkerKind, backend: Backend, machine: Platform) -> Result<&'static Build, String> {
+    let Platform { os, arch, avx2 } = machine;
     let wanted = (kind, backend, os, arch);
-    RELEASED_BUILDS.iter().find(|build| (build.kind, build.backend, build.os, build.arch) == wanted)
-}
-
-fn not_released(backend: Backend, (os, arch): Platform) -> String {
-    format!("no {backend} worker is released for {os} {arch}")
+    let build = RELEASED_BUILDS
+        .iter()
+        .find(|build| (build.kind, build.backend, build.os, build.arch) == wanted)
+        .ok_or_else(|| format!("no {backend} worker is released for {os} {arch}"))?;
+    if build.avx2 && !avx2 {
+        return Err(format!(
+            "the released {backend} worker needs a processor with AVX2 and FMA (most since 2013), which this one does \
+             not have. Build {} on this machine and put it beside rbee-hive",
+            kind.program(backend)
+        ));
+    }
+    Ok(build)
 }
 
 /// The first device that is what the request asks for and has a worker that runs on it: one built beside the hive, or
@@ -299,8 +327,9 @@ fn obstacle(device: &Device, own: &[(Backend, Result<(), String>)], platform: Pl
         Some((_, Err(reason))) => format!(", and {reason}"),
         None => String::new(),
     };
-    let Some(build) = released(WorkerKind::Llm, *backend, platform) else {
-        return Some(format!("{name}: {}{not_used}", not_released(*backend, platform)));
+    let build = match released(WorkerKind::Llm, *backend, platform) {
+        Ok(build) => build,
+        Err(reason) => return Some(format!("{name}: {reason}{not_used}")),
     };
     let (major, minor) = build.min_compute?;
     let found = compute_capability.as_deref();

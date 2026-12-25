@@ -20,10 +20,17 @@ it('tells what a GPU needs', () => {
   })
 })
 
+it('tells which processor the CPU worker needs', () => {
+  const cpu = workerById('llm-worker-rbee')?.builds.find((build) => build.backend === 'cpu')
+  expect(cpu?.platforms).toContain('Linux x86_64')
+  expect(cpu?.needs).toContain('On x86_64 a processor with AVX2 and FMA')
+})
+
 it('has the install lines in Markdown, and no page for another worker', async () => {
   const page = await renderMarkdownPage(new URL('https://rbee.stream/workers/llm-worker-rbee'))
   expect(page?.body).toContain('rbee worker install metal')
   expect(page?.body).toContain('macOS aarch64')
+  expect(page?.body).toContain('| CUDA ')
   expect(await renderMarkdownPage(new URL('https://rbee.stream/workers/sd-worker-rbee'))).toBeNull()
 })
 

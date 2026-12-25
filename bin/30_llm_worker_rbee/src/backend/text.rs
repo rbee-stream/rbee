@@ -27,7 +27,7 @@ impl TextFormat {
     pub fn from_gguf(metadata: &HashMap<String, Value>) -> Result<Self> {
         let vocabulary = Vocabulary::from_metadata(metadata).context("Could not read the tokenizer of the model file")?;
         let source = string(metadata, "tokenizer.chat_template");
-        let token = |name| token_id(metadata, name, vocabulary.len());
+        let token = |name| token_id(metadata, name, vocabulary.size());
         let template = source.map(|source| {
             let text = |name| token(name).and_then(|id| vocabulary.text(id)).unwrap_or_default().to_string();
             ChatTemplate::new(source, text("bos"), text("eos"))
@@ -102,7 +102,7 @@ impl TextFormat {
 
     /// Number of tokens
     pub fn vocabulary(&self) -> usize {
-        self.vocabulary.len()
+        self.vocabulary.size()
     }
 }
 

@@ -1,5 +1,5 @@
 import { Suspense } from 'react'
-import { HuggingFaceBrowser } from '@/components/HuggingFaceBrowser'
+import { HuggingFaceBrowser } from '@/components/models/HuggingFaceBrowser'
 import { SUPPORTED_FAMILIES } from '@/lib/gguf'
 
 export default function HuggingFaceModelsPage() {

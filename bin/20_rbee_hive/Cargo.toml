@@ -15,6 +15,9 @@ path = "src/main.rs"
 name = "rbee_hive"
 path = "src/lib.rs"
 
+[lints]
+workspace = true
+
 [dependencies]
 # HTTP framework
 # TEAM-189: Added HTTP server with /health endpoint
@@ -33,7 +36,7 @@ clap = { version = "4", features = ["derive"] }
 anyhow = "1.0"
 tracing = "0.1"  # TEAM-284: For heartbeat logging
 chrono = "0.4"  # TEAM-372: For RFC3339 timestamps in SSE events
-libc = "0.2"  # Signals to the workers, and the free space of the disk
+nix = { version = "0.29", features = ["fs", "signal"] } # Signals to the workers, and the free space of the disk
 
 # TEAM-284: Hive contract types (includes heartbeat)
 rbee-contract = { path = "../../crates/contract" }

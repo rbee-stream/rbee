@@ -40,11 +40,13 @@ pub(crate) enum Phase {
 #[derive(Clone)]
 pub struct Progress(pub(crate) watch::Sender<(Phase, Instant)>);
 
-impl Progress {
-    pub fn new() -> Self {
+impl Default for Progress {
+    fn default() -> Self {
         Self(watch::Sender::new((Phase::Loading, Instant::now())))
     }
+}
 
+impl Progress {
     /// The work got a step further
     pub fn mark(&self) {
         self.0.send_modify(|(_, last)| *last = Instant::now());
@@ -220,7 +222,7 @@ mod tests {
 
     #[test]
     fn a_large_read_is_marked_in_parts_and_gives_all_bytes() {
-        let progress = Progress::new();
+        let progress = Progress::default();
         let mut marks = progress.0.subscribe();
         let bytes: Vec<u8> = (0..20 << 20).map(|i| (i % 251) as u8).collect();
         let mut reader = ProgressReader::new(Cursor::new(&bytes), progress);

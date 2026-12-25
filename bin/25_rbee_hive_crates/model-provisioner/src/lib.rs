@@ -8,7 +8,7 @@
 //! ```text
 //! ModelProvisioner
 //!     ↓
-//! HuggingFaceVendor (implements VendorSource)
+//! HuggingFaceVendor
 //!     ↓
 //! hf-hub crate (official HuggingFace Rust client)
 //!     ↓

@@ -112,7 +112,6 @@ Duration    382ms
 - ✅ marketplace.dev (7823)
 - ✅ userDocs.dev (7811)
 - ✅ storybook.rbeeUi (6006), storybook.commercial (6007)
-- ✅ honoCatalog.dev (8787)
 
 ### Functions (6 functions)
 - ✅ `getIframeUrl(service, isDev, useHttps?)`

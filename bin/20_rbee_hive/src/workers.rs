@@ -1,17 +1,16 @@
 //! The workers that run: each is a child process of this hive, with one record and one task that owns it from start to
 //! end. They end with the hive, and the next one starts them again.
 
-use crate::devices::{self, Devices};
+use crate::devices::Devices;
 use crate::operations::model;
-use crate::operations::worker::{ensure_worker_binary, WorkerSettings};
-use crate::worker_install::refuse_unsupported;
+use crate::worker_builds::{self, WorkerBuilds};
 use anyhow::{bail, Context, Result};
 use rbee_contract::{
-    Backend, Device, ErrorCode, InferRequest, JobError, WorkerHealth, WorkerInfo, WorkerKind, WorkerRequest,
-    WorkerSpawned, WorkerState, EXIT_PORT_TAKEN,
+    Backend, Device, ErrorCode, InferRequest, InstalledWorker, InstalledWorkers, JobError, WorkerHealth, WorkerInfo,
+    WorkerKind, WorkerRequest, WorkerSpawned, WorkerState, EXIT_PORT_TAKEN,
 };
+use rbee_daemon::Source;
 use rbee_hive_model_catalog::ModelCatalog;
-use rbee_hive_worker_catalog::WorkerCatalog;
 use rbee_jobs::{JobClient, JobCtx, Jobs, Policy};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -52,6 +51,23 @@ const LIMITS: Limits = Limits {
     still: Duration::from_secs(10),
 };
 
+/// The settings of the hive that are for its workers
+pub(crate) struct WorkerSettings {
+    /// The hive's PATH, where nvidia-smi can be
+    pub(crate) path: String,
+    /// The hive's RUST_LOG, which can be in its file
+    pub(crate) log: Option<String>,
+}
+
+impl WorkerSettings {
+    pub(crate) fn read(source: &Source) -> Self {
+        Self {
+            path: source.get("PATH").unwrap_or_default().to_string(),
+            log: source.get("RUST_LOG").map(str::to_string),
+        }
+    }
+}
+
 /// What a worker is for
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 struct Spec {
@@ -70,6 +86,8 @@ struct Worker {
     start: CancellationToken,
     /// Ends its process
     stop: CancellationToken,
+    /// The file that it runs, once that is known
+    program: Option<PathBuf>,
     /// Where it answers, once it has a process
     address: Option<Address>,
 }
@@ -158,7 +176,7 @@ pub(crate) struct Workers {
     list: Arc<Mutex<List>>,
     devices: Arc<Devices>,
     models: Arc<ModelCatalog>,
-    programs: Arc<WorkerCatalog>,
+    builds: Arc<WorkerBuilds>,
     settings: Arc<WorkerSettings>,
     logs: PathBuf,
     http: reqwest::Client,
@@ -170,8 +188,8 @@ impl Workers {
     pub(crate) fn new(
         state_dir: &Path,
         models: Arc<ModelCatalog>,
-        programs: Arc<WorkerCatalog>,
-        settings: Arc<WorkerSettings>,
+        builds: WorkerBuilds,
+        settings: WorkerSettings,
     ) -> Result<Self> {
         let logs = state_dir.join("workers");
         // The ids in there are of workers that ended with the last hive.
@@ -184,8 +202,8 @@ impl Workers {
             list: Arc::new(Mutex::new(List::read(state_dir.join("running-workers.json")))),
             devices: Arc::new(Devices::new(settings.path.clone())),
             models,
-            programs,
-            settings,
+            builds: Arc::new(builds),
+            settings: Arc::new(settings),
             logs,
             http: JobClient::http(),
             limits: LIMITS,
@@ -210,11 +228,36 @@ impl Workers {
         device: Option<u32>,
         job: &JobCtx,
     ) -> Result<WorkerSpawned> {
-        backend.map_or(Ok(()), refuse_unsupported)?;
         let devices = self.devices().await;
-        let device = devices::choose(&devices, backend, device)?;
+        let (device, passed) = self.builds.choose(&devices, backend, device).await?;
+        if !passed.is_empty() {
+            job.progress(passed.join("; "));
+        }
         let model = model::find(model, &self.models)?.id;
         self.start(Spec { model, backend: device.backend, device: device.index }, false, job).await
+    }
+
+    /// Download the program for this backend, unless this machine has it.
+    pub(crate) async fn install(&self, backend: Backend, job: &JobCtx) -> Result<InstalledWorker> {
+        let path = self.builds.ensure(WorkerKind::Llm, backend, job).await?;
+        Ok(worker_builds::describe(WorkerKind::Llm, backend, &path)?)
+    }
+
+    pub(crate) fn installed(&self) -> InstalledWorkers {
+        InstalledWorkers { workers: self.builds.installed() }
+    }
+
+    /// Remove the program for this backend that was downloaded.
+    pub(crate) fn uninstall(&self, backend: Backend) -> Result<()> {
+        self.builds.remove(WorkerKind::Llm, backend, |path| {
+            let table = self.table.borrow();
+            // One without a program yet may be about to get this one.
+            let uses = |worker: &&Worker| {
+                let this = worker.program.as_deref().is_none_or(|used| used == path);
+                worker.runs() && worker.info.backend == backend && this
+            };
+            table.iter().find(uses).map(|worker| worker.info.id.clone())
+        })
     }
 
     /// Start the workers of the list, each in its own job.
@@ -280,7 +323,7 @@ impl Workers {
             base_url: url,
             token: Some(token),
             name: format!("worker '{id}'"),
-            update: format!("rbee worker download llm-worker-rbee-{backend}, and start it again"),
+            update: format!("rbee worker install {backend}, and start it again"),
             version: crate::VERSION,
         };
         Ok((client, Active { workers: self.clone(), id: id.to_string() }))
@@ -323,7 +366,10 @@ impl Workers {
         let (id, listed, stop) = self.register(&spec, listed, job);
         match self.prepare(&spec, job).await {
             _ if job.cancel.is_cancelled() => self.end(&id, None),
-            Ok(launch) => drop(tokio::spawn(self.clone().supervise(id.clone(), launch, stop.clone()))),
+            Ok(launch) => {
+                self.change(&id, |worker| worker.program = Some(launch.program.clone()));
+                drop(tokio::spawn(self.clone().supervise(id.clone(), launch, stop.clone())));
+            }
             Err(error) => {
                 self.end(&id, Some(format!("{error:#}")));
                 return Err(error);
@@ -378,6 +424,7 @@ impl Workers {
                 listed,
                 start: job.cancel.clone(),
                 stop: stop.clone(),
+                program: None,
                 address: None,
             });
         });
@@ -387,13 +434,13 @@ impl Workers {
     /// Find or install all that a worker needs.
     async fn prepare(&self, spec: &Spec, job: &JobCtx) -> Result<Launch> {
         let devices = self.devices().await;
-        let device = devices::choose(&devices, Some(spec.backend), Some(spec.device))?;
+        let (device, _) = self.builds.choose(&devices, Some(spec.backend), Some(spec.device)).await?;
         let model = model::find(&spec.model, &self.models)?;
         job.progress(format!("Starting a {} worker with '{}' on device {}", spec.backend, model.id, spec.device));
 
-        let (catalog_id, device, env) = launch(WorkerKind::Llm, device, &self.settings.library_path);
-        let program = ensure_worker_binary(catalog_id, spec.backend, &self.settings, self.programs.clone(), job);
-        Ok(Launch { program: program.await?.path, model: model.id, model_path: model.path, device, env })
+        let (device, env) = launch(device, &self.builds.library_path);
+        let program = self.builds.ensure(WorkerKind::Llm, spec.backend, job).await?;
+        Ok(Launch { program, model: model.id, model_path: model.path, device, env })
     }
 
     /// Run a worker until it ends, and tell so in its record.
@@ -605,21 +652,18 @@ fn unknown(id: &str) -> JobError {
     JobError::new(ErrorCode::NotFound, format!("This machine has no worker '{id}'"))
 }
 
-/// Id in the worker catalog of the program for this kind of worker, which is also the start of its file name; the
-/// number of the device that the worker is told; and what goes into its environment
-fn launch(kind: WorkerKind, device: &Device, library_path: &str) -> (&'static str, u32, Vec<(&'static str, String)>) {
-    let (index, env) = match (device.backend, &device.uuid) {
+/// The number of the device that the worker is told, and what goes into its environment
+fn launch(device: &Device, library_path: &str) -> (u32, Vec<(&'static str, String)>) {
+    let mut env = Vec::from_iter(worker_builds::libraries(device.backend, library_path));
+    let index = match (device.backend, &device.uuid) {
         // nvidia-smi numbers the cards by slot and CUDA by speed, so the worker sees only its own.
         (Backend::Cuda, Some(uuid)) => {
-            let libraries = ["/usr/local/cuda/lib64", "/opt/cuda/lib64"].into_iter().filter(|path| Path::new(path).is_dir());
-            let libraries: Vec<&str> = library_path.split(':').filter(|path| !path.is_empty()).chain(libraries).collect();
-            (0, vec![("CUDA_VISIBLE_DEVICES", uuid.clone()), ("LD_LIBRARY_PATH", libraries.join(":"))])
+            env.push(("CUDA_VISIBLE_DEVICES", uuid.clone()));
+            0
         }
-        _ => (device.index, Vec::new()),
+        _ => device.index,
     };
-    match kind {
-        WorkerKind::Llm => ("llm-worker-rbee", index, env),
-    }
+    (index, env)
 }
 
 /// End a process: ask it to, and after `patience` make it.

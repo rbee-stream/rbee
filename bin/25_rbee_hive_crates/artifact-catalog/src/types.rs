@@ -1,9 +1,8 @@
 // Shared artifact types, stored in metadata.json
-use rbee_contract::Backend;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
-/// Status of a stored model or worker
+/// Status of a stored model
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub enum ArtifactStatus {
     /// Ready to use
@@ -94,88 +93,9 @@ impl ModelEntry {
     }
 }
 
-/// Operating system a worker runs on
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Platform {
-    /// Linux
-    Linux,
-    /// macOS
-    MacOS,
-    /// Windows
-    Windows,
-}
-
-impl Platform {
-    /// The platform this program runs on
-    pub fn current() -> Self {
-        if cfg!(target_os = "linux") {
-            Platform::Linux
-        } else if cfg!(target_os = "macos") {
-            Platform::MacOS
-        } else if cfg!(target_os = "windows") {
-            Platform::Windows
-        } else {
-            panic!("Unsupported platform")
-        }
-    }
-}
-
-/// Installed worker program
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct WorkerBinary {
-    /// Unique worker ID (e.g., "llm-worker-rbee-cpu-0.2.0-linux")
-    pub id: String,
-
-    /// What it computes on
-    pub backend: Backend,
-
-    /// Platform
-    pub platform: Platform,
-
-    /// Path of the program
-    pub path: PathBuf,
-
-    /// Size in bytes
-    pub size: u64,
-
-    /// Current status
-    pub status: ArtifactStatus,
-
-    /// Version
-    pub version: String,
-
-    /// When the worker was added
-    pub added_at: chrono::DateTime<chrono::Utc>,
-}
-
-impl WorkerBinary {
-    /// A worker that is ready to use
-    pub fn new(
-        id: String,
-        backend: Backend,
-        platform: Platform,
-        path: PathBuf,
-        size: u64,
-        version: String,
-    ) -> Self {
-        Self {
-            id,
-            backend,
-            platform,
-            path,
-            size,
-            status: ArtifactStatus::Available,
-            version,
-            added_at: chrono::Utc::now(),
-        }
-    }
-}
-
 /// Core artifact trait
 ///
-/// Implemented by ModelEntry, WorkerBinary, etc.
+/// Implemented by ModelEntry.
 pub trait Artifact: Clone + Serialize + for<'de> Deserialize<'de> {
     /// Unique identifier for this artifact
     fn id(&self) -> &str;
@@ -247,32 +167,5 @@ impl Artifact for ModelEntry {
 
     fn name(&self) -> &str {
         &self.name
-    }
-}
-
-// Implement Artifact trait for WorkerBinary
-impl Artifact for WorkerBinary {
-    fn id(&self) -> &str {
-        &self.id
-    }
-
-    fn path(&self) -> &Path {
-        &self.path
-    }
-
-    fn size(&self) -> u64 {
-        self.size
-    }
-
-    fn status(&self) -> &ArtifactStatus {
-        &self.status
-    }
-
-    fn set_status(&mut self, status: ArtifactStatus) {
-        self.status = status;
-    }
-
-    fn name(&self) -> &str {
-        &self.id
     }
 }

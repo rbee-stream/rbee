@@ -2,7 +2,7 @@
 
 use anyhow::Result;
 use rbee_contract::{resolve, ErrorCode, JobError, ModelId, ModelInfo, ModelList, ModelState, NoSingleModel};
-use rbee_hive_artifact_catalog::{ArtifactCatalog, ArtifactProvisioner, ArtifactStatus};
+use rbee_hive_artifact_catalog::{ArtifactCatalog, ArtifactStatus};
 use rbee_hive_model_catalog::{ModelCatalog, ModelEntry};
 use rbee_hive_model_provisioner::ModelProvisioner;
 use rbee_jobs::JobCtx;

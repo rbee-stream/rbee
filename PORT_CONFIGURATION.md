@@ -65,19 +65,6 @@ This document is the **single source of truth** for all port assignments in the 
 
 ---
 
-### Cloudflare Workers
-
-| Service | Dev Port | Production URL | Description |
-|---------|----------|----------------|-------------|
-| **global-worker-catalog** | 7811 | https://gwc.rbee.dev | Worker catalog API (Hono) |
-
-**Notes:**
-- Both use Cloudflare Workers runtime
-- Dev ports are for `wrangler dev`
-- Production uses Cloudflare Workers
-
----
-
 ### Storybooks
 
 | Service | Dev Port | Description |
@@ -103,7 +90,6 @@ A worker gets any free port, on 127.0.0.1 only. Requests reach it through its hi
 | 6006-6007 | Storybooks |
 | 7822-7825 | Frontend apps (Nextjs) |
 | 7833-7835 | Backend services (queen 7833, hive 7835) |
-| 7811 | Hono Cloudflare Workers dev |
 
 ---
 
@@ -117,7 +103,6 @@ A worker gets any free port, on 127.0.0.1 only. Requests reach it through its hi
 | **Marketplace** | https://marketplace.rbee.dev | Nextjs Cloudflare Workers |
 | **Documentation** | https://docs.rbee.dev | Nextjs Cloudflare Pages |
 | **Admin Dashboard** | https://backend.rbee.dev | Nextjs Cloudflare Workers |
-| **Worker Catalog** | https://gwc.rbee.dev | Hono Cloudflare Workers |
 
 ### Internal/Development
 
@@ -149,13 +134,6 @@ NEXT_PUBLIC_SITE_URL=http://localhost:7824
 # Admin Dashboard (7825)
 VITE_ADMIN_PORT=7825
 NEXT_PUBLIC_SITE_URL=http://localhost:7825
-```
-
-### Cloudflare Workers
-
-```bash
-# Global Worker Catalog (7811)
-VITE_HONO_CATALOG_PORT=7811
 ```
 
 ### Backend Services
@@ -211,11 +189,9 @@ kill -9 $(lsof -t -i:PORT_NUMBER)
 ### v3.0 (2025-11-09)
 - Added admin dashboard (8788, https://backend.rbee.dev)
 - Documented production URLs for all services
-- Added Cloudflare Workers section
 
 ### v2.0 (2025-10-27)
 - Added commercial, marketplace, user-docs
-- Added global-worker-catalog
 - Restructured for clarity
 
 ### v1.0 (2025-10-25)

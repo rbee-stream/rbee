@@ -1,3 +1,4 @@
+export { RELEASED_BUILDS } from './generated'
 export type { HiveSnapshot, InstalledWorker, MachineStatus, QueenSnapshot, WorkerInfo } from './generated'
 export * from './hive'
 export { HivePairingError, type HivePairingReason, needsPairing } from './http'

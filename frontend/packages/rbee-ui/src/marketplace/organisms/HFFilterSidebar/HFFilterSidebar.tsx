@@ -52,7 +52,7 @@ export interface HFFilterState {
 }
 
 export interface HFFilterOptions {
-  // Available options (from GWC workers)
+  // Available options (from the workers)
   availableWorkers: HFFilterWorker[]
   availableTasks: string[]
   availableLibraries: string[]

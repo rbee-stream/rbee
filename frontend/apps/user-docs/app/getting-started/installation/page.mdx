@@ -199,7 +199,7 @@ rbee-hive --version    # rbee-hive 0.1.0
       name: 'llm-worker-rbee',
       type: 'Worker',
       required: true,
-      description: 'LLM inference worker daemon. llama.cpp-based inference. Spawned by rbee-hive.'
+      description: 'LLM inference worker daemon, based on Candle. Downloaded and spawned by rbee-hive.'
     }
   ]}
 />
@@ -210,7 +210,7 @@ rbee-hive --version    # rbee-hive 0.1.0
 ~/.local/bin/          # Binaries installed here
 ~/.cache/rbee/         # Model cache and catalogs
   models/              # Downloaded models (JSON metadata)
-  workers/             # Worker binaries (JSON metadata)
+~/.local/share/rbee/   # Worker programs that the hive downloaded
 ~/.config/rbee/        # Settings, tokens and the list of machines
 ~/.local/state/rbee/   # Where the queen and hive run, and their logs
 ```

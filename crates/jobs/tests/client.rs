@@ -244,8 +244,8 @@ async fn a_cancel_that_is_refused_or_cut_is_not_reported_as_cancelled() {
     assert!(error.message.contains("may still run there: Could not reach"), "{error:?}");
 
     let (there, _) = job_that_goes_on(|mut connection| async move {
-        let refusal = "HTTP/1.1 503 X\r\nx-rbee-protocol: 4\r\ncontent-length: 4\r\n\r\nbusy";
-        send(&mut connection, refusal).await;
+        let refusal = head("503 X") + "content-length: 4\r\n\r\nbusy";
+        send(&mut connection, &refusal).await;
     })
     .await;
     let (_, events) = cancel_through(there).await;
@@ -260,7 +260,7 @@ async fn a_stream_lost_after_the_cancel_is_not_reported_as_cancelled() {
             "POST /v1/jobs" => accept_job(&mut connection).await,
             "DELETE /v1/jobs/job-1" => {
                 let body = r#"{"state":"cancelling"}"#;
-                let head = HEAD.replace("200 OK", "202 Accepted");
+                let head = head("202 Accepted");
                 let length = body.len();
                 send(&mut connection, &format!("{head}content-length: {length}\r\n\r\n{body}"))
                     .await;

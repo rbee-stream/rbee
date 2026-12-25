@@ -15,7 +15,6 @@ fn generated_types_are_current() {
     types
         .register::<Build>()
         .register::<Capabilities>()
-        .register::<CatalogWorkers>()
         .register::<HiveOperation>()
         .register::<HiveSnapshot>()
         .register::<InstalledWorkers>()

@@ -7,7 +7,6 @@
 use anyhow::{Context, Result};
 use hf_hub::api::sync::{Api, ApiBuilder};
 use hf_hub_simple_progress::{sync::callback_builder, ProgressEvent};
-use rbee_hive_artifact_catalog::VendorSource;
 use rbee_jobs::JobCtx;
 use std::path::Path;
 use std::sync::Arc;
@@ -23,7 +22,6 @@ use std::sync::Arc;
 ///
 /// ```rust,no_run
 /// use rbee_hive_model_provisioner::HuggingFaceVendor;
-/// use rbee_hive_artifact_catalog::VendorSource;
 /// use rbee_jobs::JobCtx;
 /// use std::path::Path;
 ///
@@ -220,9 +218,9 @@ impl HuggingFaceVendor {
 }
 
 
-#[async_trait::async_trait]
-impl VendorSource for HuggingFaceVendor {
-    async fn download(&self, id: &str, dest: &Path, job: &JobCtx) -> Result<u64> {
+impl HuggingFaceVendor {
+    /// Download the file of the model `id` to `dest`, and return its size in bytes
+    pub async fn download(&self, id: &str, dest: &Path, job: &JobCtx) -> Result<u64> {
         // Parse ID: "repo/model" or "repo/model:filename.gguf"
         let (repo_id, filename) = match id.split_once(':') {
             Some((repo, file)) => (repo, Some(file.to_string())),
@@ -274,7 +272,8 @@ impl VendorSource for HuggingFaceVendor {
         Ok(size)
     }
 
-    fn supports(&self, id: &str) -> bool {
+    /// Whether this is an id of a model on HuggingFace
+    pub fn supports(&self, id: &str) -> bool {
         // HuggingFace IDs must have format: "org/model" or "org/model:file.gguf"
         // Reject empty strings, URLs, and single names without org
         if id.is_empty() || id.trim().is_empty() {
@@ -286,10 +285,6 @@ impl VendorSource for HuggingFaceVendor {
         // Must contain '/' (org/model format)
         // Must NOT contain "://" (reject URLs)
         base_id.contains('/') && !base_id.contains("://")
-    }
-
-    fn name(&self) -> &str {
-        "HuggingFace"
     }
 }
 
@@ -431,22 +426,6 @@ mod tests {
     }
 
     // ========================================================================
-    // BEHAVIOR: Vendor Identity
-    // ========================================================================
-    // The vendor must correctly identify itself for logging and error messages.
-
-    #[test]
-    fn behavior_identifies_as_huggingface_vendor() {
-        let vendor = HuggingFaceVendor::new().expect("Failed to create vendor");
-
-        assert_eq!(
-            vendor.name(),
-            "HuggingFace",
-            "Vendor must identify as 'HuggingFace' for logging"
-        );
-    }
-
-    // ========================================================================
     // BEHAVIOR: Initialization
     // ========================================================================
     // The vendor must initialize successfully with default and custom caches.
@@ -472,7 +451,7 @@ mod tests {
     fn behavior_default_constructor_works() {
         let vendor = HuggingFaceVendor::default();
 
-        assert_eq!(vendor.name(), "HuggingFace", "Default constructor should create valid vendor");
+        assert!(vendor.supports("org/model"), "Default constructor should create valid vendor");
     }
 
     // ========================================================================

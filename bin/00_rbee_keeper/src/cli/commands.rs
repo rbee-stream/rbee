@@ -94,6 +94,8 @@ mod tests {
             &["rbee", "queen", "uninstall"],
             &["rbee", "queen", "rebuild"],
             &["rbee", "hive", "rebuild"],
+            &["rbee", "worker", "available"],
+            &["rbee", "worker", "get", "llm-worker-rbee-cpu"],
         ] {
             let error = Cli::try_parse_from(args).err().expect("command still exists");
             assert_eq!(error.kind(), clap::error::ErrorKind::InvalidSubcommand, "{args:?}");
@@ -107,6 +109,9 @@ mod tests {
             &["rbee", "worker", "list"],
             &["rbee", "worker", "stop", "cuda1-7f3a"],
             &["rbee", "worker", "installed"],
+            &["rbee", "worker", "spawn", "--model", "m"],
+            &["rbee", "worker", "install", "cuda"],
+            &["rbee", "worker", "remove", "cuda"],
         ] {
             assert!(Cli::try_parse_from(args).is_ok(), "{args:?}");
         }

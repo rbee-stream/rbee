@@ -33,11 +33,6 @@ const nextConfig: NextConfig = {
 				protocol: 'https',
 				hostname: 'image.civitai.com',
 			},
-			{
-				// Worker cover images, served by the worker catalog
-				protocol: 'https',
-				hostname: 'gwc.rbee.stream',
-			},
 		],
 	},
 };

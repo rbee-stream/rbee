@@ -3,9 +3,6 @@
 // Every other page is converted from its HTML (lib/agent-markdown.ts). See worker.ts.
 import {
   fetchCivitAIModels,
-  fetchGWCWorker,
-  fetchGWCWorkerReadme,
-  fetchGWCWorkers,
   fetchHuggingFaceModel,
   fetchHuggingFaceModelReadme,
   fetchHuggingFaceModels,
@@ -15,6 +12,7 @@ import { type CatalogModel, fromCivitAI, fromHuggingFace, loadCatalog } from '@/
 import { fetchCivitAIModelRaw } from '@/lib/civitai'
 import { fetchGgufFiles, type GgufFile, memoryForGb, pickGgufFile } from '@/lib/gguf'
 import { SITE } from '@/lib/seo'
+import { WORKERS, workerById } from '@/lib/workers'
 
 const DOCS = 'https://docs.rbee.stream'
 
@@ -293,78 +291,55 @@ async function civitAIModelPage(id: number): Promise<MarkdownPage | null> {
 
 // --- /workers ------------------------------------------------------------------------------------
 
-const AVAILABILITY: Record<string, string> = {
-  release: 'available',
-  beta: 'beta',
-  alpha: 'alpha',
-  'coming-soon': 'coming soon',
-}
-
-async function workersPage(): Promise<MarkdownPage> {
-  const workers = await fetchGWCWorkers({ limit: 50 })
+function workersPage(): MarkdownPage {
   return {
     title: 'Workers · rbee stream',
-    description: 'Workers are the programs that run models on your machines, for CUDA, Metal, ROCm or CPU.',
+    description: 'Workers are the programs that run models on your machines, for CUDA, Metal or CPU.',
     url: `${SITE.url}/workers`,
     body: [
       '# Workers',
       '',
-      'A worker is a separate process that runs one model on one GPU. rbee-hive installs and starts them. ' +
-        'Each worker comes in a build per backend.',
+      'A worker is a separate process that runs one model on one device. A hive downloads the build for the device by ' +
+        'itself when you start a worker.',
       '',
       table(
-        ['Worker', 'Version', 'Status', 'Backends', 'What it runs'],
-        workers.map((w) => [
-          `[${w.name}](${mdUrl(`/workers/${encodeURIComponent(w.id)}`)})`,
-          w.version,
-          AVAILABILITY[w.availability ?? 'release'] ?? w.availability,
-          [...new Set(w.variants.map((v) => v.backend))].join(', '),
-          w.description.replace(/^COMING SOON:\s*/i, ''),
+        ['Worker', 'Backends', 'What it runs'],
+        WORKERS.map((w) => [
+          `[${w.name}](${mdUrl(`/workers/${w.id}`)})`,
+          w.builds.map((build) => build.label).join(', '),
+          w.description,
         ]),
       ),
-      '',
-      'Install one on a hive with `rbee worker --hive <hive> download <worker>-<backend>`, for example ' +
-        '`rbee worker --hive gpu download llm-worker-rbee-cuda`.',
     ].join('\n'),
   }
 }
 
-async function workerPage(id: string): Promise<MarkdownPage | null> {
-  const [worker, readme] = await Promise.all([
-    fetchGWCWorker(id).catch(() => null),
-    fetchGWCWorkerReadme(id).catch(() => null),
-  ])
+function workerPage(id: string): MarkdownPage | null {
+  const worker = workerById(id)
   if (!worker) return null
-  const backends = worker.tags.filter((t) => ['cpu', 'cuda', 'metal', 'rocm'].includes(t))
-  const platforms = worker.tags.filter((t) => ['linux', 'macos', 'windows'].includes(t))
   return {
     title: `${worker.name} · rbee stream`,
-    description: worker.description || `${worker.name}, a worker that runs models on your own GPUs with rbee stream.`,
-    url: `${SITE.url}/workers/${encodeURIComponent(id)}`,
+    description: worker.description,
+    url: `${SITE.url}/workers/${id}`,
     body: [
       `# ${worker.name}`,
       '',
-      worker.description ?? '',
+      worker.description,
       '',
       table(
-        ['', ''],
-        [
-          ['ID', `\`${worker.id}\``],
-          ['Version', String(worker.metadata?.version ?? '—')],
-          ['Backends', backends.join(', ') || 'cpu'],
-          ['Platforms', platforms.join(', ') || '—'],
-          ['Model formats', String(worker.metadata?.supportedFormats ?? '—')],
-          ['License', worker.license ?? '—'],
-          ['Source', worker.url],
-        ],
+        ['Backend', 'Platforms', 'Needs'],
+        worker.builds.map((build) => [build.label, build.platforms, build.needs]),
       ),
+      '',
+      `Model formats: ${worker.formats.join(', ')}. License: ${worker.license}. Source: ${worker.source}`,
       '',
       '## Install',
       '',
+      'A start of a worker does this too. For another machine, add `--hive <name>` after `worker`.',
+      '',
       '```bash',
-      ...(backends.length ? backends : ['cpu']).map((b) => `rbee worker --hive <hive> download ${worker.id}-${b}`),
+      ...worker.builds.map((build) => build.install),
       '```',
-      ...(readme ? ['', '## README', '', nestReadme(readme)] : []),
     ].join('\n'),
   }
 }

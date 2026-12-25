@@ -1,5 +1,4 @@
-// Model and worker pages render data from HuggingFace, CivitAI and the worker catalog. Only a
-// model or worker that doesn't exist is a 404; a rate limit (429) or outage must not be, or search
+// Model pages render data from HuggingFace and CivitAI. Only a model that doesn't exist is a 404; a rate limit (429) or outage must not be, or search
 // engines drop real pages after crawling too fast. Those errors are rethrown, so Next answers 500,
 // which crawlers retry later.
 

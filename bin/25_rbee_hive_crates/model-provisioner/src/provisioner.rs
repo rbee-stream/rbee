@@ -3,7 +3,7 @@
 //! Coordinates HuggingFace vendor to provision ModelEntry artifacts.
 
 use anyhow::Result;
-use rbee_hive_artifact_catalog::{ArtifactProvisioner, ModelEntry, VendorSource};
+use rbee_hive_artifact_catalog::ModelEntry;
 use rbee_jobs::JobCtx;
 use std::path::PathBuf;
 
@@ -17,7 +17,6 @@ use crate::HuggingFaceVendor;
 ///
 /// ```rust,no_run
 /// use rbee_hive_model_provisioner::ModelProvisioner;
-/// use rbee_hive_artifact_catalog::ArtifactProvisioner;
 /// use rbee_jobs::JobCtx;
 ///
 /// # async fn example(job: JobCtx) -> anyhow::Result<()> {
@@ -84,9 +83,9 @@ impl Default for ModelProvisioner {
     }
 }
 
-#[async_trait::async_trait]
-impl ArtifactProvisioner<ModelEntry> for ModelProvisioner {
-    async fn provision(&self, id: &str, job: &JobCtx) -> Result<ModelEntry> {
+impl ModelProvisioner {
+    /// Download the model with this id
+    pub async fn provision(&self, id: &str, job: &JobCtx) -> Result<ModelEntry> {
         // Check if vendor supports this ID
         if !self.vendor.supports(id) {
             return Err(anyhow::anyhow!(
@@ -107,7 +106,8 @@ impl ArtifactProvisioner<ModelEntry> for ModelProvisioner {
         Ok(ModelEntry::new(id.to_string(), name, dest_path, size))
     }
 
-    fn supports(&self, id: &str) -> bool {
+    /// Whether this is an id of a model that can be downloaded
+    pub fn supports(&self, id: &str) -> bool {
         self.vendor.supports(id)
     }
 }

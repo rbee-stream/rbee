@@ -98,9 +98,8 @@ Authorization: Bearer rbee_...
 
 ## worker_spawn
 
-`worker_spawn` now installs the worker first when this machine has none for the backend. It
-first looks for an already-built `llm-worker-rbee-<backend>` binary (`~/.local/bin`,
-`/usr/local/bin`, `PATH`, the cargo target dir next to rbee-hive), then falls back to the worker
-catalog (`WORKER_CATALOG_URL`, default `http://localhost:8787`). Progress arrives as
-`progress` events on the job stream. The model must already be downloaded (`model_download`); the
+`worker_spawn` installs the worker program first when this machine has none for the backend: a
+`llm-worker-rbee-<backend>` of the hive's own version beside `rbee-hive`, or else the one from the
+release of that version. Without a `worker` the hive chooses the best device that a worker can run
+on, and says in a `progress` event why it passed over a better one. The model must already be downloaded (`model_download`); the
 worker is started with that file.

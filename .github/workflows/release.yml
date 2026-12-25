@@ -1,14 +1,15 @@
 name: Release
 
-# Push a tag like v0.1.0 to publish a GitHub release with prebuilt binaries.
+# Push a tag like v0.2.0 to publish a GitHub release with prebuilt binaries.
 # install.sh (served at https://rbee.stream/install) downloads them from the latest release.
-# Run it by hand with an existing tag to rebuild that release; platforms that don't build
-# this time keep the tarball already in the release.
+# It is published only with every file. Run it by hand with an existing tag to rebuild that
+# release; platforms that don't build this time keep the tarball already in it.
 #
 # rbee-<platform>-<arch>.tar.gz holds rbee (the CLI, without the desktop app), queen-rbee
 # and rbee-hive. llm-worker-rbee-<platform>-<arch>-<backend>.tar.gz holds one LLM worker;
-# rbee-hive downloads the one it needs through the worker catalog's PKGBUILDs
-# (bin/80-global-worker-catalog/public/pkgbuilds/release).
+# rbee-hive downloads the one it needs from the release of its own version. What it expects there
+# is RELEASED_BUILDS in crates/contract/src/worker.rs; crates/contract/tests/release.rs compares it
+# with this file.
 
 on:
   push:
@@ -16,7 +17,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Existing tag to build, e.g. v0.1.0
+        description: Existing tag to build, e.g. v0.2.0
         required: true
 
 permissions:
@@ -36,14 +37,11 @@ jobs:
           ref: ${{ env.TAG }}
       - name: Compare
         run: |
-          tag="${TAG#v}"
-          for crate in bin/00_rbee_keeper bin/10_queen_rbee bin/20_rbee_hive; do
-            version="$(sed -n 's/^version = "\(.*\)"/\1/p' "$crate/Cargo.toml" | head -1)"
-            if [ "$version" != "$tag" ]; then
-              echo "::error::$crate is version $version but the tag is $TAG"
-              exit 1
-            fi
-          done
+          version="$(sed -n '/^\[workspace\.package\]/,/^version/s/^version = "\(.*\)"/\1/p' Cargo.toml)"
+          if [ "v$version" != "$TAG" ]; then
+            echo "::error::Cargo.toml has version $version but the tag is $TAG"
+            exit 1
+          fi
 
   build:
     name: Build ${{ matrix.platform }}-${{ matrix.arch }}
@@ -160,13 +158,23 @@ jobs:
           path: dist/llm-worker-rbee-linux-x86_64-cuda.tar.gz
           if-no-files-found: error
 
-  # Publishes whatever built: if one platform fails, the others still ship and
-  # install.sh reports that platform's tarball as missing.
+  # Runs also when a build failed: a run by hand can take that file from the release.
   publish:
     name: Publish release
-    needs: [build, cuda-worker]
-    if: ${{ !cancelled() }}
+    needs: [check-version, build, cuda-worker]
+    if: ${{ !cancelled() && needs.check-version.result == 'success' }}
     runs-on: ubuntu-latest
+    env:
+      FILES: >-
+        rbee-linux-x86_64.tar.gz
+        rbee-linux-aarch64.tar.gz
+        rbee-macos-aarch64.tar.gz
+        rbee-macos-x86_64.tar.gz
+        llm-worker-rbee-linux-x86_64-cpu.tar.gz
+        llm-worker-rbee-linux-x86_64-cuda.tar.gz
+        llm-worker-rbee-linux-aarch64-cpu.tar.gz
+        llm-worker-rbee-macos-aarch64-metal.tar.gz
+        llm-worker-rbee-macos-x86_64-cpu.tar.gz
     steps:
       - uses: actions/checkout@v5
         with:
@@ -177,16 +185,26 @@ jobs:
           path: dist
           merge-multiple: true
 
-      - name: Keep tarballs already in the release
+      - name: Every file is there
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p '*.tar.gz' -D dist --skip-existing || true
+        run: |
+          missing=0
+          for file in $FILES; do
+            if [ -f "dist/$file" ]; then continue; fi
+            if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] &&
+              gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p "$file" -D dist; then
+              continue
+            fi
+            echo "::error::$file is missing"
+            missing=1
+          done
+          exit "$missing"
 
       - name: Checksums
         run: |
-          ls dist/rbee-*.tar.gz >/dev/null 2>&1 || { echo "::error::no platform built"; exit 1; }
           cp install.sh dist/
-          cd dist && sha256sum *.tar.gz install.sh > SHA256SUMS && cat SHA256SUMS
+          cd dist && sha256sum $FILES install.sh > SHA256SUMS && cat SHA256SUMS
 
       # Versions with a hyphen (v0.2.0-rc.1) are pre-releases, which "latest" skips.
       - uses: softprops/action-gh-release@v2

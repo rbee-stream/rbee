@@ -1,33 +1,30 @@
 //! rbee-hive: manages the models and the workers of one machine
 
 mod devices;
+mod download;
 mod job_router;
 mod operations;
 mod pairing;
-mod pkgbuild_executor;
-mod pkgbuild_parser;
-mod source_fetcher;
 mod state;
-mod worker_install;
+mod worker_builds;
 mod workers;
 
 use anyhow::Result;
 use axum::{routing::get, Json, Router};
 use clap::Parser;
 use job_router::HiveState;
-use operations::worker::WorkerSettings;
 use pairing::Pairing;
 use rbee_contract::Capabilities;
 use rbee_daemon::{Access, RunArgs, Settings, Source, HIVE};
 use rbee_hive_model_catalog::ModelCatalog;
 use rbee_hive_model_provisioner::ModelProvisioner;
-use rbee_hive_worker_catalog::WorkerCatalog;
 use rbee_jobs::Jobs;
 use std::collections::HashMap;
 use std::net::IpAddr;
 use std::sync::Arc;
 use tokio_util::sync::CancellationToken;
-use workers::Workers;
+use worker_builds::WorkerBuilds;
+use workers::{WorkerSettings, Workers};
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
@@ -80,17 +77,15 @@ async fn run(args: RunArgs, env: HashMap<String, String>) -> Result<()> {
     let source = Source::read(&HIVE, env)?;
     rbee_daemon::log_to_stderr(&source)?;
     let settings = Settings::read(&HIVE, &source, args.port)?;
-    let worker_settings = Arc::new(WorkerSettings::read(&source));
 
     let listener = rbee_daemon::listen(&HIVE, &source, &settings, VERSION).await?;
 
-    let (models, programs) = (Arc::new(ModelCatalog::new()?), Arc::new(WorkerCatalog::new()?));
-    let workers = Workers::new(&source.state_dir, models.clone(), programs.clone(), worker_settings.clone())?;
+    let models = Arc::new(ModelCatalog::new()?);
+    let (builds, worker_settings) = (WorkerBuilds::new(&source)?, WorkerSettings::read(&source));
+    let workers = Workers::new(&source.state_dir, models.clone(), builds, worker_settings)?;
     let hive = HiveState {
         model_catalog: models,
         model_provisioner: Arc::new(ModelProvisioner::new()?),
-        worker_catalog: programs,
-        settings: worker_settings,
         workers: workers.clone(),
     };
     let pairing = Arc::new(Pairing::load(source.config_dir.join("hive-tokens.json")));

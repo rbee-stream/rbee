@@ -47,8 +47,8 @@ export function InstalledWorkers() {
       empty="None yet. The hive installs one when you start the first worker."
       row={(worker) => (
         <Row
-          key={worker.id}
-          title={worker.name}
+          key={worker.path}
+          title={`Worker for ${worker.backend}`}
           detail={`${worker.version} · ${(worker.size / 1_000_000).toFixed(1)} MB`}
         />
       )}

@@ -28,6 +28,8 @@ pub struct Source {
     pub(crate) path: PathBuf,
     /// ~/.config/rbee
     pub config_dir: PathBuf,
+    /// ~/.local/share/rbee
+    pub data_dir: PathBuf,
     /// Folder of the instance records. Only from the environment, because other programs must find it too.
     pub state_dir: PathBuf,
 }
@@ -36,14 +38,15 @@ impl Source {
     /// `env` is the environment of the process.
     pub fn read(daemon: &Daemon, env: HashMap<String, String>) -> Result<Self> {
         let home = env.get("HOME").map(PathBuf::from).or_else(std::env::home_dir);
-        let config_dir = home.context("HOME is not set")?.join(".config/rbee");
+        let home = home.context("HOME is not set")?;
+        let (config_dir, data_dir) = (home.join(".config/rbee"), home.join(".local/share/rbee"));
         let path = config_dir.join(format!("{}.env", daemon.name));
         let file = match read_if_present(&path)? {
             Some(text) => parse_env_file(&text).with_context(|| path.display().to_string())?,
             None => HashMap::new(),
         };
         let state_dir = instance::state_dir(|name| env.get(name).cloned())?;
-        Ok(Self { names: daemon.settings, env, file, path, config_dir, state_dir })
+        Ok(Self { names: daemon.settings, env, file, path, config_dir, data_dir, state_dir })
     }
 
     /// The settings of the daemon whose value in the environment is not in the file too, so that one that systemd starts

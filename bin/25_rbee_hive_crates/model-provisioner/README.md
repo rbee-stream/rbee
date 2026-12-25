@@ -11,7 +11,7 @@ This crate provides model provisioning functionality for rbee-hive, downloading 
 ```
 ModelProvisioner
     ↓
-HuggingFaceVendor (implements VendorSource)
+HuggingFaceVendor
     ↓
 hf-hub crate (official HuggingFace Rust client)
     ↓
@@ -21,8 +21,6 @@ Downloads to ~/.cache/rbee/models/{model_id}/
 ## Key Components
 
 ### 1. HuggingFaceVendor
-
-Implements the `VendorSource` trait from `artifact-catalog`.
 
 **Supported ID Formats:**
 - `meta-llama/Llama-2-7b-chat-hf` - Standard HF repo
@@ -37,8 +35,6 @@ Implements the `VendorSource` trait from `artifact-catalog`.
 
 ### 2. ModelProvisioner
 
-Implements the `ArtifactProvisioner<ModelEntry>` trait.
-
 **Features:**
 - Downloads models from HuggingFace
 - Creates `ModelEntry` artifacts
@@ -51,7 +47,6 @@ Implements the `ArtifactProvisioner<ModelEntry>` trait.
 
 ```rust
 use rbee_hive_model_provisioner::ModelProvisioner;
-use rbee_hive_artifact_catalog::ArtifactProvisioner;
 use rbee_jobs::JobCtx;
 
 async fn download(job: JobCtx) -> anyhow::Result<()> {
@@ -93,14 +88,12 @@ gets from `rbee-jobs` takes the progress and carries the cancel.
   - Automatic caching
   - No Python dependencies
 
-- **async-trait** - Async trait support
 - **anyhow** - Error handling
 - **tokio** - Async runtime
 
 ### Internal Dependencies
 
-- **rbee-hive-artifact-catalog** - Shared provisioner abstractions
-- **rbee-hive-model-catalog** - ModelEntry type
+- **rbee-hive-artifact-catalog** - ModelEntry type
 - **rbee-jobs** - Progress and cancel of the job
 
 ## Storage

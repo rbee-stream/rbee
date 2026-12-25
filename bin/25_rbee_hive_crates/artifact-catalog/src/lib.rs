@@ -4,17 +4,13 @@
 
 //! rbee-hive-artifact-catalog
 //!
-//! Shared abstractions for catalog and provisioning patterns.
-//! Used by both model-catalog and worker-catalog.
+//! The catalog that model-catalog uses.
 
 /// Catalog implementations
 pub mod catalog;
-/// Provisioner abstractions
-pub mod provisioner;
 /// Core types and traits
 pub mod types;
 
 // Re-export main types
 pub use catalog::{ArtifactCatalog, FilesystemCatalog};
-pub use provisioner::{ArtifactProvisioner, VendorSource};
-pub use types::{Artifact, ArtifactStatus, ModelEntry, ModelSource, ModelType, Platform, WorkerBinary};
+pub use types::{Artifact, ArtifactStatus, ModelEntry, ModelSource, ModelType};

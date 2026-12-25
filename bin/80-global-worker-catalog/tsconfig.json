@@ -1,7 +1,0 @@
-{
-  "extends": "../../frontend/packages/typescript-config/cloudflare-worker.json",
-  "compilerOptions": {
-    "types": ["@cloudflare/workers-types", "node"]
-  },
-  "include": ["src", "tests"]
-}

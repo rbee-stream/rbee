@@ -15,7 +15,6 @@ members = [
     "bin/25_rbee_hive_crates/artifact-catalog",
     "bin/25_rbee_hive_crates/model-catalog",
     "bin/25_rbee_hive_crates/model-provisioner",
-    "bin/25_rbee_hive_crates/worker-catalog",
 
     # What crosses a process
     "crates/contract",
@@ -33,6 +32,10 @@ exclude = [
 ]
 
 resolver = "2"
+
+# The version of the release that has all programs. A hive downloads the workers of its own version.
+[workspace.package]
+version = "0.2.0"
 
 [workspace.dependencies]
 anyhow = "1"

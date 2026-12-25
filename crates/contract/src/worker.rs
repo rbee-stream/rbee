@@ -1,4 +1,4 @@
-use crate::InferRequest;
+use crate::{InferRequest, PROTOCOL};
 use serde::{Deserialize, Serialize};
 use std::fmt;
 use std::str::FromStr;
@@ -11,6 +11,11 @@ pub enum WorkerRequest {
 
 /// Exit code of a worker whose port was taken before it could listen. Its hive tries another one.
 pub const EXIT_PORT_TAKEN: i32 = 98;
+
+/// What a worker prints after its name for `--version`. Its hive starts only one of its own version and protocol.
+pub fn worker_version(version: &str) -> String {
+    format!("{version} (protocol {PROTOCOL})")
+}
 
 /// Answer to a worker's `GET /health`: with status 503 while it loads its model, and 200 after.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -37,6 +42,21 @@ pub enum WorkerHealth {
 #[serde(rename_all = "snake_case")]
 pub enum WorkerKind {
     Llm,
+}
+
+impl WorkerKind {
+    pub const ALL: [Self; 1] = [Self::Llm];
+
+    const fn name(self) -> &'static str {
+        match self {
+            Self::Llm => "llm-worker-rbee",
+        }
+    }
+
+    /// File name of its program for `backend`
+    pub fn program(self, backend: Backend) -> String {
+        format!("{}-{backend}", self.name())
+    }
 }
 
 /// What a worker computes on.
@@ -100,11 +120,18 @@ pub struct Build {
     pub min_compute: Option<(u8, u8)>,
 }
 
+impl Build {
+    /// File name of the archive in a release that holds its program
+    pub fn archive(&self) -> String {
+        format!("{}-{}-{}-{}.tar.gz", self.kind.name(), self.os, self.arch, self.backend)
+    }
+}
+
 const fn llm(os: &'static str, arch: &'static str, backend: Backend, min_compute: Option<(u8, u8)>) -> Build {
     Build { os, arch, kind: WorkerKind::Llm, backend, min_compute }
 }
 
-/// What .github/workflows/release.yml builds.
+/// What .github/workflows/release.yml builds, see tests/release.rs.
 pub const RELEASED_BUILDS: &[Build] = &[
     llm("linux", "x86_64", Backend::Cpu, None),
     llm("linux", "x86_64", Backend::Cuda, Some((8, 0))),

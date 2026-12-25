@@ -5,7 +5,7 @@
 ## Purpose
 
 Manages model files downloaded from HuggingFace or other sources.
-Built on top of `artifact-catalog` for consistency with worker-catalog.
+Built on top of `artifact-catalog`.
 
 ## Storage
 
@@ -46,7 +46,6 @@ catalog.remove("meta-llama/Llama-2-7b")?;
 Uses `artifact-catalog` as base:
 - `ModelEntry` implements `Artifact` trait
 - `ModelCatalog` delegates to `FilesystemCatalog<ModelEntry>`
-- Consistent with `worker-catalog` pattern
 
 ## Testing
 

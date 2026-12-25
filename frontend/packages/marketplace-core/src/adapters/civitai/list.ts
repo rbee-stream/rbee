@@ -101,7 +101,6 @@ export function convertCivitAIModel(model: CivitAIModel): MarketplaceModel {
 
 /**
  * MVP-compatible base models for sd-worker-rbee
- * Source: bin/80-global-worker-catalog/src/data.ts lines 242-277
  * TEAM-484: Only show models we can actually run
  */
 const MVP_BASE_MODELS = [
@@ -137,7 +136,6 @@ const MVP_BASE_MODELS = [
 
 /**
  * MVP-compatible model types for sd-worker-rbee
- * Source: bin/80-global-worker-catalog/src/data.ts lines 238-241
  */
 const MVP_MODEL_TYPES = ['Checkpoint', 'LORA']
 

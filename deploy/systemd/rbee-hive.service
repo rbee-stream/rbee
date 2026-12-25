@@ -19,8 +19,6 @@
 Description=rbee hive (models and workers on this machine)
 
 [Service]
-# Worker programs are found in ~/.local/bin
-Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
 ExecStart=%h/.local/bin/rbee-hive run
 Restart=on-failure
 RestartSec=5

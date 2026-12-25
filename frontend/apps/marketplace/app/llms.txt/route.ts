@@ -1,8 +1,8 @@
 // rbee.stream/llms.txt: what this site is and where its pages are, for AI agents (https://llmstxt.org).
 // Every page link points at the page's Markdown version; worker.ts serves those.
-import { fetchGWCWorkers } from '@rbee/marketplace-core'
 import { FEATURED_MODELS } from '@/lib/catalog'
 import { SITE } from '@/lib/seo'
+import { WORKERS } from '@/lib/workers'
 
 export const revalidate = 86400
 
@@ -10,7 +10,6 @@ const DOCS = 'https://docs.rbee.stream'
 const md = (path: string) => `${SITE.url}${path === '/' ? '/index' : path}.md`
 
 export async function GET() {
-  const workers = await fetchGWCWorkers({ limit: 50 }).catch(() => [])
   const text = [
     `# ${SITE.name}`,
     '',
@@ -36,14 +35,10 @@ export async function GET() {
         `- [${m.name}](${md(m.href)}): ${m.kindLabel.toLowerCase()} model by ${m.org}, about ${m.memoryGb} GB of memory`,
     ),
     '',
-    ...(workers.length
-      ? [
-          '## Workers',
-          '',
-          ...workers.map((w) => `- [${w.name}](${md(`/workers/${encodeURIComponent(w.id)}`)}): ${w.description}`),
-          '',
-        ]
-      : []),
+    '## Workers',
+    '',
+    ...WORKERS.map((w) => `- [${w.name}](${md(`/workers/${w.id}`)}): ${w.description}`),
+    '',
     '## Documentation',
     '',
     `- [Docs index](${DOCS}/llms.txt): every documentation page, as Markdown`,

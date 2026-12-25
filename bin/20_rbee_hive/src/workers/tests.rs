@@ -7,7 +7,6 @@ use futures::StreamExt;
 use rbee_contract::{HiveSnapshot, InferReport, JobEvent, WorkerList};
 use rbee_hive_artifact_catalog::ArtifactCatalog;
 use rbee_hive_model_catalog::ModelEntry;
-use rbee_hive_worker_catalog::{Platform, WorkerBinary};
 use rbee_jobs::{Cancel, ClientError, RemoteJob};
 use serde_json::json;
 use std::collections::{BTreeMap, BTreeSet};
@@ -40,6 +39,13 @@ fn cpu(name: &str) -> Spec {
     Spec { model: id_of_model(name), backend: Backend::Cpu, device: 0 }
 }
 
+/// The fake worker in `folder`, as the program for `backend`
+fn add_program(folder: &Path, backend: Backend) {
+    std::fs::create_dir_all(folder).unwrap();
+    // There already for the second hive in a folder
+    let _ = std::os::unix::fs::symlink(fake_worker(), folder.join(WorkerKind::Llm.program(backend)));
+}
+
 struct Hive {
     workers: Workers,
     models: Arc<ModelCatalog>,
@@ -58,10 +64,7 @@ impl Hive {
         }
         let mut state = HiveState::in_folder(folder);
         for backend in [Backend::Cpu, Backend::Cuda] {
-            let id = format!("fake-{backend}");
-            let binary = WorkerBinary::new(id, backend, Platform::current(), fake_worker(), 1, "test".into());
-            // There already for the second hive in a folder
-            let _ = state.worker_catalog.add(binary);
+            add_program(&folder.join("beside"), backend);
         }
         state.workers.limits = SHORT;
         let (workers, models, jobs) = (state.workers.clone(), state.model_catalog.clone(), Jobs::default());
@@ -413,26 +416,98 @@ async fn a_taken_port_is_tried_again_and_not_for_ever() {
     use std::os::unix::fs::PermissionsExt;
     let folder = tempfile::tempdir().unwrap();
     let hive = Hive::new(folder.path()).await;
-    let program = folder.path().join("worker");
+    let program = folder.path().join("beside/llm-worker-rbee-cpu");
     let count = folder.path().join("count");
     let use_program = |taken: u32| {
         let _ = std::fs::remove_file(&count);
         let script = format!(
-            "#!/bin/sh\necho x >> '{count}'\n[ $(wc -l < '{count}') -gt {taken} ] || exit {EXIT_PORT_TAKEN}\nexec '{fake}' \"$@\"\n",
+            "#!/bin/sh\n[ $1 = --version ] && exec '{fake}' $1\necho x >> '{count}'\n[ $(wc -l < '{count}') -gt {taken} ] || exit {EXIT_PORT_TAKEN}\nexec '{fake}' \"$@\"\n",
             count = count.display(),
             fake = fake_worker().display(),
         );
+        // Not written through the link that is there
+        std::fs::remove_file(&program).unwrap();
         std::fs::write(&program, script).unwrap();
         std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
-        let _ = hive.workers.programs.remove("fake-cpu");
-        let binary = WorkerBinary::new("fake-cpu".into(), Backend::Cpu, Platform::current(), program.clone(), 1, "test".into());
-        hive.workers.programs.add(binary).unwrap();
     };
     use_program(PORT_TRIES - 1);
     hive.ready("a", "").await;
     use_program(PORT_TRIES);
     let error = failure(hive.load("b", "").await).await;
     assert!(error.message.contains("Its port was taken"), "{error}");
+}
+
+/// A hive that has only a card that the released worker does not run on, and no program beside it
+async fn hive_with_an_old_card(folder: &Path) -> Hive {
+    let hive = Hive::new(folder).await;
+    std::fs::write(folder.join("nvidia-smi"), "#!/bin/sh\necho '0, GPU-aaaa, T4, 16384, 7.5'\n").unwrap();
+    std::fs::remove_dir_all(folder.join("beside")).unwrap();
+    hive
+}
+
+#[tokio::test]
+async fn a_program_that_a_worker_uses_is_not_removed() {
+    let folder = tempfile::tempdir().unwrap();
+    let hive = hive_with_an_old_card(folder.path()).await;
+    let programs = folder.path().join("workers").join(crate::VERSION);
+    add_program(&programs, Backend::Cpu);
+    let remove = json!({"operation": "worker_remove", "backend": "cpu"});
+
+    let job = hive.load("a", "reading 500").await;
+    hive.until(WorkerState::Starting).await;
+    assert_eq!(failure(hive.start(remove.clone()).await).await.code, ErrorCode::Conflict);
+    let id = id_of(job).await;
+    let error = failure(hive.start(remove.clone()).await).await;
+    assert_eq!(error.code, ErrorCode::Conflict);
+    assert!(error.message.contains(&id), "{error}");
+    assert!(programs.join("llm-worker-rbee-cpu").exists());
+
+    hive.stop(&id).await.unwrap();
+    hive.start(remove.clone()).await.finish::<Value>(|_| ()).await.unwrap();
+    assert!(!programs.join("llm-worker-rbee-cpu").exists());
+    assert_eq!(failure(hive.start(remove).await).await.code, ErrorCode::NotFound);
+
+    // One that runs another file does not hold it.
+    add_program(&folder.path().join("beside"), Backend::Cpu);
+    add_program(&programs, Backend::Cpu);
+    hive.ready("a", "").await;
+    hive.workers.uninstall(Backend::Cpu).unwrap();
+}
+
+#[tokio::test]
+async fn a_card_that_no_worker_runs_on_is_named_and_not_used() {
+    let folder = tempfile::tempdir().unwrap();
+    let hive = hive_with_an_old_card(folder.path()).await;
+    add_program(&folder.path().join("beside"), Backend::Cpu);
+    let reason = "T4: its compute capability is 7.5, the released cuda worker needs 8.0";
+    hive.ready("a", "").await;
+
+    let mut told = Vec::new();
+    let job = hive.start(json!({"operation": "worker_spawn", "model": "org/a"})).await;
+    let spawned = job.finish::<WorkerSpawned>(|event| told.push(event)).await.unwrap();
+    assert!(spawned.worker_id.starts_with("cpu0-"), "{spawned:?}");
+    assert!(matches!(&told[0], JobEvent::Progress { message, .. } if message == reason), "{told:?}");
+
+    // Without a question to the release, which would be 'unavailable' here
+    let error = failure(hive.start(json!({"operation": "worker_spawn", "model": "org/a", "worker": "cuda"})).await).await;
+    assert_eq!((error.code, error.message.as_str()), (ErrorCode::InvalidRequest, reason));
+}
+
+#[tokio::test]
+async fn an_upgrade_without_a_reachable_release_loses_nothing() {
+    let folder = tempfile::tempdir().unwrap();
+    let hive = Hive::new(folder.path()).await;
+    hive.ready("a", "").await;
+    tokio::join!(hive.jobs.shutdown(), hive.workers.clone().shutdown());
+
+    let hive = hive_with_an_old_card(folder.path()).await;
+    let old = folder.path().join("workers/0.0.1");
+    add_program(&old, Backend::Cpu);
+    hive.workers.restore(&hive.jobs);
+    let failed = hive.until(WorkerState::Failed).await;
+    assert!(failed.reason.as_deref().unwrap().starts_with("Could not install the cpu worker: "), "{failed:?}");
+    assert!(old.join("llm-worker-rbee-cpu").exists());
+    assert_eq!(hive.listed(), [cpu("a")]);
 }
 
 /// The state stream of a hive

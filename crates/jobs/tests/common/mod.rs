@@ -1,7 +1,7 @@
 #![allow(dead_code)]
 
 use axum::{serve::ListenerExt, Router};
-use rbee_contract::{JobError, JobEvent};
+use rbee_contract::{JobError, JobEvent, PROTOCOL};
 use rbee_jobs::{
     protocol_layer, routes, sse_events, Cancel, ClientError, JobClient, Jobs, RemoteJob,
 };
@@ -10,8 +10,10 @@ use std::future::Future;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 
-pub const HEAD: &str =
-    "HTTP/1.1 200 OK\r\nx-rbee-protocol: 4\r\nx-rbee-version: 0.0.0\r\nconnection: close\r\n";
+/// The start of an answer with this status
+pub fn head(status: &str) -> String {
+    format!("HTTP/1.1 {status}\r\nx-rbee-protocol: {PROTOCOL}\r\nx-rbee-version: 0.0.0\r\nconnection: close\r\n")
+}
 
 pub async fn serve(app: Router) -> String {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -72,13 +74,13 @@ pub async fn accept_job(connection: &mut TcpStream) {
     let length = body.len();
     send(
         connection,
-        &format!("{HEAD}content-type: application/json\r\ncontent-length: {length}\r\n\r\n{body}"),
+        &format!("{}content-type: application/json\r\ncontent-length: {length}\r\n\r\n{body}", head("200 OK")),
     )
     .await;
 }
 
 pub async fn open_stream(connection: &mut TcpStream) {
-    send(connection, &format!("{HEAD}content-type: text/event-stream\r\n\r\n")).await;
+    send(connection, &(head("200 OK") + "content-type: text/event-stream\r\n\r\n")).await;
 }
 
 /// Everything a stream gives, up to and with its end

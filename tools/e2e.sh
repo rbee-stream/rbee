@@ -13,13 +13,20 @@ cargo build --locked -p llm-worker-rbee --example fake_worker
 cargo build --locked -p rbee-keeper --no-default-features
 target="$(realpath "${CARGO_TARGET_DIR:-target}")/debug"
 
+# The programs of a release in one folder, because the hive takes the worker that is beside it
+programs="$(mktemp -d "$target/e2e.XXXXXX")"
+trap 'rm -rf "$programs"' EXIT
+worker="$programs/llm-worker-rbee-cpu"
+ln "$target"/{rbee-keeper,queen-rbee,rbee-hive} "$programs"
+ln "$target/examples/fake_worker" "$worker"
+
 # Each run is a subshell with its own $home, and with $pids of the daemons it started itself. $started has the
 # commands that stop those that the keeper started.
 stop() {
   status=$?
   for command in "${started[@]}"; do keeper $command > /dev/null 2>&1 || true; done
-  # The path is only this run's, so no other worker matches.
-  pgrep -f "$home/.*llm-worker-rbee-cpu" | xargs -r kill || true
+  # The path is only this script's, so no other worker matches.
+  pgrep -f "$worker" | xargs -r kill || true
   if [ "${#pids[@]}" -gt 0 ]; then
     kill "${pids[@]}" 2>/dev/null || true
     wait "${pids[@]}" 2>/dev/null || true
@@ -35,10 +42,6 @@ import socket, sys
 sockets = [socket.socket() for _ in range(int(sys.argv[1]))]
 for s in sockets: s.bind(("0.0.0.0", 0))
 print(*(s.getsockname()[1] for s in sockets))' "$1"
-}
-add_worker_program() { # HOME of the hive
-  mkdir -p "$1/.local/bin"
-  cp "$target/examples/fake_worker" "$1/.local/bin/llm-worker-rbee-cpu"
 }
 add_model() { # HOME of the hive, name, the words from which the fake worker takes its behaviour
   local folder="$1/.cache/rbee/models/e2e-$2-fake.gguf"
@@ -63,11 +66,10 @@ SSH
   chmod +x "$home/bin/systemctl" "$home/bin/ssh"
 }
 daemon() { # with exec, so that $! is the daemon and not a shell around it
-  exec env -i PATH="$PATH" HOME="$home" QUEEN_PORT="$queen_port" WORKER_CATALOG_URL="http://127.0.0.1:1" \
-    "${@:2}" "$target/$1"
+  exec env -i PATH="$PATH" HOME="$home" QUEEN_PORT="$queen_port" "${@:2}" "$programs/$1"
 }
 settings=() # The environment that the keeper gets, and with it a daemon that it starts
-keeper() { env -i PATH="$home/bin:$PATH" HOME="$home" "${settings[@]}" timeout 60 "$target/rbee-keeper" "$@"; }
+keeper() { env -i PATH="$home/bin:$PATH" HOME="$home" "${settings[@]}" timeout 60 "$programs/rbee-keeper" "$@"; }
 status_of() { curl -sS -o /dev/null -w '%{http_code}' "$@"; }
 expect() { # what, expected, found
   if [ "$2" != "$3" ]; then
@@ -107,13 +109,11 @@ if [ "$1" = remote ]; then
   hive_id=gpu
   hive_ip=127.0.0.2
 fi
-worker="$hive_home/.local/bin/llm-worker-rbee-cpu"
 pids=()
 started=()
 trap stop EXIT
 
 model="e2e/fake-model:fake.gguf"
-add_worker_program "$hive_home"
 add_model "$hive_home" fake-model
 
 read -r queen_port hive_port < <(free_ports 2)
@@ -121,7 +121,7 @@ queen="http://127.0.0.1:$queen_port"
 hive="http://$hive_ip:$hive_port"
 
 # Only the starts get these.
-daemons_env=(QUEEN_PORT="$queen_port" HIVE_PORT="$hive_port" WORKER_CATALOG_URL="http://127.0.0.1:1")
+daemons_env=(QUEEN_PORT="$queen_port" HIVE_PORT="$hive_port")
 queen_key=()
 case "$1" in
   file) mkdir -p "$home/.config/rbee" && echo "made-up-token" > "$home/.config/rbee/token" ;;
@@ -130,9 +130,9 @@ case "$1" in
     queen_key=(-H "Authorization: Bearer made-up-key")
     ;;
   remote)
-    ln -s "$target/rbee-hive" "$hive_home/.local/bin/rbee-hive"
-    mkdir -p "$hive_home/.config/rbee"
-    printf 'HIVE_PORT=%s\nWORKER_CATALOG_URL=http://127.0.0.1:1\n' "$hive_port" > "$hive_home/.config/rbee/hive.env"
+    mkdir -p "$hive_home/.config/rbee" "$hive_home/.local/bin"
+    ln -s "$programs/rbee-hive" "$hive_home/.local/bin/rbee-hive"
+    echo "HIVE_PORT=$hive_port" > "$hive_home/.config/rbee/hive.env"
     ;;
 esac
 serves_model() { curl -fsS "${queen_key[@]}" "$queen/v1/models" | grep -F "\"$model\""; }
@@ -242,7 +242,6 @@ daemon queen-rbee RUST_LOG=trace > "$home/queen.log" 2>&1 &
 pids+=($!)
 wait_for "the queen" curl -fsS "http://127.0.0.1:$queen_port/health"
 add_hive() { # name, address, port
-  add_worker_program "$home/$1"
   daemon rbee-hive HOME="$home/$1" RBEE_BIND_ADDR="$2" HIVE_PORT="$3" RUST_LOG=trace > "$home/hive-$1.log" 2>&1 &
   pids+=($!)
   wait_for "hive $1" curl -fsS "http://$2:$3/health"
@@ -323,7 +322,7 @@ spawn a good
 curl -sN --max-time 1 "$chat" --json "$(body good "for ever")" > "$home/chat" || true
 grep -q '"content":"You"' "$home/chat"
 wait_for "the end of the work for a chat client that is gone" is_active good 0
-env -i PATH="$PATH" HOME="$home" timeout -s INT 1 "$target/rbee-keeper" infer --model e2e/good "for ever" \
+env -i PATH="$PATH" HOME="$home" timeout -s INT 1 "$programs/rbee-keeper" infer --model e2e/good "for ever" \
   > "$home/cli" 2> "$home/cli-errors" || true
 grep -q "^You" "$home/cli"
 grep -q "Error: Cancelled" "$home/cli-errors"

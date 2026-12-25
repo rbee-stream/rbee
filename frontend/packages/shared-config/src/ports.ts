@@ -100,10 +100,6 @@ export const PORTS = {
   },
 
   // Cloudflare Workers
-  honoCatalog: {
-    dev: getPort('VITE_HONO_CATALOG_PORT', 7811),
-    prod: null, // Deployed to Cloudflare
-  },
   admin: {
     dev: getPort('VITE_ADMIN_PORT', 7825),
     prod: null, // Deployed to Cloudflare
@@ -111,7 +107,7 @@ export const PORTS = {
 } as const
 
 // TEAM-457: ServiceName for functions that expect simple {dev, prod, backend} structure
-// Excludes: worker (nested), commercial/marketplace/userDocs/honoCatalog (no backend), storybook (no backend)
+// Excludes: worker (nested), commercial/marketplace/userDocs (no backend), storybook (no backend)
 export type ServiceName = 'queen' | 'hive' | 'keeper'
 
 // Worker service names for nested worker structure

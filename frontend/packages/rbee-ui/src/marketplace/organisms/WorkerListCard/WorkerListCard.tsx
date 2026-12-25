@@ -10,31 +10,19 @@ import { Cpu } from 'lucide-react'
 import Image from 'next/image'
 import Link from 'next/link'
 
-export type WorkerType = 'cpu' | 'cuda' | 'metal' | 'rocm'
-
 export interface WorkerListCardProps {
   worker: {
-    id: string
     name: string
     description: string
-    version: string
-    backends: WorkerType[] // TEAM-501: Show all supported backends
+    /** "CUDA" */
+    backends: string[]
     imageUrl?: string
   }
   href?: string
   className?: string
 }
 
-const workerTypeConfig = {
-  cpu: { label: 'CPU', variant: 'secondary' as const },
-  cuda: { label: 'CUDA', variant: 'default' as const },
-  metal: { label: 'Metal', variant: 'accent' as const },
-  rocm: { label: 'ROCm', variant: 'destructive' as const },
-}
-
 export function WorkerListCard({ worker, href, className }: WorkerListCardProps) {
-  // TEAM-501: No longer need single type config, we show all backends
-
   const content = (
     <div
       className={cn(
@@ -60,22 +48,18 @@ export function WorkerListCard({ worker, href, className }: WorkerListCardProps)
 
       {/* Worker info */}
       <div className="p-4 flex-grow flex flex-col">
-        {/* Name and version */}
+        {/* Name */}
         <div className="mb-2">
           <h3 className="font-bold text-lg truncate">{worker.name}</h3>
-          <p className="text-xs text-muted-foreground">v{worker.version}</p>
         </div>
 
         {/* Backend badges - subtle outline style */}
         <div className="flex flex-wrap gap-1 mb-2">
-          {worker.backends.map((backend) => {
-            const config = workerTypeConfig[backend] || workerTypeConfig.cpu
-            return (
-              <Badge key={backend} variant="outline" className="text-xs">
-                {config.label}
-              </Badge>
-            )
-          })}
+          {worker.backends.map((backend) => (
+            <Badge key={backend} variant="outline" className="text-xs">
+              {backend}
+            </Badge>
+          ))}
         </div>
 
         {/* Description */}

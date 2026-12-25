@@ -22,6 +22,8 @@ fn a_hive_gets_an_operation_with_only_what_was_asked() {
             json!({"operation": "worker_spawn", "model": MODEL}),
             HiveOperation::WorkerSpawn { model: MODEL.into(), worker: None, device: None },
         ),
+        (json!({"operation": "worker_install", "backend": "cuda"}), HiveOperation::WorkerInstall { backend: Backend::Cuda }),
+        (json!({"operation": "worker_remove", "backend": "cpu"}), HiveOperation::WorkerRemove { backend: Backend::Cpu }),
     ];
     for (body, operation) in cases {
         assert_eq!(serde_json::from_value::<HiveOperation>(body.clone()).unwrap(), operation);
@@ -44,6 +46,7 @@ fn a_wrong_request_names_what_is_wrong() {
     assert!(error::<WorkerRequest>(no_input.clone()).contains("`prompt`"));
     assert!(error::<QueenRequest>(no_input).contains("`prompt`"));
 
+    assert!(error::<HiveOperation>(json!({"operation": "worker_install"})).contains("missing field `backend`"));
     let backend = json!({"operation": "worker_spawn", "model": MODEL, "worker": "tpu"});
     assert!(error::<HiveOperation>(backend).contains("unknown variant `tpu`"));
 }

@@ -133,7 +133,7 @@ install -m 755 target/release/rbee-keeper ~/.local/bin/rbee
 install -m 755 target/release/{queen-rbee,rbee-hive} ~/.local/bin/
 ```
 
-A worker is a build of its own for each kind of device. The hive takes the one in `~/.local/bin` when there is one:
+A worker is a build of its own for each kind of device. The hive takes the one beside it, when that is of the same version:
 
 ```bash
 cargo build --release -p llm-worker-rbee --no-default-features --features cuda --bin llm-worker-rbee-cuda

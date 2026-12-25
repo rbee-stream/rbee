@@ -9,17 +9,19 @@
 // TEAM-502: Updated to use HFFilterSidebar (worker-driven filters)
 // TEAM_520: Inlined HuggingFaceSidebarFilters so the page stays canonical
 
-import type { GWCWorker, MarketplaceModel } from '@rbee/marketplace-core'
-import { fetchGWCWorkers, fetchHuggingFaceModels } from '@rbee/marketplace-core'
+import type { MarketplaceModel } from '@rbee/marketplace-core'
+import { fetchHuggingFaceModels } from '@rbee/marketplace-core'
 import { HFModelListCard } from '@rbee/ui/marketplace'
 import {
   type HFFilterOptions,
   HFFilterSidebar,
   type HFFilterState,
+  type HFFilterWorker,
 } from '@rbee/ui/marketplace/organisms/HFFilterSidebar'
 import { DevelopmentBanner } from '@rbee/ui/molecules'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { buildHuggingFaceParamsFromFilters } from '@/lib/buildHuggingFaceParams'
+import { WORKERS } from '@/lib/workers'
 
 function createInitialFilters(): HFFilterState {
   return {
@@ -36,7 +38,7 @@ function createInitialFilters(): HFFilterState {
   }
 }
 
-function buildFilterOptions(workers: GWCWorker[]): HFFilterOptions {
+function buildFilterOptions(workers: HFFilterWorker[]): HFFilterOptions {
   const tasks = new Set<string>()
   const libraries = new Set<string>()
   const formats = new Set<string>()
@@ -55,7 +57,7 @@ function buildFilterOptions(workers: GWCWorker[]): HFFilterOptions {
   })
 
   return {
-    availableWorkers: workers as unknown as HFFilterOptions['availableWorkers'],
+    availableWorkers: workers,
     availableTasks: Array.from(tasks),
     availableLibraries: Array.from(libraries),
     availableFormats: Array.from(formats),
@@ -90,13 +92,11 @@ function applyParameterFilter(models: MarketplaceModel[], filters: HFFilterState
   })
 }
 
+const FILTER_OPTIONS = buildFilterOptions(WORKERS)
+
 export const dynamic = 'force-static'
 
 export default function HuggingFaceModelsPage() {
-  const [workers, setWorkers] = useState<GWCWorker[]>([])
-  const [workersLoading, setWorkersLoading] = useState(true)
-  const [workerError, setWorkerError] = useState<string | null>(null)
-
   const [filters, setFilters] = useState<HFFilterState>(createInitialFilters)
   const [searchQuery, setSearchQuery] = useState('')
   const [collapsed, setCollapsed] = useState(false)
@@ -106,43 +106,10 @@ export default function HuggingFaceModelsPage() {
   useEffect(() => {
     let cancelled = false
 
-    const loadWorkers = async () => {
-      setWorkersLoading(true)
-      try {
-        const fetchedWorkers = await fetchGWCWorkers({ limit: 50 })
-        if (!cancelled) {
-          setWorkers(fetchedWorkers)
-          setWorkerError(null)
-        }
-      } catch (error) {
-        console.error('[HuggingFaceModelsPage] Error fetching workers:', error)
-        if (!cancelled) {
-          setWorkerError('Failed to load worker compatibility; filters may be limited.')
-          setWorkers([])
-        }
-      } finally {
-        if (!cancelled) {
-          setWorkersLoading(false)
-        }
-      }
-    }
-
-    loadWorkers()
-
-    return () => {
-      cancelled = true
-    }
-  }, [])
-
-  const options = useMemo(() => buildFilterOptions(workers), [workers])
-
-  useEffect(() => {
-    let cancelled = false
-
     const run = async () => {
       setLoading(true)
       try {
-        const params = buildHuggingFaceParamsFromFilters(filters, searchQuery, workers, 50)
+        const params = buildHuggingFaceParamsFromFilters(filters, searchQuery, WORKERS, 50)
         const response = await fetchHuggingFaceModels(params)
         const items = applyParameterFilter(response.items, filters)
         if (!cancelled) {
@@ -162,7 +129,7 @@ export default function HuggingFaceModelsPage() {
     return () => {
       cancelled = true
     }
-  }, [filters, searchQuery, workers])
+  }, [filters, searchQuery])
 
   return (
     <>
@@ -173,13 +140,10 @@ export default function HuggingFaceModelsPage() {
       />
 
       <div className="container mx-auto flex gap-8">
-        {workersLoading && <p className="mt-2 text-sm text-muted-foreground">Loading worker compatibility…</p>}
-        {workerError && <p className="mt-2 text-sm text-destructive">{workerError}</p>}
-
         <aside className="shrink-0">
           <HFFilterSidebar
             filters={filters}
-            options={options}
+            options={FILTER_OPTIONS}
             searchQuery={searchQuery}
             onFiltersChange={setFilters}
             onSearchChange={setSearchQuery}

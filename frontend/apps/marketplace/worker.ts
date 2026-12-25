@@ -22,9 +22,8 @@ const app = openNext as { fetch: Fetch }
 const NOT_PAGES = /^\/(_next|agent-md|og|install(\.sh)?$|llms\.txt$|sitemap\.xml$|robots\.txt$|manifest\.webmanifest$)/
 
 /**
- * Rendered pages are kept at the edge for this long. Model, worker and listing pages fetch from
- * HuggingFace, CivitAI and the worker catalog on every render (often several seconds), and Next
- * can't cache them here: OpenNext has no incremental cache configured, so `revalidate` does nothing.
+ * Rendered pages are kept at the edge for this long. Model and listing pages fetch from
+ * HuggingFace and CivitAI on every render (often several seconds), and Next can't cache them here: OpenNext has no incremental cache configured, so `revalidate` does nothing.
  */
 const PAGE_TTL_SECONDS = 3600
 

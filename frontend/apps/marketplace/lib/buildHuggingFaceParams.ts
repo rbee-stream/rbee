@@ -1,18 +1,18 @@
-// TEAM-502: Canonical mapping from HFFilterSidebar state + GWC workers
+// TEAM-502: Canonical mapping from HFFilterSidebar state + workers
 // to HuggingFaceListModelsParams. This is the single source of truth for
 // building HF queries from worker-driven filters.
 
-import type { GWCWorker, HuggingFaceListModelsParams } from '@rbee/marketplace-core'
-import type { HFFilterState } from '@rbee/ui/marketplace/organisms/HFFilterSidebar'
+import type { HuggingFaceListModelsParams } from '@rbee/marketplace-core'
+import type { HFFilterState, HFFilterWorker } from '@rbee/ui/marketplace/organisms/HFFilterSidebar'
 
 /**
  * Build HuggingFace list-models query parameters from sidebar filter state
- * and available GWC workers.
+ * and the workers.
  */
 export function buildHuggingFaceParamsFromFilters(
   filters: HFFilterState,
   searchQuery: string,
-  workers: GWCWorker[],
+  workers: HFFilterWorker[],
   limit: number = 50,
 ): HuggingFaceListModelsParams {
   // TEAM_511: Map UI sort options to HuggingFace sort fields.

@@ -240,36 +240,9 @@ cargo deb --bin my-worker
 
 <Separator />
 
-## Registration
+## Running It
 
-### Register with Worker Catalog
-
-```rust
-// In hive startup
-let worker_catalog = WorkerCatalog::new()?;
-
-worker_catalog.register_worker(WorkerInfo {
-    id: "my-worker",
-    name: "My Custom Worker",
-    version: "0.1.0",
-    binary_path: "/usr/local/bin/my-worker",
-    worker_type: WorkerType::Custom,
-    capabilities: vec!["custom-task"],
-})?;
-```
-
-### Manual Registration
-
-```bash
-# Copy binary to system path
-sudo cp target/release/my-worker /usr/local/bin/
-
-# Make executable
-sudo chmod +x /usr/local/bin/my-worker
-
-# Test
-my-worker --version
-```
+A hive starts only rbee's own workers. Start a program of your own yourself, and send requests to it directly.
 
 <Separator />
 
@@ -349,7 +322,7 @@ async fn infer(req: InferRequest) -> Result<InferResponse> {
   />
   <LinkCard
     title="Catalog System"
-    description="Worker catalog"
+    description="Models and worker programs"
     href="/architecture/catalog-system"
   />
 </CardGrid>

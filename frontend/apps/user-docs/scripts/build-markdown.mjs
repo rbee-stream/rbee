@@ -465,7 +465,7 @@ async function main() {
     '## Optional',
     '',
     `- [All pages in one file](${SITE_URL}/llms-full.txt)`,
-    '- [rbee.stream](https://rbee.stream/llms.txt): the website, with the model and worker catalogs',
+    '- [rbee.stream](https://rbee.stream/llms.txt): the website, with the models and workers',
     '',
   ].join('\n')
   await writeFile(path.join(OUT_DIR, 'llms.txt'), llms)

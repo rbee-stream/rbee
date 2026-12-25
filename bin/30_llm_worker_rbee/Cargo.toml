@@ -1,6 +1,6 @@
 [package]
 name = "llm-worker-rbee"
-version = "0.1.1"
+version.workspace = true
 edition = "2021"
 authors = ["TEAM-000 Foundation"]
 description = "Candle-based LLM inference worker daemon with CUDA/Metal/CPU acceleration"

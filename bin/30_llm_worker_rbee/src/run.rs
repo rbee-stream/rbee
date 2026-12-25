@@ -5,7 +5,7 @@ use crate::engine::{self, Engine, Progress, Queue};
 use crate::http::{routes, Worker};
 use anyhow::{anyhow, Context, Result};
 use clap::Parser;
-use rbee_contract::{Backend, EXIT_PORT_TAKEN, PROTOCOL};
+use rbee_contract::{worker_version, Backend, EXIT_PORT_TAKEN};
 use rbee_jobs::Jobs;
 use std::future::IntoFuture;
 use std::io::{ErrorKind, IsTerminal, Write};
@@ -48,7 +48,7 @@ pub struct Args {
 }
 
 fn version() -> &'static str {
-    format!("{} (protocol {PROTOCOL})", env!("CARGO_PKG_VERSION")).leak()
+    worker_version(env!("CARGO_PKG_VERSION")).leak()
 }
 
 /// The whole program of a worker for `backend`

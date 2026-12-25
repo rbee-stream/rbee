@@ -150,5 +150,4 @@ PORTS.commercial.dev   // 7822
 PORTS.marketplace.dev  // 7823
 PORTS.userDocs.dev     // 7811
 PORTS.storybook.rbeeUi // 6006
-PORTS.honoCatalog.dev  // 8787
 ```

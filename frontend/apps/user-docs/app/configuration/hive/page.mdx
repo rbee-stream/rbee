@@ -38,6 +38,7 @@ port in the settings.
 | `RBEE_TOKEN` | the text of `~/.config/rbee/token` | The secret that callers must show |
 | `RBEE_ALLOWED_ORIGINS` | | Websites that may use the hive with a token, besides rbee.stream: `https://a.example,https://b.example` |
 | `RBEE_TRUSTED_HOSTS` | | Extra names under which programs may reach a hive without a secret |
+| `RBEE_RELEASE_URL` | the GitHub release of its version | Address of a folder with `SHA256SUMS` and the worker programs, for a mirror |
 
 A command-line flag goes before the environment, and that before `~/.config/rbee/hive.env`, a file with `NAME=value`
 lines. A value that is not valid stops the start with a message that names it. A hive that systemd starts
@@ -69,7 +70,7 @@ Who may call it is told in [Security](/configuration/security).
 
 ## Catalogs
 
-Hive maintains three catalogs for managing workers and models:
+What the hive keeps for models and workers:
 
 ### Model Catalog
 
@@ -86,20 +87,11 @@ let model_catalog = Arc::new(ModelCatalog::new()?);
 - Track model versions
 - Manage model metadata
 
-### Worker Catalog
+### Worker Programs
 
-```rust
-let worker_catalog = Arc::new(WorkerCatalog::new()?);
-```
-
-**Purpose:** Track available worker binaries
-
-**Storage:** Filesystem-based at `~/.cache/rbee/workers/` (JSON metadata files)
-
-**Operations:**
-- List worker types (CPU, CUDA, Metal)
-- Track binary versions
-- Manage worker metadata
+The hive starts the `llm-worker-rbee-<backend>` beside it when that is of its own version, and else downloads the one from the
+release of its version to `~/.local/share/rbee/workers/<version>/`. See
+[Worker Programs](/architecture/catalog-system#worker-programs).
 
 ### Model Provisioner
 
@@ -236,17 +228,15 @@ curl http://localhost:7833/health
 
 ### Catalog Initialization Failed
 
-**Check catalog directories:**
+**Check the catalog directory:**
 ```bash
 ls -la ~/.cache/rbee/models/
-ls -la ~/.cache/rbee/workers/
 ```
 
-**Recreate catalogs:**
+**Recreate it:**
 ```bash
 rm -rf ~/.cache/rbee/models/
-rm -rf ~/.cache/rbee/workers/
-rbee-hive  # Will recreate empty catalog directories
+rbee-hive  # Will recreate an empty catalog directory
 ```
 
 ---

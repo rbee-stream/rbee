@@ -6,10 +6,9 @@
 
 ```tsx
 import React, { useState, useEffect } from 'react'
-import { HFFilterSidebar, type HFFilterState, type HFFilterOptions } from '@rbee/rbee-ui'
-import type { GWCWorker } from '@rbee/marketplace-core'
+import { HFFilterSidebar, type HFFilterState, type HFFilterOptions, type HFFilterWorker } from '@rbee/rbee-ui'
 
-export const HuggingFaceModelsPage: React.FC = () => {
+export const HuggingFaceModelsPage: React.FC<{ workers: HFFilterWorker[] }> = ({ workers }) => {
   // State management
   const [filters, setFilters] = useState<HFFilterState>({
     workers: [],
@@ -25,25 +24,9 @@ export const HuggingFaceModelsPage: React.FC = () => {
   })
   
   const [searchQuery, setSearchQuery] = useState('')
-  const [workers, setWorkers] = useState<GWCWorker[]>([])
   const [models, setModels] = useState([])
   const [loading, setLoading] = useState(false)
   const [collapsed, setCollapsed] = useState(false)
-  
-  // Fetch workers from GWC API
-  useEffect(() => {
-    const fetchWorkers = async () => {
-      try {
-        const response = await fetch('/api/gwc/workers')
-        const data = await response.json()
-        setWorkers(data.workers)
-      } catch (error) {
-        console.error('Failed to fetch workers:', error)
-      }
-    }
-    
-    fetchWorkers()
-  }, [])
   
   // Build filter options from workers
   const filterOptions: HFFilterOptions = {
@@ -175,7 +158,7 @@ export const HuggingFaceModelsPage: React.FC = () => {
 }
 
 // Helper functions
-function getAvailableTasks(workers: GWCWorker[]): string[] {
+function getAvailableTasks(workers: HFFilterWorker[]): string[] {
   const tasks = new Set<string>()
   workers.forEach(worker => {
     if (worker.marketplaceCompatibility.huggingface) {
@@ -187,7 +170,7 @@ function getAvailableTasks(workers: GWCWorker[]): string[] {
   return Array.from(tasks)
 }
 
-function getAvailableLibraries(workers: GWCWorker[]): string[] {
+function getAvailableLibraries(workers: HFFilterWorker[]): string[] {
   const libraries = new Set<string>()
   workers.forEach(worker => {
     if (worker.marketplaceCompatibility.huggingface) {
@@ -199,7 +182,7 @@ function getAvailableLibraries(workers: GWCWorker[]): string[] {
   return Array.from(libraries)
 }
 
-function getAvailableFormats(workers: GWCWorker[]): string[] {
+function getAvailableFormats(workers: HFFilterWorker[]): string[] {
   const formats = new Set<string>()
   workers.forEach(worker => {
     if (worker.marketplaceCompatibility.huggingface) {
@@ -211,7 +194,7 @@ function getAvailableFormats(workers: GWCWorker[]): string[] {
   return Array.from(formats)
 }
 
-function getAvailableLanguages(workers: GWCWorker[]): string[] {
+function getAvailableLanguages(workers: HFFilterWorker[]): string[] {
   const languages = new Set<string>()
   workers.forEach(worker => {
     if (worker.marketplaceCompatibility.huggingface?.languages) {
@@ -223,7 +206,7 @@ function getAvailableLanguages(workers: GWCWorker[]): string[] {
   return Array.from(languages)
 }
 
-function getAvailableLicenses(workers: GWCWorker[]): string[] {
+function getAvailableLicenses(workers: HFFilterWorker[]): string[] {
   const licenses = new Set<string>()
   workers.forEach(worker => {
     if (worker.marketplaceCompatibility.huggingface?.licenses) {
@@ -340,7 +323,7 @@ function applyClientSideFilters(models: any[], filters: HFFilterState): any[] {
 ```tsx
 interface ActiveFiltersBarProps {
   filters: HFFilterState
-  workers: GWCWorker[]
+  workers: HFFilterWorker[]
   onFilterRemove: (filter: string, value: string) => void
 }
 
@@ -476,7 +459,7 @@ const ActiveFiltersBar: React.FC<ActiveFiltersBarProps> = ({
 
 ## Key Integration Points
 
-1. **Fetch Workers from GWC API** - Get available workers and their compatibility
+1. **Pass the Workers** - What each worker is compatible with
 2. **Build Filter Options** - Extract available tasks, formats, etc. from workers
 3. **Handle Filter Changes** - Update URL params and fetch models
 4. **Build HuggingFace Query** - Convert filters to API parameters

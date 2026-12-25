@@ -1,10 +1,10 @@
 // The pages worth finding from search: the fixed pages, every model the /models catalog shows, and
 // every worker. Model detail pages exist for any HuggingFace or CivitAI id, but the sitemap lists
 // only pages the site itself links to, so none of them is an orphan.
-import { fetchGWCWorkers } from '@rbee/marketplace-core'
 import type { MetadataRoute } from 'next'
 import { loadCatalog } from '@/lib/catalog'
 import { SITE } from '@/lib/seo'
+import { WORKERS } from '@/lib/workers'
 
 export const revalidate = 86400
 
@@ -17,7 +17,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority,
   })
 
-  const [{ models }, workers] = await Promise.all([loadCatalog(), fetchGWCWorkers({ limit: 50 }).catch(() => [])])
+  const { models } = await loadCatalog()
 
   return [
     page('/', 1, 'weekly'),
@@ -29,6 +29,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...[...new Set(models.map((m) => m.href))].map((href) =>
       page(href, href.startsWith('/models/huggingface/') ? 0.6 : 0.5, 'weekly'),
     ),
-    ...workers.map((w) => page(`/workers/${encodeURIComponent(w.id)}`, 0.5, 'weekly')),
+    ...WORKERS.map((w) => page(`/workers/${w.id}`, 0.5, 'weekly')),
   ]
 }

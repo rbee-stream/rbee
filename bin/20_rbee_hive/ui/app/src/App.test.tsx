@@ -85,7 +85,7 @@ it('shows the devices, models, workers and installed workers of the hive', async
   expect(await region('Models').findByText('0.40 GB')).toBeTruthy()
   expect(await region('Workers').findByText('cuda0-7f3a · ready')).toBeTruthy()
   expect(region('Workers').getByRole('alert').textContent).toContain('Error: The model is broken')
-  expect(await region('Installed workers').findByText('llm-worker-rbee-cuda-0.2.0-linux')).toBeTruthy()
+  expect(await region('Installed workers').findByText('Worker for cuda')).toBeTruthy()
 })
 
 it('shows why a worker did not start, after one request', async () => {

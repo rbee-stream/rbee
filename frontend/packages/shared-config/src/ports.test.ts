@@ -85,11 +85,6 @@ describe('@rbee/shared-config', () => {
       expect(PORTS.storybook.commercial).toBe(6007)
     })
 
-    it('should have honoCatalog ports', () => {
-      expect(PORTS.honoCatalog.dev).toBe(7811)
-      expect(PORTS.honoCatalog.prod).toBeNull()
-    })
-
     it('should be readonly (as const)', () => {
       // TypeScript enforces this at compile time
       // Runtime check: object should be frozen or immutable
@@ -395,7 +390,6 @@ describe('@rbee/shared-config', () => {
       validatePort(PORTS.userDocs.dev, 'userDocs.dev')
       validatePort(PORTS.storybook.rbeeUi, 'storybook.rbeeUi')
       validatePort(PORTS.storybook.commercial, 'storybook.commercial')
-      validatePort(PORTS.honoCatalog.dev, 'honoCatalog.dev')
     })
 
     it('should have no port conflicts between services', () => {
@@ -430,7 +424,6 @@ describe('@rbee/shared-config', () => {
       checkPort(PORTS.userDocs.dev, 'userDocs.dev')
       checkPort(PORTS.storybook.rbeeUi, 'storybook.rbeeUi')
       checkPort(PORTS.storybook.commercial, 'storybook.commercial')
-      checkPort(PORTS.honoCatalog.dev, 'honoCatalog.dev')
 
       expect(conflicts).toEqual([])
     })
@@ -537,7 +530,6 @@ describe('@rbee/shared-config', () => {
       expect(PORTS.commercial.prod).toBeNull()
       expect(PORTS.marketplace.prod).toBeNull()
       expect(PORTS.userDocs.prod).toBeNull()
-      expect(PORTS.honoCatalog.prod).toBeNull()
     })
   })
 

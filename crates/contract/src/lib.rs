@@ -11,8 +11,7 @@ mod state;
 mod worker;
 
 pub use hive::{
-    CatalogWorker, CatalogWorkers, HiveOperation, InstalledWorker, InstalledWorkers, ModelInfo, ModelList, ModelState,
-    WorkerList, WorkerSpawned,
+    HiveOperation, InstalledWorker, InstalledWorkers, ModelInfo, ModelList, ModelState, WorkerList, WorkerSpawned,
 };
 pub use infer::{ChatMessage, Finish, InferReport, InferRequest, Input, Sampling};
 pub use job::{ErrorCode, JobAccepted, JobError, JobEvent, PROTOCOL};
@@ -23,6 +22,6 @@ pub use state::{
     WorkerState,
 };
 pub use worker::{
-    Backend, Build, UnknownBackend, WorkerHealth, WorkerKind, WorkerRequest, EXIT_PORT_TAKEN, RELEASED_BUILDS,
-    SUPPORTED_ARCHITECTURES,
+    worker_version, Backend, Build, UnknownBackend, WorkerHealth, WorkerKind, WorkerRequest, EXIT_PORT_TAKEN,
+    RELEASED_BUILDS, SUPPORTED_ARCHITECTURES,
 };

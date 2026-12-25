@@ -23,7 +23,6 @@ export const PORTS = {
   commercial: SHARED_PORTS.commercial.dev,
   marketplace: SHARED_PORTS.marketplace.dev,
   userDocs: SHARED_PORTS.userDocs.dev,
-  honoCatalog: SHARED_PORTS.honoCatalog.dev,
   queen: SHARED_PORTS.queen.backend,
   hive: SHARED_PORTS.hive.backend,
   llmWorker: SHARED_PORTS.worker.llm.backend,

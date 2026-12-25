@@ -87,14 +87,12 @@ export function convertHFModel(model: HuggingFaceModel): MarketplaceModel {
 
 /**
  * MVP-compatible task for llm-worker-rbee
- * Source: bin/80-global-worker-catalog/src/data.ts line 112
  * TEAM-484: Only show models we can actually run
  */
 const MVP_PIPELINE_TAG = 'text-generation'
 
 /**
  * MVP-compatible library for llm-worker-rbee
- * Source: bin/80-global-worker-catalog/src/data.ts line 115
  */
 const MVP_LIBRARY = 'transformers'
 

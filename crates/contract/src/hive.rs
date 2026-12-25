@@ -1,4 +1,4 @@
-use crate::{Backend, InferRequest, WorkerInfo};
+use crate::{Backend, InferRequest, WorkerInfo, WorkerKind};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -34,19 +34,13 @@ pub enum HiveOperation {
         worker_id: String,
         request: InferRequest,
     },
+    /// `worker_spawn` does this too, when it needs to.
     WorkerInstall {
-        worker_id: String,
+        backend: Backend,
     },
     WorkerListInstalled,
-    WorkerInstalledGet {
-        worker_id: String,
-    },
     WorkerRemove {
-        worker_id: String,
-    },
-    WorkerCatalogList,
-    WorkerCatalogGet {
-        worker_id: String,
+        backend: Backend,
     },
 }
 
@@ -104,36 +98,15 @@ pub struct InstalledWorkers {
     pub workers: Vec<InstalledWorker>,
 }
 
-/// Result of `worker_installed_get`.
+/// Result of `worker_install`: a worker program that this hive can start.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(specta::Type))]
 pub struct InstalledWorker {
-    pub id: String,
-    pub name: String,
-    /// "Cpu", "Cuda", "Metal" or "Rocm"
-    pub worker_type: String,
-    /// "Linux", "MacOS" or "Windows"
-    pub platform: String,
+    pub kind: WorkerKind,
+    pub backend: Backend,
+    /// That of the hive
     pub version: String,
     /// Bytes
     pub size: u64,
     pub path: String,
-    /// RFC 3339
-    pub added_at: String,
-}
-
-/// Result of `worker_catalog_list`. `worker_catalog_get` gives the catalog's own answer.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "ts", derive(specta::Type))]
-pub struct CatalogWorkers {
-    pub workers: Vec<CatalogWorker>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "ts", derive(specta::Type))]
-pub struct CatalogWorker {
-    pub id: String,
-    pub name: String,
-    pub platforms: String,
-    pub description: String,
 }

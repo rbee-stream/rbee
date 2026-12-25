@@ -2,7 +2,7 @@
 
 [package]
 name = "rbee-hive"
-version = "0.1.1"
+version.workspace = true
 edition = "2021"
 license = "GPL-3.0-or-later"
 build = "build.rs"
@@ -21,7 +21,9 @@ path = "src/lib.rs"
 axum = { workspace = true }
 tokio = { workspace = true, features = ["full"] }
 tokio-util = "0.7"
-sha2 = { workspace = true } # Pairing tokens are stored as SHA-256 hashes
+sha2 = { workspace = true } # Pairing tokens are stored as SHA-256 hashes, and downloads are checked
+flate2 = "1"
+tar = { version = "0.4", default-features = false }
 rust-embed = "8.5" # The web page
 
 # CLI
@@ -29,10 +31,9 @@ clap = { version = "4", features = ["derive"] }
 
 # Error handling
 anyhow = "1.0"
-thiserror = "1.0"  # TEAM-378: For PKGBUILD parser/executor error types
 tracing = "0.1"  # TEAM-284: For heartbeat logging
 chrono = "0.4"  # TEAM-372: For RFC3339 timestamps in SSE events
-libc = "0.2"  # TEAM-388: For process group killing (Unix signals)
+libc = "0.2"  # Signals to the workers
 
 # TEAM-284: Hive contract types (includes heartbeat)
 rbee-contract = { path = "../../crates/contract" }
@@ -57,9 +58,6 @@ rand = "0.8"
 
 # TEAM-273: Shared artifact catalog abstraction
 rbee-hive-artifact-catalog = { path = "../25_rbee_hive_crates/artifact-catalog" }
-
-# TEAM-274: Worker catalog for binary management
-rbee-hive-worker-catalog = { path = "../25_rbee_hive_crates/worker-catalog" }
 
 [dev-dependencies]
 tower = { version = "0.5", features = ["util"] }

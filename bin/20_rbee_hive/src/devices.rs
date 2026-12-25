@@ -1,6 +1,6 @@
 //! The devices of this machine that a worker can run on
 
-use rbee_contract::{Backend, Device, DeviceType, ErrorCode, JobError};
+use rbee_contract::{Backend, Device, DeviceType};
 use std::path::PathBuf;
 use std::process::Stdio;
 use std::time::Duration;
@@ -79,7 +79,7 @@ fn ram_gb() -> u32 {
 }
 
 /// The devices of a machine with this answer of nvidia-smi. `apple` says whether it is an Apple Silicon Mac.
-fn describe(nvidia_smi: &str, apple: bool, cores: usize, ram_gb: u32) -> Vec<Device> {
+pub(crate) fn describe(nvidia_smi: &str, apple: bool, cores: usize, ram_gb: u32) -> Vec<Device> {
     let metal = apple.then(|| Device {
         id: "GPU-0".to_string(),
         name: "Apple Silicon GPU".to_string(),
@@ -123,18 +123,6 @@ fn card(line: &str) -> Option<Device> {
     })
 }
 
-/// The device for a worker: the first that is what the request asks for
-pub(crate) fn choose(devices: &[Device], backend: Option<Backend>, index: Option<u32>) -> Result<&Device, JobError> {
-    let asked = |device: &&Device| {
-        backend.is_none_or(|backend| device.backend == backend) && index.is_none_or(|index| device.index == index)
-    };
-    devices.iter().find(asked).ok_or_else(|| {
-        let backend = backend.map(|backend| format!("{backend} ")).unwrap_or_default();
-        let message = format!("This machine has no {backend}device {}", index.unwrap_or(0));
-        JobError::new(ErrorCode::InvalidRequest, message)
-    })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -156,21 +144,6 @@ mod tests {
         let ids: Vec<&str> = devices.iter().map(|device| device.id.as_str()).collect();
         assert_eq!(ids, ["GPU-0", "GPU-1", "CPU-0"]);
         assert_eq!((devices[1].vram_gb, devices[1].compute_capability.as_deref()), (None, None));
-    }
-
-    #[test]
-    fn a_worker_runs_on_what_was_asked_or_on_the_best_device() {
-        let chosen = |devices: &[Device], backend, index| {
-            choose(devices, backend, index).map(|device| (device.backend, device.index)).map_err(|error| error.code)
-        };
-        let (cuda, metal) = (describe(RTX_3090, false, 16, 62), describe("", true, 8, 16));
-        assert_eq!(chosen(&cuda, None, None), Ok((Backend::Cuda, 0)));
-        assert_eq!(chosen(&cuda, Some(Backend::Cpu), None), Ok((Backend::Cpu, 0)));
-        assert_eq!(chosen(&metal, None, None), Ok((Backend::Metal, 0)));
-        assert_eq!(chosen(&describe("", false, 16, 62), None, None), Ok((Backend::Cpu, 0)));
-        for (backend, index) in [(None, Some(1)), (Some(Backend::Cuda), Some(1)), (Some(Backend::Metal), None)] {
-            assert_eq!(chosen(&cuda, backend, index), Err(ErrorCode::InvalidRequest), "{backend:?} {index:?}");
-        }
     }
 
     #[tokio::test]

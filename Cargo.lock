@@ -1604,6 +1604,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "filetime"
+version = "0.2.30"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e1255e7a9f1902190d4c10a75f2f7f495d3d3ce13e9ba26e6c48683a0f4dbed7"
+dependencies = [
+ "cfg-if",
+ "libc",
+]
+
+[[package]]
 name = "find-msvc-tools"
 version = "0.1.16"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3180,7 +3190,7 @@ checksum = "47d9d19d1d6efa0109d2f65ff4c85cddd50bd572e5a00127ab10987290bcefae"
 
 [[package]]
 name = "llm-worker-rbee"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "axum 0.8.9",
@@ -4242,7 +4252,7 @@ checksum = "d55d956fa96f5ec02be2e13af0e20391a5aa83d6a074e3ad368959d0fab299ea"
 
 [[package]]
 name = "queen-rbee"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "async-stream",
@@ -4493,7 +4503,7 @@ dependencies = [
 
 [[package]]
 name = "rbee-contract"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "rbee-contract",
  "serde",
@@ -4504,7 +4514,7 @@ dependencies = [
 
 [[package]]
 name = "rbee-daemon"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "axum 0.8.9",
@@ -4528,13 +4538,14 @@ dependencies = [
 
 [[package]]
 name = "rbee-hive"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "async-stream",
  "axum 0.8.9",
  "chrono",
  "clap",
+ "flate2",
  "futures",
  "libc",
  "rand 0.8.8",
@@ -4543,7 +4554,6 @@ dependencies = [
  "rbee-hive-artifact-catalog",
  "rbee-hive-model-catalog",
  "rbee-hive-model-provisioner",
- "rbee-hive-worker-catalog",
  "rbee-jobs",
  "reqwest 0.12.28",
  "rust-embed",
@@ -4551,8 +4561,8 @@ dependencies = [
  "serde_json",
  "sha2 0.10.9",
  "sysinfo",
+ "tar",
  "tempfile",
- "thiserror 1.0.69",
  "tokio",
  "tokio-util",
  "tower",
@@ -4561,13 +4571,11 @@ dependencies = [
 
 [[package]]
 name = "rbee-hive-artifact-catalog"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
- "async-trait",
  "chrono",
  "rbee-contract",
- "rbee-jobs",
  "serde",
  "serde_json",
  "tempfile",
@@ -4575,7 +4583,7 @@ dependencies = [
 
 [[package]]
 name = "rbee-hive-model-catalog"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "dirs 5.0.1",
@@ -4585,10 +4593,9 @@ dependencies = [
 
 [[package]]
 name = "rbee-hive-model-provisioner"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
- "async-trait",
  "dirs 5.0.1",
  "hf-hub 0.4.3",
  "hf-hub-simple-progress",
@@ -4599,19 +4606,8 @@ dependencies = [
 ]
 
 [[package]]
-name = "rbee-hive-worker-catalog"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "dirs 5.0.1",
- "rbee-contract",
- "rbee-hive-artifact-catalog",
- "tempfile",
-]
-
-[[package]]
 name = "rbee-jobs"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "async-stream",
@@ -4632,7 +4628,7 @@ dependencies = [
 
 [[package]]
 name = "rbee-keeper"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "axum 0.8.9",
@@ -5878,6 +5874,16 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 2.0.119",
+]
+
+[[package]]
+name = "tar"
+version = "0.4.47"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "371538b942cd836601a670383ddda29bd103594ebfeec5b0aa66e3de8365287c"
+dependencies = [
+ "filetime",
+ "libc",
 ]
 
 [[package]]

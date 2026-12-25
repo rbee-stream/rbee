@@ -21,13 +21,6 @@ min_compute: [number, number] | null }
  */
 export type Capabilities = { devices: Device[] }
 
-export type CatalogWorker = { id: string; name: string; platforms: string; description: string }
-
-/**
- * Result of `worker_catalog_list`. `worker_catalog_get` gives the catalog's own answer.
- */
-export type CatalogWorkers = { workers: CatalogWorker[] }
-
 export type ChatMessage = { 
 /**
  * "system", "user" or "assistant"
@@ -81,7 +74,11 @@ export type HiveOperation = { operation: "model_download"; model: string } | { o
 /**
  * Also takes a worker that failed off the list.
  */
-{ operation: "worker_stop"; worker_id: string } | { operation: "infer"; worker_id: string; request: InferRequest } | { operation: "worker_install"; worker_id: string } | { operation: "worker_list_installed" } | { operation: "worker_installed_get"; worker_id: string } | { operation: "worker_remove"; worker_id: string } | { operation: "worker_catalog_list" } | { operation: "worker_catalog_get"; worker_id: string }
+{ operation: "worker_stop"; worker_id: string } | { operation: "infer"; worker_id: string; request: InferRequest } | 
+/**
+ * `worker_spawn` does this too, when it needs to.
+ */
+{ operation: "worker_install"; backend: Backend } | { operation: "worker_list_installed" } | { operation: "worker_remove"; backend: Backend }
 
 /**
  * What a hive sends on `/v1/state/stream`: all of it at first and after each change.
@@ -95,25 +92,17 @@ export type InferRequest = ({ messages: ChatMessage[] } | { prompt: string }) & 
 stop: string[] }) & { model: string }
 
 /**
- * Result of `worker_installed_get`.
+ * Result of `worker_install`: a worker program that this hive can start.
  */
-export type InstalledWorker = { id: string; name: string; 
+export type InstalledWorker = { kind: WorkerKind; backend: Backend; 
 /**
- * "Cpu", "Cuda", "Metal" or "Rocm"
+ * That of the hive
  */
-worker_type: string; 
-/**
- * "Linux", "MacOS" or "Windows"
- */
-platform: string; version: string; 
+version: string; 
 /**
  * Bytes
  */
-size: number; path: string; 
-/**
- * RFC 3339
- */
-added_at: string }
+size: number; path: string }
 
 /**
  * Result of `worker_list_installed`.

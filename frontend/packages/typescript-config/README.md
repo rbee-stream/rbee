@@ -78,7 +78,7 @@ Choose the config that matches your project type:
 
 ### `cloudflare-worker.json` - Cloudflare Workers
 
-**Use for:** Cloudflare Workers (marketplace, global-worker-catalog, admin)
+**Use for:** Cloudflare Workers (marketplace, admin)
 
 ```json
 {

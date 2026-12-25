@@ -52,7 +52,6 @@ All ports from PORT_CONFIGURATION.md are now properly configured in shared-confi
 - ✅ sd-worker: 8081
 - ✅ comfy-worker: 8188 (PLANNED)
 - ✅ vllm-worker: 8000 (PLANNED)
-- ✅ hono-catalog: 8787
 
 **Frontend Services:**
 - ✅ keeper: 5173

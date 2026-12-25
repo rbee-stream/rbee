@@ -1,11 +1,9 @@
 //! Starts the job for an operation
 
 use crate::operations::model;
-use crate::operations::worker::{self, WorkerSettings};
 use rbee_contract::{HiveOperation, JobError, WorkerList};
 use rbee_hive_model_catalog::ModelCatalog;
 use rbee_hive_model_provisioner::ModelProvisioner;
-use rbee_hive_worker_catalog::WorkerCatalog;
 use crate::workers::Workers;
 use rbee_jobs::{JobCtx, Jobs, Policy};
 use serde_json::{to_value, Value};
@@ -16,8 +14,6 @@ use std::sync::Arc;
 pub(crate) struct HiveState {
     pub(crate) model_catalog: Arc<ModelCatalog>,
     pub(crate) model_provisioner: Arc<ModelProvisioner>,
-    pub(crate) worker_catalog: Arc<WorkerCatalog>,
-    pub(crate) settings: Arc<WorkerSettings>,
     pub(crate) workers: Workers,
 }
 
@@ -25,21 +21,26 @@ pub(crate) struct HiveState {
 impl HiveState {
     /// A hive that keeps everything in `dir`
     pub(crate) fn in_folder(dir: &std::path::Path) -> Self {
-        let settings = Arc::new(WorkerSettings {
-            catalog_url: "http://127.0.0.1:1".into(),
-            from_source: false,
-            path: dir.display().to_string(),
-            library_path: "/made/up".into(),
-            log: None,
-        });
+        let settings = crate::workers::WorkerSettings { path: dir.display().to_string(), log: None };
+        let builds = Self::builds_in_folder(dir);
         let models = Arc::new(ModelCatalog::with_dir(dir.join("models")).unwrap());
-        let programs = Arc::new(WorkerCatalog::with_dir(dir.join("workers")).unwrap());
         Self {
-            workers: Workers::new(&dir.join("state"), models.clone(), programs.clone(), settings.clone()).unwrap(),
+            workers: Workers::new(&dir.join("state"), models.clone(), builds, settings).unwrap(),
             model_catalog: models,
             model_provisioner: Arc::new(ModelProvisioner::with_cache_dir(dir.join("cache")).unwrap()),
-            worker_catalog: programs,
-            settings,
+        }
+    }
+
+    /// Programs in `dir` for a hive on Linux, without a release to reach
+    pub(crate) fn builds_in_folder(dir: &std::path::Path) -> crate::worker_builds::WorkerBuilds {
+        crate::worker_builds::WorkerBuilds {
+            beside: dir.join("beside"),
+            folder: dir.join("workers"),
+            release_url: "http://127.0.0.1:1".into(),
+            platform: ("linux", "x86_64"),
+            library_path: "/made/up".into(),
+            http: rbee_jobs::JobClient::http(),
+            locks: Default::default(),
         }
     }
 }
@@ -55,7 +56,7 @@ pub(crate) fn accept(jobs: &Jobs, hive: &HiveState, operation: HiveOperation) ->
 }
 
 async fn run(operation: HiveOperation, hive: HiveState, job: JobCtx) -> anyhow::Result<Value> {
-    let HiveState { model_catalog: models, model_provisioner: provisioner, worker_catalog, settings, workers } = hive;
+    let HiveState { model_catalog: models, model_provisioner: provisioner, workers } = hive;
     Ok(match operation {
         HiveOperation::ModelDownload { model } => to_value(model::download(&model, &models, &provisioner, &job).await?)?,
         HiveOperation::ModelList => to_value(model::list(&models))?,
@@ -67,12 +68,9 @@ async fn run(operation: HiveOperation, hive: HiveState, job: JobCtx) -> anyhow::
         HiveOperation::WorkerList => to_value(WorkerList { workers: workers.changes().workers() })?,
         HiveOperation::WorkerStop { worker_id } => to_value(workers.stop(&worker_id).await?)?,
         HiveOperation::Infer { worker_id, request } => workers.infer(&worker_id, request, &job).await?,
-        HiveOperation::WorkerInstall { worker_id } => to_value(worker::install(&worker_id, &settings, worker_catalog, &job).await?)?,
-        HiveOperation::WorkerListInstalled => to_value(worker::list_installed(&worker_catalog))?,
-        HiveOperation::WorkerInstalledGet { worker_id } => to_value(worker::installed_get(&worker_id, &worker_catalog)?)?,
-        HiveOperation::WorkerRemove { worker_id } => to_value(worker::remove(&worker_id, &worker_catalog)?)?,
-        HiveOperation::WorkerCatalogList => to_value(worker::catalog_list(&settings).await?)?,
-        HiveOperation::WorkerCatalogGet { worker_id } => worker::catalog_get(&worker_id, &settings).await?,
+        HiveOperation::WorkerInstall { backend } => to_value(workers.install(backend, &job).await?)?,
+        HiveOperation::WorkerListInstalled => to_value(workers.installed())?,
+        HiveOperation::WorkerRemove { backend } => to_value(workers.uninstall(backend)?)?,
     })
 }
 
@@ -121,7 +119,7 @@ mod tests {
             (json!({"operation": "model_get", "id": "org/repo"}), ErrorCode::NotFound),
             (json!({"operation": "model_delete", "id": "org/repo:a.gguf"}), ErrorCode::NotFound),
             (json!({"operation": "model_download", "model": "https://x"}), ErrorCode::InvalidRequest),
-            (json!({"operation": "worker_remove", "worker_id": "w"}), ErrorCode::NotFound),
+            (json!({"operation": "worker_remove", "backend": "cpu"}), ErrorCode::NotFound),
             (json!({"operation": "worker_spawn", "model": "org/repo", "worker": "cpu"}), ErrorCode::NotFound),
             (json!({"operation": "worker_spawn", "model": "org/repo", "device": 7}), ErrorCode::InvalidRequest),
             (json!({"operation": "worker_stop", "worker_id": "cpu0-1a2b"}), ErrorCode::NotFound),

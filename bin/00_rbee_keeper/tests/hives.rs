@@ -22,7 +22,7 @@ state="$HOME/.local/state/rbee"
 mkdir -p "$state" "$HOME/.config/rbee"
 echo "$*" >> "$HOME/hive.log"
 case "$1" in
-  --version) echo "rbee-hive $(cat "$HOME/version" 2>/dev/null || echo 0.1.1)" ;;
+  --version) echo "rbee-hive $(cat "$HOME/version" 2>/dev/null || echo 1.2.3)" ;;
   share)
     [ -e "$HOME/bind" ] || [ "$2" = --show ] || echo 0.0.0.0 > "$HOME/bind"
     echo "{\"port\":$(cat "$TEST/port"),\"bind\":\"$(cat "$HOME/bind")\",\"token\":\"$(cat "$TEST/token")\"}" ;;
@@ -35,7 +35,7 @@ case "$1" in
   status)
     [ -e "$HOME/runs" ] || { echo '{"state":"stopped"}'; exit 3; }
     echo "{\"state\":\"running\",\"pid\":7,\"url\":\"http://127.0.0.1:1\",\"port\":$(cat "$TEST/port"),\"bind\":\"0.0.0.0\",
-      \"version\":\"0.1.1\",\"supervised\":false,\"log\":\"$state/hive.log\"}" ;;
+      \"version\":\"1.2.3\",\"supervised\":false,\"log\":\"$state/hive.log\"}" ;;
   *) exit 9 ;;
 esac
 "#;
@@ -294,7 +294,7 @@ fn a_code_that_can_not_be_had_is_an_error_of_its_own() {
 /// A release for this platform, whose programs are scripts
 fn release(test: &Test) {
     std::fs::create_dir_all(test.path("release")).unwrap();
-    test.program("release/rbee-hive", &HIVE.replace("|| echo 0.1.1", "|| echo 9.9.9"));
+    test.program("release/rbee-hive", &HIVE.replace("|| echo 1.2.3", "|| echo 9.9.9"));
     test.program("release/rbee", "#!/bin/sh\necho rbee 9.9.9\n");
     test.program("release/queen-rbee", "#!/bin/sh\n");
     let script = r#"cd "$0"
@@ -322,7 +322,7 @@ fn an_install_starts_a_hive_that_ran_again_and_keeps_its_settings() {
     assert_eq!(test.read("box/bind"), "10.0.0.5");
 
     // A file of the user, which is not taken when it does not run there
-    test.program("mine", &HIVE.replace("|| echo 0.1.1", "|| echo 7.7.7"));
+    test.program("mine", &HIVE.replace("|| echo 1.2.3", "|| echo 7.7.7"));
     let mine = test.path("mine").display().to_string();
     let said = test.rbee(&["hive", "install", "box", "--binary", &mine]);
     assert!(said.code == 0 && said.err.contains("7.7.7"), "{}", said.err);

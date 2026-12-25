@@ -1,6 +1,6 @@
 [package]
 name = "rbee-hive-artifact-catalog"
-version = "0.1.0"
+version.workspace = true
 edition = "2021"
 
 [dependencies]
@@ -8,9 +8,7 @@ anyhow = "1.0"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 chrono = { version = "0.4", features = ["serde"] }
-async-trait = "0.1"
 rbee-contract = { path = "../../../crates/contract" }
-rbee-jobs = { path = "../../../crates/jobs" }
 
 [dev-dependencies]
 tempfile = "3.8"

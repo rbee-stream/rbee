@@ -1,6 +1,8 @@
 //! The hive as a process: its settings, its record and its end
 
-use rbee_contract::{ErrorCode, InferReport, JobEvent, WorkerInfo, WorkerList, WorkerSpawned, WorkerState};
+use rbee_contract::{
+    ErrorCode, InferReport, JobEvent, WorkerInfo, WorkerList, WorkerSpawned, WorkerState, RELEASED_BUILDS,
+};
 use rbee_daemon::{local, read, State, HIVE};
 use rbee_jobs::JobClient;
 use serde_json::json;
@@ -16,7 +18,13 @@ const ALREADY_RUNS: i32 = 4;
 
 /// The hive with a home folder of its own, and only these settings in its environment
 fn hive(home: &Path, env: &[(&str, &str)]) -> Command {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_rbee-hive"));
+    // A folder of its own too, because the hive takes the workers that are beside it
+    let programs = home.join("programs");
+    let program = programs.join("rbee-hive");
+    std::fs::create_dir_all(&programs).unwrap();
+    // Linked, not copied: another test that forks now would keep a new program open for writing.
+    let _ = std::fs::hard_link(env!("CARGO_BIN_EXE_rbee-hive"), &program);
+    let mut command = Command::new(program);
     command.args(["--port", "0"]).env_clear().env("HOME", home).envs(env.iter().copied());
     command.stdout(Stdio::null()).stderr(Stdio::piped()).kill_on_drop(true);
     command
@@ -51,7 +59,7 @@ async fn client(home: &Path, process: &mut Child) -> JobClient {
 
 #[tokio::test]
 async fn it_does_not_start_with_a_wrong_or_unsafe_setting() {
-    let home = tempfile::tempdir().unwrap();
+    let home = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
     let mut command = Command::new(env!("CARGO_BIN_EXE_rbee-hive"));
     command.env_clear().env("HOME", home.path()).env("HIVE_PORT", "78x3");
     assert!(refusal(&mut command, 1).await.contains("HIVE_PORT=78x3 is not valid"));
@@ -62,7 +70,7 @@ async fn it_does_not_start_with_a_wrong_or_unsafe_setting() {
 
 #[tokio::test]
 async fn it_runs_and_stops_when_its_log_can_not_be_written() {
-    let home = tempfile::tempdir().unwrap();
+    let home = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
     let state_dir = home.path().join(".local/state/rbee");
     let unread = |command: &mut Command| {
         let (reader, writer) = std::io::pipe().unwrap();
@@ -85,16 +93,16 @@ async fn it_runs_and_stops_when_its_log_can_not_be_written() {
 
 #[tokio::test]
 async fn a_stop_ends_its_jobs_and_its_record() {
-    let home = tempfile::tempdir().unwrap();
+    let home = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
     let config = home.path().join(".config/rbee");
     std::fs::create_dir_all(&config).unwrap();
     std::fs::write(config.join("token"), "made-up\n").unwrap();
     let state_dir: PathBuf = home.path().join(".local/state/rbee");
 
-    // A worker catalog that takes a question and never answers
-    let catalog = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let catalog_url = format!("http://{}", catalog.local_addr().unwrap());
-    let env = [("WORKER_CATALOG_URL", catalog_url.as_str())];
+    // A release that takes a question and never answers
+    let release = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let release_url = format!("http://{}", release.local_addr().unwrap());
+    let env = [("RBEE_RELEASE_URL", release_url.as_str())];
     let mut process = hive(home.path(), &env).spawn().unwrap();
     let client = client(home.path(), &mut process).await;
     assert_eq!(client.token.as_deref(), Some("made-up"));
@@ -102,8 +110,10 @@ async fn a_stop_ends_its_jobs_and_its_record() {
 
     let state = client.http.get(format!("{}/v1/state/stream", client.base_url)).bearer_auth("made-up");
     let state = state.send().await.unwrap().error_for_status().unwrap();
-    let mut job = client.start(&json!({"operation": "worker_catalog_list"})).await.unwrap();
-    let _question = timeout(Duration::from_secs(10), catalog.accept()).await.unwrap().unwrap();
+    let here = (std::env::consts::OS, std::env::consts::ARCH);
+    let build = RELEASED_BUILDS.iter().find(|build| (build.os, build.arch) == here).unwrap();
+    let mut job = client.start(&json!({"operation": "worker_install", "backend": build.backend})).await.unwrap();
+    let _question = timeout(Duration::from_secs(10), release.accept()).await.unwrap().unwrap();
 
     // SAFETY: a signal to a process that this test started and has not waited for.
     unsafe { libc::kill(process.id().unwrap() as i32, libc::SIGTERM) };
@@ -137,9 +147,9 @@ async fn list(client: &JobClient) -> Vec<WorkerInfo> {
 
 #[tokio::test]
 async fn a_killed_hive_takes_its_worker_along_and_the_next_one_starts_it_again() {
-    let home = tempfile::tempdir().unwrap();
+    let home = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
     let model = home.path().join(".cache/rbee/models/org-a-a.gguf");
-    let programs = home.path().join(".local/bin");
+    let programs = home.path().join("programs");
     std::fs::create_dir_all(&model).unwrap();
     std::fs::create_dir_all(&programs).unwrap();
     let test = std::env::current_exe().unwrap();

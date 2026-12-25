@@ -1,15 +1,15 @@
 # Catalog System Architecture
 
-The catalog system manages worker binaries and model artifacts across the rbee stream cluster using SQLite databases and a distributed provisioning system.
+The catalog system manages the models and worker programs of each machine.
 
 <Separator />
 
 ## Overview
 
-rbee stream uses three catalogs to manage artifacts:
+A hive has three parts for them:
 
 1. **Model Catalog** - Tracks downloaded models and metadata
-2. **Worker Catalog** - Tracks available worker binaries
+2. **Worker Programs** - The programs that run the models
 3. **Model Provisioner** - Downloads models from HuggingFace
 
 <Separator />
@@ -84,75 +84,21 @@ let model = catalog.get("llama-3-8b")?;
 
 <Separator />
 
-## Worker Catalog
+## Worker Programs
 
-### Purpose
+A worker is one program for each kind of device: `llm-worker-rbee-cpu`, `llm-worker-rbee-cuda` (NVIDIA) and
+`llm-worker-rbee-metal` (Apple Silicon). A hive uses only those of its own version:
 
-Tracks available worker binaries and their capabilities using filesystem-based storage.
-
-### Storage Location
+1. the one beside `rbee-hive`, when you built it yourself
+2. else the one from the release of its version, which it downloads and checks against the release's `SHA256SUMS`
 
 ```bash
-~/.cache/rbee/workers/
+~/.local/share/rbee/workers/<version>/
 ```
 
-**Each worker gets its own directory with metadata:**
-```
-~/.cache/rbee/workers/
-├── llm-worker-cpu/
-│   └── metadata.json
-├── llm-worker-cuda/
-│   └── metadata.json
-└── ...
-```
-
-### Metadata Format
-
-Each `metadata.json` file contains:
-
-```json
-{
-  "artifact": {
-    "id": "llm-worker-cuda",
-    "name": "LLM Worker (CUDA)",
-    "version": "0.1.0",
-    "binary_path": "/usr/local/bin/llm-worker-cuda",
-    "worker_type": "cuda",
-    "capabilities": ["text-generation"],
-    "status": "Available"
-  },
-  "created_at": "2025-11-08T15:30:00Z",
-  "updated_at": "2025-11-08T15:35:00Z"
-}
-```
-
-**Note:** The catalog uses **filesystem storage (JSON files)**, not SQLite.
-
-### Worker Types
-
-- **CPU Workers** - `llm-worker-cpu` (universal)
-- **CUDA Workers** - `llm-worker-cuda` (NVIDIA GPUs)
-- **Metal Workers** - `llm-worker-metal` (Apple Silicon)
-
-### Operations
-
-**List Workers:**
-```rust
-let catalog = WorkerCatalog::new()?;
-let workers = catalog.list()?;
-```
-
-**Register Worker:**
-```rust
-catalog.register_worker(WorkerInfo {
-    id: "llm-worker-cuda",
-    name: "LLM Worker (CUDA)",
-    version: "0.1.0",
-    binary_path: "/usr/local/bin/llm-worker-cuda",
-    worker_type: WorkerType::Cuda,
-    ...
-})?;
-```
+A start of a worker downloads what it needs. `rbee worker install <backend>` does only that, `rbee worker installed` lists the
+downloaded programs, and `rbee worker remove <backend>` removes one that no worker uses. After an upgrade of the hive the
+folder of the old version goes as soon as the new program is there.
 
 <Separator />
 
@@ -206,11 +152,6 @@ println!("Downloaded: {}/{} bytes", progress.downloaded, progress.total);
 │   └── mistral-7b-q4_0/
 │       ├── metadata.json
 │       └── mistral-7b-q4_0.gguf
-├── workers/                   # Worker catalog (filesystem)
-│   ├── llm-worker-cpu/
-│   │   └── metadata.json     # Worker metadata
-│   └── llm-worker-cuda/
-│       └── metadata.json
 └── tmp/                       # Temporary download files
     └── *.part
 ```
@@ -221,35 +162,8 @@ println!("Downloaded: {}/{} bytes", progress.downloaded, progress.total);
 # Ensure proper permissions
 chmod 755 ~/.cache/rbee/
 chmod 755 ~/.cache/rbee/models/
-chmod 755 ~/.cache/rbee/workers/
 chmod 644 ~/.cache/rbee/models/*/metadata.json
 chmod 644 ~/.cache/rbee/models/*.gguf
-```
-
-<Separator />
-
-## Worker Catalog Server
-
-### Hono on Cloudflare Workers
-
-rbee stream includes a worker catalog server built with Hono on Cloudflare Workers for distributing worker binaries.
-
-**Location:** `bin/80-hono-worker-catalog/`
-
-**Port:** `8787` (development)
-
-### Endpoints
-
-- `GET /workers` - List available workers
-- `GET /workers/{id}` - Get worker metadata
-- `GET /workers/{id}/download` - Download worker binary
-
-### Development
-
-```bash
-cd bin/80-hono-worker-catalog
-pnpm install
-pnpm dev  # Runs on port 8787
 ```
 
 <Separator />
@@ -263,12 +177,6 @@ pnpm dev  # Runs on port 8787
 let model_catalog = Arc::new(
     ModelCatalog::new()
         .expect("Failed to initialize model catalog")
-);
-
-// Initialize worker catalog
-let worker_catalog = Arc::new(
-    WorkerCatalog::new()
-        .expect("Failed to initialize worker catalog")
 );
 
 // Initialize model provisioner
@@ -286,7 +194,6 @@ On first run, catalog directories are created automatically:
 $ rbee-hive
 🐝 Starting rbee-hive on port 7835
 📚 Model catalog initialized (0 models)
-🔧 Worker catalog initialized (0 binaries)
 📥 Model provisioner initialized (HuggingFace)
 ✅ Listening on http://0.0.0.0:7835
 ✅ Hive ready
@@ -294,8 +201,7 @@ $ rbee-hive
 
 **What happens:**
 1. Creates `~/.cache/rbee/models/` directory
-2. Creates `~/.cache/rbee/workers/` directory
-3. Initializes empty catalogs (no metadata files yet)
+2. Initializes an empty catalog (no metadata files yet)
 
 <Separator />
 
@@ -310,7 +216,6 @@ Catalogs are **local to each hive**. There is no automatic synchronization acros
 ```bash
 # Copy entire catalog directory from one hive to another
 scp -r ~/.cache/rbee/models/ hive2:~/.cache/rbee/
-scp -r ~/.cache/rbee/workers/ hive2:~/.cache/rbee/
 ```
 
 ### Future: Distributed Catalog
@@ -329,7 +234,6 @@ Planned features for multi-hive deployments:
 ```bash
 # Remove corrupted catalog directories
 rm -rf ~/.cache/rbee/models/
-rm -rf ~/.cache/rbee/workers/
 
 # Restart hive (will recreate empty catalogs)
 rbee-hive
@@ -374,7 +278,7 @@ rm ~/.cache/rbee/models/*.gguf
   />
   <LinkCard
     title="Job Operations"
-    description="Worker catalog operations"
+    description="Operations for models and workers"
     href="/reference/job-operations"
   />
 </CardGrid>

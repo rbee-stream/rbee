@@ -9,8 +9,7 @@ Unified, styled typography components for blog posts to ensure consistency and p
 Styled heading component with automatic anchor links and consistent spacing.
 
 **Features:**
-- Automatic ID generation from heading text
-- Anchor link on hover (#)
+- Anchor link on hover (#), when it has an id
 - Consistent spacing and sizing
 - Border bottom for H2 headings
 - Gradient and accent variants
@@ -19,19 +18,16 @@ Styled heading component with automatic anchor links and consistent spacing.
 ```tsx
 import { BlogHeading } from '@rbee/ui/molecules'
 
-<BlogHeading level="h2">Introduction</BlogHeading>
+<BlogHeading level="h2" id="introduction">Introduction</BlogHeading>
 <BlogHeading level="h3">Getting Started</BlogHeading>
 <BlogHeading level="h4" variant="accent">Advanced Topics</BlogHeading>
-<BlogHeading level="h2" variant="gradient" id="custom-id">
-  Custom Anchor ID
-</BlogHeading>
 ```
 
 **Props:**
 - `level`: `'h2' | 'h3' | 'h4' | 'h5' | 'h6'` (default: `'h2'`)
 - `variant`: `'default' | 'gradient' | 'accent'` (default: `'default'`)
-- `id`: Optional custom ID for anchor links
-- `showAnchor`: Show anchor link on hover (default: `true`)
+- `id`: For links to it
+- `showAnchor`: Show anchor link on hover, when it has an id (default: `true`)
 
 ---
 
@@ -318,7 +314,7 @@ export default function BlogPost() {
 ## Benefits
 
 ✅ **Consistent styling** - All headings and lists look the same across blog posts  
-✅ **Automatic anchor links** - Headings get automatic # links for sharing  
+✅ **Anchor links** - Headings with an id get # links for sharing  
 ✅ **Better accessibility** - Semantic HTML with proper ARIA labels  
 ✅ **Dark mode support** - All components work in light and dark themes  
 ✅ **Less code** - Reusable components instead of repetitive HTML  

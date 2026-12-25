@@ -1,9 +1,8 @@
 import type { Metadata } from 'next'
+import { ThemeProvider } from 'next-themes'
 import { getPageMap } from 'nextra/page-map'
 import { Layout } from 'nextra-theme-docs'
-// Import order: app CSS (JIT scanning) → UI CSS (tokens) → Nextra theme
 import './globals.css'
-import '@rbee/ui/styles.css'
 import 'nextra-theme-docs/style.css'
 import { InstallCopyCounter } from '@/components/InstallCopyCounter'
 import { Navigation } from '@/components/Navigation'
@@ -71,21 +70,24 @@ export default async function RootLayout({
         <script defer src="https://statsfor.app/t.js" data-site="st_dd6576d4148706c86e64" />
       </head>
       <body className="bg-background text-foreground">
-        <InstallCopyCounter />
-        <Navigation />
-        <main id="main">
-          <Layout
-            pageMap={pageMap}
-            docsRepositoryBase={`${GITHUB_URL}/tree/development/frontend/apps/user-docs/app`}
-            sidebar={{
-              defaultMenuCollapseLevel: 1,
-              toggleButton: true,
-            }}
-            footer={footerContent}
-          >
-            {children}
-          </Layout>
-        </main>
+        {/* Around the navigation too. That of Nextra, in its Layout, then does nothing. */}
+        <ThemeProvider attribute="class" disableTransitionOnChange>
+          <InstallCopyCounter />
+          <Navigation />
+          <main id="main">
+            <Layout
+              pageMap={pageMap}
+              docsRepositoryBase={`${GITHUB_URL}/tree/development/frontend/apps/user-docs/app`}
+              sidebar={{
+                defaultMenuCollapseLevel: 1,
+                toggleButton: true,
+              }}
+              footer={footerContent}
+            >
+              {children}
+            </Layout>
+          </main>
+        </ThemeProvider>
       </body>
     </html>
   )

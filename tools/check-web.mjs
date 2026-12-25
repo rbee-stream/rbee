@@ -2,6 +2,9 @@
 //   - a file of @rbee/ui, or of the marketplace's components and lib, that no app reaches through its imports
 //   - a file of @rbee/ui that needs Next, which the pages of the queen, the hive and the keeper do not have
 //   - an export of @rbee/ui that is no file
+//   - a style sheet that nothing imports, or that takes a font, a picture or another sheet from the internet
+//   - an app that does not have exactly one sheet of its own with that of @rbee/ui in it: of two sheets with Tailwind's
+//     classes, a plain class of the later one beats a responsive class of the other
 //   - a --filter in the root package.json for a package that is not there, or a workspace folder that is not there
 // frontend/apps/admin and frontend/apps/commercial are private submodules that CI does not fetch, and rbee does not
 // ship them. What only they use is listed in only-for-submodule-apps.json of @rbee/ui, and goes with them.
@@ -155,12 +158,8 @@ const unitOf = (path) => {
 
 const problems = []
 
-const shipped = reach(
-  Object.keys(APPS)
-    .filter((folder) => !Object.values(SUBMODULES).includes(folder))
-    .flatMap(rootsOf)
-    .concat(NAMED),
-)
+const SHIPPED_APPS = Object.keys(APPS).filter((folder) => !Object.values(SUBMODULES).includes(folder))
+const shipped = reach(SHIPPED_APPS.flatMap(rootsOf).concat(NAMED))
 const files = (folder, pattern) =>
   find(folder, pattern).filter((path) => !isBeside(path) && !isBarrel(path) && !shipped.has(path))
 for (const path of files(MARKETPLACE, '{components,lib}/**/*.{ts,tsx}'))
@@ -186,8 +185,30 @@ for (const path of shipped) {
     problems.push(`${short(path)}: needs Next`)
 }
 
+const styled = [...SHIPPED_APPS.map((folder) => APPS[folder]), UI]
+const importedCss = new Set()
+for (const path of styled.flatMap((folder) => find(folder, '{,.storybook/}**/*.{ts,tsx,css}'))) {
+  for (const [, specifier] of readFileSync(path, 'utf8').matchAll(
+    /^(?:@import |import .*)["'](.+\.css|@rbee\/ui\/globals)["']/gm,
+  )) {
+    importedCss.add(resolve(specifier, path))
+  }
+}
+for (const folder of SHIPPED_APPS) {
+  const imports = find(APPS[folder], '**/*.{ts,tsx}').flatMap((path) =>
+    [...readFileSync(path, 'utf8').matchAll(/^import .*'(.+\.css)'$/gm)].map(([, specifier]) => [specifier, path]),
+  )
+  const own = imports.map(([specifier, path]) => resolve(specifier, path)).filter(Boolean)
+  if (own.length !== 1 || !/^@import "@rbee\/ui\/globals";$/m.test(readFileSync(own[0], 'utf8')))
+    problems.push(`${folder}: must have one style sheet, which imports @rbee/ui/globals`)
+}
+for (const path of styled.flatMap((folder) => find(folder, '**/*.css'))) {
+  if (!importedCss.has(path)) problems.push(`${short(path)}: nothing imports it`)
+  if (/(@import\s+|url\(\s*)["']?(https?:)?\/\//i.test(readFileSync(path, 'utf8')))
+    problems.push(`${short(path)}: needs the internet`)
+}
+
 for (const [name, target] of Object.entries(uiExports)) {
-  if (target.startsWith('./dist/')) continue
   if (globSync(target, { cwd: UI }).length === 0)
     problems.push(`${short(UI)}/package.json: the export ${name} is no file`)
 }

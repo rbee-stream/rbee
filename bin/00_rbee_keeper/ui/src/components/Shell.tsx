@@ -1,8 +1,10 @@
 // The layout around the pages: titlebar, sidebar and log
 
+import { Button } from '@rbee/ui/atoms'
 import { MessageSquare } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { Panel, PanelGroup, PanelResizeHandle } from 'react-resizable-panels'
+import { useLocation } from 'react-router-dom'
 import { LogPanel } from '../log/LogPanel'
 import { useLog } from '../log/useLog'
 import { CustomTitlebar } from './CustomTitlebar'
@@ -12,6 +14,7 @@ import { KeeperSidebar } from './KeeperSidebar'
 export function Shell({ children }: { children: ReactNode }) {
   // Here, so that it also gets the lines while its panel is closed.
   const { log, clear } = useLog()
+  const { pathname } = useLocation()
   const [showLog, setShowLog] = useState(true)
 
   return (
@@ -23,7 +26,9 @@ export function Shell({ children }: { children: ReactNode }) {
       <PanelGroup direction="horizontal" autoSaveId="keeper-layout" className="flex-1">
         {/* Left sidebar - navigation - resizable */}
         <Panel id="sidebar" defaultSize={20} minSize={15} maxSize={30} order={1}>
-          <KeeperSidebar />
+          <ErrorBoundary fallbackMessage="The sidebar can not be shown.">
+            <KeeperSidebar />
+          </ErrorBoundary>
         </Panel>
 
         <PanelResizeHandle className="w-1 bg-transparent hover:bg-blue-500 transition-colors" />
@@ -31,17 +36,22 @@ export function Shell({ children }: { children: ReactNode }) {
         {/* Page content area - scrollable container - takes remaining space */}
         <Panel id="main" minSize={30} order={2}>
           <div className="relative h-full">
-            <main className="h-full overflow-y-auto text-foreground">{children}</main>
+            <main className="h-full overflow-y-auto text-foreground">
+              {/* By its key, so that another page works again. */}
+              <ErrorBoundary key={pathname} fallbackMessage="This page can not be shown.">
+                {children}
+              </ErrorBoundary>
+            </main>
 
             {!showLog && (
-              <button
-                type="button"
+              <Button
+                size="icon"
                 onClick={() => setShowLog(true)}
-                className="absolute top-4 right-4 p-2 rounded-lg text-primary-foreground hover:bg-primary/90 shadow-lg transition-colors"
+                className="absolute top-4 right-4 shadow-lg"
                 aria-label="Open log"
               >
-                <MessageSquare className="h-5 w-5" />
-              </button>
+                <MessageSquare className="size-5" />
+              </Button>
             )}
           </div>
         </Panel>

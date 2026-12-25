@@ -147,9 +147,13 @@ export async function loadModel(slug: string): Promise<HuggingFaceModel | null> 
   return id ? fetchModel(id).catch(nullIfMissing) : null
 }
 
+/** A README without the metadata that HuggingFace keeps in front of it, between two lines of only `---` */
+export const withoutFrontMatter = (readme: string) =>
+  readme.replace(/^---[ \t]*\r?\n(?:.*\r?\n)*?---[ \t]*(?:\r?\n|$)/, '')
+
 export interface ModelPage {
   model: HuggingFaceModel
-  /** Absent when there is none, or it could not be loaded */
+  /** Without front matter. Absent when there is none, or it could not be loaded */
   readme?: string
   /** null when they could not be loaded */
   files: GgufFiles | null
@@ -168,5 +172,6 @@ export async function loadModelPage(slug: string): Promise<ModelPage | null> {
       return null
     }),
   ])
-  return { model, files, incomplete: files === null || readme === undefined, ...(readme && { readme }) }
+  const text = readme && withoutFrontMatter(readme).trim()
+  return { model, files, incomplete: files === null || readme === undefined, ...(text && { readme: text }) }
 }

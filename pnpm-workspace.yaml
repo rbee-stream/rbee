@@ -6,11 +6,15 @@ packages:
   - frontend/packages/rbee-ui
   - frontend/packages/tailwind-config
   - frontend/packages/typescript-config
+  - frontend/packages/vite-config
   - frontend/packages/env-config
   - frontend/packages/client
   - bin/00_rbee_keeper/ui
   - bin/10_queen_rbee/ui/app
   - bin/20_rbee_hive/ui/app
+
+catalog:
+  vite: npm:rolldown-vite@7.1.14
 
 onlyBuiltDependencies:
   - esbuild

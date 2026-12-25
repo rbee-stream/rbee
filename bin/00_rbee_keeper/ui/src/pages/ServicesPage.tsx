@@ -1,10 +1,10 @@
 // The queen, the hives, and the way to install another hive
 
-import { PageContainer } from '@rbee/ui/molecules'
 import { hive, queen, useMachines } from '@/services/services'
 import { InstallHiveCard } from '../components/cards/InstallHiveCard'
 import { ServiceCard } from '../components/cards/ServiceCard'
 import { ErrorAlert } from '../components/ErrorAlert'
+import { PageContainer } from '../components/PageContainer'
 
 export default function ServicesPage() {
   // Each card asks for its own status, so a slow machine holds up no other.
@@ -13,7 +13,6 @@ export default function ServicesPage() {
     <PageContainer
       title="Services"
       description="Manage Queen and Hive services"
-      padding="default"
       helperText={[
         {
           title: 'Queen',

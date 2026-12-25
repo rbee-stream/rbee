@@ -16,7 +16,9 @@
       "!target",
       "!tools/untangle",
       "!frontend/packages/client/src/generated.ts",
-      "!bin/00_rbee_keeper/ui/src/generated"
+      "!bin/00_rbee_keeper/ui/src/generated",
+      "!**/pnpm-lock.yaml",
+      "!**/wrangler.jsonc"
     ]
   },
   "formatter": {
@@ -28,24 +30,7 @@
     "bracketSameLine": false,
     "bracketSpacing": true,
     "expand": "auto",
-    "useEditorconfig": true,
-    "includes": [
-      "**",
-      "!**/node_modules/",
-      "!**/pnpm-lock.yaml",
-      "!**/.next/",
-      "!**/.wrangler/",
-      "!**/dist/",
-      "!**/build/",
-      "!**/cloudflare-env.d.ts",
-      "!**/next-env.d.ts",
-      "!**/*.log",
-      "!**/dev-server.log",
-      "!**/wrangler.jsonc",
-      "!**/components.json",
-      "!**/generated.ts",
-      "!**/worker-configuration.d.ts"
-    ]
+    "useEditorconfig": true
   },
   "linter": {
     "enabled": true,
@@ -58,25 +43,7 @@
       "correctness": {
         "noUnusedFunctionParameters": "warn"
       }
-    },
-    "includes": [
-      "**",
-      "!**/node_modules/",
-      "!**/pnpm-lock.yaml",
-      "!**/.next/",
-      "!**/.wrangler/",
-      "!**/dist/",
-      "!**/build/",
-      "!**/cloudflare-env.d.ts",
-      "!**/next-env.d.ts",
-      "!**/*.log",
-      "!**/dev-server.log",
-      "!**/wrangler.jsonc",
-      "!**/components.json",
-      "!**/generated.ts",
-      "!**/globals.css",
-      "!**/worker-configuration.d.ts"
-    ]
+    }
   },
   "javascript": {
     "formatter": {

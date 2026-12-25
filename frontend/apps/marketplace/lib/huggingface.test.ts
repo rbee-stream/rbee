@@ -5,7 +5,7 @@ import { civitaiId, fetchCivitAIModels } from './civitai'
 import { shellWord } from './commands'
 import recorded from './fixtures/huggingface.json'
 import { ggufFilesOf, memoryForGb, obstacleTo, otherVersionsHref, pickGgufFile } from './gguf'
-import { fetchGgufFiles, fetchModel, fetchModels, huggingFaceId, modelsUrl } from './huggingface'
+import { fetchGgufFiles, fetchModel, fetchModels, huggingFaceId, modelsUrl, withoutFrontMatter } from './huggingface'
 import { EVERYTHING, type HuggingFaceSearch, readSearch, writeSearch } from './huggingface-search'
 import { renderMarkdownPage } from './markdown-pages'
 import { UpstreamError, withUnavailableStatus } from './upstream'
@@ -27,6 +27,14 @@ function answer(answers: Record<string, () => Response>) {
 }
 const refused = (status: number) => () => new Response('', { status })
 const page = (path: string) => renderMarkdownPage(new URL(`https://rbee.stream${path}`))
+
+it('takes the front matter off a README by whole lines, and nothing else', () => {
+  expect(withoutFrontMatter('---\nbase: foo---bar\nlicense: mit\n---\n# Model\n\n---\nend')).toBe('# Model\n\n---\nend')
+  expect(withoutFrontMatter('---\r\nlicense: mit\r\n---\r\n# Model')).toBe('# Model')
+  expect(withoutFrontMatter('---\n---\n# Model')).toBe('# Model')
+  const rule = '---\n\nText\n\n| a |\n|---|\n| b |\n'
+  expect(withoutFrontMatter(rule)).toBe(rule)
+})
 
 describe('the search', () => {
   const full: HuggingFaceSearch = { search: 'llama 3', sort: 'trending', languages: ['en', 'fr'] }

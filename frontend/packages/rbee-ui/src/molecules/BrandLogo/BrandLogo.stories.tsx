@@ -80,15 +80,6 @@ import { BrandLogo } from '@rbee/ui/molecules'
         category: 'Appearance',
       },
     },
-    priority: {
-      control: 'boolean',
-      description: 'Whether to prioritize loading (for above-the-fold images)',
-      table: {
-        type: { summary: 'boolean' },
-        defaultValue: { summary: 'false' },
-        category: 'Performance',
-      },
-    },
     as: {
       control: 'select',
       options: ['div', 'span'],

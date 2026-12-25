@@ -1,0 +1,30 @@
+{
+  "extends": ["//"],
+  "tasks": {
+    "build": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/bin/00_rbee_keeper/tauri.conf.json",
+        "$TURBO_ROOT$/bin/10_queen_rbee/ui/app/vite.config.ts",
+        "$TURBO_ROOT$/bin/20_rbee_hive/ui/app/vite.config.ts"
+      ]
+    },
+    "typecheck": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/bin/00_rbee_keeper/tauri.conf.json",
+        "$TURBO_ROOT$/bin/10_queen_rbee/ui/app/vite.config.ts",
+        "$TURBO_ROOT$/bin/20_rbee_hive/ui/app/vite.config.ts"
+      ]
+    },
+    "test": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/package.json",
+        "$TURBO_ROOT$/bin/00_rbee_keeper/tauri.conf.json",
+        "$TURBO_ROOT$/bin/10_queen_rbee/ui/app/vite.config.ts",
+        "$TURBO_ROOT$/bin/20_rbee_hive/ui/app/vite.config.ts"
+      ]
+    }
+  }
+}

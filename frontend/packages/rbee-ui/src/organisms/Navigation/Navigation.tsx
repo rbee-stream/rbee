@@ -49,10 +49,10 @@ export function Navigation({ config }: NavigationProps) {
               {/* Zone A: Logo + Brand */}
               {config.logoHref ? (
                 <Link href={config.logoHref} aria-label="Go to homepage">
-                  <BrandLogo priority />
+                  <BrandLogo />
                 </Link>
               ) : (
-                <BrandLogo priority />
+                <BrandLogo />
               )}
 
               {/* Zone B: Navigation (Desktop) - Config-driven */}

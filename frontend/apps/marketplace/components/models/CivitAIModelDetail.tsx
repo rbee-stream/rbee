@@ -98,9 +98,7 @@ export function CivitAIModelDetail({ model }: CivitAIModelDetailProps) {
           <CivitAIImageGallery images={currentVersion.images} modelName={model.name} />
 
           {/* Description - TEAM-478: Show main model description only */}
-          {model.description && (
-            <MarkdownContent html={model.description} asCard={false} className="prose-sm" linkBase={civitaiBase} />
-          )}
+          {model.description && <MarkdownContent content={model.description} linkBase={civitaiBase} />}
         </div>
 
         {/* Right Column (span 1) - Details Sidebar */}
@@ -145,12 +143,7 @@ export function CivitAIModelDetail({ model }: CivitAIModelDetailProps) {
           {currentVersion?.description && (
             <Card className="p-6 space-y-4 shadow-lg">
               <h3 className="font-semibold text-lg">Version Notes</h3>
-              <MarkdownContent
-                html={currentVersion.description}
-                asCard={false}
-                className="prose-sm"
-                linkBase={civitaiBase}
-              />
+              <MarkdownContent content={currentVersion.description} linkBase={civitaiBase} />
             </Card>
           )}
 

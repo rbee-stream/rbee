@@ -5,8 +5,6 @@ import { cn } from '@rbee/ui/utils'
 export interface BrandLogoProps {
   /** Additional CSS classes */
   className?: string
-  /** Passed to BrandMark */
-  priority?: boolean
   /** Size variant */
   size?: 'sm' | 'md' | 'lg'
   /** Wrapper element type - use 'div' for static logo, or wrap with your own Link component */
@@ -19,10 +17,10 @@ const sizeClasses = {
   lg: 'gap-3',
 }
 
-export function BrandLogo({ className, priority = false, size = 'md', as: Component = 'div' }: BrandLogoProps) {
+export function BrandLogo({ className, size = 'md', as: Component = 'div' }: BrandLogoProps) {
   return (
     <Component className={cn('flex items-center', sizeClasses[size], className)}>
-      <BrandMark size={size} priority={priority} />
+      <BrandMark size={size} />
       <BrandWordmark size={size} />
     </Component>
   )

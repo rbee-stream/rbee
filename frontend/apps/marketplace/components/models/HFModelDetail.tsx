@@ -41,8 +41,7 @@ export function HFModelDetail({ model }: { model: HFModelDetailData }) {
           {/* TEAM-464: README Documentation */}
           {model.readmeMarkdown && (
             <MarkdownContent
-              markdown={model.readmeMarkdown}
-              asCard={false}
+              content={model.readmeMarkdown}
               linkBase={`${HUGGINGFACE_URL}/${model.id}/blob/main/`}
               imageBase={`${HUGGINGFACE_URL}/${model.id}/resolve/main/`}
             />

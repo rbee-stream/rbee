@@ -1,24 +1,16 @@
 /**
- * 🚨 TAILWIND V4 SOURCE CSS 🚨
+ * The style sheet of @rbee/ui: Tailwind, the theme, the fonts, and the classes of the controls.
  *
- * This is the SOURCE file for Tailwind compilation.
- *
- * ✅ Storybook imports THIS file directly (enables JIT for arbitrary values)
- * ✅ Apps import the pre-built CSS: import '@rbee/ui/styles.css'
- * ✅ An app with many classes of its own imports THIS file in its sheet, so that all utilities stand in one
- *    sheet, in Tailwind's order (the marketplace does)
- * ✅ @source directive scans UI package files for Tailwind classes
- * ✅ Vite plugin (@tailwindcss/vite) handles JIT compilation
- *
- * IMPORTANT: For arbitrary values to work in Storybook, you MUST import
- * this source file, not the pre-built dist/index.css
+ * Each app has one sheet of its own that imports this one and names its own files with @source, so that all utilities
+ * stand in Tailwind's order. With two sheets a plain class of the later one beats a responsive class of the other.
  */
 
-/* @import for fonts must come first */
 @import "./fonts.css";
 
 @import "tailwindcss";
+@import "tw-animate-css";
 @import "@repo/tailwind-config";
 @import "./theme-tokens.css";
 
 @source "../**/*.{ts,tsx}";
+@source not "../**/*.{stories,test}.{ts,tsx}";

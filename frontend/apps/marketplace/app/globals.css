@@ -1,11 +1,8 @@
 /**
- * The site's only style sheet: the theme, fonts and controls of @rbee/ui from their source, compiled together with
- * the classes of this app. With the pre-built @rbee/ui/styles.css beside it there would be two sheets of utilities,
- * and a plain class of the later one (flex-col) beats a responsive class of the other (lg:flex-row).
+ * The one style sheet of the site: that of @rbee/ui, with the classes of the files here.
  */
 
 @import "@rbee/ui/globals";
-@import "tw-animate-css";
 
 @source "../app/**/*.{ts,tsx}";
 @source "../components/**/*.{ts,tsx}";

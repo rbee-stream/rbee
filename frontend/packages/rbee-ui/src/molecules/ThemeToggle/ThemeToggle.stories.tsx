@@ -10,26 +10,14 @@ const meta: Meta<typeof ThemeToggle> = {
       description: {
         component: `
 ## Overview
-ThemeToggle is a button molecule that toggles between light and dark themes. It uses next-themes for theme management and displays appropriate icons for each state.
-
-## Composition
-This molecule is composed of:
-- **IconButton**: Base button component
-- **Sun icon**: Displayed in dark mode
-- **Moon icon**: Displayed in light mode
-- **Theme hook**: next-themes useTheme hook
-- **Hydration safety**: Prevents hydration mismatches
+A button that changes between the light and the dark theme, and keeps the choice. It shows a moon in the light theme and a
+sun in the dark one. An app whose theme has another owner, such as next-themes, passes \`setTheme\`.
 
 ## When to Use
 - Navigation (header theme toggle)
 - Settings panels (theme preferences)
 - User controls (accessibility options)
 - Anywhere users need to switch themes
-
-## Variants
-- **Light mode**: Shows moon icon
-- **Dark mode**: Shows sun icon
-- **Loading state**: Shows sun icon during hydration
 
 ## Used In Commercial Site
 Used in:

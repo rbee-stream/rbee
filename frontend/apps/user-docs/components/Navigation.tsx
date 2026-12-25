@@ -4,9 +4,10 @@ import { IconButton, Sheet, SheetContent, SheetTitle, SheetTrigger } from '@rbee
 import { GitHubIcon } from '@rbee/ui/icons'
 import { BrandLogo, ThemeToggle } from '@rbee/ui/molecules'
 import { cn } from '@rbee/ui/utils'
-import { Menu, X } from 'lucide-react'
+import { Menu } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
+import { useTheme } from 'next-themes'
 import { useState } from 'react'
 import { GITHUB_URL, SITE_URL } from '@/lib/site'
 
@@ -38,6 +39,7 @@ function Links({ className, onClick }: { className: string; onClick?: () => void
 
 export function Navigation() {
   const [menuOpen, setMenuOpen] = useState(false)
+  const { setTheme } = useTheme()
   const closeMenu = () => setMenuOpen(false)
   return (
     <>
@@ -54,7 +56,7 @@ export function Navigation() {
       >
         <div className="px-4 sm:px-6 lg:px-8 mx-auto max-w-7xl grid grid-cols-[auto_1fr_auto] items-center h-16 md:h-14">
           <Link href={SITE_URL} aria-label="Go to homepage">
-            <BrandLogo priority />
+            <BrandLogo />
           </Link>
 
           <div className="hidden md:flex items-center justify-center gap-4 font-sans">
@@ -68,7 +70,7 @@ export function Navigation() {
                   <GitHubIcon size={20} />
                 </a>
               </IconButton>
-              <ThemeToggle />
+              <ThemeToggle setTheme={setTheme} />
             </div>
             <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
               <SheetTrigger asChild>
@@ -77,11 +79,8 @@ export function Navigation() {
                 </IconButton>
               </SheetTrigger>
               <SheetContent side="right" className="w-[min(400px,100vw)] sm:w-[400px] p-0 overflow-y-auto">
-                <div className="flex items-center justify-between p-4 border-b border-border">
-                  <SheetTitle className="text-lg font-semibold">Menu</SheetTitle>
-                  <IconButton onClick={closeMenu} aria-label="Close menu" className="hover:bg-accent">
-                    <X className="size-5" />
-                  </IconButton>
+                <div className="p-4 border-b border-border">
+                  <SheetTitle className="text-lg leading-10 font-semibold">Menu</SheetTitle>
                 </div>
                 <div className="p-4">
                   <Links className="block rounded-md p-2 hover:bg-accent" onClick={closeMenu} />

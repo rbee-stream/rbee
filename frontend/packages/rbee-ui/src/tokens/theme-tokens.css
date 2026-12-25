@@ -8,13 +8,8 @@
  *
  * Includes:
  * - Semantic color tokens (HEX format)
- * - Spacing scale
- * - Typography scale
- * - Icon sizes
- * - Border radius
  * - Elevation shadows
  * - Chart colors
- * - Terminal colors
  */
 
 @custom-variant dark (&:is(.dark *));
@@ -28,9 +23,6 @@
     --background: #f3f4f6; /* gray-100 - dimmed canvas for calmer feel */
     --foreground: #0f172a; /* slate-900 */
 
-    /* Readability aliases (no color change, just clarity) */
-    --bg-canvas: var(--background, #f3f4f6);
-    --fg-body: var(--foreground, #0f172a);
     --card: #ffffff; /* true white cards for contrast */
     --card-foreground: #0f172a;
     --popover: #ffffff;
@@ -46,21 +38,12 @@
     --destructive: #dc2626;
     --destructive-foreground: #ffffff;
 
-    /* Action colors */
-    --success: #059669; /* emerald-600 - darker for better contrast */
-    --success-foreground: #ffffff;
-    --success-muted: #d1fae5; /* emerald-100 */
-    --danger: #dc2626; /* red-600 */
-    --danger-foreground: #ffffff;
-    --danger-muted: #fee2e2; /* red-100 */
-
     /* Tuned for WCAG: >=3:1 contrast vs background for borders + focus */
     --border: #748faf;
     --input: #748faf;
     --ring: #c47e08;
 
     /* Focus ring system (global consistency) */
-    --focus-ring-color: var(--ring, #f59e0b);
     --focus-ring-width: 2px;
     --focus-ring-offset: 2px;
 
@@ -71,18 +54,9 @@
     --chart-4: #8b5cf6; /* violet-500 */
     --chart-5: #ef4444; /* red-500 */
 
-    /* Terminal colors (for TerminalWindow component) */
-    --terminal-red: #ef4444;
-    --terminal-amber: #d97706; /* align to new primary */
-    --terminal-green: #10b981;
-
-    /* Code/Console backgrounds */
-    --console-bg: #0f172a;
-    --console-fg: #f1f5f9;
-
     /* Syntax highlighting colors */
     --syntax-keyword: #2563eb; /* blue-600 */
-    --syntax-import: #7c3aed; /* violet-600 */
+    --syntax-number: #7c3aed; /* violet-600 */
     --syntax-string: #b45309; /* amber-700 for calmer strings */
     --syntax-function: #059669; /* emerald-600 */
     --syntax-comment: #64748b; /* slate-500 */
@@ -90,70 +64,6 @@
     /* Error state colors */
     --error-light: #ef4444;
     --error-dark: #b91c1c;
-
-    /* Sidebar colors */
-    --sidebar: #eef2f6;
-    --sidebar-foreground: #0f172a;
-    --sidebar-primary: #d97706;
-    --sidebar-primary-foreground: #ffffff;
-    --sidebar-accent: #f59e0b;
-    --sidebar-accent-foreground: #0f172a;
-    --sidebar-border: #738eae;
-    --sidebar-ring: #c17c08;
-
-    /* ========================================
-   * SPACING SCALE
-   * Standard spacing values used throughout
-   * ======================================== */
-    --spacing-0: 0;
-    --spacing-1: 0.25rem; /* 4px */
-    --spacing-2: 0.5rem; /* 8px */
-    --spacing-3: 0.75rem; /* 12px */
-    --spacing-4: 1rem; /* 16px */
-    --spacing-6: 1.5rem; /* 24px */
-    --spacing-8: 2rem; /* 32px */
-    --spacing-12: 3rem; /* 48px */
-    --spacing-16: 4rem; /* 64px */
-    --spacing-20: 5rem; /* 80px */
-    --spacing-24: 6rem; /* 96px */
-    --spacing-32: 8rem; /* 128px */
-
-    /* ========================================
-   * TYPOGRAPHY SCALE
-   * Font sizes for text hierarchy
-   * ======================================== */
-    --text-xs: 0.75rem; /* 12px */
-    --text-sm: 0.875rem; /* 14px */
-    --text-base: 1rem; /* 16px */
-    --text-lg: 1.125rem; /* 18px */
-    --text-xl: 1.25rem; /* 20px */
-    --text-2xl: 1.5rem; /* 24px */
-    --text-3xl: 1.875rem; /* 30px */
-    --text-4xl: 2.25rem; /* 36px */
-    --text-5xl: 3rem; /* 48px */
-    --text-6xl: 3.75rem; /* 60px */
-    --text-7xl: 4.5rem; /* 72px */
-
-    /* ========================================
-   * ICON SIZES
-   * Standard sizes for icons and small UI elements
-   * ======================================== */
-    --icon-xs: 1rem; /* 16px - h-4, w-4 */
-    --icon-sm: 1.25rem; /* 20px - h-5, w-5 */
-    --icon-md: 1.5rem; /* 24px - h-6, w-6 */
-    --icon-lg: 2rem; /* 32px - h-8, w-8 */
-    --icon-xl: 3rem; /* 48px - h-12, w-12 */
-
-    /* ========================================
-   * BORDER RADIUS
-   * Sharp, power-user aesthetic - minimal roundedness
-   * ======================================== */
-    --radius: 0.25rem; /* 4px - base radius (reduced from 10px) */
-    --radius-xs: 0.125rem; /* 2px */
-    --radius-sm: 0.1875rem; /* 3px */
-    --radius-md: var(--radius); /* 4px */
-    --radius-lg: 0.375rem; /* 6px */
-    --radius-xl: 0.5rem; /* 8px */
 
     /* ========================================
    * ELEVATION SHADOWS
@@ -178,7 +88,7 @@
     --popover: #161f2e; /* tiny lift over card to separate overlays */
     --popover-foreground: #e5eaf1;
 
-    /* NOTE: primary-foreground & success-foreground are intended for
+    /* NOTE: primary-foreground is intended for
        large / CTA text only (>= 18–20px). Do not use for small body copy. */
 
     /* Brand system (dark): more subdued orange to reduce brightness */
@@ -193,14 +103,6 @@
     --muted: #0e1726; /* slightly lighter than secondary for chips/rows */
     --muted-foreground: #a9b4c5; /* improve readability */
 
-    /* Action colors - dark mode */
-    --success: #059669; /* emerald-600 - darker for dark mode */
-    --success-foreground: #ffffff;
-    --success-muted: #064e3b; /* emerald-900 */
-    --danger: #b91c1c; /* red-700 - darker for dark mode */
-    --danger-foreground: #ffffff;
-    --danger-muted: #7f1d1d; /* red-900 */
-
     /* Tuned for WCAG: >=3:1 contrast vs background for borders + focus */
     --border: #496288;
     --input: #476289;
@@ -213,18 +115,9 @@
     --chart-4: #8b5cf6;
     --chart-5: #ef4444;
 
-    /* Terminal colors - dark mode */
-    --terminal-red: #ef4444;
-    --terminal-amber: #92400e; /* match subdued primary */
-    --terminal-green: #10b981;
-
-    /* Code/Console backgrounds - dark mode */
-    --console-bg: #0a111e; /* align with canvas tone */
-    --console-fg: #e5eaf1;
-
     /* Syntax highlighting colors - dark mode (subtle desaturation to reduce neon) */
     --syntax-keyword: #8bb4ff; /* softer blue than #60a5fa */
-    --syntax-import: #b6a4ff; /* softer violet */
+    --syntax-number: #b6a4ff; /* softer violet */
     --syntax-string: #f4c35a; /* softer amber */
     --syntax-function: #6ee7b7; /* minty green */
     --syntax-comment: #9aa8bf; /* readable muted */
@@ -232,16 +125,6 @@
     /* Error state colors - dark mode */
     --error-light: #b91c1c;
     --error-dark: #ef4444;
-
-    /* Sidebar colors - dark mode */
-    --sidebar: #0b1220;
-    --sidebar-foreground: #e5eaf1;
-    --sidebar-primary: #92400e; /* match primary - more subdued */
-    --sidebar-primary-foreground: #ffffff; /* white text for contrast */
-    --sidebar-accent: #b45309; /* amber-700 for hover */
-    --sidebar-accent-foreground: #ffffff; /* white text for contrast */
-    --sidebar-border: #496288;
-    --sidebar-ring: #a0460f;
 
     /* Elevation (dark-friendly, ambient + subtle highlight) */
     --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(255, 255, 255, 0.02) inset;

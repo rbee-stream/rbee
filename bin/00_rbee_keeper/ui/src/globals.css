@@ -1,11 +1,5 @@
-/**
- * TEAM-294: rbee-keeper GUI - Global Styles
- * Official Tailwind v4 + Vite setup (matches web-ui)
- */
+/* The one style sheet of this app: that of @rbee/ui, with the classes of the files here */
 
-@import "tailwindcss";
-@import "@repo/tailwind-config";
-@import "@rbee/ui/tokens/theme-tokens.css";
+@import "@rbee/ui/globals";
 
-/* Scan this app's source files for Tailwind classes */
-@source "../src/**/*.{ts,tsx}";
+@source "./**/*.{ts,tsx}";

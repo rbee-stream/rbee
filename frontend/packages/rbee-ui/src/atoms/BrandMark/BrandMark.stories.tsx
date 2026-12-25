@@ -46,15 +46,6 @@ This is a standalone SVG atom component that represents the bee icon portion of 
         category: 'Appearance',
       },
     },
-    priority: {
-      control: 'boolean',
-      description: 'Whether to prioritize loading (for above-the-fold images)',
-      table: {
-        type: { summary: 'boolean' },
-        defaultValue: { summary: 'false' },
-        category: 'Performance',
-      },
-    },
   },
 }
 

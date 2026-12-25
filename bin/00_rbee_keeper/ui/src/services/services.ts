@@ -2,6 +2,7 @@
 
 import {
   type Mutation,
+  type QueryClient,
   type QueryKey,
   useIsMutating,
   useMutation,
@@ -56,12 +57,13 @@ export function hive(name: string): Service {
 
 const MACHINES = ['machines']
 
-/** The value of a command. Throws its error. */
-export async function unwrap<T>(command: Promise<Result<T, string>>): Promise<T> {
-  const result = await command
+function resultValue<T>(result: Result<T, string>): T {
   if (result.status === 'error') throw new Error(result.error)
   return result.data
 }
+
+/** The value of a command. Throws its error. */
+export const unwrap = async <T>(command: Promise<Result<T, string>>): Promise<T> => resultValue(await command)
 
 /** The machines on the list, of which this one is always one. Asks none of them. */
 export function useMachines() {
@@ -73,12 +75,20 @@ export function useSshHosts() {
   return useQuery({ queryKey: [...MACHINES, 'ssh-hosts'], queryFn: () => unwrap(commands.sshHosts()) })
 }
 
+// The next two are asked again and again. They keep a failed answer as data, and `select` makes it an error: a query
+// that has only an error forgets it each time it asks again, so its message would come and go.
+
 /** Whether a service runs. A hive on another machine is asked over ssh. */
 export function useStatus(service: Service) {
   return useQuery({
     queryKey: [...service.key, 'status'],
-    queryFn: () => unwrap(service.status()),
-    refetchInterval: ({ state }) => (state.data === 'starting' ? 1000 : false),
+    queryFn: service.status,
+    select: resultValue,
+    refetchInterval: ({ state: { data } }) => {
+      if (data?.status === 'ok' && data.data === 'starting') return 1000
+      // On this machine it can stop by itself or from a terminal, and asking takes no ssh.
+      return service.local ? 2000 : false
+    },
   })
 }
 
@@ -87,13 +97,20 @@ export function usePage(service: Service) {
   return useQuery({
     queryKey: [...service.key, 'page'],
     queryFn: async () => {
-      const page = await unwrap(service.page())
+      const page = await service.page()
       const devPage = service.local && import.meta.env.DEV_PAGES?.[service.local]
-      return devPage ? { ...page, url: devPage } : page
+      return devPage && page.status === 'ok' ? { ...page, data: { ...page.data, url: devPage } } : page
     },
-    // It can be started from a terminal too.
-    refetchInterval: ({ state }) => (state.status === 'error' ? 1000 : false),
+    select: resultValue,
+    // On this machine it can be stopped from a terminal, and started there with another address or token.
+    refetchInterval: ({ state: { data } }) => (service.local || data?.status === 'error' ? 1000 : false),
   })
+}
+
+/** After a command of a service, also one that failed: it can do a part of its work. */
+async function readAgain(client: QueryClient, key: QueryKey) {
+  await client.invalidateQueries({ queryKey: MACHINES })
+  await client.invalidateQueries({ queryKey: key })
 }
 
 /** Run a command of a service. Meanwhile it is busy, in every place that shows it. */
@@ -102,11 +119,7 @@ export function useAction({ key }: Service) {
   const { mutate, error } = useMutation({
     mutationKey: key,
     mutationFn: (command: Command) => unwrap(command()),
-    // Also after an error: a command can do a part of its work.
-    onSettled: async () => {
-      await client.invalidateQueries({ queryKey: MACHINES })
-      await client.invalidateQueries({ queryKey: key })
-    },
+    onSettled: () => readAgain(client, key),
   })
   const busy = useIsMutating({ mutationKey: key }) > 0
   return { run: (command: Command) => mutate(command), busy, error }
@@ -121,10 +134,7 @@ export function useInstall(name: string) {
   const { mutate } = useMutation({
     mutationKey: [...key, INSTALL],
     mutationFn: (name: string) => unwrap(commands.hiveInstall(name)),
-    onSettled: async () => {
-      await client.invalidateQueries({ queryKey: MACHINES })
-      await client.invalidateQueries({ queryKey: key })
-    },
+    onSettled: () => readAgain(client, key),
   })
   const busy = useIsMutating({ mutationKey: key }) > 0
   return { install: () => mutate(name), busy }

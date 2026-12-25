@@ -36,7 +36,7 @@ const blogHeadingVariants = cva('font-bold tracking-tight scroll-mt-20', {
 export interface BlogHeadingProps extends VariantProps<typeof blogHeadingVariants> {
   /** Heading text */
   children: React.ReactNode
-  /** Optional ID for anchor links */
+  /** For links to it */
   id?: string
   /** Additional CSS classes */
   className?: string
@@ -50,16 +50,15 @@ export interface BlogHeadingProps extends VariantProps<typeof blogHeadingVariant
 
 export function BlogHeading({ level = 'h2', variant, children, id, className, showAnchor = true }: BlogHeadingProps) {
   const Component = level as ElementType
-  const headingId = id || (typeof children === 'string' ? children.toLowerCase().replace(/\s+/g, '-') : undefined)
 
   return (
-    <Component id={headingId} className={cn(blogHeadingVariants({ level, variant }), 'group', className)}>
+    <Component id={id} className={cn(blogHeadingVariants({ level, variant }), 'group', className)}>
       {children}
-      {showAnchor && headingId && (
+      {showAnchor && id && (
         <a
-          href={`#${headingId}`}
+          href={`#${id}`}
           className="ml-2 opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-primary no-underline"
-          aria-label={`Link to ${children}`}
+          aria-label="Link to this heading"
         >
           #
         </a>

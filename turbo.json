@@ -30,10 +30,6 @@
     "cf-typegen": {
       "cache": false,
       "outputs": ["worker-configuration.d.ts"]
-    },
-    "//#format-and-lint": {},
-    "//#format-and-lint:fix": {
-      "cache": false
     }
   }
 }

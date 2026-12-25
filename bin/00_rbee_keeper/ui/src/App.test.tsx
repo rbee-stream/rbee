@@ -2,7 +2,6 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import App from './App'
-import { TauriProvider } from './contexts/TauriContext'
 import { commands, type LogLine, type ServiceState } from './generated/bindings'
 
 let log: (line: LogLine) => void
@@ -63,6 +62,8 @@ afterEach(() => {
   cleanup()
   vi.resetAllMocks()
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+  vi.useRealTimers()
   window.history.replaceState(null, '', '/')
 })
 
@@ -71,9 +72,7 @@ function open(path = '/') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={client}>
-      <TauriProvider>
-        <App />
-      </TauriProvider>
+      <App />
     </QueryClientProvider>,
   )
 }
@@ -124,6 +123,19 @@ it('says why the state of a machine is not known', async () => {
   const gpu = await card('gpu Hive')
   expect((await gpu.findByRole('alert')).textContent).toContain('rbee hive install gpu')
   expect(gpu.getByText('Unknown')).toBeTruthy()
+})
+
+it('keeps saying why the state of this machine is not known while it asks again', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  fake.hiveStatus.mockResolvedValue(failed('There is no rbee-hive'))
+  open()
+  const hive = await card('localhost Hive')
+  const alert = await hive.findByRole('alert')
+  fake.hiveStatus.mockReturnValue(new Promise(() => {}))
+  const asked = fake.hiveStatus.mock.calls.length
+  await act(() => vi.advanceTimersByTimeAsync(2500))
+  expect(fake.hiveStatus.mock.calls.length).toBeGreaterThan(asked)
+  expect(hive.queryByRole('alert')).toBe(alert)
 })
 
 it('installs only on a chosen machine, keeps the choice when that fails, and forgets it when it worked', async () => {
@@ -216,6 +228,72 @@ it('shows the page of a service that is started from a terminal', async () => {
   states.queen = 'running'
   fake.queenPage.mockResolvedValue(ok({ url: 'http://127.0.0.1:7833', token: null }))
   expect(await screen.findByTitle('Queen web interface', {}, { timeout: 3000 })).toBeTruthy()
+})
+
+it('sees that a service on this machine stopped by itself, and asks no other machine again', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  states.queen = 'running'
+  open()
+  const queen = await card('Queen')
+  await queen.findByText('Running')
+  await (await card('gpu Hive')).findByText('Running')
+  states.queen = 'stopped'
+  await act(() => vi.advanceTimersByTimeAsync(2500))
+  expect(queen.getByText('Stopped')).toBeTruthy()
+  const asked = fake.hiveStatus.mock.calls.map(([name]) => name)
+  expect(asked.filter((name) => name === 'gpu')).toHaveLength(1)
+  expect(asked.filter((name) => name === 'localhost').length).toBeGreaterThan(1)
+})
+
+it('keeps the button to start a service while it asks again for its page', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  open('/queen')
+  const start = await screen.findByRole('button', { name: 'Start' })
+  fake.queenPage.mockReturnValue(new Promise(() => {}))
+  const asked = fake.queenPage.mock.calls.length
+  await act(() => vi.advanceTimersByTimeAsync(1500))
+  expect(fake.queenPage.mock.calls.length).toBeGreaterThan(asked)
+  expect(screen.queryByRole('button', { name: 'Start' })).toBe(start)
+})
+
+it('takes the page away when the service of this machine stopped, and shows it from where it starts again', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  states.queen = 'running'
+  fake.queenPage.mockResolvedValue(ok({ url: 'http://127.0.0.1:7833', token: null }))
+  open('/queen')
+  await screen.findByTitle('Queen web interface')
+  states.queen = 'stopped'
+  fake.queenPage.mockResolvedValue(failed('The queen does not run'))
+  await act(() => vi.advanceTimersByTimeAsync(2500))
+  expect(screen.getByText('Queen does not run.')).toBeTruthy()
+  states.queen = 'running'
+  fake.queenPage.mockResolvedValue(ok({ url: 'http://127.0.0.1:9999', token: 'new' }))
+  await act(() => vi.advanceTimersByTimeAsync(2500))
+  const frame = () => document.querySelector('iframe')?.src
+  expect(frame()).toBe('http://127.0.0.1:9999/#token=new')
+
+  // Too fast to be seen as stopped
+  fake.queenPage.mockResolvedValue(ok({ url: 'http://127.0.0.1:9999', token: 'newer' }))
+  await act(() => vi.advanceTimersByTimeAsync(2500))
+  expect(frame()).toBe('http://127.0.0.1:9999/#token=newer')
+})
+
+it('keeps the window when a page fails, and shows the next page', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  // An address that is no text, which the page can not show.
+  fake.machineList.mockResolvedValue(
+    ok([{ name: 'odd', url: {} as string, source: 'file', ssh: null, has_token: false }]),
+  )
+  open()
+  expect(await screen.findByText('This page can not be shown.')).toBeTruthy()
+  fireEvent.click(screen.getByRole('link', { name: 'Help' }))
+  expect(await screen.findByText('How this app works')).toBeTruthy()
+})
+
+it('has a button with a background to open the log again', async () => {
+  open()
+  fireEvent.click(button(screen, 'Close log'))
+  expect([...button(screen, 'Open log').classList]).toContain('bg-primary')
 })
 
 it('shows the version of the app and why a website did not open', async () => {

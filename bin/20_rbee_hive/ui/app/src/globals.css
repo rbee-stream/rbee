@@ -1,0 +1,5 @@
+/* The one style sheet of this app: that of @rbee/ui, with the classes of the files here */
+
+@import "@rbee/ui/globals";
+
+@source "./**/*.{ts,tsx}";

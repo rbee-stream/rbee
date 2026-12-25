@@ -17,7 +17,7 @@ function ServiceView({ service }: { service: Service }) {
   const { run, busy, error } = useAction(service)
 
   // The state of another machine takes a while, or can not be asked for. Its page can work all the same. On this
-  // machine the page alone tells whether the service runs, because only that is asked for again and again.
+  // machine the page alone tells whether the service runs, because its address is known only then.
   if (page.isSuccess && (service.local || status.data !== 'stopped')) {
     const src = addressOf(page.data)
     // By its key, because a new token alone does not load the page again.

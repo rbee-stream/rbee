@@ -26,12 +26,12 @@ it('has the pages of the queen and the hive from their own servers in developmen
     queen: `http://localhost:${queen.server.port}`,
     hive: `http://localhost:${hive.server.port}`,
   })
-  expect((await load(ui, 'build')).define).not.toHaveProperty(['import.meta.env.DEV_PAGES'])
+  expect((await load(ui, 'build')).define ?? {}).not.toHaveProperty(['import.meta.env.DEV_PAGES'])
 })
 
 it('allows each call that the titlebar makes, and nothing to a website', () => {
   const titlebar = readFileSync(path.join(ui, 'src/components/CustomTitlebar.tsx'), 'utf8')
-  const calls = [...titlebar.matchAll(/appWindow\?\.(\w+)\(/g)].map(([, call = '']) => call)
+  const calls = [...titlebar.matchAll(/getCurrentWindow\(\)\.(\w+)\(/g)].map(([, call = '']) => call)
   expect(calls).toEqual(['minimize', 'toggleMaximize', 'close'])
   expect(titlebar).toContain('data-tauri-drag-region')
   for (const call of [...calls, 'startDragging']) {
@@ -42,12 +42,16 @@ it('allows each call that the titlebar makes, and nothing to a website', () => {
   expect(csp['script-src']).toBe("'self'")
 })
 
-it('lets the page load its fonts', () => {
-  const css = readFileSync(path.resolve(keeper, '../../frontend/packages/rbee-ui/src/tokens/fonts.css'), 'utf8')
-  const origins = (pattern: RegExp) => [...css.matchAll(pattern)].map(([, url = '']) => new URL(url).origin)
-  const [sheets, fonts] = [origins(/@import url\("(.+?)"\)/g), origins(/src: url\("(.+?)"\)/g)]
-  expect([sheets.length, fonts.length]).toEqual([1, 2])
-  for (const origin of sheets) expect(csp['style-src']?.split(' ')).toContain(origin)
-  // Google's style sheet takes its files from there.
-  for (const origin of [...fonts, 'https://fonts.gstatic.com']) expect(csp['font-src']?.split(' ')).toContain(origin)
+it('starts the pages of the queen and the hive too when it starts its own', () => {
+  const root = path.resolve(keeper, '../..')
+  const { scripts } = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'))
+  expect(build.beforeDevCommand).toBe('pnpm -w run dev:keeper')
+  for (const name of ['keeper-ui', 'queen-rbee-ui', 'rbee-hive-ui']) {
+    expect(scripts['dev:keeper']).toContain(`--filter=@rbee/${name}`)
+  }
+})
+
+it('takes fonts and styles from itself only', () => {
+  expect(csp['font-src']).toBe("'self'")
+  expect(csp['style-src']).not.toContain('http')
 })

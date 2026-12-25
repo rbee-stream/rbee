@@ -63,7 +63,7 @@ export const ServiceControl: Story = {
     dropdownContent: (
       <>
         <DropdownMenuItem onClick={() => alert('Stop service')}>
-          <Trash2 className="mr-2 h-4 w-4 text-danger" />
+          <Trash2 className="mr-2 h-4 w-4 text-destructive" />
           Stop
         </DropdownMenuItem>
         <DropdownMenuSeparator />

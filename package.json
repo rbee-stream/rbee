@@ -3,22 +3,18 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev:ui": "turbo dev --concurrency 32 --filter=@rbee/ui",
-    "dev:commercial": "turbo dev --concurrency 32 --filter=@rbee/ui --filter=@rbee/commercial --filter=@rbee/marketplace",
-    "dev:keeper": "turbo dev --concurrency 32 --filter=@rbee/ui --filter=@rbee/keeper-ui",
-    "dev:marketplace": "turbo dev --concurrency 32 --filter=@rbee/ui --filter=@rbee/keeper-ui --filter=@rbee/marketplace",
-    "dev:queen": "turbo dev --concurrency 32 --filter=@rbee/ui --filter=@rbee/keeper-ui --filter=@rbee/queen-rbee-ui",
-    "dev:hive": "turbo dev --concurrency 32 --filter=@rbee/ui --filter=@rbee/keeper-ui --filter=@rbee/rbee-hive-ui",
-    "dev:product": "turbo dev --concurrency 32 --filter=@rbee/ui --filter=@rbee/keeper-ui --filter=@rbee/queen-rbee-ui --filter=@rbee/rbee-hive-ui",
+    "dev:ui": "turbo dev --filter=@rbee/ui",
+    "dev:commercial": "turbo dev --filter=@rbee/commercial --filter=@rbee/marketplace",
+    "dev:keeper": "turbo dev --filter=@rbee/keeper-ui --filter=@rbee/queen-rbee-ui --filter=@rbee/rbee-hive-ui",
+    "dev:marketplace": "turbo dev --filter=@rbee/marketplace",
+    "dev:queen": "turbo dev --filter=@rbee/queen-rbee-ui",
+    "dev:hive": "turbo dev --filter=@rbee/rbee-hive-ui",
     "dev:all": "turbo dev --concurrency 32",
     "build": "turbo run build",
     "test": "turbo run test",
     "typecheck": "turbo run typecheck",
     "check:web": "node tools/check-web.mjs",
-    "build:ui": "pnpm --filter @rbee/ui run build",
-    "build:commercial": "pnpm run build:ui && pnpm --filter @rbee/commercial run build",
-    "build:docs": "pnpm run build:ui && pnpm --filter @rbee/user-docs run build",
-    "build:frontend": "pnpm run build:ui && pnpm --filter @rbee/commercial run build && pnpm --filter @rbee/user-docs run build",
+    "build:commercial": "turbo run build --filter=@rbee/commercial",
     "lint": "turbo run lint",
     "format-and-lint": "biome check .",
     "format-and-lint:fix": "biome check . --write",
@@ -32,11 +28,11 @@
   },
   "packageManager": "pnpm@10.23.0",
   "engines": {
-    "node": ">=18"
+    "node": ">=22.18"
   },
   "pnpm": {
     "overrides": {
-      "vite": "npm:rolldown-vite@7.1.14"
+      "vite": "catalog:"
     }
   }
 }

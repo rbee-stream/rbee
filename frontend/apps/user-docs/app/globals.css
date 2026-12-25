@@ -1,21 +1,7 @@
-/**
- * User Docs App - Global Styles
- *
- * ALL CSS variables inherited from @rbee/ui/styles.css (imported in layout.tsx)
- * ALL components imported from @rbee/ui/organisms
- *
- * This file exists only because Next.js requires it for the app router.
- */
+/* The one style sheet of the docs beside that of Nextra: that of @rbee/ui, with the classes of the files here */
 
-@import "tailwindcss";
-@import "@repo/tailwind-config/shared-styles.css";
-@import "tw-animate-css";
+@import "@rbee/ui/globals";
 
-/**
- * Tailwind v4 JIT: Scan app files for arbitrary values like translate-y-[2rem]
- * This enables custom values in the user-docs app itself.
- * The @rbee/ui package scans its own files separately.
- */
 @source "../app/**/*.{ts,tsx,md}";
 @source "../components/**/*.{ts,tsx}";
 

@@ -22,20 +22,17 @@
     "react-router-dom": "^7.9.5"
   },
   "devDependencies": {
-    "@repo/tailwind-config": "workspace:*",
+    "@rbee/client": "workspace:*",
     "@repo/typescript-config": "workspace:*",
-    "@tailwindcss/vite": "^4.1.17",
+    "@repo/vite-config": "workspace:*",
     "@testing-library/react": "^16.3.0",
     "@types/node": "^24.10.1",
     "@types/react": "^19.2.3",
     "@types/react-dom": "^19.2.3",
-    "@vitejs/plugin-react": "^5.1.1",
-    "babel-plugin-react-compiler": "19.1.0-rc.3",
     "jsdom": "^27.2.0",
     "oxlint": "^1.28.0",
-    "tailwindcss": "^4.1.17",
     "typescript": "~5.9.3",
-    "vite": "npm:rolldown-vite@7.2.4",
+    "vite": "catalog:",
     "vitest": "^4.0.8"
   }
 }

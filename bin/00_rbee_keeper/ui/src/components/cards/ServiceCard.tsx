@@ -18,7 +18,8 @@ export function ServiceCard({ service, description }: { service: Service; descri
           <StatusBadge
             status={(!unknown && state) || 'unknown'}
             onClick={() => refetch()}
-            isLoading={busy || isFetching}
+            // On this machine it is asked for all the time, which would make the badge flicker.
+            isLoading={busy || (isFetching && !service.local)}
           />
         </CardAction>
       </CardHeader>

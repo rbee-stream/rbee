@@ -6,89 +6,25 @@ import { Highlight, type PrismTheme } from 'prism-react-renderer'
 import { useState } from 'react'
 import { resolveLang } from './prism'
 
-// Theme using CSS design tokens (adapts to light/dark automatically)
+// The colours are in theme-tokens.css, for light and dark.
 const tokenBasedTheme: PrismTheme = {
   plain: {
     color: 'var(--foreground)',
     backgroundColor: 'var(--background)',
   },
+  // What is not named, such as punctuation, has the colour of plain text.
   styles: [
+    { types: ['comment'], style: { color: 'var(--syntax-comment)', fontStyle: 'italic' } },
+    { types: ['string', 'url', 'attr-value'], style: { color: 'var(--syntax-string)' } },
+    { types: ['number', 'boolean', 'constant'], style: { color: 'var(--syntax-number)' } },
     {
-      types: ['comment'],
-      style: {
-        color: 'var(--muted-foreground)',
-        fontStyle: 'italic',
-      },
+      types: ['builtin', 'char', 'function', 'method', 'class-name', 'type'],
+      style: { color: 'var(--syntax-function)' },
     },
-    {
-      types: ['string', 'url', 'attr-value'],
-      style: {
-        color: 'var(--code-string)',
-      },
-    },
-    {
-      types: ['variable', 'parameter'],
-      style: {
-        color: 'var(--code-variable)',
-      },
-    },
-    {
-      types: ['number', 'boolean', 'constant'],
-      style: {
-        color: 'var(--code-number)',
-      },
-    },
-    {
-      types: ['builtin', 'char', 'function', 'method'],
-      style: {
-        color: 'var(--code-function)',
-      },
-    },
-    {
-      types: ['punctuation', 'operator'],
-      style: {
-        color: 'var(--code-punctuation)',
-      },
-    },
-    {
-      types: ['class-name', 'type'],
-      style: {
-        color: 'var(--code-class)',
-      },
-    },
-    {
-      types: ['tag', 'keyword', 'selector'],
-      style: {
-        color: 'var(--code-keyword)',
-      },
-    },
-    {
-      types: ['property', 'attr-name'],
-      style: {
-        color: 'var(--code-property)',
-      },
-    },
-    {
-      types: ['deleted'],
-      style: {
-        color: 'var(--destructive)',
-        fontStyle: 'italic',
-      },
-    },
-    {
-      types: ['inserted'],
-      style: {
-        color: 'var(--code-string)',
-        fontStyle: 'italic',
-      },
-    },
-    {
-      types: ['changed'],
-      style: {
-        color: 'var(--code-function)',
-        fontStyle: 'italic',
-      },
-    },
+    { types: ['tag', 'keyword', 'selector', 'property', 'attr-name'], style: { color: 'var(--syntax-keyword)' } },
+    { types: ['deleted'], style: { color: 'var(--destructive)', fontStyle: 'italic' } },
+    { types: ['inserted'], style: { color: 'var(--syntax-string)', fontStyle: 'italic' } },
+    { types: ['changed'], style: { color: 'var(--syntax-function)', fontStyle: 'italic' } },
   ],
 }
 

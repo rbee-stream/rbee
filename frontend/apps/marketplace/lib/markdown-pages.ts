@@ -57,9 +57,8 @@ const mdUrl = (path: string) => `${SITE.url}${markdownPath(path)}`
 
 /** A README's headings move down two levels, under the page's `## Model card` / `## README`. */
 function nestReadme(readme: string): string {
-  const stripped = readme.replace(/^---\n[\s\S]*?\n---\n/, '') // HuggingFace model-card metadata
   let inFence = false
-  return stripped
+  return readme
     .split('\n')
     .map((line) => {
       if (/^\s*(```|~~~)/.test(line)) inFence = !inFence
@@ -67,7 +66,6 @@ function nestReadme(readme: string): string {
       return level ? `${'#'.repeat(Math.min(level + 2, 6))}${line.slice(level)}` : line
     })
     .join('\n')
-    .trim()
 }
 
 // --- /models ----------------------------------------------------------------------------------

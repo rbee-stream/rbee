@@ -1,4 +1,5 @@
 import { cn } from '@rbee/ui/utils'
+import { disabledLook } from '@rbee/ui/utils/disabled'
 import { focusRing } from '@rbee/ui/utils/focus-ring'
 import type * as React from 'react'
 
@@ -13,7 +14,8 @@ function Input({ className, type, ...props }: React.ComponentProps<'input'>) {
         'dark:[box-shadow:inset_0_1px_0_rgba(255,255,255,0.04),0_1px_2px_rgba(0,0,0,0.25)]',
         'hover:border-slate-400',
         'focus-visible:border-ring',
-        'disabled:bg-[#1a2435] disabled:text-[#6c7a90] disabled:border-[#223047] disabled:placeholder:text-[#6c7a90]',
+        disabledLook,
+        'disabled:placeholder:text-slate-400 dark:disabled:placeholder:text-[#6c7a90]',
         focusRing,
         'aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive',
         className,

@@ -16,7 +16,7 @@ The `rbee` command line, and the desktop app when it is started without a comman
 cargo build -p rbee-keeper --no-default-features   # target/debug/rbee: only the command line, needs no GTK or WebKit
 UPDATE_BINDINGS=1 cargo test -p rbee-keeper        # after a change of a command, for bindings.ts and the page of the docs
 
-pnpm run dev:keeper                                # the page of the window, for the rbee of a plain cargo build
+pnpm run dev:keeper                                # the page of the window and those in its frames, for the rbee of a plain cargo build
 pnpm exec turbo run build --filter=@rbee/keeper-ui
 cargo build -p rbee-keeper --features packaged     # rbee with that page inside
 ```

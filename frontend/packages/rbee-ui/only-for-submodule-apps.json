@@ -24,6 +24,7 @@
   "atoms/Toast",
   "atoms/Toggle",
   "atoms/ToggleGroup",
+  "atoms/Tooltip",
   "icons/DiscordIcon.tsx",
   "icons/HomelabBee.tsx",
   "icons/IndustriesHero.tsx",

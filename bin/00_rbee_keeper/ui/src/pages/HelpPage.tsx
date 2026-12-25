@@ -1,6 +1,6 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@rbee/ui/atoms'
-import { PageContainer } from '@rbee/ui/molecules'
 import { OpenLink } from '../components/OpenLink'
+import { PageContainer } from '../components/PageContainer'
 
 const TOPICS = [
   {
@@ -23,7 +23,7 @@ const TOPICS = [
 
 export default function HelpPage() {
   return (
-    <PageContainer title="Help" description="How this app works" padding="lg">
+    <PageContainer title="Help" description="How this app works">
       {TOPICS.map(({ title, text }) => (
         <Card key={title}>
           <CardHeader>

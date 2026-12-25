@@ -6,8 +6,6 @@ export interface BrandMarkProps {
   size?: 'sm' | 'md' | 'lg' | 'xl'
   /** Additional CSS classes */
   className?: string
-  /** Next.js Image priority loading */
-  priority?: boolean
 }
 
 const sizeMap = {
@@ -17,7 +15,7 @@ const sizeMap = {
   xl: 48,
 }
 
-export function BrandMark({ size = 'md', className, priority = false, ...rest }: BrandMarkProps) {
+export function BrandMark({ size = 'md', className, ...rest }: BrandMarkProps) {
   const pixels = sizeMap[size]
   const alt = 'rbee stream orchestration platform'
 

@@ -79,7 +79,8 @@ function parseThemeTokens(cssContent) {
     }
   }
 
-  return { light, dark }
+  // What the dark theme does not name, it has from :root.
+  return { light, dark: { ...light, ...dark } }
 }
 
 // ============================================================================
@@ -98,29 +99,25 @@ const AA_TEXT_PAIRS = [
 
 const LARGE_TEXT_PAIRS = [
   { bg: 'primary', fg: 'primary-foreground', minRatio: 3.0, description: 'Primary CTA (large text only)' },
-  { bg: 'success', fg: 'success-foreground', minRatio: 3.0, description: 'Success CTA (large text only)' },
-  { bg: 'danger', fg: 'danger-foreground', minRatio: 3.0, description: 'Danger CTA (large text only)' },
 ]
 
 const UI_PAIRS = [
   { bg: 'background', fg: 'border', minRatio: 3.0, description: 'Border visibility' },
   { bg: 'background', fg: 'input', minRatio: 3.0, description: 'Input border visibility' },
   { bg: 'background', fg: 'ring', minRatio: 3.0, description: 'Focus ring visibility' },
-  { bg: 'sidebar', fg: 'sidebar-border', minRatio: 3.0, description: 'Sidebar border visibility' },
-  { bg: 'sidebar', fg: 'sidebar-ring', minRatio: 3.0, description: 'Sidebar focus ring visibility' },
 ]
 
 function checkContrast(tokens, pairs, mode) {
   let passed = 0
   let failed = 0
-  const warnings = []
 
   for (const pair of pairs) {
     const bgColor = tokens[pair.bg]
     const fgColor = tokens[pair.fg]
 
     if (!bgColor || !fgColor) {
-      warnings.push(`[WARN] ${mode}: Missing token --${pair.bg} or --${pair.fg}`)
+      failed++
+      console.error(`✗ ${mode}: ${pair.description}: no colour --${bgColor ? pair.fg : pair.bg}`)
       continue
     }
 
@@ -138,7 +135,7 @@ function checkContrast(tokens, pairs, mode) {
     }
   }
 
-  return { passed, failed, warnings }
+  return { passed, failed }
 }
 
 // ============================================================================
@@ -158,40 +155,29 @@ function main() {
   // Check all pairs
   let totalPassed = 0
   let totalFailed = 0
-  const allWarnings = []
 
   console.log('━━━ NORMAL TEXT (4.5:1) ━━━\n')
   const normalLight = checkContrast(light, AA_TEXT_PAIRS, 'light')
   const normalDark = checkContrast(dark, AA_TEXT_PAIRS, 'dark')
   totalPassed += normalLight.passed + normalDark.passed
   totalFailed += normalLight.failed + normalDark.failed
-  allWarnings.push(...normalLight.warnings, ...normalDark.warnings)
 
   console.log('\n━━━ LARGE TEXT / CTAs (3.0:1) ━━━\n')
   const largeLight = checkContrast(light, LARGE_TEXT_PAIRS, 'light')
   const largeDark = checkContrast(dark, LARGE_TEXT_PAIRS, 'dark')
   totalPassed += largeLight.passed + largeDark.passed
   totalFailed += largeLight.failed + largeDark.failed
-  allWarnings.push(...largeLight.warnings, ...largeDark.warnings)
 
   console.log('\n━━━ UI COMPONENTS (3.0:1) ━━━\n')
   const uiLight = checkContrast(light, UI_PAIRS, 'light')
   const uiDark = checkContrast(dark, UI_PAIRS, 'dark')
   totalPassed += uiLight.passed + uiDark.passed
   totalFailed += uiLight.failed + uiDark.failed
-  allWarnings.push(...uiLight.warnings, ...uiDark.warnings)
-
-  // Print warnings
-  if (allWarnings.length > 0) {
-    console.log('\n━━━ WARNINGS ━━━\n')
-    for (const warning of allWarnings) console.warn(warning)
-  }
 
   // Summary
   console.log('\n━━━ SUMMARY ━━━\n')
   console.log(`✓ Passed: ${totalPassed}`)
   console.log(`✗ Failed: ${totalFailed}`)
-  console.log(`⚠ Warnings: ${allWarnings.length}`)
 
   if (totalFailed > 0) {
     console.error('\n❌ WCAG AA contrast check FAILED')

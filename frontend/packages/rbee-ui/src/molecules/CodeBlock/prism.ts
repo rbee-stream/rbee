@@ -1,37 +1,13 @@
-import type { Language } from 'prism-react-renderer'
+/** The names of languages that Prism knows under another name. One that it does not know at all shows as plain text. */
+const NAMES = new Map([
+  ['typescript', 'tsx'],
+  ['ts', 'tsx'],
+  ['javascript', 'jsx'],
+  ['js', 'jsx'],
+  ['rs', 'rust'],
+])
 
-/**
- * Resolve language string to Prism Language type.
- * Defaults to 'tsx' for unknown languages.
- */
-export const resolveLang = (lang?: string): Language => {
-  if (!lang) return 'tsx'
-
-  // Map common aliases to Prism languages
-  const langMap: Record<string, Language> = {
-    typescript: 'tsx',
-    ts: 'tsx',
-    javascript: 'jsx',
-    js: 'jsx',
-    python: 'python',
-    py: 'python',
-    bash: 'bash',
-    sh: 'bash',
-    shell: 'bash',
-    json: 'json',
-    yaml: 'yaml',
-    yml: 'yaml',
-    markdown: 'markdown',
-    md: 'markdown',
-    css: 'css',
-    html: 'markup',
-    xml: 'markup',
-    rust: 'rust',
-    rs: 'rust',
-    go: 'go',
-    sql: 'sql',
-  }
-
-  const normalized = lang.toLowerCase()
-  return (langMap[normalized] as Language) || (lang as Language)
+export function resolveLang(language = 'text'): string {
+  const name = language.toLowerCase()
+  return NAMES.get(name) ?? name
 }

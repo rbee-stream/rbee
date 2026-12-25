@@ -68,13 +68,13 @@ pub(crate) enum Command {
         /// Maximum tokens to generate (default: the worker's, 512)
         #[arg(long)]
         max_tokens: Option<u32>,
-        /// Sampling temperature (default: the worker's, 1.0)
+        /// Sampling temperature, from 0 to 2 (default: the worker's, 0.7)
         #[arg(long)]
         temperature: Option<f32>,
-        /// Nucleus sampling (top_p)
+        /// Nucleus sampling, above 0 and at most 1 (default: the worker's, 0.9)
         #[arg(long)]
         top_p: Option<f32>,
-        /// Top-k sampling
+        /// Choose from so many of the most likely tokens, 0 for all (default: the worker's, 50)
         #[arg(long)]
         top_k: Option<u32>,
         /// Worker to use, as in `rbee status` (default: the queen chooses)

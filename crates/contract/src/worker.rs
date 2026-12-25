@@ -142,3 +142,21 @@ pub const RELEASED_BUILDS: &[Build] = &[
 
 /// `general.architecture` of the GGUF files the text worker loads.
 pub const SUPPORTED_ARCHITECTURES: &[&str] = &["llama", "qwen2", "phi3", "gemma3"];
+
+/// `tokenizer.ggml.model` of the GGUF files the text worker loads.
+pub const SUPPORTED_TOKENIZERS: &[&str] = &["llama", "gpt2"];
+
+/// `tokenizer.ggml.pre` of the GGUF files the text worker loads, for a file whose `tokenizer.ggml.model` is `gpt2`.
+/// It says how a text is split before it becomes tokens.
+pub const SUPPORTED_PRETOKENIZERS: &[&str] = &[
+    "gpt-2",
+    "llama-bpe",
+    "llama3",
+    "llama-v3",
+    "smaug-bpe",
+    "dbrx",
+    "qwen2",
+    "deepseek-r1-qwen",
+    "tekken",
+    "smollm",
+];

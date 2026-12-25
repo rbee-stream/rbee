@@ -22,6 +22,10 @@ The model is one GGUF file with the architecture `llama`, `qwen2`, `phi3` or `ge
 prompt and its answer together, by default 8192, and never more than the file says that the model was made for. The
 memory for a conversation grows with it.
 
+The file also decides how text becomes tokens, the chat template and which tokens end an answer. A file whose
+`tokenizer.ggml.model` is `gpt2` must name one of the pre-tokenizers in `SUPPORTED_PRETOKENIZERS` of `crates/contract`; a new
+one needs its pattern in `src/backend/gguf_tokenizer.rs`.
+
 `--stop-with-parent` ends it as soon as its stdin closes. `--version` prints its version and that of the protocol.
 
 ## HTTP

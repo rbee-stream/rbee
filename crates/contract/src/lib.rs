@@ -23,5 +23,5 @@ pub use state::{
 };
 pub use worker::{
     worker_version, Backend, Build, UnknownBackend, WorkerHealth, WorkerKind, WorkerRequest, EXIT_PORT_TAKEN,
-    RELEASED_BUILDS, SUPPORTED_ARCHITECTURES,
+    RELEASED_BUILDS, SUPPORTED_ARCHITECTURES, SUPPORTED_PRETOKENIZERS, SUPPORTED_TOKENIZERS,
 };

@@ -3,8 +3,8 @@
 //! the answer does.
 
 use anyhow::{bail, Context, Result};
-use llm_worker_rbee::common::SamplingConfig;
 use llm_worker_rbee::engine::{Engine, Progress};
+use llm_worker_rbee::sampling::SamplingConfig;
 use rbee_contract::{Backend, Finish, InferReport, Input};
 use rbee_jobs::JobCtx;
 use std::time::{Duration, Instant};

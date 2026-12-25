@@ -1,60 +1,54 @@
 //! The token generation loop
 
-use super::inference::CandleInferenceBackend;
 use super::model::LanguageModel;
-use super::sampling;
-use crate::common::SamplingConfig;
+use super::text::TextFormat;
 use crate::engine::Progress;
-use crate::token_output_stream::TokenOutputStream;
+use crate::sampling::SamplingConfig;
 use anyhow::{bail, Context, Result};
 use candle_core::{Device, Tensor};
 use rbee_contract::{ErrorCode, Finish, InferReport, JobError};
 use tokio_util::sync::CancellationToken;
 
-/// Generate a completion for `prompt`, passing text to `emit` as it is produced.
+/// How many of the last tokens the repetition penalty is for
+const REPEAT_LAST_N: usize = 64;
+
+/// Generate a completion for the tokens of `prompt`, passing text to `emit` as it is produced.
 ///
 /// `cancel` is looked at before each chunk of the prompt and before each token, and makes this an error. `progress` is
 /// marked after each. After an error, as when the device has no memory left, the next completion works again.
-/// `add_special_tokens` should be `false` when the prompt was produced by a chat template, which already contains
-/// the BOS token.
 pub fn generate(
-    backend: &mut CandleInferenceBackend<impl LanguageModel>,
-    prompt: &str,
-    add_special_tokens: bool,
+    model: &mut impl LanguageModel,
+    text: &TextFormat,
+    prompt: Vec<u32>,
     config: &SamplingConfig,
     cancel: &CancellationToken,
     progress: &Progress,
     emit: impl FnMut(String),
 ) -> Result<InferReport> {
     // An answer that panicked left its tokens.
-    backend.model.reset();
-    let answer = complete(backend, prompt, add_special_tokens, config, cancel, progress, emit);
+    model.reset();
+    let answer = complete(model, text, prompt, config, cancel, progress, emit);
     if answer.is_err() {
-        backend.model.reset();
+        model.reset();
     }
     answer
 }
 
 fn complete(
-    backend: &mut CandleInferenceBackend<impl LanguageModel>,
-    prompt: &str,
-    add_special_tokens: bool,
+    model: &mut impl LanguageModel,
+    text: &TextFormat,
+    prompt: Vec<u32>,
     config: &SamplingConfig,
     cancel: &CancellationToken,
     progress: &Progress,
     mut emit: impl FnMut(String),
 ) -> Result<InferReport> {
-    let encoding = backend
-        .tokenizer
-        .encode(prompt, add_special_tokens)
-        .map_err(|e| anyhow::anyhow!("Tokenization failed: {e}"))?;
-    let mut tokens = encoding.get_ids().to_vec();
-    let prompt_len = tokens.len();
+    let prompt_len = prompt.len();
     if prompt_len == 0 {
-        bail!("Prompt is empty after tokenization");
+        bail!(JobError::new(ErrorCode::InvalidRequest, "The prompt is empty"));
     }
 
-    let context = backend.model.context();
+    let context = model.context();
     if prompt_len >= context {
         let message = format!(
             "The prompt has {prompt_len} tokens, and this worker takes at most {}: its context is {context} tokens, \
@@ -65,17 +59,24 @@ fn complete(
     }
     let max_new = (config.max_tokens as usize).min(context - prompt_len);
 
-    let mut logits_processor = sampling::create_logits_processor(config);
-    let mut decoder = TokenOutputStream::new(&backend.tokenizer);
-    let mut stops = StopFilter::new(&config.stop_strings);
+    let mut logits_processor = config.logits_processor();
+    let mut decoder = text.decoder(&prompt);
+    let mut stops = StopFilter::new(&config.stop);
+    let mut tokens = prompt;
     let report = |finish, tokens: &[u32]| InferReport {
         finish,
         prompt_tokens: prompt_len as u32,
         completion_tokens: (tokens.len() - prompt_len) as u32,
     };
+    let mut emit = |text: String| {
+        if !text.is_empty() {
+            emit(text);
+        }
+    };
 
-    let chunk_len = backend.model.chunk();
+    let chunk_len = model.chunk();
     let mut position = 0;
+    let mut finish = Finish::Length;
     for _ in 0..max_new {
         // First the whole prompt, and later only the newest token
         let mut logits = None;
@@ -83,7 +84,7 @@ fn complete(
             if cancel.is_cancelled() {
                 bail!("Cancelled");
             }
-            logits = Some(backend.model.forward(chunk, position)?);
+            logits = Some(model.forward(chunk, position)?);
             progress.mark();
             position += chunk.len();
         }
@@ -92,55 +93,26 @@ fn complete(
         let logits = if config.repetition_penalty == 1.0 {
             logits
         } else {
-            let start = tokens.len().saturating_sub(config.repeat_last_n);
+            let start = tokens.len().saturating_sub(REPEAT_LAST_N);
             apply_repeat_penalty(&logits, config.repetition_penalty, &tokens[start..])?
         };
 
         let next = logits_processor.sample(&logits)?;
-        if backend.eos_tokens.contains(&next) {
-            let finish = flush(&decoder, &mut stops, &mut emit, Finish::Stop)?;
-            return Ok(report(finish, &tokens));
+        if text.is_end(next) {
+            finish = Finish::Stop;
+            break;
         }
         tokens.push(next);
 
-        if let Some(text) = decoder.next_token(next)? {
-            let (out, hit_stop) = stops.push(&text);
-            if !out.is_empty() {
-                emit(out);
-            }
-            if hit_stop {
-                return Ok(report(Finish::Stop, &tokens));
-            }
-        }
-    }
-
-    let finish = flush(&decoder, &mut stops, &mut emit, Finish::Length)?;
-    Ok(report(finish, &tokens))
-}
-
-/// Emit text still buffered in the decoder and the stop filter
-fn flush(
-    decoder: &TokenOutputStream,
-    stops: &mut StopFilter,
-    emit: &mut impl FnMut(String),
-    finish: Finish,
-) -> Result<Finish> {
-    let mut out = String::new();
-    if let Some(rest) = decoder.decode_rest()? {
-        let (text, hit_stop) = stops.push(&rest);
-        out.push_str(&text);
-        if hit_stop {
-            if !out.is_empty() {
-                emit(out);
-            }
-            return Ok(Finish::Stop);
-        }
-    }
-    out.push_str(&stops.finish());
-    if !out.is_empty() {
+        let (out, hit_stop) = stops.push(&decoder.push(next));
         emit(out);
+        if hit_stop {
+            return Ok(report(Finish::Stop, &tokens));
+        }
     }
-    Ok(finish)
+
+    emit(stops.finish());
+    Ok(report(finish, &tokens))
 }
 
 /// Divide positive logits (and multiply negative ones) of recently seen tokens by `penalty`
@@ -159,19 +131,16 @@ fn apply_repeat_penalty(logits: &Tensor, penalty: f32, context: &[u32]) -> Resul
     Ok(Tensor::from_vec(values, len, &device)?)
 }
 
-/// Holds back just enough streamed text to detect stop strings that span chunks.
+/// Holds back the text that can be the start of a stop string
 pub struct StopFilter {
     stops: Vec<String>,
     pending: String,
-    hold: usize,
 }
 
 impl StopFilter {
     /// Create a filter for the given stop strings (empty strings are ignored)
     pub fn new(stops: &[String]) -> Self {
-        let stops: Vec<String> = stops.iter().filter(|s| !s.is_empty()).cloned().collect();
-        let hold = stops.iter().map(|s| s.len()).max().unwrap_or(1).saturating_sub(1);
-        Self { stops, pending: String::new(), hold }
+        Self { stops: stops.iter().filter(|s| !s.is_empty()).cloned().collect(), pending: String::new() }
     }
 
     /// Add text; returns what can be emitted now and whether a stop string was reached.
@@ -179,17 +148,13 @@ impl StopFilter {
     pub fn push(&mut self, text: &str) -> (String, bool) {
         self.pending.push_str(text);
         if let Some(at) = self.stops.iter().filter_map(|s| self.pending.find(s.as_str())).min() {
-            let out = self.pending[..at].to_string();
-            self.pending.clear();
-            return (out, true);
+            self.pending.truncate(at);
+            return (std::mem::take(&mut self.pending), true);
         }
-        let mut keep_from = self.pending.len().saturating_sub(self.hold);
-        while !self.pending.is_char_boundary(keep_from) {
-            keep_from -= 1;
-        }
-        let out = self.pending[..keep_from].to_string();
-        self.pending.drain(..keep_from);
-        (out, false)
+        let can_start = |at: &usize| self.stops.iter().any(|stop| stop.starts_with(&self.pending[*at..]));
+        let keep_from = self.pending.char_indices().map(|(at, _)| at).find(can_start).unwrap_or(self.pending.len());
+        let held = self.pending.split_off(keep_from);
+        (std::mem::replace(&mut self.pending, held), false)
     }
 
     /// Text still held back once generation has ended
@@ -201,8 +166,8 @@ impl StopFilter {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::backend::gguf_tokenizer::tests::spm_metadata;
-    use crate::backend::gguf_tokenizer::tokenizer_from_metadata;
+    use rbee_contract::Sampling;
+    use crate::backend::gguf_tokenizer::tests::llama2;
 
     fn run(stops: &[&str], chunks: &[&str]) -> (String, bool) {
         let stops: Vec<String> = stops.iter().map(|s| s.to_string()).collect();
@@ -242,6 +207,15 @@ mod tests {
     #[test]
     fn holds_back_on_char_boundaries() {
         assert_eq!(run(&["xyz"], &["héé", "é"]), ("hééé".into(), false));
+    }
+
+    #[test]
+    fn holds_back_only_what_can_become_a_stop() {
+        let mut filter = StopFilter::new(&["\nUser:".into(), "end".into()]);
+        for (text, given) in [("Hi. ", "Hi. "), ("a\n", "a"), ("U", ""), ("x", "\nUx"), ("en", ""), ("en", "en")] {
+            assert_eq!(filter.push(text), (given.into(), false), "{text}");
+        }
+        assert_eq!(filter.push("d of"), (String::new(), true));
     }
 
     #[test]
@@ -287,8 +261,8 @@ mod tests {
                 bail!("out of memory");
             }
             let next = self.answer.get(self.chunks.iter().filter(|(_, length)| *length == 1).count());
-            let mut logits = [0f32; 24];
-            logits[next.copied().unwrap_or(LETTER) as usize] = 1.;
+            let mut logits = [0f32; 64];
+            logits[next.copied().unwrap_or(LETTER) as usize] = 20.;
             Ok(Tensor::new(&logits, &Device::Cpu)?)
         }
 
@@ -297,12 +271,14 @@ mod tests {
         }
     }
 
-    /// Of the vocabulary of [`spm_metadata`]
-    const LETTER: u32 = 6;
+    /// Of the vocabulary of [`llama2`]
+    const LETTER: u32 = 12;
     const END: u32 = 2;
 
     struct Run {
-        backend: CandleInferenceBackend<Fake>,
+        model: Fake,
+        text: TextFormat,
+        stop: Vec<String>,
         progress: Progress,
         cancel: CancellationToken,
     }
@@ -321,22 +297,22 @@ mod tests {
                 cancel: cancel.clone(),
                 marks: progress.0.subscribe(),
             };
-            let tokenizer = tokenizer_from_metadata(&spm_metadata()).unwrap();
-            let backend = CandleInferenceBackend { model, tokenizer, eos_tokens: vec![END], chat_template: None };
-            Self { backend, progress, cancel }
+            let text = TextFormat::from_gguf(&llama2()).unwrap();
+            Self { model, text, stop: Vec::new(), progress, cancel }
         }
 
         /// The answer to a prompt of `length` tokens
         fn ask(&mut self, length: usize, max_tokens: u32) -> Result<(String, InferReport)> {
-            let model = &mut self.backend.model;
+            let model = &mut self.model;
             (model.chunks, model.resets) = (Vec::new(), 0);
             model.marks.mark_unchanged();
-            // The space before the text is a token too.
-            let prompt = "h".repeat(length - 1);
-            let config = SamplingConfig { temperature: 0., max_tokens, ..Default::default() };
+            let mut config = SamplingConfig::resolve(Sampling::default()).unwrap();
+            (config.temperature, config.max_tokens, config.stop) = (0., max_tokens, self.stop.clone());
             let mut text = String::new();
             let emit = |part: String| text.push_str(&part);
-            let report = generate(&mut self.backend, &prompt, false, &config, &self.cancel, &self.progress, emit)?;
+            let prompt = vec![LETTER; length];
+            let report =
+                generate(&mut self.model, &self.text, prompt, &config, &self.cancel, &self.progress, emit)?;
             Ok((text, report))
         }
     }
@@ -350,16 +326,16 @@ mod tests {
         let mut run = Run::new(8192, &[LETTER, LETTER, END]);
         let (text, answer) = run.ask(1100, 10).unwrap();
         assert_eq!((text.as_str(), answer), ("hh", report(Finish::Stop, 1100, 2)));
-        assert_eq!(run.backend.model.chunks, [(0, 512), (512, 512), (1024, 76), (1100, 1), (1101, 1)]);
-        assert_eq!(run.backend.model.resets, 1);
-        assert!(run.backend.model.marks.has_changed().unwrap());
+        assert_eq!(run.model.chunks, [(0, 512), (512, 512), (1024, 76), (1100, 1), (1101, 1)]);
+        assert_eq!(run.model.resets, 1);
+        assert!(run.model.marks.has_changed().unwrap());
 
         run.ask(1024, 1).unwrap();
-        assert_eq!(run.backend.model.chunks, [(0, 512), (512, 512)]);
+        assert_eq!(run.model.chunks, [(0, 512), (512, 512)]);
 
-        run.backend.model.chunk = 16;
+        run.model.chunk = 16;
         run.ask(40, 1).unwrap();
-        assert_eq!(run.backend.model.chunks, [(0, 16), (16, 16), (32, 8)]);
+        assert_eq!(run.model.chunks, [(0, 16), (16, 16), (32, 8)]);
     }
 
     #[test]
@@ -367,33 +343,65 @@ mod tests {
         let mut run = Run::new(20, &[]);
         assert_eq!(run.ask(10, 3).unwrap().1, report(Finish::Length, 10, 3));
         assert_eq!(run.ask(10, 500).unwrap().1, report(Finish::Length, 10, 10));
-        assert_eq!(run.backend.model.chunks.last(), Some(&(18, 1)));
+        assert_eq!(run.model.chunks.last(), Some(&(18, 1)));
         assert_eq!(run.ask(19, 500).unwrap().1, report(Finish::Length, 19, 1));
 
         let error = run.ask(20, 500).unwrap_err().downcast::<JobError>().unwrap();
         assert_eq!(error.code, ErrorCode::InvalidRequest);
         assert!(error.message.contains("20 tokens") && error.message.contains("at most 19"), "{error}");
-        assert!(run.backend.model.chunks.is_empty());
+        assert!(run.model.chunks.is_empty());
     }
 
     #[test]
     fn a_cancel_ends_a_prompt_between_its_chunks() {
         let mut run = Run::new(8192, &[]);
-        run.backend.model.cancel_at = Some(1);
+        run.model.cancel_at = Some(1);
         assert_eq!(run.ask(5000, 10).unwrap_err().to_string(), "Cancelled");
-        assert_eq!(run.backend.model.chunks, [(0, 512), (512, 512)]);
-        assert_eq!(run.backend.model.resets, 2, "its memory is free");
+        assert_eq!(run.model.chunks, [(0, 512), (512, 512)]);
+        assert_eq!(run.model.resets, 2, "its memory is free");
     }
 
     #[test]
     fn a_device_without_memory_fails_one_request() {
         let mut run = Run::new(8192, &[LETTER, END]);
         for chunk in [0, 2, 3] {
-            run.backend.model.fail_at = Some(chunk);
+            run.model.fail_at = Some(chunk);
             assert_eq!(run.ask(1100, 10).unwrap_err().to_string(), "out of memory");
-            assert_eq!(run.backend.model.resets, 2, "its memory is free");
-            run.backend.model.fail_at = None;
+            assert_eq!(run.model.resets, 2, "its memory is free");
+            run.model.fail_at = None;
             assert_eq!(run.ask(1100, 10).unwrap().0, "h");
         }
+    }
+
+    #[test]
+    fn every_penalty_and_temperature_that_is_accepted_gives_an_answer() {
+        for (penalty, temperature) in [(0.01, 1e-7), (0.01, 0.7), (100., 1e-7), (100., 2.)] {
+            let sampling =
+                Sampling { repetition_penalty: Some(penalty), temperature: Some(temperature), ..Default::default() };
+            let config = SamplingConfig { max_tokens: 5, ..SamplingConfig::resolve(sampling).unwrap() };
+            let Run { mut model, text, progress, cancel, .. } = Run::new(8192, &[]);
+            let answer = generate(&mut model, &text, vec![LETTER], &config, &cancel, &progress, |_| ());
+            assert!(answer.is_ok(), "{penalty} {temperature}: {answer:?}");
+        }
+    }
+
+    #[test]
+    fn a_stop_string_over_two_tokens_is_never_shown() {
+        let [slash, less, more, he, llo] = [35, 32, 33, 36, 37];
+        let mut run = Run::new(8192, &[LETTER, he, llo, LETTER]);
+        run.stop = vec!["hello".into()];
+        assert_eq!(run.ask(10, 10).unwrap(), ("h".into(), report(Finish::Stop, 10, 3)));
+        // What only started as one is given at the end.
+        assert_eq!(run.ask(10, 2).unwrap(), ("hhe".into(), report(Finish::Length, 10, 2)));
+
+        // The text of an end token is not that token.
+        run.model.answer = vec![less, slash, 23, more, LETTER, END];
+        assert_eq!(run.ask(10, 10).unwrap(), ("</s>h".into(), report(Finish::Stop, 10, 5)));
+    }
+
+    #[test]
+    fn an_empty_prompt_is_the_fault_of_the_request() {
+        let error = Run::new(20, &[]).ask(0, 5).unwrap_err().downcast::<JobError>().unwrap();
+        assert_eq!(error.code, ErrorCode::InvalidRequest);
     }
 }

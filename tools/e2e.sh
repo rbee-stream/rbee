@@ -293,9 +293,23 @@ ask_cli mortal "$secret"
 answered "after a crash of the worker"
 expect "the crashes of a" 2 "$(grep -c "Worker .* failed: It ended with" "$home/hive-a.log")"
 
-# It crashes after its first token. With a second try the worker on "b" would crash too.
+# Both can answer, but a value that no worker takes is the fault of the request.
 spawn b good
 spawn a good
+tries() { grep -c "gets a request for 'e2e/good'" "$home/queen.log" || true; }
+for value in '"temperature": 2.5' '"temperature": -1' '"top_p": 0' '"top_p": 1.5' '"max_tokens": 0'; do
+  before="$(tries)"
+  expect "the status for $value" 400 "$(status_of "$chat" --json "{$value, \"model\": \"e2e/good\", \"messages\": [{\"role\": \"user\", \"content\": \"Hi\"}]}")"
+  expect "the tries for $value" "$((before + 1))" "$(tries)"
+done
+job='{"operation": "infer", "model": "e2e/good", "prompt": "Hi", "repetition_penalty": 0}'
+before="$(tries)"
+job_id="$(curl -fsS "http://127.0.0.1:$queen_port/v1/jobs" --json "$job" | python3 -c 'import json, sys; print(json.load(sys.stdin)["job_id"])')"
+curl -fsS --max-time 20 "http://127.0.0.1:$queen_port/v1/jobs/$job_id/stream" > "$home/chat"
+grep -q '"code":"invalid_request".*repetition_penalty must be from 0.01 to 100' "$home/chat"
+expect "the tries for a wrong repetition_penalty" "$((before + 1))" "$(tries)"
+
+# It crashes after its first token. With a second try the worker on "b" would crash too.
 ask_chat good die
 expect "the start of the broken answer" You "$(text_of_chat)"
 grep -q '^data: {"error":{' "$home/chat"

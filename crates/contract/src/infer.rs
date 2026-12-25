@@ -10,7 +10,8 @@ pub struct InferRequest {
     pub sampling: Sampling,
 }
 
-/// Messages are rendered with the model's chat template.
+/// Messages are rendered with the model's chat template, and the text of a control token in them is only text. A prompt
+/// goes to the model as it is, so there it is the token.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(specta::Type))]
 #[serde(untagged, expecting = "missing or invalid field `prompt` (a text) or `messages` (a list of role and content)")]

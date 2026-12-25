@@ -1,8 +1,8 @@
 //! The worker with a loader and an engine that need no model
 
 use anyhow::{bail, ensure, Result};
-use llm_worker_rbee::common::SamplingConfig;
 use llm_worker_rbee::engine::{Engine, Progress, MAX_WAITING};
+use llm_worker_rbee::sampling::SamplingConfig;
 use llm_worker_rbee::serve;
 use rbee_contract::{ErrorCode, Finish, InferReport, Input, JobEvent, WorkerHealth};
 use rbee_jobs::{Cancel, ClientError, JobClient, JobCtx};
@@ -265,6 +265,21 @@ async fn a_worker_answers_only_for_its_model() {
         let job = worker.client.start(&request).await.unwrap();
         assert_eq!(job.finish(|_| {}).await, Ok(REPORT));
     }
+}
+
+#[tokio::test]
+async fn a_value_out_of_range_is_refused_before_it_waits() {
+    let worker = ready("").await;
+    for (name, value) in
+        [("temperature", json!(2.5)), ("top_p", json!(0)), ("repetition_penalty", json!(0)), ("max_tokens", json!(0))]
+    {
+        let mut request = infer("hello");
+        request[name] = value;
+        let (status, message) = worker.refusal(&request).await;
+        assert_eq!(status, 400);
+        assert!(message.starts_with(&format!("{name} must be ")), "{message}");
+    }
+    assert!(worker.seen().is_empty());
 }
 
 #[tokio::test]

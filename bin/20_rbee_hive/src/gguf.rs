@@ -1,22 +1,25 @@
-//! Reads the start of a GGUF file while it comes in
+//! Reads the start of a GGUF file while it comes in, and says whether a worker can load it
 
-/// How much of a file may come before its architecture
+use rbee_contract::{SUPPORTED_ARCHITECTURES, SUPPORTED_PRETOKENIZERS, SUPPORTED_TOKENIZERS};
+
+/// How much of a file may come before what is looked for
 const LIMIT: usize = 64 << 20;
 /// How deep arrays may be in arrays
 const DEPTH: u32 = 4;
 
-/// Looks for `general.architecture` in the bytes of a file, given in their order
+/// Looks in the bytes of a file, given in their order, for what a worker must know
 #[derive(Default)]
 pub(crate) struct Header {
     start: Vec<u8>,
     /// Look again when there is this much. It doubles, so that a long header is not read over and over.
     look_at: usize,
-    architecture: Option<String>,
+    loadable: bool,
 }
 
 impl Header {
+    /// Fails with the reason when no worker can load the file.
     pub(crate) fn add(&mut self, bytes: &[u8]) -> Result<(), String> {
-        if self.architecture.is_some() {
+        if self.loadable {
             return Ok(());
         }
         self.start.extend_from_slice(bytes);
@@ -24,8 +27,8 @@ impl Header {
             return Ok(());
         }
         self.look_at = self.start.len() * 2;
-        self.architecture = architecture(&self.start)?;
-        if self.architecture.is_some() {
+        self.loadable = is_loadable(&self.start)?;
+        if self.loadable {
             self.start = Vec::new();
         } else if self.start.len() > LIMIT {
             return Err("its header is too long".into());
@@ -33,59 +36,95 @@ impl Header {
         Ok(())
     }
 
-    /// The architecture, once it is known
-    pub(crate) fn architecture(&self) -> Option<&str> {
-        self.architecture.as_deref()
-    }
-
     /// The same when the file has ended
-    pub(crate) fn finish(&mut self) -> Result<&str, String> {
+    pub(crate) fn finish(&mut self) -> Result<(), String> {
         self.look_at = 0;
         self.add(&[])?;
-        self.architecture().ok_or_else(|| "it ends in the middle of its header".into())
+        self.loadable.then_some(()).ok_or_else(|| "it ends in the middle of its header".into())
+    }
+}
+
+/// What decides whether a worker can load a file, as far as it is known
+#[derive(Default)]
+struct Facts {
+    architecture: Option<String>,
+    tokenizer: Option<String>,
+    pretokenizer: Option<String>,
+}
+
+impl Facts {
+    /// Whether a worker can load the file, or `false` when more must be known. Fails when none can.
+    fn verdict(&self, header_ended: bool) -> Result<bool, String> {
+        let known = |what: &str, found: &str, known: &[&str]| {
+            if known.contains(&found) {
+                return Ok(());
+            }
+            Err(format!("its {what} is '{found}', and rbee knows {}", known.join(", ")))
+        };
+        let missing = |what: &str| if header_ended { Err(format!("it names no {what}")) } else { Ok(false) };
+
+        let Some(architecture) = &self.architecture else { return missing("architecture") };
+        known("architecture", architecture, SUPPORTED_ARCHITECTURES)?;
+        let Some(tokenizer) = &self.tokenizer else { return missing("tokenizer") };
+        known("tokenizer", tokenizer, SUPPORTED_TOKENIZERS)?;
+        if tokenizer == "gpt2" {
+            let Some(pretokenizer) = &self.pretokenizer else { return missing("pre-tokenizer") };
+            known("pre-tokenizer", pretokenizer, SUPPORTED_PRETOKENIZERS)?;
+        }
+        Ok(true)
     }
 }
 
 enum Stop {
     /// The bytes that are here end too soon
     More,
-    Wrong(&'static str),
+    Wrong(String),
 }
 
-/// The value of `general.architecture`, or `None` when it comes after these bytes
-fn architecture(bytes: &[u8]) -> Result<Option<String>, String> {
+/// Whether a worker can load the file that starts with these bytes, or `false` when that can not be told yet
+fn is_loadable(bytes: &[u8]) -> Result<bool, String> {
     match search(bytes) {
-        Ok(name) => Ok(Some(name)),
-        Err(Stop::More) => Ok(None),
-        Err(Stop::Wrong(reason)) => Err(reason.into()),
+        Ok(()) => Ok(true),
+        Err(Stop::More) => Ok(false),
+        Err(Stop::Wrong(reason)) => Err(reason),
     }
 }
 
-fn search(bytes: &[u8]) -> Result<String, Stop> {
+fn search(bytes: &[u8]) -> Result<(), Stop> {
     let mut reader = Reader { rest: bytes, short_lengths: false };
     let magic = &bytes[..bytes.len().min(4)];
     if !b"GGUF".starts_with(magic) {
-        return Err(Stop::Wrong("it is not a GGUF file"));
+        return Err(Stop::Wrong("it is not a GGUF file".into()));
     }
     reader.take(4)?;
     reader.short_lengths = match reader.u32()? {
         1 => true,
         2 | 3 => false,
-        _ => return Err(Stop::Wrong("its version of GGUF is not known")),
+        _ => return Err(Stop::Wrong("its version of GGUF is not known".into())),
     };
     let _tensors = reader.length()?;
+    let mut facts = Facts::default();
     for _ in 0..reader.length()? {
         let key = reader.text()?;
         let kind = reader.u32()?;
-        if key != b"general.architecture" {
-            reader.skip(kind, DEPTH)?;
-        } else if kind == TEXT {
-            return Ok(String::from_utf8_lossy(reader.text()?).trim_end_matches('\0').to_string());
-        } else {
-            return Err(Stop::Wrong("its architecture is not a text"));
+        let fact = match key {
+            b"general.architecture" => &mut facts.architecture,
+            b"tokenizer.ggml.model" => &mut facts.tokenizer,
+            b"tokenizer.ggml.pre" => &mut facts.pretokenizer,
+            _ => {
+                reader.skip(kind, DEPTH)?;
+                continue;
+            }
+        };
+        if kind != TEXT {
+            return Err(Stop::Wrong(format!("its {} is not a text", String::from_utf8_lossy(key))));
+        }
+        *fact = Some(String::from_utf8_lossy(reader.text()?).trim_end_matches('\0').to_string());
+        if facts.verdict(false).map_err(Stop::Wrong)? {
+            return Ok(());
         }
     }
-    Err(Stop::Wrong("it names no architecture"))
+    facts.verdict(true).map(drop).map_err(Stop::Wrong)
 }
 
 const TEXT: u32 = 8;
@@ -133,7 +172,7 @@ impl<'a> Reader<'a> {
                 }
                 (0..count).try_for_each(|_| self.skip(kind, depth - 1))
             }
-            _ => Err(Stop::Wrong("its header has a value of an unknown kind")),
+            _ => Err(Stop::Wrong("its header has a value of an unknown kind".into())),
         }
     }
 }
@@ -166,10 +205,14 @@ pub(crate) mod tests {
         [start.concat(), entries.concat()].concat()
     }
 
-    /// The header of a model of this architecture
-    pub(crate) fn header(architecture: &str) -> Vec<u8> {
-        file(&[entry("general.architecture", TEXT, &text(architecture))])
+    /// The header of a model with these texts
+    pub(crate) fn header(texts: &[(&str, &str)]) -> Vec<u8> {
+        file(&texts.iter().map(|(key, value)| entry(key, TEXT, &text(value))).collect::<Vec<_>>())
     }
+
+    const ARCHITECTURE: &str = "general.architecture";
+    const TOKENIZER: &str = "tokenizer.ggml.model";
+    const PRETOKENIZER: &str = "tokenizer.ggml.pre";
 
     fn array(kind: u32, count: u64, values: &[u8]) -> Vec<u8> {
         [&kind.to_le_bytes()[..], &count.to_le_bytes(), values].concat()
@@ -187,46 +230,76 @@ pub(crate) mod tests {
             entry("numbers", ARRAY, &array(4, 3, &[0; 12])),
             entry("texts", ARRAY, &array(TEXT, 2, &texts)),
             entry("arrays", ARRAY, &array(ARRAY, 1, &array(0, 2, &[1, 2]))),
-            entry("general.architecture", TEXT, &text("qwen2")),
+            entry(ARCHITECTURE, TEXT, &text("qwen2")),
+            entry("more", 7, &[1]),
+            entry(TOKENIZER, TEXT, &text("gpt2")),
+            entry(PRETOKENIZER, TEXT, &text("qwen2")),
         ])
     }
 
     #[test]
-    fn the_architecture_is_found_however_the_file_is_cut() {
+    fn the_facts_are_found_however_the_file_is_cut() {
         let long = long();
         for length in 0..long.len() {
-            assert_eq!(architecture(&long[..length]), Ok(None), "{length}");
+            assert_eq!(is_loadable(&long[..length]), Ok(false), "{length}");
         }
         for size in [1, 7, 1000] {
             let mut header = Header::default();
             long.chunks(size).for_each(|bytes| header.add(bytes).unwrap());
-            assert_eq!(header.finish(), Ok("qwen2"));
+            assert_eq!(header.finish(), Ok(()));
         }
-        let mut old = [b"GGUF" as &[u8], &1u32.to_le_bytes(), &0u32.to_le_bytes(), &1u32.to_le_bytes()].concat();
-        for part in ["general.architecture", "llama"] {
+        let mut old = [b"GGUF" as &[u8], &1u32.to_le_bytes(), &0u32.to_le_bytes(), &2u32.to_le_bytes()].concat();
+        for part in [ARCHITECTURE, "llama", TOKENIZER, "llama"] {
             old.extend((part.len() as u32).to_le_bytes());
             old.extend(part.as_bytes());
             old.extend(if part == "llama" { vec![] } else { TEXT.to_le_bytes().to_vec() });
         }
-        assert_eq!(architecture(&old), Ok(Some("llama".into())));
+        assert_eq!(is_loadable(&old), Ok(true));
     }
 
     #[test]
     fn what_is_no_model_is_told_at_once() {
-        let wrong = |bytes: &[u8]| architecture(bytes).unwrap_err();
+        let wrong = |bytes: &[u8]| is_loadable(bytes).unwrap_err();
         assert_eq!(wrong(b"<!"), "it is not a GGUF file");
         assert_eq!(wrong(b"GGUF\x09\0\0\0"), "its version of GGUF is not known");
         assert_eq!(wrong(&file(&[])), "it names no architecture");
-        assert_eq!(wrong(&file(&[entry("general.architecture", 7, &[1])])), "its architecture is not a text");
+        assert_eq!(wrong(&file(&[entry(ARCHITECTURE, 7, &[1])])), "its general.architecture is not a text");
         assert_eq!(wrong(&file(&[entry("a", 99, &[])])), "its header has a value of an unknown kind");
         // Arrays in arrays without end
         let deep: Vec<u8> = (0..100_000).flat_map(|_| array(ARRAY, 1, &[])).collect();
         assert_eq!(wrong(&file(&[entry("a", ARRAY, &deep)])), "its header has a value of an unknown kind");
         // A length that no file has
-        assert_eq!(architecture(&file(&[entry("a", ARRAY, &array(10, u64::MAX, &[]))])), Ok(None));
+        assert_eq!(is_loadable(&file(&[entry("a", ARRAY, &array(10, u64::MAX, &[]))])), Ok(false));
 
         let mut header = Header::default();
         header.add(&long()[..50]).unwrap();
         assert_eq!(header.finish(), Err("it ends in the middle of its header".into()));
+    }
+    #[test]
+    fn a_worker_must_know_the_architecture_and_the_tokenizer() {
+        let verdict = |texts: &[(&str, &str)]| is_loadable(&header(texts));
+        let wrong = |texts: &[(&str, &str)]| verdict(texts).unwrap_err();
+        for architecture in SUPPORTED_ARCHITECTURES {
+            // Only a byte-level tokenizer needs a pre-tokenizer.
+            for pre in [&[][..], &[(PRETOKENIZER, "anything")]] {
+                assert_eq!(verdict(&[&[(ARCHITECTURE, *architecture), (TOKENIZER, "llama")], pre].concat()), Ok(true));
+            }
+            for pre in SUPPORTED_PRETOKENIZERS {
+                let texts = [(PRETOKENIZER, *pre), (TOKENIZER, "gpt2"), (ARCHITECTURE, *architecture)];
+                assert_eq!(verdict(&texts), Ok(true));
+            }
+        }
+        let llama = (ARCHITECTURE, "llama");
+        assert_eq!(wrong(&[llama]), "it names no tokenizer");
+        assert_eq!(wrong(&[llama, (TOKENIZER, "bert")]), "its tokenizer is 'bert', and rbee knows llama, gpt2");
+        assert_eq!(wrong(&[llama, (TOKENIZER, "gpt2")]), "it names no pre-tokenizer");
+        assert!(wrong(&[llama, (TOKENIZER, "gpt2"), (PRETOKENIZER, "deepseek-llm")]).starts_with(
+            "its pre-tokenizer is 'deepseek-llm', and rbee knows gpt-2, llama-bpe, "
+        ));
+
+        // The rest of the header is not waited for.
+        let mut early = header(&[(ARCHITECTURE, "mixtral"), (TOKENIZER, "llama")]);
+        early.truncate(early.len() - 10);
+        assert!(is_loadable(&early).unwrap_err().starts_with("its architecture is 'mixtral'"));
     }
 }

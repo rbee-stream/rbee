@@ -63,16 +63,17 @@ curl -X POST http://localhost:7833/openai/v1/chat/completions \\
 |-----------|------|----------|-------------|
 | `model` | string | Yes | Model name (must match a running worker) |
 | `messages` | array | Yes | Array of message objects with `role` and `content` |
-| `temperature` | float | No | Sampling temperature (0.0-2.0, default: 1.0) |
-| `max_tokens` or `max_completion_tokens` | integer | No | Maximum tokens to generate |
+| `temperature` | float | No | Sampling temperature, from 0 to 2 (default: 0.7) |
+| `max_tokens` or `max_completion_tokens` | integer | No | Maximum tokens to generate, at least 1 (default: 512) |
 | `seed` | integer | No | The same seed gives the same answer |
 | `stream_options` | object | No | `{"include_usage": true}` adds the usage to the end of a stream |
 | `stream` | boolean | No | Enable streaming response (default: false) |
-| `top_p` | float | No | Nucleus sampling (0.0-1.0, default: 1.0) |
+| `top_p` | float | No | Nucleus sampling, above 0 and at most 1 (default: 0.9) |
 | `stop` | string or array | No | Stop sequences |
 
 A request for something rbee can not do, such as `tools`, `response_format`, `logprobs`, penalties, images or `n` above 1,
-gets a 400.
+gets a 400, and so does a value out of range. Two defaults have no OpenAI parameter: only the 50 most likely tokens are
+considered (`top_k`), and repetition is not penalised.
 
 **Response (non-streaming):**
 

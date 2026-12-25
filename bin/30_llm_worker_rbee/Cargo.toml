@@ -143,6 +143,8 @@ candle-core = { path = "../../deps/candle/candle-core" }
 candle-transformers = { path = "../../deps/candle/candle-transformers" }
 candle-kernels = { path = "../../deps/candle/candle-kernels", optional = true }
 
+# Finds control tokens in a text, as tokenizers does
+aho-corasick = "1"
 # HuggingFace tokenizers (used by Candle examples)
 tokenizers = { version = "0.20", default-features = false, features = ["onig"] }
 

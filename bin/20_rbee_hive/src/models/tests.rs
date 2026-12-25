@@ -6,7 +6,7 @@ use axum::body::{Body, Bytes};
 use axum::extract::{Request, State};
 use axum::http::{HeaderMap, Method};
 use axum::response::{IntoResponse, Response as Answer};
-use rbee_contract::JobEvent;
+use rbee_contract::{JobEvent, SUPPORTED_PRETOKENIZERS};
 use rbee_jobs::{ClientError, JobClient};
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -50,9 +50,11 @@ impl Served {
     }
 }
 
+const LLAMA: [(&str, &str); 2] = [("general.architecture", "llama"), ("tokenizer.ggml.model", "llama")];
+
 /// A model with a header that the hive knows
 fn model(size: usize) -> Vec<u8> {
-    let mut bytes = header("llama");
+    let mut bytes = header(&LLAMA);
     bytes.extend((bytes.len()..size).map(|at| (at % 251) as u8));
     bytes
 }
@@ -510,10 +512,15 @@ async fn a_server_that_falls_silent_is_asked_for_the_rest() {
 #[tokio::test]
 async fn a_file_that_no_worker_can_load_is_refused_early() {
     let long = |start: Vec<u8>| [start, vec![0; 20_000_000]].concat();
+    let mixtral = header(&[("general.architecture", "mixtral")]);
+    let unknown_pre =
+        header(&[LLAMA[0], ("tokenizer.ggml.model", "gpt2"), ("tokenizer.ggml.pre", "deepseek-llm")]);
+    let known = format!("its pre-tokenizer is 'deepseek-llm', and rbee knows {}", SUPPORTED_PRETOKENIZERS.join(", "));
     for (bytes, reason) in [
-        (long(header("mixtral")), "its architecture is 'mixtral', and rbee knows llama, qwen2, phi3, gemma3"),
+        (long(mixtral), "its architecture is 'mixtral', and rbee knows llama, qwen2, phi3, gemma3"),
+        (long(unknown_pre), known.as_str()),
         (long(b"PK\x03\x04".to_vec()), "it is not a GGUF file"),
-        (header("llama")[..30].to_vec(), "it ends in the middle of its header"),
+        (header(&LLAMA)[..30].to_vec(), "it ends in the middle of its header"),
         (vec![], "it ends in the middle of its header"),
     ] {
         let test = Test::new(&[(X, &bytes)]).await;

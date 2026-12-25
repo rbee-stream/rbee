@@ -1,6 +1,6 @@
 //! The thread that owns the model: it loads it, warms it up, and then answers one request at a time
 
-use crate::common::SamplingConfig;
+use crate::sampling::SamplingConfig;
 use anyhow::{anyhow, bail, Context, Result};
 use rbee_contract::{ErrorCode, InferReport, Input, JobError};
 use rbee_jobs::JobCtx;

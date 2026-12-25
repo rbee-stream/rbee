@@ -4,9 +4,7 @@ use crate::download;
 use crate::gguf::Header;
 use crate::huggingface::{is_split_part, HuggingFace, RemoteFile};
 use anyhow::{ensure, Context, Result};
-use rbee_contract::{
-    resolve, ErrorCode, JobError, ModelId, ModelInfo, ModelList, ModelState, NoSingleModel, SUPPORTED_ARCHITECTURES,
-};
+use rbee_contract::{resolve, ErrorCode, JobError, ModelId, ModelInfo, ModelList, ModelState, NoSingleModel};
 use rbee_jobs::{JobCtx, Jobs, Policy};
 use reqwest::header::CONTENT_RANGE;
 use reqwest::{Response, StatusCode};
@@ -519,29 +517,12 @@ impl Part {
     fn look(&mut self, bytes: &[u8], name: &str) -> Result<()> {
         self.length += bytes.len() as u64;
         self.hash.update(bytes);
-        let known = self.header.architecture().is_some();
-        self.header.add(bytes).map_err(|reason| self.unloadable(name, &reason))?;
-        if known {
-            Ok(())
-        } else {
-            self.check_architecture(name)
-        }
-    }
-
-    fn check_architecture(&mut self, name: &str) -> Result<()> {
-        let unknown = self.header.architecture().filter(|found| !SUPPORTED_ARCHITECTURES.contains(found));
-        let Some(found) = unknown else { return Ok(()) };
-        let known = SUPPORTED_ARCHITECTURES.join(", ");
-        let reason = format!("its architecture is '{found}', and rbee knows {known}");
-        Err(self.unloadable(name, &reason))
+        self.header.add(bytes).map_err(|reason| self.unloadable(name, &reason))
     }
 
     /// Check a file that has all its bytes, and make sure that they are on the disk.
     async fn finish(&mut self, name: &str, remote: &RemoteFile, job: &JobCtx) -> Result<()> {
-        if let Err(reason) = self.header.finish().map(drop) {
-            return Err(self.unloadable(name, &reason));
-        }
-        self.check_architecture(name)?;
+        self.header.finish().map_err(|reason| self.unloadable(name, &reason))?;
         if self.length != remote.size {
             return Err(self.wrong(format!("{name} has {} bytes and should have {}", self.length, remote.size)));
         }

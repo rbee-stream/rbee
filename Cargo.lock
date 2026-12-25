@@ -3149,6 +3149,7 @@ checksum = "47d9d19d1d6efa0109d2f65ff4c85cddd50bd572e5a00127ab10987290bcefae"
 name = "llm-worker-rbee"
 version = "0.2.0"
 dependencies = [
+ "aho-corasick",
  "anyhow",
  "axum 0.8.9",
  "candle-core",

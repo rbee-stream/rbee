@@ -55,8 +55,9 @@ pub struct Sampling {
     pub stop: Vec<String>,
 }
 
-/// How an answer ended.
+/// Result of `infer`: how the answer ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(specta::Type))]
 pub struct InferReport {
     pub finish: Finish,
     pub prompt_tokens: u32,
@@ -64,6 +65,7 @@ pub struct InferReport {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(specta::Type))]
 #[serde(rename_all = "snake_case")]
 pub enum Finish {
     /// The model ended its answer, or a stop text came up.

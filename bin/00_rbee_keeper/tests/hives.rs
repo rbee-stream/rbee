@@ -405,10 +405,12 @@ fn an_install_that_starts_the_hive_works_whatever_ran_there() {
 fn an_uninstall_leaves_only_data_and_names_it() {
     let test = Test::new();
     assert_eq!(test.rbee(&["hive", "start", "box"]).code, 0);
+    let data = ["box/.local/share/rbee", "box/.cache/rbee"];
+    data.iter().for_each(|folder| std::fs::create_dir_all(test.path(folder)).unwrap());
     let said = test.rbee(&["hive", "uninstall", "box"]);
     assert_eq!(said.code, 0, "{}", said.err);
     assert!(!test.path("box/runs").exists() && !test.path("box/.local/bin/rbee-hive").exists());
-    for left in ["box/.config/rbee", "box/.local/state/rbee"] {
+    for left in ["box/.config/rbee", "box/.local/state/rbee"].into_iter().chain(data) {
         assert!(said.out.contains(&test.path(left).display().to_string()), "{}", said.out);
     }
     assert!(test.listed().is_null());

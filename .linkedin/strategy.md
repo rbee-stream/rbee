@@ -108,12 +108,10 @@ LinkedIn audience is 80% businesses. Focus on companies that want to run AI loca
 ## 🔗 Link Strategy
 
 ### Primary Links
-- **Homepage:** https://rbee.dev
-- **Marketplace:** https://marketplace.rbee.dev
+- **Homepage:** https://rbee.stream
+- **Marketplace:** https://rbee.stream/models
 - **GitHub:** https://github.com/rbee-stream/rbee
 - **Download:** https://github.com/rbee-stream/rbee/releases
-- **Pricing:** https://rbee.dev/pricing
-- **About:** https://rbee.dev/about (to be created)
 
 ### Link Placement
 - **One CTA per post** (focused)

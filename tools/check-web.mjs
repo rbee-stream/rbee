@@ -60,10 +60,8 @@ function parse(path) {
   if (parsed.has(path)) return parsed.get(path)
   const result = { imports: [], reexports: [], names: new Set() }
   parsed.set(path, result)
-  if (!/\.(tsx?|mjs|mdx)$/.test(path)) return result
-  let text = readFileSync(path, 'utf8')
-  // The rest of an MDX file is no TypeScript.
-  if (path.endsWith('.mdx')) text = (text.match(/^import [\s\S]*? from ['"].*$/gm) ?? []).join('\n')
+  if (!/\.(tsx?|mjs)$/.test(path)) return result
+  const text = readFileSync(path, 'utf8')
   const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, path.endsWith('.ts') ? 1 : 4)
   const use = (specifier, names) => {
     const file = resolve(specifier.text, path)
@@ -144,7 +142,7 @@ const APPS = Object.fromEntries(
 )
 /** The files of an app from which its program starts, or that only its framework names */
 const rootsOf = (folder) =>
-  find(APPS[folder], '**/*.{ts,tsx,mdx,mjs}').filter(
+  find(APPS[folder], '**/*.{ts,tsx,mjs}').filter(
     (path) =>
       !isBeside(path) && !(APPS[folder] === MARKETPLACE && /^(components|lib)\//.test(relative(MARKETPLACE, path))),
   )

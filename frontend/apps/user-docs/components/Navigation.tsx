@@ -1,6 +1,6 @@
 'use client'
 
-import { Button, IconButton, Sheet, SheetContent, SheetTitle, SheetTrigger } from '@rbee/ui/atoms'
+import { IconButton, Sheet, SheetContent, SheetTitle, SheetTrigger } from '@rbee/ui/atoms'
 import { GitHubIcon } from '@rbee/ui/icons'
 import { BrandLogo, ThemeToggle } from '@rbee/ui/molecules'
 import { cn } from '@rbee/ui/utils'
@@ -12,11 +12,9 @@ import { GITHUB_URL, SITE_URL } from '@/lib/site'
 
 const LINKS = [
   { label: 'Home', href: SITE_URL },
-  { label: 'Marketplace', href: `${SITE_URL}/models` },
+  { label: 'Models', href: `${SITE_URL}/models` },
   { label: 'Docs', href: '/' },
-  { label: 'Quick Start', href: '/getting-started/installation' },
-  { label: 'API', href: '/reference/api-openai-compatible' },
-  { label: 'Architecture', href: '/architecture/overview' },
+  { label: 'API', href: '/openai-api' },
 ]
 
 function Links({ className, onClick }: { className: string; onClick?: () => void }) {
@@ -72,10 +70,6 @@ export function Navigation() {
               </IconButton>
               <ThemeToggle />
             </div>
-            <Button className="hidden md:flex h-9" asChild>
-              <Link href="/getting-started/installation">Download</Link>
-            </Button>
-
             <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
               <SheetTrigger asChild>
                 <IconButton aria-label="Open navigation menu" className="md:hidden hover:bg-accent">

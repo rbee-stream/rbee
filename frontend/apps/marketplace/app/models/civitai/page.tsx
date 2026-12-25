@@ -31,7 +31,7 @@ export default async function CivitAIModelsPage({
         <div className="space-y-2">
           <h1 className="text-2xl font-semibold tracking-tight text-card-foreground md:text-3xl">CivitAI Models</h1>
           <p className="text-xs text-muted-foreground">
-            Browse image generation models from CivitAI. rbee can’t run image models yet.
+            Browse image generation models from CivitAI. rbee stream can’t run image models yet.
           </p>
         </div>
         <CivitAIFilterBar searchValue={query ?? ''} typeValue={types} sortValue={sort} />

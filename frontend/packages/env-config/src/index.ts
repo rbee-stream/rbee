@@ -129,9 +129,9 @@ if (
 
   // TEAM-XXX: Warn if .env.local contains production URLs in development
   const hasProductionUrls =
-    /rbee\.(dev|stream)/.test(process.env.NEXT_PUBLIC_SITE_URL ?? '') ||
-    /rbee\.(dev|stream)/.test(process.env.NEXT_PUBLIC_MARKETPLACE_URL ?? '') ||
-    /rbee\.(dev|stream)/.test(process.env.NEXT_PUBLIC_DOCS_URL ?? '')
+    /rbee\.stream/.test(process.env.NEXT_PUBLIC_SITE_URL ?? '') ||
+    /rbee\.stream/.test(process.env.NEXT_PUBLIC_MARKETPLACE_URL ?? '') ||
+    /rbee\.stream/.test(process.env.NEXT_PUBLIC_DOCS_URL ?? '')
 
   if (hasProductionUrls) {
     console.warn('')

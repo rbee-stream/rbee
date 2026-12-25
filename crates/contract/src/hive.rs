@@ -5,18 +5,20 @@ use serde::{Deserialize, Serialize};
 #[cfg_attr(feature = "ts", derive(specta::Type))]
 #[serde(tag = "operation", rename_all = "snake_case")]
 pub enum HiveOperation {
-    /// The answer to a request for a model that is being downloaded is the job that does it.
+    /// Download a model. For one that is being downloaded the answer is the job that does it.
     ModelDownload {
         /// "org/repo" or "org/repo:file.gguf"
         model: String,
     },
+    /// The models on the machine, also those that are being downloaded
     ModelList,
-    /// Also ends a download, and removes what is left of one.
+    /// Delete a model. Also ends a download, and removes what is left of one.
     ModelDelete {
         id: String,
     },
-    /// Without `worker` the hive chooses the backend; without `device` it takes the first of that backend. The worker
-    /// runs until `worker_stop`: the hive starts it again when it starts itself.
+    /// Start a worker with a model that is on the machine. Without `worker` the hive chooses the backend; without
+    /// `device` it takes the first of that backend that can run it. The worker runs until `worker_stop`: the hive starts
+    /// it again when it starts itself.
     WorkerSpawn {
         model: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -27,20 +29,24 @@ pub enum HiveOperation {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         context: Option<u32>,
     },
+    /// The workers that the hive started
     WorkerList,
-    /// Also takes a worker that failed off the list.
+    /// Stop a worker. Also takes one that failed off the list.
     WorkerStop {
         worker_id: String,
     },
+    /// Let a worker answer. The text comes in `token` events.
     Infer {
         worker_id: String,
         request: InferRequest,
     },
-    /// `worker_spawn` does this too, when it needs to.
+    /// Download the worker program for a backend. `worker_spawn` does this too, when it needs to.
     WorkerInstall {
         backend: Backend,
     },
+    /// The worker programs that the hive downloaded
     WorkerListInstalled,
+    /// Delete a worker program
     WorkerRemove {
         backend: Backend,
     },

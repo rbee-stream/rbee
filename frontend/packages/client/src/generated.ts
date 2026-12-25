@@ -71,26 +71,47 @@ export type ErrorCode =
 
 export type HiveOperation = 
 /**
- * The answer to a request for a model that is being downloaded is the job that does it.
+ * Download a model. For one that is being downloaded the answer is the job that does it.
  */
-{ operation: "model_download"; model: string } | { operation: "model_list" } | 
+{ operation: "model_download"; model: string } | 
 /**
- * Also ends a download, and removes what is left of one.
+ * The models on the machine, also those that are being downloaded
+ */
+{ operation: "model_list" } | 
+/**
+ * Delete a model. Also ends a download, and removes what is left of one.
  */
 { operation: "model_delete"; id: string } | 
 /**
- * Without `worker` the hive chooses the backend; without `device` it takes the first of that backend. The worker
- * runs until `worker_stop`: the hive starts it again when it starts itself.
+ * Start a worker with a model that is on the machine. Without `worker` the hive chooses the backend; without
+ * `device` it takes the first of that backend that can run it. The worker runs until `worker_stop`: the hive starts
+ * it again when it starts itself.
  */
-{ operation: "worker_spawn"; model: string; worker?: Backend | null; device?: number | null; context?: number | null } | { operation: "worker_list" } | 
+{ operation: "worker_spawn"; model: string; worker?: Backend | null; device?: number | null; context?: number | null } | 
 /**
- * Also takes a worker that failed off the list.
+ * The workers that the hive started
  */
-{ operation: "worker_stop"; worker_id: string } | { operation: "infer"; worker_id: string; request: InferRequest } | 
+{ operation: "worker_list" } | 
 /**
- * `worker_spawn` does this too, when it needs to.
+ * Stop a worker. Also takes one that failed off the list.
  */
-{ operation: "worker_install"; backend: Backend } | { operation: "worker_list_installed" } | { operation: "worker_remove"; backend: Backend }
+{ operation: "worker_stop"; worker_id: string } | 
+/**
+ * Let a worker answer. The text comes in `token` events.
+ */
+{ operation: "infer"; worker_id: string; request: InferRequest } | 
+/**
+ * Download the worker program for a backend. `worker_spawn` does this too, when it needs to.
+ */
+{ operation: "worker_install"; backend: Backend } | 
+/**
+ * The worker programs that the hive downloaded
+ */
+{ operation: "worker_list_installed" } | 
+/**
+ * Delete a worker program
+ */
+{ operation: "worker_remove"; backend: Backend }
 
 /**
  * What a hive sends on `/v1/state/stream`: all of it at first and after each change.

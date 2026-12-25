@@ -1,5 +1,7 @@
 //! The commands of `rbee`. They only read arguments and print: results to stdout, all else to stderr.
 
+#[cfg(test)]
+mod docs;
 mod run;
 mod text;
 
@@ -40,7 +42,7 @@ pub(crate) enum Command {
     /// The workers and the worker programs of a machine
     Worker {
         /// Machine to operate on, as in `rbee hive list`
-        #[arg(long = "hive", default_value = "localhost", global = true)]
+        #[arg(long = "hive", value_name = "MACHINE", default_value = "localhost", global = true)]
         hive_id: String,
         #[command(subcommand)]
         action: WorkerAction,
@@ -49,7 +51,7 @@ pub(crate) enum Command {
     /// The models on a machine
     Model {
         /// Machine to operate on, as in `rbee hive list`
-        #[arg(long = "hive", default_value = "localhost", global = true)]
+        #[arg(long = "hive", value_name = "MACHINE", default_value = "localhost", global = true)]
         hive_id: String,
         #[command(subcommand)]
         action: ModelAction,
@@ -58,7 +60,7 @@ pub(crate) enum Command {
     /// Let a model answer. Only the answer goes to stdout
     Infer {
         /// Machine to run inference on, as in `rbee status` (default: the queen chooses)
-        #[arg(long = "hive")]
+        #[arg(long = "hive", value_name = "MACHINE")]
         hive_id: Option<String>,
         /// Model identifier
         #[arg(long)]
@@ -104,14 +106,17 @@ pub(crate) enum HiveAction {
     Add {
         /// Name of your choice, for `--hive`
         name: String,
-        /// Address of its hive, e.g. http://192.168.1.5:PORT. `rbee-hive share` prints the port
+        /// Address of its hive, e.g. `http://192.168.1.5:7835`. `rbee-hive share` prints the port
         url: String,
         /// Its name in ~/.ssh/config. A machine that is changed keeps the one it has
         #[arg(long)]
         ssh: Option<String>,
     },
     /// Take a machine off that list
-    Remove { name: String },
+    Remove {
+        /// Machine on the list
+        name: String,
+    },
     /// Start a hive. One on another machine is made reachable from here with a token, and put on the list
     Start {
         /// Machine on the list, or a name for ssh
@@ -238,7 +243,6 @@ pub(crate) enum ModelAction {
 mod tests {
     use super::*;
     use clap::error::ErrorKind;
-    use clap::CommandFactory;
 
     fn error_of(args: &[&str]) -> ErrorKind {
         Cli::try_parse_from(args).err().unwrap_or_else(|| panic!("{args:?} is accepted")).kind()
@@ -287,22 +291,5 @@ mod tests {
                 _ => panic!("{args:?}"),
             }
         }
-    }
-
-    fn help(command: &mut clap::Command, path: &str, all: &mut String) {
-        *all += &format!("# {path}\n\n{}\n", command.render_long_help());
-        for command in command.get_subcommands_mut() {
-            help(command, &format!("{path} {}", command.get_name()), all);
-        }
-    }
-
-    /// After a change: UPDATE_BINDINGS=1 cargo test -p rbee-keeper
-    #[test]
-    fn the_help_is_the_one_that_was_reviewed() {
-        let mut command = Cli::command().disable_help_subcommand(true);
-        command.build();
-        let mut all = String::new();
-        help(&mut command, "rbee", &mut all);
-        crate::check_file("src/cli/help.txt", &all);
     }
 }

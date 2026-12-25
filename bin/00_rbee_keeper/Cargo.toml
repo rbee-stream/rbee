@@ -51,6 +51,8 @@ tauri-build = { version = "2", features = [], optional = true }
 
 [dev-dependencies]
 axum = { workspace = true }
+queen-rbee = { path = "../10_queen_rbee" } # Its commands, for the docs
+rbee-hive = { path = "../20_rbee_hive" } # The same
 specta-typescript = "=0.0.9"
 tempfile = "3.8"
 

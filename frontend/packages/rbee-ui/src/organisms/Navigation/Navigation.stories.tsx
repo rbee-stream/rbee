@@ -18,8 +18,8 @@ const mockConfig: NavigationConfig = {
     },
   ],
   actions: {
-    docs: { url: 'https://github.com/veighnsche/llama-orch/tree/main/docs' },
-    github: { url: 'https://github.com/veighnsche/llama-orch' },
+    docs: { url: 'https://docs.rbee.stream' },
+    github: { url: 'https://github.com/rbee-stream/rbee' },
     cta: { label: 'Join Waitlist', onClick: () => alert('Waitlist clicked!') },
   },
 }

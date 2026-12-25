@@ -24,7 +24,7 @@ export default async function ModelsPage({ searchParams }: { searchParams: Promi
       <div className="flex flex-col gap-2">
         <h1 className="text-4xl font-semibold tracking-[-0.025em]">Models</h1>
         <p className="text-[17px] text-muted-foreground">
-          From HuggingFace, in a format rbee runs, checked against the GPUs you’ve connected.
+          From HuggingFace, in a format rbee stream runs, checked against the GPUs you’ve connected.
         </p>
       </div>
       {(failed || models.some((model) => !model.size)) && <span hidden data-upstream={INCOMPLETE} />}

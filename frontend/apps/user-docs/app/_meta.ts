@@ -1,13 +1,10 @@
 export default {
-  index: 'Overview',
-  'getting-started': 'Getting Started',
-  architecture: 'Architecture & Concepts',
-  configuration: 'Configuration',
-  advanced: 'Advanced',
-  reference: 'Reference',
-  troubleshooting: 'Troubleshooting',
-  guide: 'Guides',
-  // Developer showcase pages: built, but kept out of the sidebar.
-  components: { display: 'hidden' },
-  'test-components': { display: 'hidden' },
+  index: 'Install',
+  'first-model': 'First model',
+  'another-machine': 'Add another machine',
+  'command-line': 'Command line',
+  'openai-api': 'OpenAI API',
+  'hive-api': 'Hive API and pairing',
+  settings: 'Settings and security',
+  problems: 'Problems and logs',
 }

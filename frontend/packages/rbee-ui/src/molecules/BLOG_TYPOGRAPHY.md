@@ -249,7 +249,7 @@ export default function BlogPost() {
           <CodeBlock
             title="Installation"
             language="bash"
-            code={`curl -fsSL https://rbee.dev/install.sh | sh`}
+            code={`curl -fsSL https://rbee.stream/install | sh`}
             copyable={true}
           />
         </div>

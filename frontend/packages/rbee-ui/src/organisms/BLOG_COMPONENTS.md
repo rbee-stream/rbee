@@ -146,7 +146,7 @@ import { CodeBlock } from '@rbee/ui/molecules'
   title="Quick Start Example"
   language="bash"
   code={`# Install rbee
-curl -fsSL https://rbee.dev/install.sh | sh`}
+curl -fsSL https://rbee.stream/install | sh`}
   copyable={true}
 />
 ```

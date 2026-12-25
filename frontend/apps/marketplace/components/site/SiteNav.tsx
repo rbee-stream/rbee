@@ -3,7 +3,7 @@
 import { BeeMark } from '@rbee/ui/icons'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { DOCS_URL, GITHUB_URL, INSTALL_DOCS_URL } from '@/lib/constants'
+import { DOCS_URL, GITHUB_URL } from '@/lib/constants'
 import { useMachines } from '@/lib/useMachines'
 
 const LINKS = [
@@ -58,7 +58,7 @@ export function SiteNav() {
           </Link>
         ) : (
           <a
-            href={INSTALL_DOCS_URL}
+            href={DOCS_URL}
             className="flex min-h-11 items-center rounded bg-primary px-4 text-[15px] font-semibold text-primary-foreground hover:bg-amber-400"
           >
             Get started

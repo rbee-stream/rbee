@@ -89,7 +89,7 @@ async function modelsPage(): Promise<MarkdownPage> {
     body: [
       '# Models',
       '',
-      `Chat and code models in GGUF format, from HuggingFace. rbee runs ${SUPPORTED_FAMILIES}. Hand-picked models ` +
+      `Chat and code models in GGUF format, from HuggingFace. rbee stream runs ${SUPPORTED_FAMILIES}. Hand-picked models ` +
         'come first, then the most downloaded. Sizes are of the recommended file; each model page lists every file. ' +
         'A gated model asks you to accept its terms on HuggingFace first.',
       '',
@@ -125,11 +125,11 @@ async function huggingFaceListPage(params: URLSearchParams): Promise<MarkdownPag
       words ? `# HuggingFace GGUF models matching "${words}"` : '# HuggingFace GGUF models',
       '',
       `Repositories with GGUF files, the format rbee installs. Sorted by: ${SORTS[search.sort].toLowerCase()}. ` +
-        `rbee runs ${SUPPORTED_FAMILIES}. Search with \`${SITE.url}/models/huggingface.md?search=<words>\`.`,
+        `rbee stream runs ${SUPPORTED_FAMILIES}. Search with \`${SITE.url}/models/huggingface.md?search=<words>\`.`,
       '',
       shown.length
         ? table(
-            ['Model', 'Architecture', 'rbee runs it', 'Gated', 'Downloads'],
+            ['Model', 'Architecture', 'rbee stream runs it', 'Gated', 'Downloads'],
             shown.map((model) => [
               `[${model.id}](${mdUrl(modelHref(model.id))})`,
               model.architecture,
@@ -157,7 +157,7 @@ async function civitAIListPage(query: string): Promise<MarkdownPage> {
     body: [
       query ? `# CivitAI checkpoints matching "${query}"` : '# CivitAI checkpoints',
       '',
-      'Stable Diffusion checkpoints, most downloaded first. rbee cannot run image models yet. ' +
+      'Stable Diffusion checkpoints, most downloaded first. rbee stream cannot run image models yet. ' +
         `Search with \`${SITE.url}/models/civitai.md?query=<words>\`.`,
       '',
       shown.length
@@ -213,7 +213,7 @@ function runSection(model: HuggingFaceModel, files: GgufFiles | null): string[] 
     ),
     '',
     ...(files.split.length ? [`Split into parts, which rbee does not load: ${files.split.join(', ')}.`, ''] : []),
-    `Then call it through the queen's OpenAI-compatible API, with \`model: "${model.id}"\`. See the [OpenAI-compatible API docs](${DOCS_URL}/reference/api-openai-compatible.md).`,
+    `Then call it through the queen's OpenAI-compatible API, with \`model: "${model.id}"\`. See the [OpenAI-compatible API docs](${DOCS_URL}/openai-api.md).`,
   ]
 }
 
@@ -286,7 +286,7 @@ async function civitAIModelPage(id: number): Promise<MarkdownPage | null> {
         ],
       ),
       '',
-      'rbee cannot run image models yet.',
+      'rbee stream cannot run image models yet.',
       '',
       '## Versions',
       '',

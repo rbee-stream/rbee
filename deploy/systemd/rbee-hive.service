@@ -1,8 +1,10 @@
-# rbee hive: manages models and workers on this machine (port 7835)
+# The hive of rbee: manages models and workers on this machine (port 7835)
 #
 # Install as a user service and start it when you need it:
 #   curl -fsSL https://rbee.stream/install | sh
-#   cp deploy/systemd/rbee-hive.service ~/.config/systemd/user/
+#   mkdir -p ~/.config/systemd/user
+#   curl -fsSL https://raw.githubusercontent.com/rbee-stream/rbee/development/deploy/systemd/rbee-hive.service \
+#     -o ~/.config/systemd/user/rbee-hive.service
 #   systemctl --user daemon-reload
 #   rbee-hive share       # only to use it from other machines
 #   rbee-hive start       # with this unit, `start`, `stop` and `restart` go through systemd, also those of `rbee hive`

@@ -12,8 +12,8 @@ rbee-hive restart
 rbee-hive share      # listen for other machines, with a token
 ```
 
-`rbee hive start`, `stop`, `restart` and `status` run these, here or on another machine over ssh. The commands are in
+`rbee hive start` and the other commands of `rbee hive` run these, here or on another machine over ssh. The commands are in
 `crates/daemon/src/process.rs`, because the queen has the same ones.
 
-- Settings: https://docs.rbee.stream/configuration/hive
-- What a browser needs: [BROWSER_PAIRING.md](BROWSER_PAIRING.md)
+- Settings: https://docs.rbee.stream/settings
+- Its API, and what a browser needs: https://docs.rbee.stream/hive-api

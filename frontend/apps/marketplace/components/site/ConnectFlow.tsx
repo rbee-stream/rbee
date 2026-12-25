@@ -14,7 +14,7 @@ import {
 import Link from 'next/link'
 import { useState } from 'react'
 import { pairFailReason, track, trackInstallSelectionCopy, unreachableReason } from '@/lib/analytics'
-import { INSTALL_COMMAND, INSTALL_DOCS_URL } from '@/lib/constants'
+import { DOCS_URL, INSTALL_COMMAND } from '@/lib/constants'
 import { addMachine } from '@/lib/useMachines'
 import { PairCodeCommand } from './PairForm'
 
@@ -27,7 +27,7 @@ const OS_TABS: { id: Os; label: string }[] = [
   { id: 'windows', label: 'Windows' },
 ]
 
-const CONNECT_COMMAND = `${INSTALL_COMMAND} && ~/.local/bin/rbee-hive`
+const CONNECT_COMMAND = `${INSTALL_COMMAND} && ~/.local/bin/rbee hive start`
 
 function StepCard({
   n,
@@ -214,7 +214,7 @@ export function ConnectFlow() {
             </div>
             <span className="text-[13px] text-[#8794a8]">
               This installs rbee stream and starts its hive. The{' '}
-              <a href={INSTALL_DOCS_URL} className="text-amber-400 hover:text-amber-300">
+              <a href={DOCS_URL} className="text-amber-400 hover:text-amber-300">
                 installation guide
               </a>{' '}
               covers GPU backends and starting it at boot.
@@ -288,8 +288,7 @@ export function ConnectFlow() {
                     network access, and try again.
                   </li>
                   <li>
-                    Check that the service is running: <code className="font-mono">rbee-hive</code> should be listening
-                    on port {HIVE_PORT}.
+                    Check on that machine that the hive runs: <code className="font-mono">rbee hive status</code>.
                   </li>
                   <li>For another computer, its firewall must allow port {HIVE_PORT}.</li>
                 </ul>
@@ -332,8 +331,8 @@ export function ConnectFlow() {
               <label className="flex flex-col gap-2 text-[15px]">
                 Pairing code
                 <span className="text-sm text-muted-foreground">
-                  rbee-hive printed it when it started, like <code className="font-mono">JX6H-3KY4</code>. Lost it? On
-                  that machine, <PairCodeCommand />
+                  The command above printed it, like <code className="font-mono">JX6H-3KY4</code>. Lost it? On that
+                  machine, <PairCodeCommand />
                 </span>
                 <input
                   value={code}

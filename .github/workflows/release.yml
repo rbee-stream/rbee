@@ -252,7 +252,7 @@ jobs:
             curl -fsSL https://rbee.stream/install | sh
             ```
 
-            Each `rbee-<platform>-<arch>.tar.gz` holds `rbee` (the command line), `queen-rbee` and `rbee-hive`. The `llm-worker-rbee-*` tarballs are the LLM workers; `rbee-hive` downloads the right one itself. The CPU worker for x86_64 needs a processor with AVX2 and FMA (most since 2013). The CUDA worker needs the CUDA 13 runtime libraries (cuBLAS, cuRAND, NVRTC) and an RTX 30-series or newer GPU. `SHA256SUMS` lists all checksums. See the [installation guide](https://docs.rbee.stream/getting-started/installation).
+            Each `rbee-<platform>-<arch>.tar.gz` holds `rbee` (the command line), `queen-rbee` and `rbee-hive`. The `llm-worker-rbee-*` tarballs are the LLM workers; `rbee-hive` downloads the right one itself. The CPU worker for x86_64 needs a processor with AVX2 and FMA (most since 2013). The CUDA worker needs the CUDA 13 runtime libraries (cuBLAS, cuRAND, NVRTC) and an RTX 30-series or newer GPU. `SHA256SUMS` lists all checksums. See the [installation guide](https://docs.rbee.stream).
           files: |
             dist/*.tar.gz
             dist/install.sh

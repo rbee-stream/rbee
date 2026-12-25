@@ -9,6 +9,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./generated": "./src/generated.ts",
+    "./markdown": "./src/markdown.ts",
     "./fixtures/*": "./fixtures/*"
   },
   "scripts": {

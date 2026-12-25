@@ -88,7 +88,7 @@ export function obstacleTo(architecture: string | undefined, files: GgufFiles | 
   if (!isSupported(architecture)) {
     return {
       kind: 'architecture',
-      message: `rbee can’t run this model: its architecture is ${architecture}. The models it runs are ${SUPPORTED_FAMILIES}.`,
+      message: `rbee stream can’t run this model: its architecture is ${architecture}. The models it runs are ${SUPPORTED_FAMILIES}.`,
     }
   }
   if (files === null) {
@@ -101,7 +101,10 @@ export function obstacleTo(architecture: string | undefined, files: GgufFiles | 
       message: `The GGUF files here are split into parts (${files.split.join(', ')}), and rbee loads only whole files.`,
     }
   }
-  return { kind: 'no-gguf', message: 'rbee installs models in GGUF format, and this repository has no GGUF files.' }
+  return {
+    kind: 'no-gguf',
+    message: 'rbee stream installs models in GGUF format, and this repository has no GGUF files.',
+  }
 }
 
 /** Address of a search for other repositories of the same model */

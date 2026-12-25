@@ -1,47 +1,12 @@
-# OpenNext Starter
+# Marketplace
 
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
-
-## Getting Started
-
-Read the documentation at https://opennext.js.org/cloudflare.
-
-## Develop
-
-Run the Next.js development server:
+The site rbee.stream: what rbee stream is, the models and workers it can run, and control of your machines from the browser. Next.js
+on a Cloudflare Worker, through OpenNext. `worker.ts` goes around it, keeps pages at the edge and gives each page as Markdown.
 
 ```bash
-npm run dev
-# or similar package manager command
+pnpm --filter @rbee/marketplace dev        # http://localhost:7823
+pnpm --filter @rbee/marketplace test
+pnpm --filter @rbee/marketplace preview    # as on Cloudflare; needs Node 22
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
-
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-## Preview
-
-Preview the application locally on the Cloudflare runtime:
-
-```bash
-npm run preview
-# or similar package manager command
-```
-
-## Deploy
-
-Deploy the application to Cloudflare:
-
-```bash
-npm run deploy
-# or similar package manager command
-```
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+A hive accepts the development server as a website, so pairing works there too.

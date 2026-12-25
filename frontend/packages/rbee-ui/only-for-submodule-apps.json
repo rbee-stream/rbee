@@ -1,4 +1,5 @@
 [
+  "atoms/Accordion",
   "atoms/Avatar",
   "atoms/CacheLayer",
   "atoms/CheckItem",
@@ -18,6 +19,8 @@
   "atoms/SectorGrid",
   "atoms/SecurityMesh",
   "atoms/Slider",
+  "atoms/Table",
+  "atoms/Tabs",
   "atoms/Toast",
   "atoms/Toggle",
   "atoms/ToggleGroup",
@@ -76,6 +79,7 @@
   "molecules/Tables",
   "molecules/TechnologyStack",
   "molecules/TemplateContainer",
+  "molecules/TerminalWindow",
   "molecules/TestimonialCard",
   "molecules/TimelineStep",
   "molecules/TwoColumnDropdown",

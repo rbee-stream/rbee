@@ -67,7 +67,7 @@ export function NavigationDropdown({ title, links, cta, width = 'sm' }: Navigati
           {cta && (
             <div className="mt-2 flex items-center justify-between rounded bg-muted/30 p-2 ring-1 ring-border/50">
               <Link
-                href="https://github.com/veighnsche/llama-orch/tree/main/docs"
+                href="https://docs.rbee.stream"
                 target="_blank"
                 rel="noopener"
                 className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"

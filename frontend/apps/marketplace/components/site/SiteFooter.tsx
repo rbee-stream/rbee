@@ -1,13 +1,12 @@
 import Link from 'next/link'
 import { ShippibilityBadge } from '@/components/site/ShippibilityBadge'
-import { DOCS_URL, GITHUB_URL, INSTALL_DOCS_URL } from '@/lib/constants'
+import { DOCS_URL, GITHUB_URL } from '@/lib/constants'
 
 const COLUMNS = [
   {
     title: 'rbee stream',
     links: [
       { label: 'How it works', href: '/#how-it-works' },
-      { label: 'Installation', href: INSTALL_DOCS_URL },
       { label: 'Docs', href: DOCS_URL },
       { label: 'GitHub', href: GITHUB_URL },
     ],

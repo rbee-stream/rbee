@@ -100,11 +100,10 @@
 ## 🔗 Key Links
 
 Use these in posts:
-- **Homepage:** https://rbee.dev
-- **Marketplace:** https://marketplace.rbee.dev
+- **Homepage:** https://rbee.stream
+- **Marketplace:** https://rbee.stream/models
 - **GitHub:** https://github.com/rbee-stream/rbee
 - **Download:** https://github.com/rbee-stream/rbee/releases
-- **Pricing:** https://rbee.dev/pricing
 
 Add in comments:
 - **GitHub:** https://github.com/rbee-stream/rbee (every post)
@@ -182,7 +181,7 @@ When you're ready to create videos:
 - You want to keep team presence ambiguous (not solo founder story)
 - LinkedIn is for B2B; website/Reddit is for B2C
 - Dutch posts focus on European/GDPR angle
-- Marketplace is live (60% functional) at marketplace.rbee.dev
+- Marketplace is live (60% functional) at rbee.stream/models
 - €499 lifetime pricing (limited time until M2 launch Q2 2026)
 - No crypto/mining mentions
 - Models = weights, Workers = executors (iterate over weights)

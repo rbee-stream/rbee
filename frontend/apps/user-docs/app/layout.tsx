@@ -10,6 +10,8 @@ import { Navigation } from '@/components/Navigation'
 import { GITHUB_URL, SITE_URL } from '@/lib/site'
 
 const DOCS_URL = 'https://docs.rbee.stream'
+const DESCRIPTION =
+  'How to install rbee stream, run language models on your own machines, and use them through one OpenAI-compatible API.'
 
 export const metadata: Metadata = {
   metadataBase: new URL(DOCS_URL),
@@ -17,17 +19,7 @@ export const metadata: Metadata = {
     default: 'rbee stream Documentation',
     template: '%s – rbee stream Docs',
   },
-  description:
-    'Technical documentation for rbee stream, the self-hosted AI orchestration layer. Learn how to deploy colonies, connect heterogeneous hardware, and use premium modules for routing, telemetry, and GDPR-focused auditing.',
-  keywords: [
-    'rbee',
-    'AI orchestration',
-    'self-hosted AI',
-    'LLM hosting',
-    'GPU management',
-    'distributed AI',
-    'GDPR compliance',
-  ],
+  description: DESCRIPTION,
   authors: [{ name: 'Vince Liem', url: 'https://www.linkedin.com/in/vincepaulliem/' }],
   creator: 'rbee',
   publisher: 'rbee',
@@ -42,13 +34,13 @@ export const metadata: Metadata = {
     locale: 'en_US',
     url: DOCS_URL,
     title: 'rbee stream Documentation',
-    description: 'Technical documentation for rbee stream, the self-hosted AI orchestration system.',
+    description: DESCRIPTION,
     siteName: 'rbee stream Documentation',
   },
   twitter: {
     card: 'summary_large_image',
     title: 'rbee stream Documentation',
-    description: 'Technical documentation for rbee stream, the self-hosted AI orchestration system.',
+    description: DESCRIPTION,
   },
 }
 
@@ -61,7 +53,7 @@ export default async function RootLayout({
 
   const footerContent = (
     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
-      <span>{new Date().getFullYear()} © rbee. Your private AI cloud, in one command.</span>
+      <span>{new Date().getFullYear()} © rbee. GPL-3.0-or-later.</span>
       <div style={{ display: 'flex', gap: '1rem' }}>
         <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer">
           GitHub

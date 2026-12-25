@@ -1,5 +1,5 @@
 import state from '@rbee/client/fixtures/hive_state.json'
-import { screen } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 // Loaded here, since on a busy machine that takes longer than a test may.
 import './App.tsx'
@@ -19,5 +19,5 @@ it('uses the token that the desktop app puts in its address, and clears that', a
   await import('./main')
   expect(window.location.href).toBe(`${window.location.origin}/?tab=1`)
   expect(await screen.findByRole('region', { name: 'Devices' })).toBeTruthy()
-  expect(new Set(sent)).toEqual(new Set(['Bearer a+b/c']))
+  await waitFor(() => expect(new Set(sent)).toEqual(new Set(['Bearer a+b/c'])))
 })

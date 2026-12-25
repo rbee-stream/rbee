@@ -4,7 +4,7 @@ The `rbee` command line, and the desktop app when it is started without a comman
 
 - An inference goes to the queen, which chooses the worker. The commands for models and workers go to the hive of their
   machine, also when no queen runs.
-- `rbee queen …` and `rbee hive …` run `queen-rbee` and `rbee-hive` with the same command, here or on another machine over
+- `rbee queen start`, `rbee hive start` and the like run `queen-rbee` and `rbee-hive` with the same command, here or on another machine over
   ssh (`src/target.rs`). Those programs know how to start and stop themselves; see `crates/daemon/src/process.rs`.
 - The functions in `src/{queen,hives,models,workers,infer}.rs` give a typed result or an error and print nothing. `src/cli`
   prints for a terminal, `src/desktop.rs` answers the window.
@@ -14,7 +14,7 @@ The `rbee` command line, and the desktop app when it is started without a comman
 
 ```bash
 cargo build -p rbee-keeper --no-default-features   # target/debug/rbee: only the command line, needs no GTK or WebKit
-UPDATE_BINDINGS=1 cargo test -p rbee-keeper        # after a change of a command, for bindings.ts and help.txt
+UPDATE_BINDINGS=1 cargo test -p rbee-keeper        # after a change of a command, for bindings.ts and the page of the docs
 
 pnpm run dev:keeper                                # the page of the window, for the rbee of a plain cargo build
 pnpm exec turbo run build --filter=@rbee/keeper-ui

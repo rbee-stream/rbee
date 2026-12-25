@@ -4,7 +4,7 @@
 // the site, and POST /v1/pair returns a bearer token, kept per machine URL in localStorage. A queen gives no
 // tokens: its page asks for the queen's own key. The desktop app gives a page its token in the address
 // (`#token=...`), which is kept for the tab only.
-// Protocol: bin/20_rbee_hive/BROWSER_PAIRING.md.
+// Protocol: frontend/apps/user-docs/app/hive-api/page.md.
 
 const TOKENS_KEY = 'rbee.hiveTokens.v1'
 

@@ -1,11 +1,11 @@
 #!/bin/sh
 # rbee stream installer: downloads the latest release from GitHub and installs
-# rbee (the CLI), queen-rbee and rbee-hive.
+# its programs: the command line rbee, the queen queen-rbee and the hive rbee-hive.
 #
 #   curl -fsSL https://rbee.stream/install | sh
 #
 # Settings (environment variables):
-#   VERSION      release to install, e.g. 0.1.0 (default: latest)
+#   VERSION      release to install, e.g. 0.2.0 (default: latest)
 #   INSTALL_DIR  where the binaries go (default: ~/.local/bin)
 #   RBEE_RELEASE_URL  download from here instead of GitHub (a mirror, or for testing)
 #
@@ -86,8 +86,8 @@ esac
 
 say ""
 say "Next steps:"
-say "  rbee-hive            start the hive on this machine (port 7835)"
-say "  queen-rbee           start the queen (port 7833, OpenAI-compatible API)"
-say "  rbee --help          the command line"
+say "  rbee hive start      # runs models on this machine (port 7835)"
+say "  rbee queen start     # has the OpenAI-compatible API (port 7833)"
+say "  rbee --help          # all commands"
 say ""
-say "Guide: https://docs.rbee.stream/getting-started/installation"
+say "Guide: https://docs.rbee.stream/first-model"

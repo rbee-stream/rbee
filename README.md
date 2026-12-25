@@ -3,7 +3,7 @@
 rbee stream runs language models on the machines you own and puts them behind one OpenAI-compatible API. A desktop with
 an NVIDIA card, a Mac and a server without a GPU can all take part. Your prompts stay on your network.
 
-It is an early release (0.1), written almost entirely by AI. Audit it before you rely on it.
+It is an early release (0.2), written almost entirely by AI. Audit it before you rely on it.
 
 - Documentation: [docs.rbee.stream](https://docs.rbee.stream)
 - Models and workers to choose from, and control of your machines from the browser: [rbee.stream](https://rbee.stream)
@@ -70,7 +70,7 @@ rbee hive pair-code             # the code for the browser again
 ```
 
 Settings go in `~/.config/rbee/queen.env` and `~/.config/rbee/hive.env`, or in the environment of the start. See
-[the queen](https://docs.rbee.stream/configuration/queen) and [the hive](https://docs.rbee.stream/configuration/hive).
+[Settings and security](https://docs.rbee.stream/settings).
 
 ## A second machine
 
@@ -100,7 +100,7 @@ rbee hive add gaming-pc http://192.168.1.100:7835
 
 ## With systemd
 
-To let systemd run the queen or a hive, copy the user unit from [`deploy/systemd/`](deploy/systemd/); each lists its steps.
+To let systemd run the queen or a hive, use the user units in [`deploy/systemd/`](deploy/systemd/); each lists its steps.
 With the unit in place, `rbee queen start`, `rbee hive start` and the commands to stop and restart go through systemd.
 Settings then have to be in `queen.env` or `hive.env`.
 
@@ -115,7 +115,7 @@ it starts its last workers again, and each holds its model in memory also when i
   answer only their hive.
 - The traffic is not encrypted. Use a tailnet, or a proxy with TLS. Set the secret before you put a proxy in front.
 
-More in [Security](https://docs.rbee.stream/configuration/security).
+More in [Settings and security](https://docs.rbee.stream/settings).
 
 ## Build from source
 
@@ -151,7 +151,7 @@ cargo build --release -p rbee-keeper --features packaged
 To bring your build to another machine:
 `rbee hive install gaming-pc --binary target/release/rbee-hive`.
 
-`tools/e2e.sh` runs all programs together with a fake model. See [CONTRIBUTING.md](CONTRIBUTING.md).
+How it works inside is in [ARCHITECTURE.md](ARCHITECTURE.md), and how to change it in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 

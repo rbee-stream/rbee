@@ -15,8 +15,10 @@ const REDIRECTS: u32 = 10;
 
 pub(crate) struct HuggingFace {
     endpoint: Url,
-    /// Only for the endpoint
+    /// From the settings. Only for the endpoint
     token: Option<String>,
+    /// Where a login leaves its token. Read for each request, because people log in while the hive runs
+    login: Option<PathBuf>,
     http: Client,
 }
 
@@ -37,18 +39,18 @@ impl RemoteFile {
 
 impl HuggingFace {
     pub(crate) fn read(source: &Source) -> Result<Self> {
-        let token = match source.get("HF_TOKEN") {
-            Some(token) => Some(token.to_string()),
-            None => {
-                let home = source.get("HF_HOME").map(PathBuf::from);
-                let home = home.unwrap_or_else(|| source.cache_dir.join("huggingface"));
-                // A public model needs none.
-                std::fs::read_to_string(home.join("token")).ok()
-            }
-        };
-        let token = token.map(|token| token.trim().to_string()).filter(|token| !token.is_empty());
+        let home = source.get("HF_HOME").map(PathBuf::from);
+        let home = home.unwrap_or_else(|| source.cache_dir.join("huggingface"));
         let endpoint = source.parse("HF_ENDPOINT")?;
-        Self::new(endpoint.unwrap_or_else(|| Url::parse("https://huggingface.co").expect("it is one")), token)
+        let endpoint = endpoint.unwrap_or_else(|| Url::parse("https://huggingface.co").expect("it is one"));
+        let hub = Self::new(endpoint, source.get("HF_TOKEN").map(|token| token.trim().to_string()))?;
+        Ok(Self { login: Some(home.join("token")), ..hub })
+    }
+
+    /// None is fine for a public model.
+    fn token(&self) -> Option<String> {
+        let saved = || std::fs::read_to_string(self.login.as_ref()?).ok();
+        self.token.clone().or_else(saved).map(|token| token.trim().to_string()).filter(|token| !token.is_empty())
     }
 
     pub(crate) fn new(endpoint: Url, token: Option<String>) -> Result<Self> {
@@ -62,7 +64,7 @@ impl HuggingFace {
             // Followed here, because the first answer tells what the last one does not.
             .redirect(redirect::Policy::none())
             .build()?;
-        Ok(Self { endpoint, token, http })
+        Ok(Self { endpoint, token, login: None, http })
     }
 
     /// The file that is meant when only the repository is named
@@ -142,8 +144,8 @@ impl HuggingFace {
                     None => request,
                 }
             };
-            let token = self.token.as_ref().filter(|_| at_home);
-            let mut answer = download::send(request(token), job).await?;
+            let token = self.token().filter(|_| at_home);
+            let mut answer = download::send(request(token.as_ref()), job).await?;
             // It refuses one that has expired also for a public model.
             if answer.status() == StatusCode::UNAUTHORIZED && token.is_some() {
                 answer = download::send(request(None), job).await?;
@@ -168,8 +170,8 @@ impl HuggingFace {
                     ErrorCode::Conflict,
                     format!(
                         "{home} refuses the {what} ({status}). It is gated or private, or does not exist. For a gated \
-                         model, accept its terms on {home}/{repo} and give the hive your access token: HF_TOKEN in \
-                         its settings, or `hf auth login` on its machine"
+                         model, accept its terms on {home}/{repo} and give the hive your access token: `hf auth login` on \
+                         its machine, or HF_TOKEN in its settings and a restart"
                     ),
                 ),
                 StatusCode::NOT_FOUND => failed(ErrorCode::NotFound, format!("{home} has no {what}")),
@@ -293,7 +295,7 @@ mod tests {
             let mut env = std::collections::HashMap::from([("HOME".to_string(), home.path().display().to_string())]);
             env.extend(settings.iter().map(|(name, value)| (name.to_string(), value.to_string())));
             HuggingFace::read(&Source::read(&rbee_daemon::HIVE, env).unwrap())
-                .map(|hub| (hub.url_of("a/b", "q 4/x#.gguf"), hub.token))
+                .map(|hub| (hub.url_of("a/b", "q 4/x#.gguf"), hub.token()))
         };
         let (url, token) = read(&[]).unwrap();
         assert_eq!(
@@ -309,6 +311,13 @@ mod tests {
             (url.as_str(), token.as_deref()),
             ("http://mirror/hub/a/b/resolve/main/q%204/x%23.gguf", Some("set"))
         );
+        // A login while the hive runs
+        let env = std::collections::HashMap::from([("HOME".to_string(), folder("later").display().to_string())]);
+        let hub = HuggingFace::read(&Source::read(&rbee_daemon::HIVE, env).unwrap()).unwrap();
+        assert_eq!(hub.token(), None);
+        std::fs::create_dir_all(folder("later/.cache/huggingface")).unwrap();
+        std::fs::write(folder("later/.cache/huggingface/token"), "new\n").unwrap();
+        assert_eq!(hub.token().as_deref(), Some("new"));
         for wrong in ["mirror", "mailto:x"] {
             assert!(read(&[("HF_ENDPOINT", wrong)]).err().unwrap().to_string().contains("HF_ENDPOINT="));
         }

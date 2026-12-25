@@ -257,7 +257,7 @@ async fn put_program(name: &str, binary: Option<&Path>, tell: Tell<'_>) -> Resul
 
 /// Prints what stays.
 const UNINSTALL: &str = r#"rm -f "$HOME/.local/bin/rbee-hive" || exit 1
-for path in .config/rbee .local/state/rbee .cache/rbee Library/Caches/rbee .config/systemd/user/rbee-hive.service; do
+for path in .config/rbee .local/state/rbee .local/share/rbee .cache/rbee .config/systemd/user/rbee-hive.service; do
   if [ -e "$HOME/$path" ]; then echo "$HOME/$path"; fi
 done"#;
 

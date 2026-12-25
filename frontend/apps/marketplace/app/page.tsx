@@ -1,12 +1,12 @@
 // rbee.stream home: what rbee stream does for you, what it runs on, how it works and how to start.
 // Leads with what the reader gets; the architecture comes after. The model catalog and machine
 // dashboard are extras this website offers on top. Artwork: public/home (see components/site/Photo).
-import { HIVE_PORT, QUEEN_PORT } from '@rbee/client'
+import { QUEEN_PORT } from '@rbee/client'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Photo } from '@/components/site/Photo'
 import { TrackInstallCopy } from '@/components/site/TrackInstallCopy'
-import { GITHUB_URL, INSTALL_COMMAND, INSTALL_DOCS_URL } from '@/lib/constants'
+import { DOCS_URL, GITHUB_URL, INSTALL_COMMAND } from '@/lib/constants'
 import { SUPPORTED_FAMILIES } from '@/lib/gguf'
 import { pageMetadata, SITE } from '@/lib/seo'
 
@@ -117,24 +117,24 @@ const FIT = [
 
 const STEPS = [
   {
-    title: 'Install rbee stream on each machine',
-    body: 'One line. Installs rbee, queen-rbee and rbee-hive into ~/.local/bin. Linux and macOS, Intel/AMD and ARM.',
+    title: 'Install rbee stream',
+    body: 'One line, on the machine you work on. Installs rbee, queen-rbee and rbee-hive into ~/.local/bin. Linux and macOS, Intel/AMD and ARM.',
     code: INSTALL_COMMAND,
   },
   {
-    title: 'Start a hive on each GPU machine, and the queen',
-    body: 'On a single machine they run side by side. Across machines, the hive needs a token, and the queen a key for your tools.',
-    code: `# on the GPU machine\nRBEE_BIND_ADDR=0.0.0.0 RBEE_TOKEN=$TOKEN rbee-hive\n\n# on the queen machine\nRBEE_HIVES=gpu=http://gpu-box:${HIVE_PORT} RBEE_TOKEN=$TOKEN \\\n  RBEE_BIND_ADDR=0.0.0.0 RBEE_API_KEY=$KEY queen-rbee`,
+    title: 'Start the queen, and a hive on each GPU machine',
+    body: 'The command line installs a hive on every machine you reach with ssh, starts it and makes its secret. On a single machine, start both there.',
+    code: `rbee queen start\n\n# on this machine\nrbee hive start\n\n# on another one: ssh gpu-box must work\nrbee hive install gpu-box\nrbee hive start gpu-box`,
   },
   {
     title: 'Download a model and start it',
     body: 'From the command line, or with one click from the model catalog on this site.',
-    code: `rbee model --hive gpu download ${MODEL}\nrbee worker --hive gpu spawn --model ${MODEL}`,
+    code: `rbee model --hive gpu-box download ${MODEL}\nrbee worker --hive gpu-box spawn --model ${MODEL}`,
   },
   {
     title: 'Point your tools at the queen',
     body: 'Anything that accepts an OpenAI base URL works: editors, coding agents, chat apps, scripts.',
-    code: `export OPENAI_BASE_URL=http://queen-box:${QUEEN_PORT}/v1\nexport OPENAI_API_KEY=$KEY`,
+    code: `export OPENAI_BASE_URL=http://localhost:${QUEEN_PORT}/v1\nexport OPENAI_API_KEY=none`,
   },
 ]
 
@@ -439,7 +439,7 @@ export default function HomePage() {
             <SectionHead eyebrow="Get started" title="Running in four steps">
               rbee stream is young. Read the security notes before opening it up beyond your own network.
             </SectionHead>
-            <a href={INSTALL_DOCS_URL} className="py-3 text-amber-400 hover:text-amber-300">
+            <a href={DOCS_URL} className="py-3 text-amber-400 hover:text-amber-300">
               Full installation guide →
             </a>
           </div>
@@ -524,7 +524,7 @@ export default function HomePage() {
           </div>
           <div className="flex flex-wrap gap-3">
             <a
-              href={INSTALL_DOCS_URL}
+              href={DOCS_URL}
               className="rounded bg-primary px-6 py-3.5 font-semibold text-primary-foreground hover:bg-amber-400"
             >
               Read the install guide

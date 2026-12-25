@@ -1,8 +1,10 @@
-# rbee queen: scheduler + OpenAI-compatible API (127.0.0.1:7833)
+# The queen of rbee: scheduler and OpenAI-compatible API (127.0.0.1:7833)
 #
 # Install as a user service (starts at boot when lingering is enabled):
 #   curl -fsSL https://rbee.stream/install | sh
-#   cp deploy/systemd/rbee-queen.service ~/.config/systemd/user/
+#   mkdir -p ~/.config/systemd/user
+#   curl -fsSL https://raw.githubusercontent.com/rbee-stream/rbee/development/deploy/systemd/rbee-queen.service \
+#     -o ~/.config/systemd/user/rbee-queen.service
 #   systemctl --user daemon-reload
 #   loginctl enable-linger "$USER"
 #   systemctl --user enable --now rbee-queen

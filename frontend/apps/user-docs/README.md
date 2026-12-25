@@ -1,129 +1,18 @@
-# rbee User Documentation
+# User docs
 
-This is the documentation site for **rbee** (Private LLM Hosting in the Netherlands), built with [Next.js 15](https://nextjs.org) and [Nextra](https://nextra.site).
-
-## ✅ CONTENT COMPLETE
-
-**Documentation structure and content are complete.** The docs now include:
-- Comprehensive landing page with audience segmentation
-- 5 getting-started guides (installation, single-machine, homelab, GPU providers, academic)
-- Architecture overview
-- Complete reference section (licensing, premium modules, API, GDPR compliance)
-
-See [`.windsurf/TEAM_458_USER_DOCS_LANDING_AND_IA.md`](./.windsurf/TEAM_458_USER_DOCS_LANDING_AND_IA.md) for full details.
-
-**Note:** If Nextra theme layout issues persist, they are separate from the content work.
-
-## Architecture
-
-- **App Router** (`app/`) - Landing page and marketing content
-- **Pages Router** (`pages/`) - Documentation powered by Nextra
-- **Deployment** - Cloudflare Workers via OpenNext
-
-## Getting Started
-
-### Local Development
+The site docs.rbee.stream: eight pages in `app/**/page.md`, made with Next.js and Nextra into static files, and served by a
+Cloudflare Worker (`worker.ts`) that also gives each page as Markdown.
 
 ```bash
-# Install dependencies
-pnpm install
-
-# Run dev server
-pnpm dev
+pnpm --filter @rbee/user-docs dev      # http://localhost:7824
+pnpm --filter @rbee/user-docs build    # out/, with the Markdown versions, and a check of all links
 ```
 
-Open [http://localhost:3100](http://localhost:3100) to view the documentation.
+The pages say what the programs do now. Tests keep them so:
 
-### Building for Production
+- `app/command-line/page.md` and the table of operations in `app/hive-api/page.md` are written from the code:
+  `UPDATE_BINDINGS=1 cargo test -p rbee-keeper -p rbee-contract`.
+- `bin/00_rbee_keeper/src/cli/docs.rs` checks every command, setting, route and address of a page that the docs, the READMEs, the
+  installer and the website name.
 
-```bash
-# Build for Cloudflare Workers
-pnpm build
-
-# Preview locally
-pnpm preview
-```
-
-## Documentation Setup
-
-### Adding a New Doc Page
-
-1. Create a new `.mdx` file in `pages/`:
-   ```bash
-   pages/
-     my-new-page.mdx
-   ```
-
-2. Add metadata to `pages/_meta.json`:
-   ```json
-   {
-     "my-new-page": "My New Page Title"
-   }
-   ```
-
-3. Write your content using MDX:
-   ```mdx
-   # My New Page
-   
-   Content goes here...
-   ```
-
-### Organizing Pages
-
-For nested pages, create a directory with its own `_meta.json`:
-
-```bash
-pages/
-  guide/
-    _meta.json
-    overview.mdx
-    deployment.mdx
-```
-
-### Using Custom Components
-
-Custom MDX components are defined in `mdx-components.tsx`. To use them:
-
-```mdx
-<Callout type="warning">
-  This is a warning message.
-</Callout>
-```
-
-**TODO:** Wire shared UI components from `packages/ui` when available.
-
-## Cloudflare Deployment
-
-This app is configured for Cloudflare Workers deployment:
-
-- `open-next.config.ts` - OpenNext configuration
-- `wrangler.jsonc` - Cloudflare Workers settings
-- `next.config.ts` - Includes `images.unoptimized = true` for Workers compatibility
-
-Deploy with:
-
-```bash
-pnpm deploy
-```
-
-## Project Structure
-
-```
-user-docs/
-├── app/              # App Router (landing page)
-├── pages/            # Pages Router (Nextra docs)
-│   ├── _meta.json
-│   ├── index.mdx
-│   ├── getting-started.mdx
-│   └── guide/
-├── public/           # Static assets
-├── theme.config.tsx  # Nextra theme configuration
-├── mdx-components.tsx # Custom MDX components
-└── next.config.ts    # Next.js + Nextra config
-```
-
-## Learn More
-
-- [Nextra Documentation](https://nextra.site) - Learn about Nextra features
-- [Next.js Documentation](https://nextjs.org/docs) - Next.js features and API
-- [OpenNext Cloudflare](https://opennext.js.org/cloudflare) - Cloudflare Workers adapter
+A new page also needs a line in `app/_meta.ts`, for its place in the menu.

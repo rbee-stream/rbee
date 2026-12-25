@@ -12,7 +12,7 @@ import { HFModelListCard } from './HFModelListCard'
 const notesOf = (model: HuggingFaceModel) => [
   ...(model.gated ? ['Gated'] : []),
   ...(model.adult ? ['Adult'] : []),
-  ...(isSupported(model.architecture) ? [] : [`rbee can’t run ${model.architecture}`]),
+  ...(isSupported(model.architecture) ? [] : [`rbee stream can’t run ${model.architecture}`]),
 ]
 
 const BUTTON = 'min-h-11 rounded border border-input px-4.5 hover:border-amber-400'

@@ -82,7 +82,7 @@ afterEach(() => {
 it('shows the devices, models, workers and installed workers of the hive', async () => {
   render(<App />)
   expect(await region('Devices').findByText('GPU-0 · 24 GB GPU memory')).toBeTruthy()
-  expect(await region('Models').findByText('0.40 GB')).toBeTruthy()
+  expect(await region('Models').findByText('0.40 GB · used by cuda0-7f3a')).toBeTruthy()
   expect(await region('Workers').findByText('cuda0-7f3a · ready')).toBeTruthy()
   expect(region('Workers').getByRole('alert').textContent).toContain('Error: The model is broken')
   expect(await region('Installed workers').findByText('Worker for cuda')).toBeTruthy()

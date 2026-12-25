@@ -2,8 +2,10 @@
 
 mod devices;
 mod download;
+mod gguf;
+mod huggingface;
 mod job_router;
-mod operations;
+mod models;
 mod pairing;
 mod state;
 mod worker_builds;
@@ -12,12 +14,12 @@ mod workers;
 use anyhow::Result;
 use axum::{routing::get, Json, Router};
 use clap::Parser;
+use huggingface::HuggingFace;
 use job_router::HiveState;
+use models::Models;
 use pairing::Pairing;
 use rbee_contract::Capabilities;
 use rbee_daemon::{Access, RunArgs, Settings, Source, HIVE};
-use rbee_hive_model_catalog::ModelCatalog;
-use rbee_hive_model_provisioner::ModelProvisioner;
 use rbee_jobs::Jobs;
 use std::collections::HashMap;
 use std::net::IpAddr;
@@ -80,14 +82,10 @@ async fn run(args: RunArgs, env: HashMap<String, String>) -> Result<()> {
 
     let listener = rbee_daemon::listen(&HIVE, &source, &settings, VERSION).await?;
 
-    let models = Arc::new(ModelCatalog::new()?);
+    let models = Models::new(source.cache_dir.join("rbee/models"), HuggingFace::read(&source)?)?;
     let (builds, worker_settings) = (WorkerBuilds::new(&source)?, WorkerSettings::read(&source));
     let workers = Workers::new(&source.state_dir, models.clone(), builds, worker_settings)?;
-    let hive = HiveState {
-        model_catalog: models,
-        model_provisioner: Arc::new(ModelProvisioner::new()?),
-        workers: workers.clone(),
-    };
+    let hive = HiveState { models, workers: workers.clone() };
     let pairing = Arc::new(Pairing::load(source.config_dir.join("hive-tokens.json")));
     let (jobs, stopping) = (Jobs::default(), CancellationToken::new());
     let app = app(&settings, hive, pairing.clone(), jobs.clone(), stopping.clone());

@@ -30,6 +30,8 @@ pub struct Source {
     pub config_dir: PathBuf,
     /// ~/.local/share/rbee
     pub data_dir: PathBuf,
+    /// ~/.cache
+    pub cache_dir: PathBuf,
     /// Folder of the instance records. Only from the environment, because other programs must find it too.
     pub state_dir: PathBuf,
 }
@@ -40,13 +42,14 @@ impl Source {
         let home = env.get("HOME").map(PathBuf::from).or_else(std::env::home_dir);
         let home = home.context("HOME is not set")?;
         let (config_dir, data_dir) = (home.join(".config/rbee"), home.join(".local/share/rbee"));
+        let cache_dir = home.join(".cache");
         let path = config_dir.join(format!("{}.env", daemon.name));
         let file = match read_if_present(&path)? {
             Some(text) => parse_env_file(&text).with_context(|| path.display().to_string())?,
             None => HashMap::new(),
         };
         let state_dir = instance::state_dir(|name| env.get(name).cloned())?;
-        Ok(Self { names: daemon.settings, env, file, path, config_dir, data_dir, state_dir })
+        Ok(Self { names: daemon.settings, env, file, path, config_dir, data_dir, cache_dir, state_dir })
     }
 
     /// The settings of the daemon whose value in the environment is not in the file too, so that one that systemd starts

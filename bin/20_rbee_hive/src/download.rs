@@ -1,9 +1,11 @@
 //! Downloads that a job can follow and cancel
 
 use anyhow::{bail, Context, Result};
+use axum::body::Bytes;
 use rbee_contract::{ErrorCode, JobError};
 use rbee_jobs::JobCtx;
 use reqwest::{RequestBuilder, Response};
+use serde::de::DeserializeOwned;
 use std::future::Future;
 use std::time::Duration;
 use tokio::io::{AsyncWrite, AsyncWriteExt};
@@ -17,6 +19,16 @@ pub(crate) async fn send(request: RequestBuilder, job: &JobCtx) -> Result<Respon
     step(request.send(), job).await
 }
 
+/// The body of an answer, as JSON
+pub(crate) async fn json<T: DeserializeOwned>(answer: Response, job: &JobCtx) -> Result<T> {
+    step(answer.json(), job).await
+}
+
+/// The next part of the body of an answer
+pub(crate) async fn chunk(answer: &mut Response, job: &JobCtx) -> Result<Option<Bytes>> {
+    step(answer.chunk(), job).await
+}
+
 /// Write the body of an answer to `file`. A cancel of the job closes the connection.
 pub(crate) async fn save(
     mut answer: Response,
@@ -26,7 +38,7 @@ pub(crate) async fn save(
 ) -> Result<()> {
     let total = answer.content_length().filter(|total| *total > 0);
     let mut saved = 0;
-    while let Some(part) = step(answer.chunk(), job).await? {
+    while let Some(part) = chunk(&mut answer, job).await? {
         file.write_all(&part).await.with_context(|| format!("Could not save {name}"))?;
         saved += part.len() as u64;
         let message = format!("Downloading {name}");

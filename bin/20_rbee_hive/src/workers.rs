@@ -2,7 +2,7 @@
 //! end. They end with the hive, and the next one starts them again.
 
 use crate::devices::Devices;
-use crate::operations::model;
+use crate::models::Models;
 use crate::worker_builds::{self, WorkerBuilds};
 use anyhow::{bail, Context, Result};
 use rbee_contract::{
@@ -10,7 +10,6 @@ use rbee_contract::{
     WorkerKind, WorkerRequest, WorkerSpawned, WorkerState, EXIT_PORT_TAKEN,
 };
 use rbee_daemon::Source;
-use rbee_hive_model_catalog::ModelCatalog;
 use rbee_jobs::{JobClient, JobCtx, Jobs, Policy};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -175,7 +174,7 @@ pub(crate) struct Workers {
     /// Lock it before a change of `table` that goes with one of the list
     list: Arc<Mutex<List>>,
     devices: Arc<Devices>,
-    models: Arc<ModelCatalog>,
+    models: Models,
     builds: Arc<WorkerBuilds>,
     settings: Arc<WorkerSettings>,
     logs: PathBuf,
@@ -187,7 +186,7 @@ impl Workers {
     /// The workers of a hive that keeps its list and their logs in `state_dir`. None runs yet.
     pub(crate) fn new(
         state_dir: &Path,
-        models: Arc<ModelCatalog>,
+        models: Models,
         builds: WorkerBuilds,
         settings: WorkerSettings,
     ) -> Result<Self> {
@@ -233,7 +232,7 @@ impl Workers {
         if !passed.is_empty() {
             job.progress(passed.join("; "));
         }
-        let model = model::find(model, &self.models)?.id;
+        let model = self.models.find(model)?.id;
         self.start(Spec { model, backend: device.backend, device: device.index }, false, job).await
     }
 
@@ -258,6 +257,13 @@ impl Workers {
             };
             table.iter().find(uses).map(|worker| worker.info.id.clone())
         })
+    }
+
+    /// Ids of the workers that serve this model or will
+    pub(crate) fn users_of(&self, model: &str) -> Vec<String> {
+        let table = self.table.borrow();
+        let uses = |worker: &&Worker| worker.runs() && worker.info.model == model;
+        table.iter().filter(uses).map(|worker| worker.info.id.clone()).collect()
     }
 
     /// Start the workers of the list, each in its own job.
@@ -435,7 +441,7 @@ impl Workers {
     async fn prepare(&self, spec: &Spec, job: &JobCtx) -> Result<Launch> {
         let devices = self.devices().await;
         let (device, _) = self.builds.choose(&devices, Some(spec.backend), Some(spec.device)).await?;
-        let model = model::find(&spec.model, &self.models)?;
+        let model = self.models.find(&spec.model)?;
         job.progress(format!("Starting a {} worker with '{}' on device {}", spec.backend, model.id, spec.device));
 
         let (device, env) = launch(device, &self.builds.library_path);

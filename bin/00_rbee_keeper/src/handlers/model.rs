@@ -8,11 +8,11 @@
 /// - Perfect for testing model download/list/delete operations
 const DEFAULT_TEST_MODEL: &str = "TheBloke/TinyLlama-1.1B-Chat-v1.0-GGUF:tinyllama-1.1b-chat-v1.0.Q4_K_M.gguf";
 
-use anyhow::Result;
+use anyhow::{bail, Result};
 use clap::Subcommand;
-use rbee_contract::HiveOperation;
+use rbee_contract::{resolve, HiveOperation, ModelInfo, ModelList, NoSingleModel};
 
-use crate::job_client::run_on_hive;
+use crate::job_client::{hive_client, run_on_hive};
 
 #[derive(Subcommand)]
 pub enum ModelAction {
@@ -59,9 +59,50 @@ pub async fn handle_model(hive_id: String, action: ModelAction) -> Result<()> {
     let operation = match action {
         ModelAction::Download { model } => HiveOperation::ModelDownload { model: or_default(model) },
         ModelAction::List => HiveOperation::ModelList,
-        ModelAction::Get { id } => HiveOperation::ModelGet { id: or_default(id) },
+        ModelAction::Get { id } => {
+            let job = hive_client(&hive_id)?.start(&HiveOperation::ModelList).await?;
+            let models: ModelList = job.finish(|_| ()).await?;
+            println!("{}", serde_json::to_string_pretty(pick(&models, &or_default(id))?)?);
+            return Ok(());
+        }
         ModelAction::Remove { id } => HiveOperation::ModelDelete { id: or_default(id) },
     };
 
     run_on_hive(&hive_id, operation).await
+}
+
+/// The model of the list that `id` means
+fn pick<'a>(models: &'a ModelList, id: &str) -> Result<&'a ModelInfo> {
+    let found = match resolve(id, models.models.iter().map(|model| model.id.as_str())) {
+        Ok(found) => found,
+        Err(NoSingleModel::NotFound) => bail!("Model '{id}' is not on this machine"),
+        Err(NoSingleModel::Several(files)) => {
+            bail!("Several files of '{id}' are on this machine. Ask for one of: {}", files.join(", "))
+        }
+    };
+    Ok(models.models.iter().find(|model| model.id == found).expect("it is one of them"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rbee_contract::ModelState;
+
+    #[test]
+    fn get_shows_the_model_that_is_meant() {
+        let model = |id: &str| ModelInfo {
+            id: id.into(),
+            name: "".into(),
+            size: 1,
+            state: ModelState::Ready,
+            percent: None,
+            job_id: None,
+            used_by: vec![],
+        };
+        let models = ModelList { models: ["a/b:x", "a/b:y", "a/c:x"].map(model).into() };
+        assert_eq!(pick(&models, "hf:a/c").unwrap().id, "a/c:x");
+        assert_eq!(pick(&models, "a/b:y").unwrap().id, "a/b:y");
+        assert!(pick(&models, "a/b").unwrap_err().to_string().ends_with("a/b:x, a/b:y"));
+        assert!(pick(&models, "a/d").unwrap_err().to_string().contains("'a/d' is not on this machine"));
+    }
 }

@@ -17,7 +17,7 @@ impl ModelId {
             Some((repo, file)) => (repo, Some(file)),
             None => (id, None),
         };
-        if is_inside(repo) && file.is_none_or(is_inside) {
+        if repo.split('/').count() == 2 && is_inside(repo) && file.is_none_or(is_inside) {
             Ok(Self { repo: repo.to_string(), file: file.map(str::to_string) })
         } else {
             Err(InvalidModelId(text.to_string()))
@@ -94,7 +94,7 @@ mod tests {
 
     #[test]
     fn ids_stay_inside_the_folder_they_name() {
-        for id in ["../x", "a/../../x", "a/b:../x", "/etc/passwd", "a/b:/x", "a\\..\\x", "a/b:", "", ":x", ".."] {
+        for id in ["x", "a/b/c", "https://a/b", "../x", "a/../../x", "a/b:../x", "/etc/passwd", "a/b:/x", "a\\..\\x", "a/b:", "", ":x", ".."] {
             assert!(ModelId::parse(id).is_err(), "{id:?}");
         }
         assert!(ModelId::parse("a/b..c").is_ok());
@@ -113,7 +113,7 @@ mod tests {
 
     #[test]
     fn an_equal_id_wins() {
-        // A model that was downloaded by its repository is stored without the name of its file.
+        // A download has the id of its repository while its file is being chosen.
         assert_eq!(resolve("a/b", ["a/b", "a/b:x"]), Ok("a/b"));
         assert_eq!(resolve("a/b:x", ["a/b", "a/b:x"]), Ok("a/b:x"));
         assert_eq!(resolve("a/b:x", ["a/b"]), Err(NoSingleModel::NotFound));

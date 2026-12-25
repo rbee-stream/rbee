@@ -170,9 +170,7 @@ function MachineCard({
                   <div className="flex min-w-0 flex-col gap-0.5">
                     <span className="truncate text-[15px]">{m.name || m.id}</span>
                     <span className="font-mono text-xs text-[#8794a8]">
-                      {/* Model ids are "org/repo" or "org/repo:file.gguf"; show which file. */}
-                      {m.id.includes(':') ? (quantOf(m.id.split(':')[1] ?? '') ?? 'GGUF') : 'auto-picked'} ·{' '}
-                      {formatGb(m.size)}
+                      {quantOf(m.id.split(':')[1] ?? '') ?? 'GGUF'} · {formatGb(m.size)}
                     </span>
                   </div>
                   {m.state === 'downloading' ? (

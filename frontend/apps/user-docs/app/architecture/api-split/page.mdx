@@ -132,7 +132,7 @@ Queen also provides OpenAI-compatible endpoints:
   -H "Content-Type: application/json" \\
   -d '{
     "operation": "worker_spawn",
-    "model": "meta-llama/Llama-3.2-1B",
+    "model": "Qwen/Qwen2.5-0.5B-Instruct-GGUF",
     "worker": "cpu",
     "device": 0
   }'`} language="bash" />
@@ -160,12 +160,6 @@ Queen also provides OpenAI-compatible endpoints:
       type: 'operation',
       required: false,
       description: 'List all models in local catalog'
-    },
-    {
-      name: 'ModelGet',
-      type: 'operation',
-      required: false,
-      description: 'Get details of a specific model'
     },
     {
       name: 'ModelDelete',
@@ -207,7 +201,7 @@ rbee-keeper CLI
   │
   └─→ Hive Job Server (http://localhost:7835/v1/jobs)
       ├─ WorkerSpawn, WorkerList, WorkerStop
-      └─ ModelDownload, ModelList, ModelGet, ModelDelete
+      └─ ModelDownload, ModelList, ModelDelete
 ```
 
 <Callout variant="warning" title="No Proxying">

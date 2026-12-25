@@ -65,7 +65,15 @@ export type ErrorCode =
  */
 "unavailable" | "internal"
 
-export type HiveOperation = { operation: "model_download"; model: string } | { operation: "model_list" } | { operation: "model_get"; id: string } | { operation: "model_delete"; id: string } | 
+export type HiveOperation = 
+/**
+ * The answer to a request for a model that is being downloaded is the job that does it.
+ */
+{ operation: "model_download"; model: string } | { operation: "model_list" } | 
+/**
+ * Also ends a download, and removes what is left of one.
+ */
+{ operation: "model_delete"; id: string } | 
 /**
  * Without `worker` the hive chooses the backend; without `device` it takes the first of that backend. The worker
  * runs until `worker_stop`: the hive starts it again when it starts itself.
@@ -164,17 +172,25 @@ export type MachineStatus = (
 url: string | null; source: MachineSource }
 
 /**
- * Result of `model_download` and `model_get`.
+ * Result of `model_download`.
  */
-export type ModelInfo = { id: string; name: string; 
+export type ModelInfo = { 
 /**
- * Bytes
+ * "org/repo:file.gguf". A download has only "org/repo" while its file is being chosen.
+ */
+id: string; name: string; 
+/**
+ * Bytes, also of a download when it is complete. 0 while that is not known.
  */
 size: number; state: ModelState; percent?: number | null; 
 /**
  * The job that downloads it.
  */
-job_id?: string | null }
+job_id?: string | null; 
+/**
+ * Ids of the workers that serve it
+ */
+used_by: string[] }
 
 /**
  * Result of `model_list`.

@@ -21,7 +21,7 @@ Queen's job API handles ONLY orchestration operations (Infer). Worker/Model mana
 ┌─────────────────────────────────────────────────────┐
 │ Hive Job API (Port 7835)                            │
 │  - WorkerSpawn, WorkerList, WorkerStop, Infer       │
-│  - ModelDownload, ModelList, ModelGet, ModelDelete  │
+│  - ModelDownload, ModelList, ModelDelete            │
 └─────────────────────────────────────────────────────┘
 ```
 
@@ -277,14 +277,15 @@ curl -X POST http://localhost:7835/v1/jobs \
 
 #### ModelDownload
 
-Download a model from HuggingFace.
+Download a model from Hugging Face: `org/repo:file.gguf`, or `org/repo` to let the hive choose the file. When the same
+model is being downloaded, the answer is the job that does it. A model that is present is a result at once.
 
 ```bash
 curl -X POST http://localhost:7835/v1/jobs \
   -H "Content-Type: application/json" \
   -d '{
     "operation": "model_download",
-    "model": "meta-llama/Llama-3.2-1B"
+    "model": "Qwen/Qwen2.5-0.5B-Instruct-GGUF"
   }'
 ```
 
@@ -298,7 +299,7 @@ id: 2
 data: {"type":"progress","message":"Downloading model.gguf","percent":20.0}
 
 id: 3
-data: {"type":"result","value":{"id":"org/repo:model.gguf","name":"repo","size":1230000000,"state":"ready"}}
+data: {"type":"result","value":{"id":"org/repo:model.gguf","name":"repo","size":1230000000,"state":"ready","used_by":[]}}
 
 id: 4
 data: {"type":"done"}`}
@@ -308,7 +309,7 @@ data: {"type":"done"}`}
 
 #### ModelList
 
-List all models available on the hive.
+List the models on this machine. One that is being downloaded has the state `downloading`, with `percent` and `job_id`.
 
 ```bash
 curl -X POST http://localhost:7835/v1/jobs \
@@ -322,7 +323,7 @@ curl -X POST http://localhost:7835/v1/jobs \
 
 <TerminalWindow title="Model List">
 {`id: 1
-data: {"type":"result","value":{"models":[{"id":"org/repo:model.gguf","name":"repo","size":1230000000,"state":"ready"}]}}
+data: {"type":"result","value":{"models":[{"id":"org/repo:model.gguf","name":"repo","size":1230000000,"state":"ready","used_by":["cpu0-91c4"]}]}}
 
 id: 2
 data: {"type":"done"}`}
@@ -330,31 +331,16 @@ data: {"type":"done"}`}
 
 ---
 
-#### ModelGet
-
-Get details of a specific model.
-
-```bash
-curl -X POST http://localhost:7835/v1/jobs \
-  -H "Content-Type: application/json" \
-  -d '{
-    "operation": "model_get",
-    "model": "meta-llama/Llama-3.2-1B"
-  }'
-```
-
----
-
 #### ModelDelete
 
-Delete a model from disk.
+Delete a model from disk. A download of it is cancelled first. The job fails with `conflict` while a worker uses it.
 
 ```bash
 curl -X POST http://localhost:7835/v1/jobs \
   -H "Content-Type: application/json" \
   -d '{
     "operation": "model_delete",
-    "model": "meta-llama/Llama-3.2-1B"
+    "id": "org/repo:model.gguf"
   }'
 ```
 
@@ -514,12 +500,6 @@ Parse SSE events and handle based on the `type` field.
       type: 'operation',
       required: false,
       description: 'List available models'
-    },
-    {
-      name: 'ModelGet',
-      type: 'operation',
-      required: false,
-      description: 'Get model details'
     },
     {
       name: 'ModelDelete',

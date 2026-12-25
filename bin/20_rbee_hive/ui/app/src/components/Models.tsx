@@ -89,8 +89,14 @@ function ReadyModel({ model }: { model: HiveModel }) {
   const start = useChange<void>((_, onProgress) => succeed(spawnWorker(HIVE_URL, model.id, onProgress)))
   const remove = useChange(() => deleteModel(HIVE_URL, model.id))
   const busy = start.pending || remove.pending
+  const users = model.used_by.length > 0 ? ` · used by ${model.used_by.join(', ')}` : ''
   return (
-    <Row title={model.id} detail={formatGb(model.size)} progress={start.progress} error={start.error ?? remove.error}>
+    <Row
+      title={model.id}
+      detail={formatGb(model.size) + users}
+      progress={start.progress}
+      error={start.error ?? remove.error}
+    >
       <Button
         size="sm"
         disabled={busy}

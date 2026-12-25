@@ -131,11 +131,11 @@ sudo systemctl status rbee-hive
 
 3. **Model not found**
    ```bash
-   # Check model catalog
-   ls ~/.cache/rbee/models/
+   # The models on this machine
+   rbee model list
    
-   # Download model first
-   # (Use Hive API to download model)
+   # Download the model first
+   rbee model download org/repo:file.gguf
    ```
 
 ### Worker Crashes After Spawn
@@ -156,8 +156,8 @@ sudo systemctl status rbee-hive
 2. **Model file corrupted**
    ```bash
    # Remove and re-download model
-   rm ~/.cache/rbee/models/model-name.gguf
-   # Re-download via Hive API
+   rbee model rm org/repo:file.gguf
+   rbee model download org/repo:file.gguf
    ```
 
 3. **Check worker logs**
@@ -193,13 +193,14 @@ sudo systemctl status rbee-hive
    df -h ~/.cache/rbee/
    
    # Clean up old models
-   rm ~/.cache/rbee/models/*.gguf
+   rbee model list
+   rbee model rm org/repo:file.gguf
    ```
 
 3. **Check download progress**
    ```bash
-   # Monitor download directory
-   watch -n 1 'ls -lh ~/.cache/rbee/models/'
+   # Shows the percentage of each download
+   rbee model list
    
    # Check Hive logs
    sudo journalctl -u rbee-hive -f
@@ -207,8 +208,8 @@ sudo systemctl status rbee-hive
 
 4. **Retry download**
    ```bash
-   # Model provisioner supports resume
-   # Just retry the download operation
+   # Goes on after the part that is there
+   rbee model download org/repo:file.gguf
    ```
 
 <Separator />
@@ -404,40 +405,6 @@ sudo systemctl status rbee-hive
    ```bash
    # Install system dependencies
    sudo apt install build-essential pkg-config libssl-dev  # Ubuntu
-   ```
-
-<Separator />
-
-## Catalog Issues
-
-### Catalog Initialization Failed
-
-**Symptom:** Hive fails to start with catalog error
-
-**Solutions:**
-
-1. **Check catalog directory**
-   ```bash
-   ls -la ~/.cache/rbee/
-   
-   # Should contain:
-   # - models.db
-   # - workers.db
-   ```
-
-2. **Recreate catalogs**
-   ```bash
-   # Remove corrupted databases
-   rm ~/.cache/rbee/*.db
-   
-   # Restart hive (will recreate)
-   rbee-hive
-   ```
-
-3. **Check permissions**
-   ```bash
-   # Ensure user can write to cache directory
-   chmod 755 ~/.cache/rbee/
    ```
 
 <Separator />

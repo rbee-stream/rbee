@@ -11,11 +11,6 @@ members = [
     "bin/30_llm_worker_rbee",     # LLM inference worker
     "bin/31_sd_worker_rbee",      # Stable Diffusion worker
 
-    # Hive crates
-    "bin/25_rbee_hive_crates/artifact-catalog",
-    "bin/25_rbee_hive_crates/model-catalog",
-    "bin/25_rbee_hive_crates/model-provisioner",
-
     # What crosses a process
     "crates/contract",
     # How a job runs and is followed

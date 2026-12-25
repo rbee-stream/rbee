@@ -5,14 +5,13 @@ use serde::{Deserialize, Serialize};
 #[cfg_attr(feature = "ts", derive(specta::Type))]
 #[serde(tag = "operation", rename_all = "snake_case")]
 pub enum HiveOperation {
+    /// The answer to a request for a model that is being downloaded is the job that does it.
     ModelDownload {
         /// "org/repo" or "org/repo:file.gguf"
         model: String,
     },
     ModelList,
-    ModelGet {
-        id: String,
-    },
+    /// Also ends a download, and removes what is left of one.
     ModelDelete {
         id: String,
     },
@@ -51,13 +50,14 @@ pub struct ModelList {
     pub models: Vec<ModelInfo>,
 }
 
-/// Result of `model_download` and `model_get`.
+/// Result of `model_download`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(specta::Type))]
 pub struct ModelInfo {
+    /// "org/repo:file.gguf". A download has only "org/repo" while its file is being chosen.
     pub id: String,
     pub name: String,
-    /// Bytes
+    /// Bytes, also of a download when it is complete. 0 while that is not known.
     pub size: u64,
     pub state: ModelState,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -67,6 +67,8 @@ pub struct ModelInfo {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", specta(optional))]
     pub job_id: Option<String>,
+    /// Ids of the workers that serve it
+    pub used_by: Vec<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

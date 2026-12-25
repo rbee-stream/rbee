@@ -158,12 +158,7 @@ async fn a_killed_hive_takes_its_worker_along_and_the_next_one_starts_it_again()
     std::os::unix::fs::symlink(program, programs.join("llm-worker-rbee-cpu")).unwrap();
     // Does not listen to SIGTERM
     std::fs::write(model.join("model.gguf"), "deaf").unwrap();
-    let metadata = json!({
-        "artifact": {"id": "org/a:a.gguf", "name": "a", "author": null, "source": "Local", "path": model.join("model.gguf"),
-            "size": 4, "status": "Available", "addedAt": "2026-01-01T00:00:00Z", "modelType": "Llm"},
-        "added_at": "2026-01-01T00:00:00Z", "last_accessed": null
-    });
-    std::fs::write(model.join("metadata.json"), metadata.to_string()).unwrap();
+    std::fs::write(model.join("metadata.json"), r#"{"id": "org/a:a.gguf"}"#).unwrap();
 
     let config = home.path().join(".config/rbee");
     std::fs::create_dir_all(&config).unwrap();

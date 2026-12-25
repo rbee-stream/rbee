@@ -4,9 +4,7 @@
 use super::*;
 use crate::job_router::{accept, HiveState};
 use futures::StreamExt;
-use rbee_contract::{HiveSnapshot, InferReport, JobEvent, WorkerList};
-use rbee_hive_artifact_catalog::ArtifactCatalog;
-use rbee_hive_model_catalog::ModelEntry;
+use rbee_contract::{HiveSnapshot, InferReport, JobEvent, ModelList, WorkerList};
 use rbee_jobs::{Cancel, ClientError, RemoteJob};
 use serde_json::json;
 use std::collections::{BTreeMap, BTreeSet};
@@ -48,7 +46,8 @@ fn add_program(folder: &Path, backend: Backend) {
 
 struct Hive {
     workers: Workers,
-    models: Arc<ModelCatalog>,
+    /// Where its models are
+    models: PathBuf,
     jobs: Jobs,
     client: JobClient,
 }
@@ -67,7 +66,7 @@ impl Hive {
             add_program(&folder.join("beside"), backend);
         }
         state.workers.limits = SHORT;
-        let (workers, models, jobs) = (state.workers.clone(), state.model_catalog.clone(), Jobs::default());
+        let (workers, models, jobs) = (state.workers.clone(), folder.join("models"), Jobs::default());
 
         let starter = jobs.clone();
         let routes = rbee_jobs::routes(jobs.clone(), move |operation| accept(&starter, &state, operation));
@@ -91,10 +90,7 @@ impl Hive {
 
     /// Start a worker for the model org/`name`, whose file has the text `load`.
     async fn load(&self, name: &str, load: &str) -> RemoteJob {
-        let path = self.workers.logs.with_file_name(format!("{name}.gguf"));
-        std::fs::write(&path, load).unwrap();
-        let id = id_of_model(name);
-        let _ = self.models.add(ModelEntry::new(id.clone(), id, path, 1));
+        crate::models::tests::add_model(&self.models, &id_of_model(name), load);
         self.start(json!({"operation": "worker_spawn", "model": format!("org/{name}"), "worker": "cpu"})).await
     }
 
@@ -355,7 +351,7 @@ async fn the_next_hive_starts_what_the_user_did_not_stop() {
     assert_eq!(answer.finish::<InferReport>(|_| ()).await.unwrap().completion_tokens, 10);
     assert_eq!(hive.listed(), [cpu("b"), cpu("c")]);
 
-    std::fs::write(folder.path().join("state/c.gguf"), "broken").unwrap();
+    std::fs::write(folder.path().join("models/c/model.gguf"), "broken").unwrap();
     for _ in 0..2 {
         let hive = Hive::new(folder.path()).await;
         hive.workers.restore(&hive.jobs);
@@ -381,7 +377,7 @@ async fn a_cancel_keeps_a_worker_of_the_last_hive_in_the_list() {
     hive.ready("a", "").await;
     tokio::join!(hive.jobs.shutdown(), hive.workers.clone().shutdown());
 
-    std::fs::write(folder.path().join("state/a.gguf"), "endless").unwrap();
+    std::fs::write(folder.path().join("models/a/model.gguf"), "endless").unwrap();
     let hive = Hive::new(folder.path()).await;
     hive.workers.restore(&hive.jobs);
     let job = hive.until(WorkerState::Starting).await.job_id.unwrap();
@@ -472,6 +468,26 @@ async fn a_program_that_a_worker_uses_is_not_removed() {
     add_program(&programs, Backend::Cpu);
     hive.ready("a", "").await;
     hive.workers.uninstall(Backend::Cpu).unwrap();
+}
+
+#[tokio::test]
+async fn a_model_that_a_worker_uses_is_not_deleted() {
+    let folder = tempfile::tempdir().unwrap();
+    let hive = Hive::new(folder.path()).await;
+    let delete = json!({"operation": "model_delete", "id": "org/a"});
+    let job = hive.load("a", "reading 500").await;
+    let id = hive.until(WorkerState::Starting).await.id;
+    let refused = failure(hive.start(delete.clone()).await).await;
+    assert!(refused.code == ErrorCode::Conflict && refused.message.contains(&id), "{refused}");
+    id_of(job).await;
+    assert_eq!(failure(hive.start(delete.clone()).await).await.code, ErrorCode::Conflict);
+    let list = hive.start(json!({"operation": "model_list"})).await.finish::<ModelList>(|_| ()).await.unwrap();
+    assert_eq!(list.models[0].used_by, std::slice::from_ref(&id));
+    assert_eq!(hive.answer(&id, "Hello").await, "You said: Hello");
+
+    hive.stop(&id).await.unwrap();
+    hive.start(delete).await.finish::<Value>(|_| ()).await.unwrap();
+    assert!(!hive.models.join("a").exists());
 }
 
 #[tokio::test]

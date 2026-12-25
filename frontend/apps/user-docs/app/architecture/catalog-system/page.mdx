@@ -6,81 +6,43 @@ The catalog system manages the models and worker programs of each machine.
 
 ## Overview
 
-A hive has three parts for them:
-
-1. **Model Catalog** - Tracks downloaded models and metadata
-2. **Worker Programs** - The programs that run the models
-3. **Model Provisioner** - Downloads models from HuggingFace
+A hive keeps two things on its machine: the models it downloaded, and the worker programs that run them.
 
 <Separator />
 
-## Model Catalog
+## Models
 
-### Purpose
+A model is one GGUF file of one Hugging Face repository, written `org/repo:file.gguf`. A request that names only
+`org/repo` means one file: for a download the one the hive chooses (`Q4_K_M` first), and for a start or a delete the one
+that is on the machine.
 
-Tracks downloaded models and their metadata using filesystem-based storage.
+Each model has its own folder:
 
-### Storage Location
-
-```bash
-~/.cache/rbee/models/
-```
-
-**Each model gets its own directory with metadata:**
 ```
 ~/.cache/rbee/models/
-├── llama-3-8b-q4_k_m/
-│   └── metadata.json
-├── mistral-7b-q4_0/
-│   └── metadata.json
-└── ...
+└── Qwen-Qwen2.5-0.5B-Instruct-GGUF-qwen2.5-0.5b-instruct-q4_k_m.gguf/
+    ├── metadata.json    # {"id": "Qwen/Qwen2.5-0.5B-Instruct-GGUF:qwen2.5-0.5b-instruct-q4_k_m.gguf"}
+    └── model.gguf
 ```
 
-### Metadata Format
+`metadata.json` is written last, and the id in it decides which model this is. A folder without it holds no model, but at
+most a part of a download: `model.gguf.part`.
 
-Each `metadata.json` file contains:
+### Download
 
-```json
-{
-  "artifact": {
-    "id": "llama-3-8b-q4_k_m",
-    "name": "Llama 3 8B Q4_K_M",
-    "version": "1.0",
-    "size_bytes": 4800000000,
-    "source_url": "https://huggingface.co/...",
-    "status": "Available"
-  },
-  "created_at": "2025-11-08T15:30:00Z",
-  "updated_at": "2025-11-08T15:35:00Z"
-}
-```
+- The hive looks at the first bytes. A file that is not GGUF, or whose architecture no worker can load, is refused before
+  the rest comes in. So is one part of a split model.
+- It checks the free space first, and the size and the SHA-256 that Hugging Face publishes at the end.
+- A second request for the same model follows the download that runs. One for a model that is present ends at once.
+- A cancel keeps the part, and the next download goes on after it when the file did not change. `rbee model rm` removes
+  the part too.
+- A lost connection is tried again, up to three times without any progress.
+- For a gated model, accept its terms on Hugging Face and give the hive your token: `HF_TOKEN` in
+  `~/.config/rbee/hive.env`, or `hf auth login` on its machine.
 
-**Note:** The catalog uses **filesystem storage (JSON files)**, not SQLite.
+### Delete
 
-### Operations
-
-**List Models:**
-```rust
-let catalog = ModelCatalog::new()?;
-let models = catalog.list()?;
-```
-
-**Add Model:**
-```rust
-catalog.add_model(ModelInfo {
-    id: "llama-3-8b",
-    name: "Llama 3 8B",
-    version: "Q4_K_M",
-    size_bytes: 4_800_000_000,
-    source_url: "https://huggingface.co/...",
-    ...
-})?;
-```
-
-**Get Model:**
-```rust
-let model = catalog.get("llama-3-8b")?;
-```
+A model that a worker uses is not deleted: stop the worker first. A download that runs is cancelled.
 
 <Separator />
 
@@ -102,163 +64,12 @@ folder of the old version goes as soon as the new program is there.
 
 <Separator />
 
-## Model Provisioner
+## Several Machines
 
-### Purpose
-
-Downloads models from HuggingFace with progress tracking and resume support.
-
-### Features
-
-- **Parallel Downloads** - Multiple files simultaneously
-- **Progress Tracking** - Real-time download progress
-- **Resume Support** - Continue interrupted downloads
-- **Checksum Verification** - Validate downloaded files
-
-### Usage
-
-```rust
-let provisioner = ModelProvisioner::new()?;
-
-// Download model
-let job_id = provisioner.download_model(
-    "meta-llama/Llama-3-8B-GGUF",
-    "llama-3-8b-q4_k_m.gguf"
-).await?;
-
-// Track progress
-let progress = provisioner.get_progress(&job_id)?;
-println!("Downloaded: {}/{} bytes", progress.downloaded, progress.total);
-```
-
-### Download Location
+Each hive has its own models. To give another machine the same ones, download them there, or copy the folders:
 
 ```bash
-~/.cache/rbee/models/
-```
-
-<Separator />
-
-## Filesystem Layout
-
-### Directory Structure
-
-```
-~/.cache/rbee/
-├── models/                    # Model catalog (filesystem)
-│   ├── llama-3-8b-q4_k_m/
-│   │   ├── metadata.json     # Model metadata
-│   │   └── llama-3-8b-q4_k_m.gguf  # Model file
-│   └── mistral-7b-q4_0/
-│       ├── metadata.json
-│       └── mistral-7b-q4_0.gguf
-└── tmp/                       # Temporary download files
-    └── *.part
-```
-
-### Permissions
-
-```bash
-# Ensure proper permissions
-chmod 755 ~/.cache/rbee/
-chmod 755 ~/.cache/rbee/models/
-chmod 644 ~/.cache/rbee/models/*/metadata.json
-chmod 644 ~/.cache/rbee/models/*.gguf
-```
-
-<Separator />
-
-## Catalog Initialization
-
-### On Hive Startup
-
-```rust
-// Initialize model catalog
-let model_catalog = Arc::new(
-    ModelCatalog::new()
-        .expect("Failed to initialize model catalog")
-);
-
-// Initialize model provisioner
-let model_provisioner = Arc::new(
-    ModelProvisioner::new()
-        .expect("Failed to initialize model provisioner")
-);
-```
-
-### First Run
-
-On first run, catalog directories are created automatically:
-
-```bash
-$ rbee-hive
-🐝 Starting rbee-hive on port 7835
-📚 Model catalog initialized (0 models)
-📥 Model provisioner initialized (HuggingFace)
-✅ Listening on http://0.0.0.0:7835
-✅ Hive ready
-```
-
-**What happens:**
-1. Creates `~/.cache/rbee/models/` directory
-2. Initializes an empty catalog (no metadata files yet)
-
-<Separator />
-
-## Catalog Synchronization
-
-### Current Implementation
-
-Catalogs are **local to each hive**. There is no automatic synchronization across hives.
-
-### Manual Synchronization
-
-```bash
-# Copy entire catalog directory from one hive to another
 scp -r ~/.cache/rbee/models/ hive2:~/.cache/rbee/
-```
-
-### Future: Distributed Catalog
-
-Planned features for multi-hive deployments:
-- Catalog replication across hives
-- Peer-to-peer model sharing
-- Centralized catalog server
-
-<Separator />
-
-## Troubleshooting
-
-### Catalog Corruption
-
-```bash
-# Remove corrupted catalog directories
-rm -rf ~/.cache/rbee/models/
-
-# Restart hive (will recreate empty catalogs)
-rbee-hive
-```
-
-**Note:** This will delete all catalog metadata. Model files themselves are stored in the model directories and won't be deleted.
-
-### Missing Models
-
-```bash
-# Check model directory
-ls -lh ~/.cache/rbee/models/
-
-# Re-download if needed
-# (Use Hive API to download model)
-```
-
-### Disk Space Issues
-
-```bash
-# Check disk usage
-df -h ~/.cache/rbee/
-
-# Clean up old models
-rm ~/.cache/rbee/models/*.gguf
 ```
 
 <Separator />
@@ -286,4 +97,4 @@ rm ~/.cache/rbee/models/*.gguf
 ---
 
 **Completed by:** TEAM-427  
-**Based on:** `bin/20_rbee_hive/src/main.rs`, catalog crate implementations
+**Based on:** `bin/20_rbee_hive/src/models.rs`, `bin/20_rbee_hive/src/worker_builds.rs`

@@ -1,19 +1,15 @@
 //! Starts the job for an operation
 
-use crate::operations::model;
-use rbee_contract::{HiveOperation, JobError, WorkerList};
-use rbee_hive_model_catalog::ModelCatalog;
-use rbee_hive_model_provisioner::ModelProvisioner;
+use crate::models::Models;
 use crate::workers::Workers;
+use rbee_contract::{HiveOperation, JobError, WorkerList};
 use rbee_jobs::{JobCtx, Jobs, Policy};
 use serde_json::{to_value, Value};
-use std::sync::Arc;
 
 /// What the operations work with
 #[derive(Clone)]
 pub(crate) struct HiveState {
-    pub(crate) model_catalog: Arc<ModelCatalog>,
-    pub(crate) model_provisioner: Arc<ModelProvisioner>,
+    pub(crate) models: Models,
     pub(crate) workers: Workers,
 }
 
@@ -23,11 +19,11 @@ impl HiveState {
     pub(crate) fn in_folder(dir: &std::path::Path) -> Self {
         let settings = crate::workers::WorkerSettings { path: dir.display().to_string(), log: None };
         let builds = Self::builds_in_folder(dir);
-        let models = Arc::new(ModelCatalog::with_dir(dir.join("models")).unwrap());
+        let hub = crate::huggingface::HuggingFace::new("http://127.0.0.1:1".parse().unwrap(), None).unwrap();
+        let models = Models::new(dir.join("models"), hub).unwrap();
         Self {
             workers: Workers::new(&dir.join("state"), models.clone(), builds, settings).unwrap(),
-            model_catalog: models,
-            model_provisioner: Arc::new(ModelProvisioner::with_cache_dir(dir.join("cache")).unwrap()),
+            models,
         }
     }
 
@@ -45,23 +41,25 @@ impl HiveState {
     }
 }
 
-/// Start the job for `operation`. Only an answer needs its reader.
+/// Start the job for `operation`, or give the one that already downloads the same model. Only an answer needs its reader.
 pub(crate) fn accept(jobs: &Jobs, hive: &HiveState, operation: HiveOperation) -> Result<String, JobError> {
-    let hive = hive.clone();
+    let (hive, all) = (hive.clone(), jobs.clone());
     let policy = match operation {
+        HiveOperation::ModelDownload { model } => {
+            return hive.models.download(jobs, &model, move |id| hive.workers.users_of(id));
+        }
         HiveOperation::Infer { .. } => Policy::WhileWatched,
         _ => Policy::ToEnd,
     };
-    jobs.start(policy, move |job| run(operation, hive, job))
+    jobs.start(policy, move |job| run(operation, hive, all, job))
 }
 
-async fn run(operation: HiveOperation, hive: HiveState, job: JobCtx) -> anyhow::Result<Value> {
-    let HiveState { model_catalog: models, model_provisioner: provisioner, workers } = hive;
+async fn run(operation: HiveOperation, hive: HiveState, jobs: Jobs, job: JobCtx) -> anyhow::Result<Value> {
+    let HiveState { models, workers } = hive;
     Ok(match operation {
-        HiveOperation::ModelDownload { model } => to_value(model::download(&model, &models, &provisioner, &job).await?)?,
-        HiveOperation::ModelList => to_value(model::list(&models))?,
-        HiveOperation::ModelGet { id } => to_value(model::get(&id, &models)?)?,
-        HiveOperation::ModelDelete { id } => to_value(model::delete(&id, &models)?)?,
+        HiveOperation::ModelDownload { .. } => unreachable!("`accept` starts it"),
+        HiveOperation::ModelList => to_value(models.list(|id| workers.users_of(id)))?,
+        HiveOperation::ModelDelete { id } => to_value(models.delete(&jobs, &id, |id| workers.users_of(id)).await?)?,
         HiveOperation::WorkerSpawn { model, worker, device } => {
             to_value(workers.spawn(&model, worker, device, &job).await?)?
         }
@@ -113,12 +111,14 @@ mod tests {
 
         let code = |error: ClientError| match error {
             ClientError::Failed(error) => error.code,
+            ClientError::Refused { status: 400, .. } => ErrorCode::InvalidRequest,
             other => panic!("{other:?}"),
         };
         for (operation, expected) in [
-            (json!({"operation": "model_get", "id": "org/repo"}), ErrorCode::NotFound),
             (json!({"operation": "model_delete", "id": "org/repo:a.gguf"}), ErrorCode::NotFound),
             (json!({"operation": "model_download", "model": "https://x"}), ErrorCode::InvalidRequest),
+            (json!({"operation": "model_download", "model": "../x"}), ErrorCode::InvalidRequest),
+            (json!({"operation": "model_download", "model": "a/b:x-1-of-2.gguf"}), ErrorCode::InvalidRequest),
             (json!({"operation": "worker_remove", "backend": "cpu"}), ErrorCode::NotFound),
             (json!({"operation": "worker_spawn", "model": "org/repo", "worker": "cpu"}), ErrorCode::NotFound),
             (json!({"operation": "worker_spawn", "model": "org/repo", "device": 7}), ErrorCode::InvalidRequest),

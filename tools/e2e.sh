@@ -47,11 +47,7 @@ add_model() { # HOME of the hive, name, the words from which the fake worker tak
   local folder="$1/.cache/rbee/models/e2e-$2-fake.gguf"
   mkdir -p "$folder"
   echo "${3:-}" > "$folder/model.gguf"
-  cat > "$folder/metadata.json" <<JSON
-{"artifact": {"id": "e2e/$2:fake.gguf", "name": "$2", "author": null, "source": "Local", "path": "$folder/model.gguf",
-  "size": 0, "status": "Available", "addedAt": "2026-01-01T00:00:00Z", "modelType": "Llm"},
- "added_at": "2026-01-01T00:00:00Z", "last_accessed": null}
-JSON
+  echo "{\"id\": \"e2e/$2:fake.gguf\"}" > "$folder/metadata.json"
 }
 add_fakes() { # A systemctl without units, and an ssh to the one machine "gpu", whose HOME is $home/remote
   mkdir -p "$home/bin"

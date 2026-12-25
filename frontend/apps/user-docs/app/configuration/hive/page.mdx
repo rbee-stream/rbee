@@ -39,6 +39,9 @@ port in the settings.
 | `RBEE_ALLOWED_ORIGINS` | | Websites that may use the hive with a token, besides rbee.stream: `https://a.example,https://b.example` |
 | `RBEE_TRUSTED_HOSTS` | | Extra names under which programs may reach a hive without a secret |
 | `RBEE_RELEASE_URL` | the GitHub release of its version | Address of a folder with `SHA256SUMS` and the worker programs, for a mirror |
+| `HF_TOKEN` | the text of `$HF_HOME/token` | Access token for gated models. It is sent only to `HF_ENDPOINT` |
+| `HF_HOME` | `~/.cache/huggingface` | Folder where `hf auth login` puts the token |
+| `HF_ENDPOINT` | `https://huggingface.co` | Where models are downloaded, for a mirror |
 
 A command-line flag goes before the environment, and that before `~/.config/rbee/hive.env`, a file with `NAME=value`
 lines. A value that is not valid stops the start with a message that names it. A hive that systemd starts
@@ -72,40 +75,15 @@ Who may call it is told in [Security](/configuration/security).
 
 What the hive keeps for models and workers:
 
-### Model Catalog
+### Models
 
-```rust
-let model_catalog = Arc::new(ModelCatalog::new()?);
-```
-
-**Purpose:** Track downloaded models and their metadata
-
-**Storage:** Filesystem-based at `~/.cache/rbee/models/` (JSON metadata files)
-
-**Operations:**
-- List available models
-- Track model versions
-- Manage model metadata
+One folder for each model in `~/.cache/rbee/models/`. See [Models](/architecture/catalog-system#models).
 
 ### Worker Programs
 
 The hive starts the `llm-worker-rbee-<backend>` beside it when that is of its own version, and else downloads the one from the
 release of its version to `~/.local/share/rbee/workers/<version>/`. See
 [Worker Programs](/architecture/catalog-system#worker-programs).
-
-### Model Provisioner
-
-```rust
-let model_provisioner = Arc::new(ModelProvisioner::new()?);
-```
-
-**Purpose:** Download models from HuggingFace
-
-**Features:**
-- Parallel downloads
-- Progress tracking
-- Resume support
-- Checksum verification
 
 <Separator />
 
@@ -225,19 +203,6 @@ curl http://localhost:7833/health
 ```
 
 **Restart the hive** when the queen started more than 30 seconds after it.
-
-### Catalog Initialization Failed
-
-**Check the catalog directory:**
-```bash
-ls -la ~/.cache/rbee/models/
-```
-
-**Recreate it:**
-```bash
-rm -rf ~/.cache/rbee/models/
-rbee-hive  # Will recreate an empty catalog directory
-```
 
 ---
 

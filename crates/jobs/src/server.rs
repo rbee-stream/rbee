@@ -259,6 +259,11 @@ impl Jobs {
         Some(end.map_or(Cancel::Cancelling, Cancel::Ended))
     }
 
+    /// Whether the job is told to stop, or no longer known
+    pub fn is_cancelled(&self, id: &str) -> bool {
+        self.get(id).is_none_or(|job| job.cancel.is_cancelled())
+    }
+
     /// Refuse new jobs, stop the running ones and wait up to 10 s for them. Work that goes on after that ends with the
     /// process, so its readers are told that it failed.
     pub async fn shutdown(&self) {

@@ -33,7 +33,7 @@ clap = { version = "4", features = ["derive"] }
 anyhow = "1.0"
 tracing = "0.1"  # TEAM-284: For heartbeat logging
 chrono = "0.4"  # TEAM-372: For RFC3339 timestamps in SSE events
-libc = "0.2"  # Signals to the workers
+libc = "0.2"  # Signals to the workers, and the free space of the disk
 
 # TEAM-284: Hive contract types (includes heartbeat)
 rbee-contract = { path = "../../crates/contract" }
@@ -47,17 +47,8 @@ rbee-jobs = { path = "../../crates/jobs" }
 rbee-daemon = { path = "../../crates/daemon" }
 async-stream = "0.3"
 
-# TEAM-268: Model catalog for model management
-rbee-hive-model-catalog = { path = "../25_rbee_hive_crates/model-catalog" }
-
-# Model provisioner for downloading models from HuggingFace
-rbee-hive-model-provisioner = { path = "../25_rbee_hive_crates/model-provisioner" }
-
 # TEAM-272: Random port allocation
 rand = "0.8"
-
-# TEAM-273: Shared artifact catalog abstraction
-rbee-hive-artifact-catalog = { path = "../25_rbee_hive_crates/artifact-catalog" }
 
 [dev-dependencies]
 tower = { version = "0.5", features = ["util"] }

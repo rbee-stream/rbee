@@ -2,5 +2,6 @@
   "id": "Qwen/Qwen2.5-0.5B-Instruct-GGUF:qwen2.5-0.5b-instruct-q4_k_m.gguf",
   "name": "Qwen2.5-0.5B-Instruct-GGUF",
   "size": 397808192,
-  "state": "ready"
+  "state": "ready",
+  "used_by": []
 }

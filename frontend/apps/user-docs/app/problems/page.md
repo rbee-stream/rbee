@@ -87,11 +87,10 @@ A failed worker stays on the list until you stop it: `rbee worker stop <id>`.
 
 ## rbee.stream does not find the hive
 
-- Safari does not let websites reach your own computer. Use Chrome, Edge or Firefox, or open the page of the hive itself:
-  `http://localhost:7835`.
+- Not every browser lets a website reach a hive: Safari does not, and Firefox only the hive on its own computer. See
+  [what each browser reaches](/hive-api#from-https-pages). Chrome and Edge reach both.
 - The browser may ask whether rbee.stream can reach devices on your network. Allow it.
-- The site reaches only a hive on the computer of the browser. Browsers do not let a page with HTTPS call `http://` on another
-  machine. For another machine, use `rbee`, or open the page of its hive: `http://gaming-pc:7835`.
+- In every browser, the page of the hive itself works: `http://localhost:7835`, or `http://gaming-pc:7835` for another machine.
 
 ## Report a problem
 

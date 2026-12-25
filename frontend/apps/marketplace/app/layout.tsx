@@ -2,7 +2,6 @@
 import type { Metadata, Viewport } from 'next'
 import type React from 'react'
 import './globals.css'
-import { ThemeProvider } from '@/components/providers/ThemeProvider'
 import { SiteFooter } from '@/components/site/SiteFooter'
 import { SiteNav } from '@/components/site/SiteNav'
 import { SITE } from '@/lib/seo'
@@ -41,18 +40,16 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" className="dark">
       <head>
         {/* statsfor.app: cookieless visit counts, served by this domain. */}
         <script defer src="/_a/t.js" />
       </head>
       {/* font-sans: the shared Tailwind config defaults body text to IBM Plex Serif. */}
       <body className="flex min-h-screen flex-col bg-background font-sans text-foreground antialiased">
-        <ThemeProvider attribute="class" forcedTheme="dark" disableTransitionOnChange>
-          <SiteNav />
-          <main className="flex-1">{children}</main>
-          <SiteFooter />
-        </ThemeProvider>
+        <SiteNav />
+        <main className="flex-1">{children}</main>
+        <SiteFooter />
       </body>
     </html>
   )

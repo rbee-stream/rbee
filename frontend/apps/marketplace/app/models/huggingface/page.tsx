@@ -1,6 +1,11 @@
+import type { Metadata } from 'next'
 import { Suspense } from 'react'
 import { HuggingFaceBrowser } from '@/components/models/HuggingFaceBrowser'
 import { SUPPORTED_FAMILIES } from '@/lib/gguf'
+import { HUGGINGFACE_PAGE } from '@/lib/pages'
+import { pageMetadata } from '@/lib/seo'
+
+export const metadata: Metadata = pageMetadata(HUGGINGFACE_PAGE)
 
 export default function HuggingFaceModelsPage() {
   return (

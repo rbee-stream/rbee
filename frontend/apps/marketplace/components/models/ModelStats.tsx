@@ -1,4 +1,4 @@
-// TEAM-478: Reusable model stats component for CivitAI and HuggingFace
+// TEAM-478: Model stats of CivitAI
 // Displays downloads, likes, ratings, comments, and update date
 
 'use client'
@@ -12,20 +12,11 @@ export interface ModelStatsProps {
   thumbsUpCount?: number
   commentCount?: number
   updatedAt?: string
-  className?: string
 }
 
-export function ModelStats({
-  downloads,
-  likes,
-  rating,
-  thumbsUpCount,
-  commentCount,
-  updatedAt,
-  className,
-}: ModelStatsProps) {
+export function ModelStats({ downloads, likes, rating, thumbsUpCount, commentCount, updatedAt }: ModelStatsProps) {
   return (
-    <div className={className}>
+    <div>
       <div className="flex flex-wrap gap-4 text-sm">
         {/* Downloads */}
         {downloads !== undefined && downloads > 0 && (

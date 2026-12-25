@@ -1,6 +1,6 @@
-import { cancelJob, deleteModel, downloadModel, type HiveModel, spawnWorker } from '@rbee/client'
+import { cancelJob, deleteModel, followJob, type HiveModel, spawnWorker, startDownload } from '@rbee/client'
 import { Button, Input, Label } from '@rbee/ui/atoms'
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { HIVE_URL, succeed, useChange, useModels } from '../useHive'
 import { ErrorText, Row, Section } from './Section'
 
@@ -29,17 +29,25 @@ export function Models() {
 
 function DownloadForm() {
   const [name, setName] = useState('')
-  const cancel = useRef<AbortController | null>(null)
-  const download = useChange((model: string, onProgress) => {
-    cancel.current = new AbortController()
-    return succeed(downloadModel(HIVE_URL, model, onProgress, cancel.current.signal))
+  /** Of the download that this form follows, once the hive accepted it */
+  const [job, setJob] = useState<string | null>(null)
+  const download = useChange(async (model: string, onProgress) => {
+    const jobId = await startDownload(HIVE_URL, model)
+    setJob(jobId)
+    try {
+      await succeed(followJob(HIVE_URL, jobId, onProgress))
+    } finally {
+      setJob(null)
+    }
   })
+  const cancel = useChange((jobId: string) => cancelJob(HIVE_URL, jobId))
 
   return (
     <form
       className="space-y-2"
       onSubmit={(event) => {
         event.preventDefault()
+        cancel.clear()
         download.run(name.trim())
       }}
     >
@@ -55,14 +63,14 @@ function DownloadForm() {
         <Button type="submit" disabled={download.pending || !name.trim()}>
           {download.pending ? 'Downloading…' : 'Download'}
         </Button>
-        {download.pending && (
-          <Button type="button" variant="outline" onClick={() => cancel.current?.abort()}>
+        {job && (
+          <Button type="button" variant="outline" disabled={cancel.pending} onClick={() => cancel.run(job)}>
             Cancel
           </Button>
         )}
       </div>
       {download.progress && <p className="truncate text-xs text-muted-foreground">{download.progress}</p>}
-      <ErrorText error={download.error} />
+      <ErrorText error={download.error ?? cancel.error} />
     </form>
   )
 }

@@ -52,6 +52,11 @@ export function forgetHiveToken(hiveUrl: string) {
   }
 }
 
+/** Forget a token that the hive does not know any more, unless a pairing has put another in its place since then. */
+export function forgetRefusedToken(hiveUrl: string, authorization: string | undefined) {
+  if (authHeaders(hiveUrl).Authorization === authorization) forgetHiveToken(hiveUrl)
+}
+
 export function authHeaders(hiveUrl: string): Record<string, string> {
   const token = readTokens('sessionStorage')[hiveUrl] ?? readTokens('localStorage')[hiveUrl]
   return token ? { Authorization: `Bearer ${token}` } : {}
@@ -79,21 +84,24 @@ export function needsPairing(error: unknown): error is HivePairingError {
   return error instanceof HivePairingError && error.reason !== 'origin_not_allowed'
 }
 
-/** Throws what a refused request means; `what` starts the message when the hive gave no known reason. */
-export async function throwIfRefused(hiveUrl: string, res: Response, what: string): Promise<void> {
-  if (res.ok) return
-  const text = await res.text()
-  let body: Partial<Refusal> = {}
+function refusalIn(text: string): Partial<Refusal> {
   try {
-    body = JSON.parse(text) as typeof body
+    return JSON.parse(text) as Partial<Refusal>
   } catch {
     // Plain text: not from the routes of rbee.
+    return {}
   }
+}
+
+/** Throws what a refused request means; `what` starts the message when the hive gave no known reason. */
+export async function throwIfRefused(res: Response, what: string): Promise<void> {
+  if (res.ok) return
+  const text = await res.text()
+  const body = refusalIn(text)
   if (body.error === 'origin_not_allowed') {
     throw new HivePairingError('origin_not_allowed', 'This machine does not accept requests from this website.')
   }
   if (body.error === 'invalid_token') {
-    forgetHiveToken(hiveUrl)
     throw new HivePairingError(
       'invalid_token',
       'This machine no longer recognises this browser. Enter its pairing code again.',
@@ -129,23 +137,52 @@ function checkProtocol(res: Response) {
   }
 }
 
+/** Whether an address means the computer of the browser itself */
+export function isLoopback(url: string): boolean {
+  const { hostname } = new URL(url)
+  return hostname === '[::1]' || /^127(\.\d+){3}$/.test(hostname) || /(^|\.)localhost$/.test(hostname)
+}
+
+/**
+ * Lets a page with HTTPS call http:// on another machine of the local network, in browsers that know this option (Chrome
+ * and Edge). They ask the user first. For a name such as gpu-box they would else refuse it as mixed content.
+ */
+export function localNetwork(baseUrl: string): RequestInit {
+  const needed =
+    globalThis.window?.location?.protocol === 'https:' && baseUrl.startsWith('http:') && !isLoopback(baseUrl)
+  // Not in the types of TypeScript yet
+  return needed ? ({ targetAddressSpace: 'local' } as RequestInit) : {}
+}
+
 /**
  * Send a request to a hive or queen, with the token and the protocol of this page. Throws when the answer does not
  * start within `timeoutMs`, or comes from a program that speaks another protocol. It can be a refusal: see
- * `throwIfRefused`.
+ * `throwIfRefused`. A token that the hive does not know any more is forgotten.
  */
 export async function send(
   baseUrl: string,
   path: string,
-  init: RequestInit & { headers?: Record<string, string> },
+  init: Omit<RequestInit, 'headers'> & { headers?: Record<string, string> },
   timeoutMs: number,
   controller = new AbortController(),
 ): Promise<Response> {
-  const headers = { [PROTOCOL_HEADER]: String(PROTOCOL), ...authHeaders(baseUrl), ...init.headers }
+  const headers: Record<string, string> = {
+    [PROTOCOL_HEADER]: String(PROTOCOL),
+    ...authHeaders(baseUrl),
+    ...init.headers,
+  }
   const timer = setTimeout(() => controller.abort(), timeoutMs)
   try {
-    const res = await fetch(`${baseUrl}${path}`, { ...init, headers, signal: controller.signal })
+    const res = await fetch(`${baseUrl}${path}`, {
+      ...localNetwork(baseUrl),
+      ...init,
+      headers,
+      signal: controller.signal,
+    })
     checkProtocol(res)
+    if (res.status === 401 && refusalIn(await res.clone().text()).error === 'invalid_token') {
+      forgetRefusedToken(baseUrl, headers.Authorization)
+    }
     return res
   } finally {
     clearTimeout(timer)

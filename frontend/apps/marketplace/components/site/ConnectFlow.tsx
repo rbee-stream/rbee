@@ -7,17 +7,18 @@ import {
   HIVE_PORT,
   type HiveDevice,
   HivePairingError,
+  isLoopback,
   needsPairing,
   normalizeHiveUrl,
   OtherVersionError,
-  pairHive,
 } from '@rbee/client'
 import Link from 'next/link'
 import { useState } from 'react'
-import { pairFailReason, track, trackInstallSelectionCopy, unreachableReason } from '@/lib/analytics'
+import { track, trackInstallSelectionCopy } from '@/lib/analytics'
 import { DOCS_URL, INSTALL_COMMAND } from '@/lib/constants'
+import { BROWSERS, type Unreachable, unreachableReason } from '@/lib/reach'
 import { addMachine } from '@/lib/useMachines'
-import { PairCodeCommand } from './PairForm'
+import { PairingCode, pairMachine, RefusedWebsite } from './PairForm'
 
 type Os = 'linux' | 'mac' | 'windows'
 type Step = 'install' | 'found' | 'done'
@@ -72,11 +73,53 @@ function StepCard({
   )
 }
 
+function NotFound({ url, reason }: { url: string; reason: Unreachable }) {
+  const elsewhere = !isLoopback(url)
+  return (
+    <div
+      role="alert"
+      className="flex flex-col gap-2 rounded border border-[#5c2a2a] bg-[#2a1414] p-4 text-sm leading-relaxed text-[#e8c4c4]"
+    >
+      <span className="font-medium text-red-200">Couldn’t reach rbee.</span>
+      {reason === 'unreachable' ? (
+        <ul className="list-disc space-y-1 pl-5">
+          <li>
+            Your browser must let rbee.stream reach {elsewhere ? 'devices on your network' : 'apps on this device'}.
+            Chrome and Edge ask once: choose <strong>Allow</strong>. If you blocked it, click the icon left of the
+            address bar, allow local network access, and try again.
+          </li>
+          <li>
+            Check on that machine that the hive runs: <code className="font-mono">rbee hive status</code>.
+          </li>
+          {elsewhere && (
+            <li>
+              Its hive must listen on the network, and its firewall must allow port {new URL(url).port || HIVE_PORT}.
+              The{' '}
+              <a href={`${DOCS_URL}/another-machine`} className="text-amber-400 hover:text-amber-300">
+                guide for another machine
+              </a>{' '}
+              has the steps.
+            </li>
+          )}
+        </ul>
+      ) : (
+        <p>
+          {BROWSERS} Use Chrome or Edge, or open the page of the hive itself:{' '}
+          <a href={url} className="font-mono text-amber-400 hover:text-amber-300">
+            {url}
+          </a>
+          .
+        </p>
+      )}
+    </div>
+  )
+}
+
 export function ConnectFlow() {
   const [os, setOs] = useState<Os>('linux')
   const [step, setStep] = useState<Step>('install')
   const [checking, setChecking] = useState(false)
-  const [notFound, setNotFound] = useState(false)
+  const [notFound, setNotFound] = useState<{ url: string; reason: Unreachable } | null>(null)
   const [badAddress, setBadAddress] = useState(false)
   const [remoteOpen, setRemoteOpen] = useState(false)
   const [address, setAddress] = useState('')
@@ -93,7 +136,7 @@ export function ConnectFlow() {
   const [otherVersion, setOtherVersion] = useState<string | null>(null)
 
   const lookFor = async (candidate: string) => {
-    setNotFound(false)
+    setNotFound(null)
     setBlocked(false)
     setOtherVersion(null)
     setSaveError(null)
@@ -121,35 +164,26 @@ export function ConnectFlow() {
           return
         }
       }
-      const host = new URL(target).hostname
-      setName(host === 'localhost' || host === '127.0.0.1' ? 'this-computer' : host)
+      setName(isLoopback(target) ? 'this-computer' : new URL(target).hostname)
       setStep('found')
     } else {
-      track('machine_pair_fail', unreachableReason(target))
-      setNotFound(true)
+      const reason = unreachableReason(target)
+      track('machine_pair_fail', reason)
+      setNotFound({ url: target, reason })
     }
     setChecking(false)
   }
 
   const save = async () => {
     // Finding the machine counted the first attempt; a retry after a failure is another one.
-    if (saveError) track('machine_pair_attempt')
+    const counted = !saveError
     setSaving(true)
     setSaveError(null)
     try {
-      if (needsCode) {
-        await pairHive(url, code)
-        try {
-          setDevices(await getDevices(url))
-        } catch {
-          setDevices([])
-        }
-      }
+      await pairMachine(url, needsCode ? code : null, counted)
       addMachine(name.trim() || 'my-machine', url)
-      track('machine_paired')
       setStep('done')
     } catch (error) {
-      track('machine_pair_fail', pairFailReason(error, url))
       setSaveError(error instanceof Error ? error.message : 'Pairing failed.')
     }
     setSaving(false)
@@ -280,25 +314,7 @@ export function ConnectFlow() {
                 That isn’t an address. Enter a name or number like <code className="font-mono">192.168.1.40</code>.
               </p>
             )}
-            {notFound && (
-              <div
-                role="alert"
-                className="flex flex-col gap-2 rounded border border-[#5c2a2a] bg-[#2a1414] p-4 text-sm leading-relaxed"
-              >
-                <span className="font-medium text-red-200">Couldn’t reach rbee.</span>
-                <ul className="list-disc space-y-1 pl-5 text-[#e8c4c4]">
-                  <li>
-                    Your browser must let rbee.stream reach apps on this device. Chrome and Edge ask once: choose{' '}
-                    <strong>Allow</strong>. If you blocked it, click the icon left of the address bar, allow local
-                    network access, and try again.
-                  </li>
-                  <li>
-                    Check on that machine that the hive runs: <code className="font-mono">rbee hive status</code>.
-                  </li>
-                  <li>For another computer, its firewall must allow port {HIVE_PORT}.</li>
-                </ul>
-              </div>
-            )}
+            {notFound && <NotFound {...notFound} />}
             {otherVersion && (
               <p
                 role="alert"
@@ -312,9 +328,7 @@ export function ConnectFlow() {
                 role="alert"
                 className="rounded border border-[#5c2a2a] bg-[#2a1414] p-4 text-sm leading-relaxed text-red-200"
               >
-                rbee stream is running there, but it doesn’t accept requests from this website. Add this site’s address
-                to <code className="font-mono">RBEE_ALLOWED_ORIGINS</code> of the rbee-hive there, start it again and
-                try once more.
+                <RefusedWebsite />
               </p>
             )}
           </div>
@@ -340,24 +354,7 @@ export function ConnectFlow() {
                 ? `Found rbee stream at ${url.replace(/^https?:\/\//, '')}.`
                 : `Found rbee stream at ${url.replace(/^https?:\/\//, '')}: ${hardware}.`}
             </span>
-            {needsCode && (
-              <label className="flex flex-col gap-2 text-[15px]">
-                Pairing code
-                <span className="text-sm text-muted-foreground">
-                  The command above printed it, like <code className="font-mono">JX6H-3KY4</code>. Lost it? On that
-                  machine, <PairCodeCommand />
-                </span>
-                <input
-                  value={code}
-                  onChange={(e) => setCode(e.target.value)}
-                  required
-                  autoComplete="off"
-                  spellCheck={false}
-                  placeholder="XXXX-XXXX"
-                  className="h-12 max-w-56 rounded border border-input bg-[#0a111e] px-3.5 font-mono text-xl uppercase tracking-[0.15em] outline-amber-500 placeholder:text-[#66738a]"
-                />
-              </label>
-            )}
+            {needsCode && <PairingCode hiveUrl={url} value={code} onChange={setCode} />}
             <label className="flex flex-col gap-2 text-[15px]">
               Name
               <input

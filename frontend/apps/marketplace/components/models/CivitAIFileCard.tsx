@@ -7,7 +7,7 @@
 import { Badge, Button, Card } from '@rbee/ui/atoms'
 import { cn } from '@rbee/ui/utils'
 import { CheckCircle2, Download, FileArchive, FileCode, FileText, HardDrive } from 'lucide-react'
-import { formatBytes } from '@/lib/format-bytes'
+import { formatBytes } from '@/lib/format'
 
 export interface CivitAIFile {
   name: string

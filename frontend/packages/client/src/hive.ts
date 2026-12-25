@@ -1,9 +1,9 @@
 // The operations of rbee-hive, the service that runs on each of the user's machines.
 // No rbee.stream server sits in between: the browser talks to the hive directly.
-import type { Capabilities, Device, HiveOperation, ModelInfo, ModelList, Paired, PairRequest } from './generated'
+import type { Capabilities, Device, HiveOperation, ModelInfo, Paired, PairRequest } from './generated'
 import { HIVE_PORT } from './generated'
-import { authHeaders, forgetHiveToken, send, setHiveToken, throwIfRefused } from './http'
-import { type JobOutcome, type OnProgress, runJob } from './jobs'
+import { authHeaders, forgetRefusedToken, localNetwork, send, setHiveToken, throwIfRefused } from './http'
+import { type JobOutcome, type OnProgress, runJob, startJob } from './jobs'
 
 export const DEFAULT_HIVE_URL = `http://localhost:${HIVE_PORT}`
 
@@ -53,7 +53,7 @@ export async function pairHive(hiveUrl: string, code: string): Promise<void> {
   if (res.status === 401) {
     throw new HiveBadCodeError('That pairing code is wrong or was already used. Check the code the machine printed.')
   }
-  await throwIfRefused(hiveUrl, res, 'Pairing failed')
+  await throwIfRefused(res, 'Pairing failed')
   const { token } = (await res.json()) as Paired
   setHiveToken(hiveUrl, token)
 }
@@ -71,9 +71,8 @@ export async function unpairHive(hiveUrl: string): Promise<void> {
   } catch {
     // Offline machine: the token goes from this browser either way.
   }
-  if (res && res.status >= 500) await throwIfRefused(hiveUrl, res, 'The machine could not end the pairing')
-  // Not one that a pairing gave in the meantime
-  if (authHeaders(hiveUrl).Authorization === headers.Authorization) forgetHiveToken(hiveUrl)
+  if (res && res.status >= 500) await throwIfRefused(res, 'The machine could not end the pairing')
+  forgetRefusedToken(hiveUrl, headers.Authorization)
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -83,7 +82,7 @@ export async function unpairHive(hiveUrl: string): Promise<void> {
 /** True when a hive answers at this address, of whatever version. */
 export async function checkHealth(hiveUrl: string): Promise<boolean> {
   try {
-    const res = await fetch(`${hiveUrl}/health`, { signal: AbortSignal.timeout(2500) })
+    const res = await fetch(`${hiveUrl}/health`, { ...localNetwork(hiveUrl), signal: AbortSignal.timeout(2500) })
     return res.ok && (await res.text()).trim() === 'ok'
   } catch {
     return false
@@ -92,7 +91,7 @@ export async function checkHealth(hiveUrl: string): Promise<boolean> {
 
 export async function getDevices(hiveUrl: string): Promise<HiveDevice[]> {
   const res = await send(hiveUrl, '/v1/capabilities', {}, 8000)
-  await throwIfRefused(hiveUrl, res, 'Capabilities request failed')
+  await throwIfRefused(res, 'Capabilities request failed')
   return ((await res.json()) as Capabilities).devices
 }
 
@@ -100,37 +99,35 @@ export async function getDevices(hiveUrl: string): Promise<HiveDevice[]> {
 // Operations
 // ---------------------------------------------------------------------------------------------
 
-/** Run a job that is not cancelled from here; its value, or an error when it failed. */
-async function resultOf(hiveUrl: string, operation: HiveOperation): Promise<unknown> {
+/** Run a job; an error when it failed. */
+async function succeed(hiveUrl: string, operation: HiveOperation): Promise<void> {
   const outcome = await runJob(hiveUrl, operation)
   if (outcome.end !== 'done') throw new Error(outcome.end === 'failed' ? outcome.message : 'Cancelled.')
-  return outcome.value
 }
 
-export async function listModels(hiveUrl: string): Promise<HiveModel[]> {
-  return ((await resultOf(hiveUrl, { operation: 'model_list' })) as ModelList).models
+/**
+ * Start the download of a HuggingFace GGUF model, for `followJob` and `cancelJob`. `model` is "org/repo" or
+ * "org/repo:file.gguf". The hive gives the job that runs already when somebody else started this download.
+ */
+export function startDownload(hiveUrl: string, model: string): Promise<string> {
+  return startJob(hiveUrl, { operation: 'model_download', model })
 }
 
-/** Download a HuggingFace GGUF model. `model` is "org/repo" or "org/repo:file.gguf". */
-export function downloadModel(
+export async function deleteModel(hiveUrl: string, id: string): Promise<void> {
+  await succeed(hiveUrl, { operation: 'model_delete', id })
+}
+
+/** Start a worker that serves `model`. The hive chooses the device. The signal stops following it, not the start. */
+export function spawnWorker(
   hiveUrl: string,
   model: string,
   onProgress?: OnProgress,
   signal?: AbortSignal,
 ): Promise<JobOutcome> {
-  return runJob(hiveUrl, { operation: 'model_download', model }, onProgress, signal)
-}
-
-export async function deleteModel(hiveUrl: string, id: string): Promise<void> {
-  await resultOf(hiveUrl, { operation: 'model_delete', id })
-}
-
-/** Start a worker that serves `model`. The hive chooses the device. */
-export function spawnWorker(hiveUrl: string, model: string, onProgress?: OnProgress): Promise<JobOutcome> {
-  return runJob(hiveUrl, { operation: 'worker_spawn', model }, onProgress)
+  return runJob(hiveUrl, { operation: 'worker_spawn', model }, onProgress, signal)
 }
 
 /** Stop a worker, or forget one that failed. */
 export async function stopWorker(hiveUrl: string, id: string): Promise<void> {
-  await resultOf(hiveUrl, { operation: 'worker_stop', worker_id: id })
+  await succeed(hiveUrl, { operation: 'worker_stop', worker_id: id })
 }

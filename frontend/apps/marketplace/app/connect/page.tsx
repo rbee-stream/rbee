@@ -1,6 +1,7 @@
 import { HIVE_PORT } from '@rbee/client'
 import type { Metadata } from 'next'
 import { ConnectFlow } from '@/components/site/ConnectFlow'
+import { BROWSERS } from '@/lib/reach'
 import { pageMetadata } from '@/lib/seo'
 
 export const metadata: Metadata = pageMetadata({
@@ -40,11 +41,8 @@ export default function ConnectPage() {
           </p>
         </div>
         <div className="flex flex-col gap-2.5 rounded-md border border-border bg-muted p-5">
-          <h2 className="text-[17px] font-semibold">Using Safari?</h2>
-          <p className="text-sm leading-relaxed text-muted-foreground">
-            Safari doesn’t let websites reach your own computer. Use Chrome, Edge or Firefox to manage machines from
-            this site.
-          </p>
+          <h2 className="text-[17px] font-semibold">Which browser?</h2>
+          <p className="text-sm leading-relaxed text-muted-foreground">{BROWSERS}</p>
         </div>
       </aside>
     </div>

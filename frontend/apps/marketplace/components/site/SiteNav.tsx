@@ -16,7 +16,7 @@ const LINKS = [
 
 export function SiteNav() {
   const pathname = usePathname()
-  const { machines, onlineCount } = useMachines()
+  const { machines, ready } = useMachines()
 
   return (
     <header className="border-b border-border bg-background">
@@ -52,9 +52,9 @@ export function SiteNav() {
           >
             <span
               aria-hidden="true"
-              className={`size-2 rounded-full ${onlineCount > 0 ? 'bg-emerald-500' : 'border border-muted-foreground'}`}
+              className={`size-2 rounded-full ${ready.length > 0 ? 'bg-emerald-500' : 'border border-muted-foreground'}`}
             />
-            {onlineCount} of {machines.length} {machines.length === 1 ? 'machine' : 'machines'} online
+            {ready.length} of {machines.length} {machines.length === 1 ? 'machine' : 'machines'} online
           </Link>
         ) : (
           <a

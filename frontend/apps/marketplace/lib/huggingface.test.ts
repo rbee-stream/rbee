@@ -2,11 +2,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import HuggingFaceModelDetailPage, { generateMetadata } from '@/app/models/huggingface/[slug]/page'
 import { loadCatalog } from './catalog'
 import { civitaiId, fetchCivitAIModels } from './civitai'
+import { shellWord } from './commands'
 import recorded from './fixtures/huggingface.json'
 import { ggufFilesOf, memoryForGb, obstacleTo, otherVersionsHref, pickGgufFile } from './gguf'
 import { fetchGgufFiles, fetchModel, fetchModels, huggingFaceId, modelsUrl } from './huggingface'
 import { EVERYTHING, type HuggingFaceSearch, readSearch, writeSearch } from './huggingface-search'
-import { pageToMarkdown, renderMarkdownPage } from './markdown-pages'
+import { renderMarkdownPage } from './markdown-pages'
 import { UpstreamError, withUnavailableStatus } from './upstream'
 
 afterEach(() => {
@@ -90,7 +91,7 @@ describe('models of HuggingFace', () => {
     answer({ '/tree/': () => Response.json([]), 'a/b': () => Response.json({ id: 'a/b' }) })
     const model = await fetchModel('a/b')
     for (const key of ['license', 'createdAt', 'updatedAt', 'architecture']) expect(model).not.toHaveProperty(key)
-    const markdown = (await page('/models/huggingface/a%2Fb'))?.body
+    const markdown = (await page('/models/huggingface/a%2Fb'))?.markdown
     expect(markdown).toContain('| License | — |')
     expect(markdown).toContain('| Last modified | — |')
   })
@@ -257,7 +258,30 @@ it('tells an agent why a model can not be installed, and no command', async () =
     '/tree/': () => Response.json(recorded.deepseek.tree),
     'api/models/a/b': () => Response.json({ id: 'a/b', gguf: { architecture: 'deepseek2' } }),
   })
-  const markdown = await page('/models/huggingface/a%2Fb')
-  expect(markdown && pageToMarkdown(markdown)).toContain('its architecture is deepseek2')
-  expect(markdown?.body).not.toContain('rbee model')
+  const markdown = (await page('/models/huggingface/a%2Fb'))?.markdown
+  expect(markdown).toContain('its architecture is deepseek2')
+  expect(markdown).not.toContain('rbee model')
+})
+
+it('quotes a file name that a shell would read as more than a name', async () => {
+  answer({
+    '/tree/': () => Response.json([{ path: "it's $(id) Q4_K_M.gguf", size: 4e9 }]),
+    'api/models/a/b': () => Response.json({ id: 'a/b', gguf: { architecture: 'llama' } }),
+    'api/models?': () => Response.json([]),
+  })
+  const quoted = "'a/b:it'\\''s $(id) Q4_K_M.gguf'"
+  const markdown = (await page('/models/huggingface/a%2Fb'))?.markdown
+  expect(markdown).toContain(`rbee model --hive <hive> download ${quoted}\n`)
+  expect(markdown).toContain(`rbee worker --hive <hive> spawn --model ${quoted}\n`)
+  expect((await page('/models'))?.markdown).toContain(":it'\\''s $(id) Q4_K_M.gguf'`")
+  expect(shellWord('a/b:gguf/model-Q4_K_M.gguf')).toBe('a/b:gguf/model-Q4_K_M.gguf')
+})
+
+it('has one title and description for a page and its Markdown', async () => {
+  answer({ '/tree/': () => Response.json([]), 'api/models/': () => Response.json(recorded.gated.model) })
+  const metadata = await generateMetadata({ params: Promise.resolve({ slug: 'a%2Fb' }) })
+  const markdown = (await page('/models/huggingface/a%2Fb'))?.markdown
+  expect(metadata.description).toBeTruthy()
+  expect(markdown).toContain(`description: ${JSON.stringify(metadata.description)}`)
+  expect(markdown).toContain(`url: https://rbee.stream${metadata.alternates?.canonical}`)
 })

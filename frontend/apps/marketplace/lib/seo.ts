@@ -45,8 +45,7 @@ export function fitTitle(title: string | { absolute: string }): string {
 
 /** Metadata for a detail page whose model or worker doesn't exist (it renders a 404). */
 export function notFoundMetadata(title: string): Metadata {
-  // canonical: null so the 404 doesn't inherit its section layout's canonical URL.
-  return { title, robots: { index: false }, alternates: { canonical: null } }
+  return { title, robots: { index: false } }
 }
 
 export function pageMetadata({
@@ -55,7 +54,6 @@ export function pageMetadata({
   path,
   image = 'default',
   noindex = false,
-  keepTemplate = false,
 }: {
   /** Page title; the layout appends " · rbee stream". Pass `absolute` to skip that. */
   title: string | { absolute: string }
@@ -64,20 +62,11 @@ export function pageMetadata({
   path: string
   image?: OgImage
   noindex?: boolean
-  /**
-   * For layouts: a layout that sets a plain title stops the root's " · rbee stream" template
-   * from reaching its child pages, so pass it on.
-   */
-  keepTemplate?: boolean
 }): Metadata {
   const fullTitle = fitTitle(title)
   const images = [{ url: `/og/${image}.png`, width: 1200, height: 630, alt: OG_ALT[image] }]
   return {
-    title: keepTemplate
-      ? { absolute: fullTitle, template: `%s · ${SITE.name}` }
-      : typeof title === 'string' && fullTitle === `${title}${TITLE_SUFFIX}`
-        ? title
-        : { absolute: fullTitle },
+    title: typeof title === 'string' && fullTitle === `${title}${TITLE_SUFFIX}` ? title : { absolute: fullTitle },
     description,
     alternates: { canonical: path },
     openGraph: {

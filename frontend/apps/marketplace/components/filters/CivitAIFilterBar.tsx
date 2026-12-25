@@ -36,12 +36,7 @@ export function CivitAIFilterBar({
     <FilterBar
       filters={
         <>
-          <FilterSearch
-            label="Search"
-            value={searchValue}
-            onChange={(value) => handleFilterChange('query', value)}
-            placeholder="Search models..."
-          />
+          <FilterSearch label="Search" value={searchValue} onChange={(value) => handleFilterChange('query', value)} />
           <FilterDropdown
             label="Type"
             value={typeValue}

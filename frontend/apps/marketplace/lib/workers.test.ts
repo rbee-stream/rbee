@@ -28,9 +28,9 @@ it('tells which processor the CPU worker needs', () => {
 
 it('has the install lines in Markdown, and no page for another worker', async () => {
   const page = await renderMarkdownPage(new URL('https://rbee.stream/workers/llm-worker-rbee'))
-  expect(page?.body).toContain('rbee worker install metal')
-  expect(page?.body).toContain('macOS aarch64')
-  expect(page?.body).toContain('| CUDA ')
+  expect(page?.markdown).toContain('rbee worker install metal')
+  expect(page?.markdown).toContain('macOS aarch64')
+  expect(page?.markdown).toContain('| CUDA ')
   expect(await renderMarkdownPage(new URL('https://rbee.stream/workers/sd-worker-rbee'))).toBeNull()
 })
 
@@ -44,6 +44,7 @@ it('counts only the memory of GPUs that a released worker runs on', () => {
   expect(modelMemory([old, cpu])).toEqual({ gb: 62, onGpu: false })
   expect(workerWarning([old, cpu])).toContain('RTX 3090, so models use the CPU')
   expect(workerWarning([old])).toContain('no released worker')
+  expect(modelMemory([])).toBeUndefined()
   const metal: HiveDevice = { ...gpu, backend: 'metal', vram_gb: null, compute_capability: null }
   expect(modelMemory([metal, cpu])).toEqual({ gb: 62, onGpu: true })
 })

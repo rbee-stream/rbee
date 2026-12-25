@@ -1,5 +1,5 @@
 import type { NextConfig } from 'next'
-import { INSTALLER_URL } from './lib/constants'
+import { INSTALL_PATHS, INSTALLER_URL } from './lib/constants'
 
 // Second layer behind the sanitizer in @rbee/ui's MarkdownContent: this origin holds the visitor's
 // hive pairing tokens. No nonces, because worker.ts keeps rendered pages at the edge and visitors
@@ -19,10 +19,7 @@ const nextConfig: NextConfig = {
   },
   // `curl -fsSL https://rbee.stream/install | sh` runs the installer from the latest release.
   async redirects() {
-    return [
-      { source: '/install', destination: INSTALLER_URL, permanent: false },
-      { source: '/install.sh', destination: INSTALLER_URL, permanent: false },
-    ]
+    return INSTALL_PATHS.map((source) => ({ source, destination: INSTALLER_URL, permanent: false }))
   },
   images: {
     // Resizes CivitAI images through their CDN; see lib/image-loader.ts.

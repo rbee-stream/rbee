@@ -16,6 +16,8 @@ let answers: Record<string, string | Promise<string>>
 let operations: Record<string, unknown>[]
 /** The paths of all requests */
 let asked: string[]
+/** The paths of the jobs that were cancelled */
+let cancelled: string[]
 let send: (state: unknown) => void
 let drop: () => void
 let reachable: boolean
@@ -30,6 +32,7 @@ const button = (name: RegExp) => screen.getByRole<HTMLButtonElement>('button', {
 beforeEach(() => {
   operations = []
   asked = []
+  cancelled = []
   reachable = true
   protocol = PROTOCOL
   token = null
@@ -71,6 +74,10 @@ beforeEach(() => {
         if (pathname === '/v1/jobs') {
           operations.push(JSON.parse(String(init.body)))
           return Response.json({ job_id: String(operations.length - 1) })
+        }
+        if (init.method === 'DELETE') {
+          cancelled.push(pathname)
+          return Response.json({ state: 'cancelling' }, { status: 202 })
         }
         const job = operations[Number(pathname.split('/')[3])]
         return new Response((await answers[String(job?.operation)]) ?? DONE)
@@ -174,6 +181,24 @@ it('downloads the model that is typed in', async () => {
   await vi.waitFor(() =>
     expect(sent('model_download')).toEqual([{ operation: 'model_download', model: 'org/repo:a.gguf' }]),
   )
+})
+
+it('cancels the download of the form only when Cancel is pressed', async () => {
+  let end = (_: string) => {}
+  answers.model_download = new Promise((resolve) => {
+    end = resolve
+  })
+  render(<App />)
+  fireEvent.change(screen.getByLabelText('Download from Hugging Face'), { target: { value: 'org/repo' } })
+  fireEvent.click(button(/^Download$/))
+  const form = within(screen.getByLabelText('Download from Hugging Face').closest('form') as HTMLElement)
+  const cancel = await form.findByRole('button', { name: 'Cancel' })
+  expect(cancelled).toEqual([])
+  fireEvent.click(cancel)
+  await vi.waitFor(() => expect(cancelled).toEqual(['/v1/jobs/0']))
+  end(stream({ type: 'cancelled' }))
+  await vi.waitFor(() => expect(form.queryByRole('button', { name: 'Cancel' })).toBeNull())
+  expect(form.queryByRole('alert')).toBeNull()
 })
 
 it('says that the connection is lost and keeps the lists', async () => {

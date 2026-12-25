@@ -3,9 +3,9 @@
 import { readdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { DOCS_URL } from '../lib/site.ts'
 
 const OUT = path.join(path.dirname(fileURLToPath(import.meta.url)), '../out')
-const SITE_URL = 'https://docs.rbee.stream'
 
 const entries = await readdir(OUT, { recursive: true, withFileTypes: true })
 const all = entries
@@ -21,8 +21,8 @@ const pageOf = (file) => file.replace(/\.md$/, '.html')
 
 /** What is wrong with a link in a file, or nothing. The site answers `/page` with page.html. */
 function problem(link, from) {
-  const url = new URL(link.replaceAll('&amp;', '&'), `${SITE_URL}/${from}`)
-  if (url.origin !== SITE_URL) return
+  const url = new URL(link.replaceAll('&amp;', '&'), `${DOCS_URL}/${from}`)
+  if (url.origin !== DOCS_URL) return
   const name = url.pathname.slice(1) || 'index.html'
   // The theme puts this on the page for an unknown address too, which has no such place.
   if (url.hash === '#nextra-skip-nav') return

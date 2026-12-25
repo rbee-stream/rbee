@@ -345,7 +345,7 @@ export default function HomePage() {
                 {','}
               </span>
               {'\n    api_key='}
-              <span className="text-amber-300">"your-rbee-token"</span>
+              <span className="text-amber-300">"your-queen-key"</span>
               {',\n)\n\n'}
               {'reply = client.chat.completions.create(\n'}
               {'    model='}

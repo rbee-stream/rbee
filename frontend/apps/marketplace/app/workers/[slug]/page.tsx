@@ -1,7 +1,8 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { WorkerDetail } from '@/components/workers/WorkerDetail'
-import { notFoundMetadata, pageMetadata, snippet } from '@/lib/seo'
+import { workerPage } from '@/lib/pages'
+import { notFoundMetadata, pageMetadata } from '@/lib/seo'
 import { workerById } from '@/lib/workers'
 
 interface Props {
@@ -11,12 +12,7 @@ interface Props {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const worker = workerById((await params).slug)
   if (!worker) return notFoundMetadata('Worker not found')
-  return pageMetadata({
-    title: worker.name,
-    description: snippet(worker.description),
-    path: `/workers/${worker.id}`,
-    image: 'workers',
-  })
+  return pageMetadata(workerPage(worker))
 }
 
 export default async function WorkerDetailPage({ params }: Props) {

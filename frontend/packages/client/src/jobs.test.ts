@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { HiveOperation } from './generated'
-import { runJob } from './jobs'
+import { cancelJob, followJob, runJob } from './jobs'
+import { LostConnectionError } from './sse'
 import { type Answer, type FakeHive, fakeHive, fixture, jobStream } from './testing'
 
 const LIST: HiveOperation = { operation: 'model_list' }
@@ -22,9 +23,9 @@ const run = async (stream: string | Answer) => {
 }
 
 describe('a hive', () => {
-  it('succeeds with the value of its result event', async () => {
+  it('succeeds, and tells its progress', async () => {
     const { outcome, progress } = await run(jobStream('progress', 'progress_percent', 'token', 'result', 'done'))
-    expect(await outcome).toEqual({ end: 'done', value: fixture('worker_spawn') })
+    expect(await outcome).toEqual({ end: 'done' })
     expect(progress).toEqual([
       ['Checking the model', undefined],
       ['Downloading', 42.5],
@@ -40,9 +41,9 @@ describe('a hive', () => {
     })
   })
 
-  it('that cancels a job nobody cancelled here has stopped it', async () => {
+  it('tells that somebody cancelled the job', async () => {
     const { outcome } = await run(jobStream('cancelled'))
-    expect(await outcome).toMatchObject({ end: 'failed', code: 'unavailable' })
+    expect(await outcome).toEqual({ end: 'cancelled' })
   })
 
   it('is lost after 30 s without a byte, and a comment is a byte', async () => {
@@ -81,7 +82,7 @@ describe('a hive', () => {
 describe('the connection', () => {
   it('a stream without an end event is an error', async () => {
     const { outcome } = await run(jobStream('progress', 'result'))
-    await expect(outcome).rejects.toThrow(LOST)
+    await expect(outcome).rejects.toThrow(LostConnectionError)
   })
 
   it('a stream that breaks is an error', async () => {
@@ -89,7 +90,7 @@ describe('the connection', () => {
       res.write(jobStream('progress'))
       setTimeout(() => res.destroy(), 20)
     })
-    await expect(outcome).rejects.toThrow(LOST)
+    await expect(outcome).rejects.toThrow(LostConnectionError)
   })
 
   it('a character split over two chunks stays whole', async () => {
@@ -106,50 +107,61 @@ describe('the connection', () => {
   })
 })
 
-describe('cancelling', () => {
-  it.each([
-    ['cancelled', 202],
-    // The work can fail before the cancel reaches it.
-    ['failed', 202],
-    ['failed', 404],
-  ])('ends the job as the hive says: %s, %i', async (end, status) => {
+describe('a job goes on', () => {
+  /** A hive with a job that ends when it gets a DELETE, or not at all */
+  const working = async (status = 202) => {
     let finish = () => {}
+    let left = false
     hive = await fakeHive(
       (res) => {
         res.write(jobStream('progress'))
-        finish = () => res.end(jobStream(end))
+        res.on('close', () => {
+          left = !res.writableFinished
+        })
+        finish = () => res.end(jobStream('cancelled'))
       },
       {
         [`DELETE /v1/jobs/${JOB}`]: (res) => {
-          res.writeHead(status).end('{}')
-          finish()
+          res.writeHead(status).end(status === 500 ? 'no' : '{}')
+          if (status === 202) finish()
         },
       },
     )
-    const abort = new AbortController()
-    const outcome = runJob(hive.url, LIST, () => abort.abort(), abort.signal)
-    expect(await outcome).toMatchObject({ end })
+    return { left: () => left }
+  }
+
+  it('when it is no longer followed', async () => {
+    const { left } = await working()
+    const leave = new AbortController()
+    await expect(runJob(hive.url, LIST, () => leave.abort(), leave.signal)).rejects.toThrow()
+    await vi.waitFor(() => expect(left()).toBe(true))
+    expect(hive.requests).toEqual(['POST /v1/jobs', `GET /v1/jobs/${JOB}/stream`])
+  })
+
+  it('when following stops before its id arrives', async () => {
+    const leave = new AbortController()
+    hive = await fakeHive(() => {}, {
+      'POST /v1/jobs': (res) => {
+        leave.abort()
+        res.end(JSON.stringify(fixture('job_accepted')))
+      },
+    })
+    await expect(runJob(hive.url, LIST, undefined, leave.signal)).rejects.toThrow()
+    expect(hive.requests).toEqual(['POST /v1/jobs'])
+  })
+
+  it('until it is cancelled', async () => {
+    await working()
+    const outcome = followJob(hive.url, JOB, () => void cancelJob(hive.url, JOB))
+    expect(await outcome).toEqual({ end: 'cancelled' })
     expect(hive.requests.filter((r) => r.startsWith('DELETE'))).toHaveLength(1)
   })
 
-  it('before the job id arrives still sends DELETE', async () => {
-    const abort = new AbortController()
-    hive = await fakeHive(() => {}, {
-      'POST /v1/jobs': (res) => {
-        abort.abort()
-        setTimeout(() => res.end(JSON.stringify(fixture('job_accepted'))), 20)
-      },
-    })
-    expect(await runJob(hive.url, LIST, undefined, abort.signal)).toEqual({ end: 'cancelled' })
-    expect(hive.requests).toEqual(['POST /v1/jobs', `DELETE /v1/jobs/${JOB}`])
-  })
-
-  it('says so when the machine refuses to', async () => {
-    const abort = new AbortController()
-    hive = await fakeHive((res) => void res.write(jobStream('progress')), {
-      [`DELETE /v1/jobs/${JOB}`]: (res) => void res.writeHead(500).end('no'),
-    })
-    const outcome = runJob(hive.url, LIST, () => abort.abort(), abort.signal)
-    await expect(outcome).rejects.toThrow('The machine did not cancel the job (500): no')
+  it('when the machine refuses to cancel it, which is an error; one that it does not know has ended', async () => {
+    await working(500)
+    await expect(cancelJob(hive.url, JOB)).rejects.toThrow('The machine did not cancel the job (500): no')
+    await hive.close()
+    await working(404)
+    await cancelJob(hive.url, JOB)
   })
 })

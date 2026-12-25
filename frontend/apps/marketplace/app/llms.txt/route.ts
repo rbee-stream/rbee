@@ -1,12 +1,13 @@
 // rbee.stream/llms.txt: what this site is and where its pages are, for AI agents (https://llmstxt.org).
 // Every page link points at the page's Markdown version; worker.ts serves those.
+import { markdownPath } from '@rbee/client/markdown'
 import { FEATURED_MODELS, modelHref } from '@/lib/catalog'
 import { DOCS_URL, GITHUB_URL } from '@/lib/constants'
 import { SUPPORTED_FAMILIES } from '@/lib/gguf'
 import { SITE } from '@/lib/seo'
 import { WORKERS } from '@/lib/workers'
 
-const md = (path: string) => `${SITE.url}${path === '/' ? '/index' : path}.md`
+const md = (path: string) => `${SITE.url}${markdownPath(path)}`
 
 export async function GET() {
   const text = [

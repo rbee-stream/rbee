@@ -9,6 +9,7 @@ import { cn } from '@rbee/ui/utils'
 import { ChevronLeft, ChevronRight, Maximize2 } from 'lucide-react'
 import Image from 'next/image'
 import { useState } from 'react'
+import { isVideo } from '@/lib/civitai-image'
 
 export interface CivitAIImage {
   url: string
@@ -21,9 +22,6 @@ export interface CivitAIImageGalleryProps {
   images: CivitAIImage[]
   modelName: string
 }
-
-/** CivitAI "images" can be videos; next/image rejects those with a 400. */
-const isVideo = (url: string) => /\.(mp4|webm|mov)(?:$|[?#])/i.test(url)
 
 function Preview({
   url,

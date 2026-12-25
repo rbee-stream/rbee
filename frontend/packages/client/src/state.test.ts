@@ -95,6 +95,34 @@ describe('subscribe', () => {
     expect(snapshots).toEqual([])
   })
 
+  it('waits without leaving a listener behind at each try', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    vi.stubGlobal('fetch', async () => {
+      throw new TypeError('no connection')
+    })
+    const listeners = new Map<unknown, number>()
+    const count = (by: number) =>
+      function (this: AbortSignal, ...args: unknown[]) {
+        listeners.set(this, (listeners.get(this) ?? 0) + by)
+        const real = by > 0 ? EventTarget.prototype.addEventListener : EventTarget.prototype.removeEventListener
+        real.apply(this, args as never)
+      }
+    vi.spyOn(AbortSignal.prototype, 'addEventListener').mockImplementation(count(1) as never)
+    vi.spyOn(AbortSignal.prototype, 'removeEventListener').mockImplementation(count(-1) as never)
+    let tries = 0
+    const stop = subscribe(
+      'http://gone:7835',
+      () => {},
+      () => tries++,
+    )
+    await vi.advanceTimersByTimeAsync(20_000)
+    stop()
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+    expect(tries).toBeGreaterThan(9)
+    expect(Math.max(...listeners.values())).toBeLessThanOrEqual(1)
+  })
+
   it('stops for good', async () => {
     server = await fakeHive((res) => void res.write(STATE))
     let calls = 0

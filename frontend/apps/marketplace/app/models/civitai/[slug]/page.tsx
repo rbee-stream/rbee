@@ -5,24 +5,14 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { CivitAIModelDetail } from '@/components/models/CivitAIModelDetail'
-import { type CivitAIModel, type CivitAIVersion, civitaiId, fetchCivitAIModel, mainFile } from '@/lib/civitai'
+import { type CivitAIVersion, loadCivitAIModel, mainFile } from '@/lib/civitai'
 import { CIVITAI_URL } from '@/lib/constants'
-import { formatBytes } from '@/lib/format-bytes'
-import { notFoundMetadata, pageMetadata, snippet } from '@/lib/seo'
-import { isMissing } from '@/lib/upstream'
+import { formatBytes } from '@/lib/format'
+import { civitAIModelPage } from '@/lib/pages'
+import { notFoundMetadata, pageMetadata } from '@/lib/seo'
 
 interface Props {
   params: Promise<{ slug: string }>
-}
-
-/** The model of a page, or null when there is none */
-async function modelOf({ params }: Props): Promise<CivitAIModel | null> {
-  const id = civitaiId((await params).slug)
-  if (id === null) return null
-  return fetchCivitAIModel(id).catch((error: unknown) => {
-    if (isMissing(error)) return null
-    throw error
-  })
 }
 
 const imagesOf = (version: CivitAIVersion | undefined) =>
@@ -37,26 +27,13 @@ const filesOf = (version: CivitAIVersion | undefined) =>
     primary,
   })) ?? []
 
-export async function generateMetadata(props: Props): Promise<Metadata> {
-  const model = await modelOf(props)
-  if (!model) return notFoundMetadata('Model not found')
-  // Built from the stats: creators' own descriptions are often promotion for their other models.
-  const base = model.modelVersions?.[0]?.baseModel
-  const downloads = model.stats?.downloadCount ?? 0
-  return pageMetadata({
-    title: `${model.name}: image model`,
-    description: snippet(
-      `${model.name}, ${base ? `a ${base} image model` : 'an image model'} with ` +
-        `${downloads.toLocaleString('en-US')} downloads on CivitAI. See its versions, files and sample images.`,
-    ),
-    path: `/models/civitai/${model.id}`,
-    // The share card is ours, not the model's first preview image, which may be NSFW.
-    image: 'model-image',
-  })
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const model = await loadCivitAIModel((await params).slug)
+  return model ? pageMetadata(civitAIModelPage(model)) : notFoundMetadata('Model not found')
 }
 
-export default async function CivitAIModelDetailPage(props: Props) {
-  const rawModel = await modelOf(props)
+export default async function CivitAIModelDetailPage({ params }: Props) {
+  const rawModel = await loadCivitAIModel((await params).slug)
   if (!rawModel) notFound()
   const primaryVersion = rawModel.modelVersions?.[0]
   const primaryFile = mainFile(primaryVersion)

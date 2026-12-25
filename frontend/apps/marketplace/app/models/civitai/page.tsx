@@ -1,8 +1,13 @@
+import type { Metadata } from 'next'
 import { CivitAIFilterBar } from '@/components/filters/CivitAIFilterBar'
 import { ModelCardVertical } from '@/components/models/ModelCardVertical'
 import { fetchCivitAIModels, mainFile } from '@/lib/civitai'
 import { civitaiImage } from '@/lib/civitai-image'
-import { formatBytes } from '@/lib/format-bytes'
+import { formatBytes } from '@/lib/format'
+import { CIVITAI_PAGE } from '@/lib/pages'
+import { pageMetadata } from '@/lib/seo'
+
+export const metadata: Metadata = pageMetadata(CIVITAI_PAGE)
 
 /** The beginning of a description without its HTML */
 const plain = (html = '') =>

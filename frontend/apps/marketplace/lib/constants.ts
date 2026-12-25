@@ -8,5 +8,8 @@ export const INSTALLER_URL = `${GITHUB_URL}/releases/latest/download/install.sh`
 export const HUGGINGFACE_URL = 'https://huggingface.co'
 export const CIVITAI_URL = 'https://civitai.com'
 
-/** Installs rbee, queen-rbee and rbee-hive from the latest release. `/install` redirects to INSTALLER_URL. */
+/** The paths of the installer. They redirect to INSTALLER_URL and are no pages. */
+export const INSTALL_PATHS = ['/install', '/install.sh']
+
+/** Installs rbee, queen-rbee and rbee-hive from the latest release. */
 export const INSTALL_COMMAND = `curl -fsSL ${SITE_URL}/install | sh`

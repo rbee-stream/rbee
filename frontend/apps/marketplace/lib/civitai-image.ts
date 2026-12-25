@@ -10,10 +10,13 @@ const SIZE_SEGMENT = /\/(original=true|width=\d+)[^/]*\//
  */
 const WIDTHS = [450, 800, 1200] as const
 
+/** CivitAI "images" can be videos; next/image rejects those with a 400. */
+export const isVideo = (url: string) => /\.(mp4|webm|mov)(?:$|[?#])/i.test(url)
+
 export function civitaiImage(url: string, width: number): string {
   if (!CIVITAI_IMAGE.test(url) || !SIZE_SEGMENT.test(url)) return url
   // Videos would come back as a still image; leave them as they are.
-  if (/\.(mp4|webm|mov)(?:$|[?#])/i.test(url)) return url
+  if (isVideo(url)) return url
   const w = WIDTHS.find((bucket) => bucket >= width) ?? WIDTHS[WIDTHS.length - 1]
   return url.replace(SIZE_SEGMENT, `/width=${w},optimized=true/`)
 }

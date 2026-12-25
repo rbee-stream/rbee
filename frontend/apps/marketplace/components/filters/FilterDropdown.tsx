@@ -13,40 +13,21 @@ export interface FilterDropdownProps {
   value: string | undefined
   onChange: (value: string | undefined) => void
   options: FilterOption[]
-  placeholder?: string
-  allowClear?: boolean
 }
 
-export function FilterDropdown({
-  label,
-  value,
-  onChange,
-  options,
-  placeholder = 'Select...',
-  allowClear = true,
-}: FilterDropdownProps) {
+/** The choice of no filter. Select does not take an empty value. */
+const ANY = 'any'
+
+export function FilterDropdown({ label, value, onChange, options }: FilterDropdownProps) {
   return (
     <div className="space-y-2">
       <Label className="text-sm font-medium">{label}</Label>
-      <Select
-        value={value || ''}
-        onValueChange={(val) => {
-          if (val === '' && allowClear) {
-            onChange(undefined)
-          } else {
-            onChange(val)
-          }
-        }}
-      >
+      <Select value={value || ANY} onValueChange={(val) => onChange(val === ANY ? undefined : val)}>
         <SelectTrigger className="w-full">
-          <SelectValue placeholder={placeholder} />
+          <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          {allowClear && value && (
-            <SelectItem value="">
-              <span className="text-muted-foreground">Clear selection</span>
-            </SelectItem>
-          )}
+          <SelectItem value={ANY}>Any</SelectItem>
           {options.map((option) => (
             <SelectItem key={option.value} value={option.value}>
               {option.label}

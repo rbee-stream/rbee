@@ -2,15 +2,24 @@
 
 // "Install on a machine" panel for a HuggingFace model page.
 // Picks the GGUF file that suits the chosen machine, sends model_download for exactly that file
-// to the machine's rbee-hive, and streams its progress here.
-import { downloadModel, spawnWorker } from '@rbee/client'
+// to the machine's rbee-hive, and streams its progress here. The download goes on when the page is left.
+import { cancelJob, followJob, LostConnectionError, spawnWorker, startDownload } from '@rbee/client'
 import Link from 'next/link'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { modelFamily, track } from '@/lib/analytics'
-import { formatBytes } from '@/lib/format-bytes'
-import { type GgufFile, type GgufFiles, memoryForGb, obstacleTo, otherVersionsHref, pickGgufFile } from '@/lib/gguf'
+import { formatBytes } from '@/lib/format'
+import {
+  GATED_NOTE,
+  type GgufFile,
+  type GgufFiles,
+  memoryForGb,
+  obstacleTo,
+  otherVersionsHref,
+  pickGgufFile,
+} from '@/lib/gguf'
 import type { HuggingFaceModel } from '@/lib/huggingface'
-import { isUsable, type Machine, useMachines } from '@/lib/useMachines'
+import { useFollowing } from '@/lib/useFollowing'
+import { type Failure, isOvertaken, type Machine, modelOn, useMachines } from '@/lib/useMachines'
 import { modelMemory, workerWarning } from '@/lib/workers'
 
 /** What was asked of which machine. `model` is "org/repo:file.gguf". */
@@ -19,12 +28,13 @@ interface Order {
   model: string
 }
 
-type Phase =
-  | { kind: 'idle' }
-  | ({ kind: 'downloading' | 'downloaded' | 'starting' | 'started' } & Order)
-  | ({ kind: 'failed'; message: string } & Order)
-
-const IDLE: Phase = { kind: 'idle' }
+/** The last request from this page, while it runs and after it. What the machine has is told by the machine. */
+interface Request extends Order {
+  doing?: Failure['doing']
+  /** Of the download, once the machine accepted it */
+  jobId?: string
+  failure?: Failure
+}
 
 const MAX_LOG_LINES = 8
 
@@ -38,37 +48,56 @@ export function InstallPanel({
 }) {
   const whole = files?.whole ?? []
   const obstacle = obstacleTo(model.architecture, files)
-  const { machines, status } = useMachines()
-  // Machines that are up and accept orders from this browser.
-  const online = machines.filter((m) => isUsable(status[m.id]))
-  const unpaired = machines.filter((m) => status[m.id]?.online && status[m.id]?.pairing)
-  const otherVersions = machines.filter((m) => status[m.id]?.otherVersion)
+  const { machines, ready } = useMachines()
+  const unpaired = machines.filter((m) => m.state.kind === 'needs-pairing')
+  const refusing = machines.flatMap(({ id, name, state }) => ('message' in state ? [{ id, name, ...state }] : []))
+  const checking = machines.some((m) => m.state.kind === 'checking')
   const [chosenId, setChosenId] = useState<string | null>(null)
   const [chosenPath, setChosenPath] = useState<string | null>(null) // null = pick for the machine
-  const [phase, setPhase] = useState<Phase>(IDLE)
+  const [request, setRequest] = useState<Request | null>(null)
+  const [cancelling, setCancelling] = useState(false)
+  const [cancelError, setCancelError] = useState<{ jobId: string; message: string } | null>(null)
   const [log, setLog] = useState<string[]>([])
-  const abortRef = useRef<AbortController | null>(null)
+  const following = useFollowing()
 
-  const order = phase.kind === 'idle' ? undefined : phase
-  // The machine of an order stays chosen when it goes offline, so that the outcome stays on screen.
+  if (request?.failure) {
+    const { machine, model, failure } = request
+    const { snapshot } = machines.find((m) => m.id === machine.id) ?? {}
+    if (isOvertaken(failure, modelOn(snapshot, model))) setRequest({ machine, model })
+  }
+
+  // The machine of a request stays chosen when it goes offline, so that the outcome stays on screen.
   const chosen =
-    online.find((m) => m.id === chosenId) ?? (order?.machine.id === chosenId ? order?.machine : undefined) ?? online[0]
-  const chosenDevices = chosen ? (status[chosen.id]?.devices ?? []) : []
-  const chosenMemory = chosen ? modelMemory(chosenDevices).gb : undefined
+    ready.find((m) => m.id === chosenId) ??
+    machines.find((m) => m.id === chosenId && m.id === request?.machine.id) ??
+    ready[0]
+  const chosenMemory = modelMemory(chosen?.snapshot?.devices)?.gb
   const idOf = (f: GgufFile) => `${model.id}:${f.path}`
   const file =
     whole.find((f) => f.path === chosenPath) ??
     // What was ordered stays chosen on its machine, also when the memory it reports changes.
-    whole.find((f) => order?.machine.id === chosen?.id && idOf(f) === order?.model) ??
+    whole.find((f) => request?.machine.id === chosen?.id && idOf(f) === request?.model) ??
+    // What the machine has or gets already, also from the CLI or before this page was left.
+    whole.find((f) => modelOn(chosen?.snapshot, idOf(f)).stage !== 'absent') ??
     pickGgufFile(whole, chosenMemory)
   const smallest = whole[0]
-  const warning = workerWarning(chosenDevices)
+  const warning = workerWarning(chosen?.snapshot?.devices)
 
-  const busy = phase.kind === 'downloading' || phase.kind === 'starting'
+  const busy = request?.doing !== undefined
   // What happened to another machine or version says nothing about the one that is chosen now.
-  const shown = busy || (order && file && order.machine.id === chosen?.id && order.model === idOf(file)) ? phase : IDLE
-
-  useEffect(() => () => abortRef.current?.abort(), [])
+  const mine = file && request?.machine.id === chosen?.id && request?.model === idOf(file) ? request : null
+  const on = modelOn(chosen?.snapshot, file ? idOf(file) : '')
+  const live = chosen?.state.kind === 'ready'
+  const doing = mine?.doing && (mine.doing === 'download' ? 'downloading' : 'starting')
+  // What a machine was doing when it was lost, it may do no more. What it had, it has.
+  const stage = live ? (doing ?? on.stage) : on.stage === 'ready' ? 'ready' : 'absent'
+  const jobId = mine?.jobId ?? on.jobId
+  const failure = stage === 'absent' || stage === 'ready' ? (mine?.failure?.message ?? on.failure) : undefined
+  const notCancelled = stage === 'downloading' && cancelError?.jobId === jobId ? cancelError?.message : undefined
+  const error =
+    chosen?.state.kind === 'offline'
+      ? `Lost the connection to ${chosen.name}. What it does shows here again when it answers.`
+      : (failure ?? notCancelled)
 
   const deadEnd = obstacle?.kind === 'no-gguf'
   // biome-ignore lint/correctness/useExhaustiveDependencies: count again when the page shows another model
@@ -115,48 +144,58 @@ export function InstallPanel({
     setLog((prev) => [...prev, line].slice(-MAX_LOG_LINES))
   }
 
-  const install = async () => {
-    if (!chosen || !file) return
-    const order: Order = { machine: chosen, model: idOf(file) }
+  /** Do something on a machine and follow it. The machine tells what it has afterwards; an error is told here. */
+  const follow = async (order: Order, doing: Failure['doing'], work: (signal: AbortSignal) => Promise<void>) => {
     // Without this, the first machine of the list is chosen, and that can become another one.
-    setChosenId(chosen.id)
-    const controller = new AbortController()
-    abortRef.current = controller
+    setChosenId(order.machine.id)
     setLog([])
-    setPhase({ kind: 'downloading', ...order })
-    const family = modelFamily(model.id)
-    track('model_download_start', family)
+    setCancelError(null)
+    setRequest({ ...order, doing })
+    const signal = following()
     try {
-      const outcome = await downloadModel(order.machine.url, order.model, pushLog, controller.signal)
-      if (outcome.end === 'done') track('model_download_done', family)
-      else track('model_download_fail', outcome.end === 'cancelled' ? 'cancelled' : 'error')
-      if (outcome.end === 'done') setPhase({ kind: 'downloaded', ...order })
-      else if (outcome.end === 'cancelled') setPhase(IDLE)
-      else setPhase({ kind: 'failed', message: outcome.message, ...order })
+      await work(signal)
+      setRequest(order)
     } catch (error) {
-      track('model_download_fail', 'error')
-      setPhase({ kind: 'failed', message: error instanceof Error ? error.message : 'Download failed.', ...order })
+      if (signal.aborted) return
+      // The machine had accepted the job, and tells what became of it when it answers again.
+      if (error instanceof LostConnectionError) return setRequest(order)
+      track(doing === 'download' ? 'model_download_fail' : 'worker_spawn_fail', 'error')
+      const message = error instanceof Error ? error.message : 'It failed.'
+      setRequest((last) => ({ ...order, failure: { doing, jobId: last?.jobId, message } }))
     }
   }
 
-  const start = async ({ machine, model }: Order) => {
-    const order: Order = { machine, model }
-    setPhase({ kind: 'starting', ...order })
-    track('worker_spawn_start')
+  const install = (order: Order) =>
+    follow(order, 'download', async (signal) => {
+      const family = modelFamily(model.id)
+      track('model_download_start', family)
+      const { url } = order.machine
+      const jobId = await startDownload(url, order.model)
+      setRequest({ ...order, doing: 'download', jobId })
+      const outcome = await followJob(url, jobId, pushLog, signal)
+      if (outcome.end === 'failed') throw new Error(outcome.message)
+      if (outcome.end === 'done') track('model_download_done', family)
+      else track('model_download_fail', 'cancelled')
+    })
+
+  const start = (order: Order) =>
+    follow(order, 'start', async (signal) => {
+      track('worker_spawn_start')
+      const outcome = await spawnWorker(order.machine.url, order.model, pushLog, signal)
+      if (outcome.end === 'failed') throw new Error(outcome.message)
+      if (outcome.end === 'cancelled') throw new Error('It was stopped on the machine.')
+      track('worker_spawn_done')
+    })
+
+  const cancel = async ({ url }: Machine, jobId: string) => {
+    setCancelling(true)
+    setCancelError(null)
     try {
-      const outcome = await spawnWorker(machine.url, model, pushLog)
-      if (outcome.end === 'done') track('worker_spawn_done')
-      else track('worker_spawn_fail', 'error')
-      setPhase(
-        outcome.end === 'done'
-          ? { kind: 'started', ...order }
-          : { kind: 'failed', message: outcome.end === 'failed' ? outcome.message : 'Cancelled.', ...order },
-      )
+      await cancelJob(url, jobId)
     } catch (error) {
-      track('worker_spawn_fail', 'error')
-      const message = error instanceof Error ? error.message : 'Could not start the model.'
-      setPhase({ kind: 'failed', message, ...order })
+      setCancelError({ jobId, message: error instanceof Error ? error.message : 'Could not cancel.' })
     }
+    setCancelling(false)
   }
 
   return (
@@ -172,11 +211,10 @@ export function InstallPanel({
 
       {model.gated && (
         <p className="text-sm text-amber-200">
-          This model is gated: accept its terms{' '}
+          {GATED_NOTE}{' '}
           <a href={model.url} target="_blank" rel="noopener noreferrer" className="text-amber-400 hover:text-amber-300">
-            on HuggingFace
-          </a>{' '}
-          first, and start rbee-hive with a token of that account in <code>HF_TOKEN</code>.
+            Its terms on HuggingFace
+          </a>
         </p>
       )}
 
@@ -189,15 +227,16 @@ export function InstallPanel({
         </p>
       )}
 
-      {otherVersions.map((m) => (
-        <p key={m.id} className="text-sm text-muted-foreground">
-          {m.name}: {status[m.id]?.otherVersion}
+      {refusing.map(({ id, name, message }) => (
+        <p key={id} className="text-sm text-muted-foreground">
+          {name}: {message}
         </p>
       ))}
 
-      {online.length === 0 ? (
-        unpaired.length === 0 &&
-        otherVersions.length === 0 && (
+      {ready.length === 0 ? (
+        checking ? (
+          <p className="text-sm text-muted-foreground">Looking for your machines…</p>
+        ) : unpaired.length > 0 || refusing.length > 0 ? null : (
           <p className="text-sm text-muted-foreground">
             None of your machines are online right now.{' '}
             <Link href="/machines" className="text-amber-400 hover:text-amber-300">
@@ -209,9 +248,9 @@ export function InstallPanel({
         <fieldset disabled={busy} className="flex flex-col gap-2.5">
           <legend className="mb-2.5 text-[13px] text-[#8794a8]">Machine</legend>
           <div className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-2.5">
-            {online.map((m) => {
-              const mem = modelMemory(status[m.id]?.devices ?? [])
-              const fits = smallest ? mem.gb >= memoryForGb(smallest) : null
+            {ready.map((m) => {
+              const mem = modelMemory(m.snapshot?.devices)
+              const fits = smallest && mem ? mem.gb >= memoryForGb(smallest) : null
               const selected = chosen?.id === m.id
               return (
                 <label
@@ -229,9 +268,11 @@ export function InstallPanel({
                   />
                   <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <span className="truncate font-mono text-sm">{m.name}</span>
-                    <span className="text-[13px] text-[#8794a8]">
-                      {mem.gb} GB {mem.onGpu ? 'GPU' : 'RAM, CPU only'}
-                    </span>
+                    {mem && (
+                      <span className="text-[13px] text-[#8794a8]">
+                        {mem.gb} GB {mem.onGpu ? 'GPU' : 'RAM, CPU only'}
+                      </span>
+                    )}
                   </span>
                   {fits !== null && (
                     <span className={`text-xs ${fits ? 'text-emerald-300' : 'text-red-300'}`}>
@@ -245,7 +286,7 @@ export function InstallPanel({
         </fieldset>
       )}
 
-      {online.length > 0 && file && (
+      {ready.length > 0 && file && (
         <label className="flex flex-wrap items-center gap-3 text-sm">
           <span className="text-[#8794a8]">Version</span>
           <select
@@ -278,45 +319,53 @@ export function InstallPanel({
         </p>
       )}
 
-      {(online.length > 0 || shown.kind !== 'idle') && (
+      {chosen && file && (
         <div className="flex flex-wrap items-center gap-3">
-          {(shown.kind === 'idle' || shown.kind === 'failed') && online.some((m) => m.id === chosen?.id) && (
+          {stage === 'absent' && live && (
             <button
               type="button"
-              onClick={install}
+              onClick={() => install({ machine: chosen, model: idOf(file) })}
               className="min-h-12 rounded bg-primary px-5 font-semibold text-primary-foreground hover:bg-amber-400"
             >
-              Install on {chosen?.name}
+              Install on {chosen.name}
             </button>
           )}
-          {shown.kind === 'downloading' && (
+          {stage === 'downloading' && (
             <>
-              <span className="text-amber-300">Downloading to {shown.machine.name}…</span>
-              <button
-                type="button"
-                onClick={() => abortRef.current?.abort()}
-                className="min-h-11 rounded border border-[#33425c] px-4 text-red-300 hover:border-red-300"
-              >
-                Cancel
-              </button>
+              <span className="text-amber-300">
+                Downloading to {chosen.name}…{on.percent !== undefined && ` ${on.percent}%`}
+              </span>
+              {jobId && (
+                <button
+                  type="button"
+                  onClick={() => cancel(chosen, jobId)}
+                  disabled={cancelling}
+                  className="min-h-11 rounded border border-[#33425c] px-4 text-red-300 hover:border-red-300 disabled:opacity-60"
+                >
+                  {cancelling ? 'Cancelling…' : 'Cancel'}
+                </button>
+              )}
+              <span className="text-[13px] text-[#8794a8]">It goes on when you leave this page.</span>
             </>
           )}
-          {shown.kind === 'downloaded' && (
+          {stage === 'ready' && (
             <>
-              <span className="text-emerald-300">Downloaded to {shown.machine.name}.</span>
-              <button
-                type="button"
-                onClick={() => start(shown)}
-                className="min-h-12 rounded bg-primary px-5 font-semibold text-primary-foreground hover:bg-amber-400"
-              >
-                Start it
-              </button>
+              <span className="text-emerald-300">Downloaded to {chosen.name}.</span>
+              {live && (
+                <button
+                  type="button"
+                  onClick={() => start({ machine: chosen, model: idOf(file) })}
+                  className="min-h-12 rounded bg-primary px-5 font-semibold text-primary-foreground hover:bg-amber-400"
+                >
+                  Start it
+                </button>
+              )}
             </>
           )}
-          {shown.kind === 'starting' && <span className="text-amber-300">Starting on {shown.machine.name}…</span>}
-          {shown.kind === 'started' && (
+          {stage === 'starting' && <span className="text-amber-300">Starting on {chosen.name}…</span>}
+          {stage === 'running' && (
             <span className="text-emerald-300">
-              Running on {shown.machine.name}.{' '}
+              Running on {chosen.name}.{' '}
               <Link href="/machines" className="text-amber-400 hover:text-amber-300">
                 See My machines
               </Link>
@@ -325,13 +374,13 @@ export function InstallPanel({
         </div>
       )}
 
-      {shown.kind === 'failed' && (
+      {error && (
         <p role="alert" className="rounded border border-[#5c2a2a] bg-[#2a1414] px-4 py-3 text-sm text-red-200">
-          {shown.message}
+          {error}
         </p>
       )}
 
-      {shown.kind !== 'idle' && log.length > 0 && (
+      {mine && stage !== 'absent' && log.length > 0 && (
         <div
           aria-live="polite"
           className="flex flex-col rounded border border-[#1c2638] bg-[#0a111e] px-3.5 py-3 font-mono text-xs leading-relaxed text-[#8794a8]"

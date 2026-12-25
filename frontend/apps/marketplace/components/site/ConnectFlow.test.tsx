@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+// @vitest-environment-options { "url": "https://rbee.stream/connect" }
 
 import { answering } from '@rbee/client/fake-answer'
 import capabilities from '@rbee/client/fixtures/capabilities.json'
@@ -9,6 +10,7 @@ import { ConnectFlow } from './ConnectFlow'
 
 afterEach(() => {
   cleanup()
+  vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
 
@@ -59,4 +61,31 @@ it('says which side to update when the machine speaks another protocol, and asks
   expect((await screen.findByRole('alert')).textContent).toContain('too old for this page')
   expect(screen.queryByRole('button', { name: 'Pair and save' })).toBeNull()
   expect(screen.getByRole<HTMLButtonElement>('button', { name: /on this computer/ }).disabled).toBe(false)
+})
+
+it('says why a machine on the network was not found, by the browser', async () => {
+  const targets: unknown[] = []
+  vi.stubGlobal('fetch', async (_: string, init?: RequestInit) => {
+    targets.push((init as { targetAddressSpace?: string } | undefined)?.targetAddressSpace)
+    throw new TypeError('Failed to fetch')
+  })
+  const agent = vi.spyOn(navigator, 'userAgent', 'get')
+  const look = async (userAgent: string) => {
+    agent.mockReturnValue(userAgent)
+    render(<ConnectFlow />)
+    fireEvent.click(screen.getByRole('button', { name: /another computer/ }))
+    fireEvent.change(screen.getByPlaceholderText('192.168.1.40'), { target: { value: 'gpu-box' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }))
+    const text = (await screen.findByRole('alert')).textContent
+    cleanup()
+    return text
+  }
+  const chrome = await look('Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/142.0.0.0 Safari/537.36')
+  expect(chrome).toContain('firewall must allow port 7835')
+  // Chrome would refuse the name of another machine without this.
+  expect(targets).toEqual(['local'])
+  const firefox = await look('Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0')
+  expect(firefox).toContain('Use Chrome or Edge')
+  expect(firefox).not.toContain('firewall')
+  expect(firefox).toContain('http://gpu-box:7835')
 })

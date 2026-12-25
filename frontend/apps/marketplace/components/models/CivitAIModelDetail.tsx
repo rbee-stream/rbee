@@ -7,6 +7,7 @@ import { Badge, Button, Card } from '@rbee/ui/atoms'
 import { MarkdownContent } from '@rbee/ui/molecules'
 import { ExternalLink } from 'lucide-react'
 import { useState } from 'react'
+import { CIVITAI_URL } from '@/lib/constants'
 import { CivitAIDetailsCard } from './CivitAIDetailsCard'
 import { type CivitAIFile, CivitAIFileCard } from './CivitAIFileCard'
 import { type CivitAIImage, CivitAIImageGallery } from './CivitAIImageGallery'
@@ -60,7 +61,7 @@ interface CivitAIModelDetailProps {
 
 export function CivitAIModelDetail({ model }: CivitAIModelDetailProps) {
   // Relative links in the creator's description are relative to the model's CivitAI page.
-  const civitaiBase = `https://civitai.com/models/${model.id}/`
+  const civitaiBase = `${CIVITAI_URL}/models/${model.id}/`
   // TEAM-478: Version selector state
   const [selectedVersionIndex, setSelectedVersionIndex] = useState(0)
 

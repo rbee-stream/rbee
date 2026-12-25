@@ -1,6 +1,6 @@
 // The image models of CivitAI, through its public API. rbee does not run them yet; the site only shows them.
 import { CIVITAI_URL } from './constants'
-import { fetchUpstream } from './upstream'
+import { fetchUpstream, nullIfMissing } from './upstream'
 
 export interface CivitAIFile {
   id: number
@@ -93,4 +93,10 @@ export function mainFile(version: CivitAIVersion | undefined): CivitAIFile | und
 export function civitaiId(slug: string): number | null {
   const id = slug.match(/^(\d+)(?:-.*)?$/)?.[1]
   return id ? Number(id) : null
+}
+
+/** The model of a page, or null when there is none. An outage is an error. */
+export async function loadCivitAIModel(slug: string): Promise<CivitAIModel | null> {
+  const id = civitaiId(slug)
+  return id === null ? null : fetchCivitAIModel(id).catch(nullIfMissing)
 }

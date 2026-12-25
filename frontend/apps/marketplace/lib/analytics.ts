@@ -2,6 +2,7 @@
 // at most one word from a fixed list: never a machine name, address, code, token or error message.
 import { HiveBadCodeError } from '@rbee/client'
 import { INSTALL_COMMAND } from './constants'
+import { unreachableReason } from './reach'
 
 type EventName =
   | 'install_cmd_copy'
@@ -33,19 +34,6 @@ export function track(name: EventName, group?: string) {
 /** onCopy handler: counts a manual copy of a selection that includes the install line. */
 export function trackInstallSelectionCopy() {
   if (window.getSelection()?.toString().includes(INSTALL_COMMAND)) track('install_cmd_copy')
-}
-
-/**
- * Why a hive at `hiveUrl` didn't answer. WebKit (Safari, and every iOS browser) refuses plain-HTTP
- * requests from an HTTPS page, so there the browser is the likely cause. This is inferred: the
- * failed request itself doesn't say why.
- */
-export function unreachableReason(hiveUrl: string): 'safari_blocked' | 'unreachable' {
-  const ua = navigator.userAgent
-  const webkit = /iPad|iPhone|iPod/.test(ua) || /^((?!chrome|chromium|android|edg).)*safari/i.test(ua)
-  return webkit && window.location.protocol === 'https:' && hiveUrl.startsWith('http:')
-    ? 'safari_blocked'
-    : 'unreachable'
 }
 
 export function pairFailReason(error: unknown, hiveUrl: string) {

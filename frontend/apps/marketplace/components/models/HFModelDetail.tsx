@@ -1,6 +1,7 @@
 import { Badge, Button, Card, Separator } from '@rbee/ui/atoms'
 import { MarkdownContent } from '@rbee/ui/molecules'
 import { Calendar, Code, Download, ExternalLink, Hash, Heart, Package, Shield } from 'lucide-react'
+import { HUGGINGFACE_URL } from '@/lib/constants'
 import { HFModelCard } from './HFModelCard'
 import { ModelMetadataCard } from './ModelMetadataCard'
 
@@ -42,8 +43,8 @@ export function HFModelDetail({ model }: { model: HFModelDetailData }) {
             <MarkdownContent
               markdown={model.readmeMarkdown}
               asCard={false}
-              linkBase={`https://huggingface.co/${model.id}/blob/main/`}
-              imageBase={`https://huggingface.co/${model.id}/resolve/main/`}
+              linkBase={`${HUGGINGFACE_URL}/${model.id}/blob/main/`}
+              imageBase={`${HUGGINGFACE_URL}/${model.id}/resolve/main/`}
             />
           )}
         </div>

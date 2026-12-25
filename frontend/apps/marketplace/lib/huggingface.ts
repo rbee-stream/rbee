@@ -2,7 +2,7 @@
 import { HUGGINGFACE_URL } from './constants'
 import { type GgufFiles, ggufFilesOf } from './gguf'
 import type { HuggingFaceSearch, HuggingFaceSort } from './huggingface-search'
-import { fetchUpstream, isMissing } from './upstream'
+import { fetchUpstream, isMissing, nullIfMissing } from './upstream'
 
 export interface HuggingFaceModel {
   /** "org/repo" */
@@ -139,4 +139,34 @@ export function huggingFaceId(slug: string): string | null {
   } catch {
     return null
   }
+}
+
+/** The model of a page, or null when there is none. An outage is an error. */
+export async function loadModel(slug: string): Promise<HuggingFaceModel | null> {
+  const id = huggingFaceId(slug)
+  return id ? fetchModel(id).catch(nullIfMissing) : null
+}
+
+export interface ModelPage {
+  model: HuggingFaceModel
+  /** Absent when there is none, or it could not be loaded */
+  readme?: string
+  /** null when they could not be loaded */
+  files: GgufFiles | null
+  /** Whether something is missing that may be there a minute later */
+  incomplete: boolean
+}
+
+/** All that a model page shows, or null when there is no such model */
+export async function loadModelPage(slug: string): Promise<ModelPage | null> {
+  const model = await loadModel(slug)
+  if (!model) return null
+  const [readme, files] = await Promise.all([
+    fetchReadme(model.id),
+    fetchGgufFiles(model.id).catch((error: unknown) => {
+      console.error(`[HuggingFace] files of ${model.id}:`, error)
+      return null
+    }),
+  ])
+  return { model, files, incomplete: files === null || readme === undefined, ...(readme && { readme }) }
 }

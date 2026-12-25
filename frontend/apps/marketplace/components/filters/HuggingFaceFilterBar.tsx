@@ -38,7 +38,6 @@ export function HuggingFaceFilterBar({
             label="Search"
             value={search.search}
             onChange={(text) => onChange({ ...search, search: text })}
-            placeholder="Search models..."
           />
           <FilterMultiSelect
             label="Languages"

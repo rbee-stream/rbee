@@ -1,23 +1,17 @@
 import type { Metadata } from 'next'
 import { ModelCatalog } from '@/components/site/ModelCatalog'
 import { loadCatalog } from '@/lib/catalog'
+import { MODELS_PAGE } from '@/lib/pages'
 import { pageMetadata } from '@/lib/seo'
 import { INCOMPLETE } from '@/lib/upstream'
 
-export const metadata: Metadata = pageMetadata({
-  title: 'Models',
-  description:
-    'Chat and code models from HuggingFace that rbee stream can run, checked against your own GPUs. Install them on your machines from here.',
-  path: '/models',
-  image: 'models',
-})
+export const metadata: Metadata = pageMetadata(MODELS_PAGE)
 
-const TYPES = ['all', 'chat', 'code'] as const
-type CatalogType = (typeof TYPES)[number]
+// Not made at build time, when HuggingFace may not answer. The Worker keeps it for the next visitors.
+export const dynamic = 'force-dynamic'
 
-export default async function ModelsPage({ searchParams }: { searchParams: Promise<{ type?: string }> }) {
-  const [{ models, failed }, { type }] = await Promise.all([loadCatalog(), searchParams])
-  const initialType: CatalogType = TYPES.includes(type as CatalogType) ? (type as CatalogType) : 'all'
+export default async function ModelsPage() {
+  const { models, failed, incomplete } = await loadCatalog()
 
   return (
     <div className="mx-auto flex max-w-7xl flex-col gap-7 px-4 pt-12 pb-20 sm:px-8">
@@ -27,13 +21,13 @@ export default async function ModelsPage({ searchParams }: { searchParams: Promi
           From HuggingFace, in a format rbee stream runs, checked against the GPUs you’ve connected.
         </p>
       </div>
-      {(failed || models.some((model) => !model.size)) && <span hidden data-upstream={INCOMPLETE} />}
+      {incomplete && <span hidden data-upstream={INCOMPLETE} />}
       {failed && (
         <p className="rounded border border-[#5c4614] bg-[#2d2410] px-4 py-3 text-sm text-amber-200">
           Couldn’t reach HuggingFace just now, so some models are missing. Try again in a minute.
         </p>
       )}
-      <ModelCatalog models={models} initialType={initialType} />
+      <ModelCatalog models={models} />
     </div>
   )
 }

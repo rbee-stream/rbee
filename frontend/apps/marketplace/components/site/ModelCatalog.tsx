@@ -2,10 +2,10 @@
 
 import { Search } from 'lucide-react'
 import Link from 'next/link'
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { type CatalogModel, KIND_LABEL, type ModelKind, modelHref } from '@/lib/catalog'
-import { formatBytes } from '@/lib/format-bytes'
-import { isUsable, useMachines } from '@/lib/useMachines'
+import { formatBytes } from '@/lib/format'
+import { useMachines } from '@/lib/useMachines'
 import { modelMemory } from '@/lib/workers'
 
 type Tab = 'all' | ModelKind
@@ -25,20 +25,17 @@ const TONE_CLASS: Record<Fit['tone'], string> = {
   unknown: 'bg-[#1b2433] text-muted-foreground',
 }
 
-export function ModelCatalog({ models, initialType }: { models: CatalogModel[]; initialType: Tab }) {
-  const [tab, setTab] = useState<Tab>(initialType)
+export function ModelCatalog({ models }: { models: CatalogModel[] }) {
+  const [tab, setTab] = useState<Tab>('all')
   const [query, setQuery] = useState('')
   const [fitOnly, setFitOnly] = useState(false)
-  const { machines, status } = useMachines()
+  const { machines, ready } = useMachines()
 
-  // Memory each online machine can give one model.
-  const capacity = useMemo(
-    () =>
-      machines
-        .filter((m) => isUsable(status[m.id]))
-        .map((m) => ({ name: m.name, gb: modelMemory(status[m.id]?.devices ?? []).gb })),
-    [machines, status],
-  )
+  // Memory each online machine can give one model, for those that told it.
+  const capacity = ready.flatMap(({ name, snapshot }) => {
+    const memory = modelMemory(snapshot?.devices)
+    return memory ? [{ name, gb: memory.gb }] : []
+  })
 
   const fitFor = (model: CatalogModel): Fit => {
     const { size } = model
@@ -51,6 +48,8 @@ export function ModelCatalog({ models, initialType }: { models: CatalogModel[]; 
         tone: 'good',
       }
     if (fits.length > 0) return { label: `Fits ${fits.map((f) => f.name).join(', ')}`, tone: 'some' }
+    // Another one may still tell enough memory.
+    if (capacity.length < ready.length) return { label: '', tone: 'unknown' }
     return { label: 'Too big for your machines', tone: 'none' }
   }
 
@@ -58,7 +57,7 @@ export function ModelCatalog({ models, initialType }: { models: CatalogModel[]; 
   const matching = models.filter(
     (m) =>
       (!q || m.name.toLowerCase().includes(q) || m.org.toLowerCase().includes(q)) &&
-      (!fitOnly || ['good', 'some'].includes(fitFor(m).tone)),
+      (!fitOnly || fitFor(m).tone !== 'none'),
   )
   const countFor = (t: Tab) => matching.filter((m) => t === 'all' || m.kind === t).length
   const rows = matching.filter((m) => tab === 'all' || m.kind === tab)
@@ -145,7 +144,7 @@ export function ModelCatalog({ models, initialType }: { models: CatalogModel[]; 
             <span>
               {rows.length} {rows.length === 1 ? 'model' : 'models'}
             </span>
-            <span>Most downloaded first</span>
+            <span>Hand-picked first, then most downloaded</span>
           </div>
           {rows.length === 0 && (
             <div className="rounded-md border border-dashed border-[#33425c] p-10 text-center text-muted-foreground">

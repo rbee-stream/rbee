@@ -7,11 +7,13 @@ const RETRY_MS = 2000
 
 const pause = (ms: number, signal: AbortSignal) =>
   new Promise<void>((resolve) => {
-    const timer = setTimeout(resolve, ms)
-    signal.addEventListener('abort', () => {
+    const end = () => {
       clearTimeout(timer)
+      signal.removeEventListener('abort', end)
       resolve()
-    })
+    }
+    const timer = setTimeout(end, ms)
+    signal.addEventListener('abort', end)
   })
 
 /**
@@ -34,7 +36,7 @@ export function subscribe<Snapshot extends HiveSnapshot | QueenSnapshot>(
     stop.signal.addEventListener('abort', close)
     try {
       const res = await send(baseUrl, '/v1/state/stream', {}, 15_000, connection)
-      await throwIfRefused(baseUrl, res, 'State request failed')
+      await throwIfRefused(res, 'State request failed')
       if (!res.body) return
       for await (const data of readEvents(res.body)) {
         if (stop.signal.aborted) return
@@ -65,6 +67,6 @@ export async function signInToQueen(queenUrl: string, key: string): Promise<void
   const headers = { Authorization: `Bearer ${key}` }
   const res = await send(queenUrl, '/v1/models', { headers }, 8000)
   if (res.status === 401) throw new Error('That is not the key of this queen.')
-  await throwIfRefused(queenUrl, res, 'The queen did not answer')
+  await throwIfRefused(res, 'The queen did not answer')
   setHiveToken(queenUrl, key)
 }

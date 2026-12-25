@@ -1,6 +1,12 @@
 import { PULSE_MS } from './generated'
 
-export const LOST_CONNECTION = 'Lost the connection to the machine.'
+/** The machine went silent or away. Work that it had accepted can go on. */
+export class LostConnectionError extends Error {
+  constructor() {
+    super('Lost the connection to the machine.')
+    this.name = 'LostConnectionError'
+  }
+}
 
 const SILENCE_MS = 3 * PULSE_MS
 
@@ -41,7 +47,7 @@ export async function* readEvents(body: ReadableStream<Uint8Array>): AsyncGenera
 async function inTime<T>(read: Promise<T>): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined
   const silence = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error(LOST_CONNECTION)), SILENCE_MS)
+    timer = setTimeout(() => reject(new LostConnectionError()), SILENCE_MS)
   })
   try {
     return await Promise.race([read, silence])

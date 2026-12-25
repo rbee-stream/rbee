@@ -80,11 +80,11 @@ rbee model remove Qwen/Qwen2.5-0.5B-Instruct-GGUF
 ## In the browser
 
 The queen and the hive each have a page of their own, on `http://localhost:7833` and `http://localhost:7835`. You can also
-control the hive of this computer from [rbee.stream](https://rbee.stream/connect): it asks for the code that
+control your hives from [rbee.stream](https://rbee.stream/connect): it asks for the code that
 `rbee hive start` printed. To see that code again:
 
 ```bash
 rbee hive pair-code
 ```
 
-Safari does not let websites reach your own computer. Use Chrome, Edge or Firefox for rbee.stream.
+Use Chrome or Edge for that: [other browsers](/hive-api#from-https-pages) reach less, or nothing.

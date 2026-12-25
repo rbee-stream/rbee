@@ -74,7 +74,7 @@ export function runsReleasedWorker({ backend, compute_capability }: HiveDevice):
 }
 
 /** What to know before a model is installed on a machine with these devices, if no released worker fits its GPUs */
-export function workerWarning(devices: HiveDevice[]): string | undefined {
+export function workerWarning(devices: HiveDevice[] = []): string | undefined {
   if (devices.length === 0) return undefined
   const runs = devices.filter(runsReleasedWorker)
   if (runs.length === 0) return 'no released worker runs on its devices.'
@@ -83,8 +83,12 @@ export function workerWarning(devices: HiveDevice[]): string | undefined {
   return `no released worker runs on its ${gpus.map((gpu) => gpu.name).join(', ')}, so models use the CPU.`
 }
 
-/** Largest memory one model can use on a machine: of its biggest GPU with a released worker, else the system's. */
-export function modelMemory(devices: HiveDevice[]): { gb: number; onGpu: boolean } {
+/**
+ * Largest memory one model can use on a machine: of its biggest GPU with a released worker, else the system's.
+ * Undefined while the machine has not told its devices.
+ */
+export function modelMemory(devices: HiveDevice[] = []): { gb: number; onGpu: boolean } | undefined {
+  if (devices.length === 0) return undefined
   const gpus = devices.filter((device) => device.device_type === 'gpu' && runsReleasedWorker(device))
   const ram = devices.find((device) => device.device_type === 'cpu')?.vram_gb ?? 0
   const vram = Math.max(0, ...gpus.map((gpu) => gpu.vram_gb ?? 0))

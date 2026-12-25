@@ -4,11 +4,12 @@
   "private": true,
   "scripts": {
     "dev": "next dev -p 7824 --webpack",
-    "build": "next build --webpack && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/build-markdown.mjs && node scripts/check-links.mjs",
+    "build": "next build --webpack && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/build-markdown.mjs && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-links.mjs",
     "comment": "Nextra 4 does not work with Turbopack in Next.js 16",
     "lint": "biome check .",
     "lint:fix": "biome check . --write",
     "typecheck": "tsc --noEmit",
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test worker.test.mjs",
     "deploy": "pnpm run build && wrangler deploy",
     "preview": "pnpm run build && wrangler dev"
   },

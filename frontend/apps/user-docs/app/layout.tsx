@@ -7,9 +7,8 @@ import '@rbee/ui/styles.css'
 import 'nextra-theme-docs/style.css'
 import { InstallCopyCounter } from '@/components/InstallCopyCounter'
 import { Navigation } from '@/components/Navigation'
-import { GITHUB_URL, SITE_URL } from '@/lib/site'
+import { DOCS_URL, GITHUB_URL, SITE_URL } from '@/lib/site'
 
-const DOCS_URL = 'https://docs.rbee.stream'
 const DESCRIPTION =
   'How to install rbee stream, run language models on your own machines, and use them through one OpenAI-compatible API.'
 

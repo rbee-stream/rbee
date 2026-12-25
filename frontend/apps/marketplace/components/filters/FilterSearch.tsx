@@ -8,17 +8,11 @@ export interface FilterSearchProps {
   label: string
   value: string
   onChange: (value: string) => void
-  placeholder?: string
-  debounceMs?: number
 }
 
-export function FilterSearch({
-  label,
-  value,
-  onChange,
-  placeholder = 'Search...',
-  debounceMs = 300,
-}: FilterSearchProps) {
+const DEBOUNCE_MS = 300
+
+export function FilterSearch({ label, value, onChange }: FilterSearchProps) {
   const [localValue, setLocalValue] = React.useState(value)
   const timer = React.useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const sent = React.useRef(value)
@@ -44,7 +38,7 @@ export function FilterSearch({
       if (text === sent.current) return
       sent.current = text
       latestOnChange.current(text)
-    }, debounceMs)
+    }, DEBOUNCE_MS)
   }
 
   return (
@@ -54,7 +48,7 @@ export function FilterSearch({
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground pointer-events-none" />
         <Input
           type="search"
-          placeholder={placeholder}
+          placeholder="Search models..."
           value={localValue}
           onChange={(e) => change(e.target.value)}
           className="pl-9 pr-9"

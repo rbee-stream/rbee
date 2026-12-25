@@ -4,7 +4,6 @@ import {
   checkHealth,
   deleteModel,
   getDevices,
-  listModels,
   normalizeHiveUrl,
   pairHive,
   spawnWorker,
@@ -12,9 +11,7 @@ import {
   unpairHive,
 } from './hive'
 import { authHeaders, type HivePairingError, needsPairing, OtherVersionError, takeTokenFromAddress } from './http'
-import { eventStream, type FakeHive, fakeHive, fixture, jobStream } from './testing'
-
-const resultStream = (value: unknown) => eventStream({ type: 'result', value }) + jobStream('done')
+import { type FakeHive, fakeHive, fixture, jobStream } from './testing'
 
 const TOKENS = 'rbee.hiveTokens.v1'
 let hive: FakeHive
@@ -58,6 +55,35 @@ describe('normalizeHiveUrl', () => {
   })
 })
 
+describe('a page with HTTPS', () => {
+  const asked = async (protocol: string, url: string) => {
+    const inits: RequestInit[] = []
+    vi.stubGlobal('window', { localStorage: window.localStorage, location: { protocol } })
+    vi.stubGlobal('fetch', async (_: string, init: RequestInit) => {
+      inits.push(init)
+      return new Response('ok')
+    })
+    await checkHealth(url)
+    await getDevices(url).catch(() => {})
+    return inits.map((init) => (init as { targetAddressSpace?: string }).targetAddressSpace)
+  }
+
+  it.each(['http://192.168.1.40:7835', 'http://gpu-box:7835', 'http://box.tail1234.ts.net:7835'])(
+    'tells the browser that %s is on the local network',
+    async (url) => {
+      expect(await asked('https:', url)).toEqual(['local', 'local'])
+      expect(await asked('http:', url)).toEqual([undefined, undefined])
+    },
+  )
+
+  it.each(['http://localhost:7835', 'http://127.0.0.1:7835', 'http://[::1]:7835', 'https://hive.example.com'])(
+    'needs nothing for %s',
+    async (url) => {
+      expect(await asked('https:', url)).toEqual([undefined, undefined])
+    },
+  )
+})
+
 describe('the token in the address of a page', () => {
   it('is used for its own hive in this tab, until a pairing gives another', async () => {
     hive = await fakeHive((res) => res.end('{"token":"new"}'))
@@ -89,13 +115,6 @@ describe('the token in the address of a page', () => {
 })
 
 describe('models', () => {
-  it('keep their state', async () => {
-    const list = fixture<{ models: unknown[] }>('model_list')
-    hive = await fakeHive((res) => res.end(resultStream(list)))
-    expect(await listModels(hive.url)).toEqual(list.models)
-    expect(hive.posted).toEqual([{ operation: 'model_list' }])
-  })
-
   it('that cannot be deleted give the reason', async () => {
     hive = await fakeHive((res) => res.end(jobStream('failed')))
     await expect(deleteModel(hive.url, 'nobody/missing')).rejects.toThrow('is not on this machine')
@@ -137,6 +156,17 @@ describe('pairing', () => {
     expect(JSON.parse(stored[TOKENS] ?? '')).toEqual({ 'http://other:7835': 'kept' })
   })
 
+  it('keeps the token of a pairing that came before the refusal of the old one', async () => {
+    const { status, body } = refusals.invalid_token as { status: number; body: unknown }
+    hive = await fakeHive((res) => {
+      stored[TOKENS] = JSON.stringify({ [hive.url]: 'new' })
+      res.writeHead(status).end(JSON.stringify(body))
+    })
+    stored[TOKENS] = JSON.stringify({ [hive.url]: 'old' })
+    await expect(getDevices(hive.url)).rejects.toThrow('no longer recognises')
+    expect(JSON.parse(stored[TOKENS])).toEqual({ [hive.url]: 'new' })
+  })
+
   it('does not help a refused website', async () => {
     const website = await refused('origin_not_allowed')
     expect([website.reason, needsPairing(website)]).toEqual(['origin_not_allowed', false])
@@ -147,14 +177,14 @@ describe('pairing', () => {
     hive = await fakeHive(
       (res, req) => {
         seen.push(req.headers.authorization)
-        res.end(resultStream({ models: [] }))
+        res.end(JSON.stringify(fixture('capabilities')))
       },
       { 'POST /v1/pair': (res) => res.end(JSON.stringify(fixture('paired'))) },
     )
     await pairHive(hive.url, 'JX6H-3KY4')
     expect(hive.posted).toEqual([fixture('pair_request')])
     expect(JSON.parse(stored[TOKENS] ?? '')).toEqual({ [hive.url]: 'rbee_t' })
-    await listModels(hive.url)
+    await getDevices(hive.url)
     expect(seen).toEqual(['Bearer rbee_t'])
     expect(hive.requests.join()).not.toContain('rbee_t')
   })

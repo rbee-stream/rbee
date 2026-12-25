@@ -1,16 +1,19 @@
 // @vitest-environment jsdom
 
-import { answering } from '@rbee/client/fake-answer'
 import capabilities from '@rbee/client/fixtures/capabilities.json'
-import { PROTOCOL } from '@rbee/client/generated'
+import refusals from '@rbee/client/fixtures/refusals.json'
+import { type Device, type ModelInfo, PROTOCOL, type WorkerInfo } from '@rbee/client/generated'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import recorded from '@/lib/fixtures/huggingface.json'
 import { type GgufFiles, ggufFilesOf } from '@/lib/gguf'
 import type { HuggingFaceModel } from '@/lib/huggingface'
+import { reconnect } from '@/lib/useMachines'
+import { type FakeHive, fakeHives, refuse, STATE } from '@/testing'
 import { InstallPanel } from './InstallPanel'
 
 const FILE = 'gguf/model-Q4_K_M.gguf'
+const ID = `a/b:${FILE}`
 const FILES = ggufFilesOf([
   { path: FILE, size: 4e9 },
   { path: 'model-Q2_K.gguf', size: 2e9 },
@@ -27,146 +30,263 @@ const MODEL: HuggingFaceModel = {
   adult: false,
   architecture: 'llama',
 }
+const READY: ModelInfo = { id: ID, name: 'b', size: 4e9, state: 'ready', used_by: [] }
+const DOWNLOADING: ModelInfo = { ...READY, state: 'downloading', percent: 12.4, job_id: 'model_download' }
+const WORKER: WorkerInfo = {
+  id: 'cuda0-1',
+  kind: 'llm',
+  backend: 'cuda',
+  device: 0,
+  model: ID,
+  state: 'ready',
+  active: 0,
+}
+const DEVICES = capabilities.devices as Device[]
 
-/** Operations that the hives were asked for, in order */
-const operations: { operation: string; model: string; host: string }[] = []
-/** How the job of each operation ends */
-let ends: Record<string, object>
-let devices: object[]
-/** Machines that do not answer */
-let offline: string[]
-/** Whether hives refuse to tell their devices */
-let devicesFail: boolean
-let protocol: number
-/** Lets a download that waits for it end */
-let endDownload: Promise<void> | undefined
-
+let one: FakeHive
+let two: FakeHive
 beforeEach(() => {
-  operations.length = 0
-  ends = { model_download: { type: 'done' }, worker_spawn: { type: 'done' } }
-  devices = capabilities.devices
-  offline = []
-  devicesFail = false
-  protocol = PROTOCOL
-  endDownload = undefined
-  const machines = ['one', 'two'].map((name) => ({ id: name, name, url: `http://${name}:7835`, addedAt: '' }))
-  const stored: Record<string, string> = { 'rbee.machines.v1': JSON.stringify(machines) }
-  vi.stubGlobal('localStorage', { getItem: (key: string) => stored[key] ?? null })
-  vi.stubGlobal(
-    'fetch',
-    answering(
-      async (url: string, init: RequestInit = {}) => {
-        const { pathname, hostname } = new URL(url)
-        if (offline.includes(hostname)) throw new TypeError('no connection')
-        if (pathname === '/health') return new Response('ok')
-        if (pathname === '/v1/capabilities') {
-          return devicesFail ? new Response('', { status: 500 }) : Response.json({ devices })
-        }
-        if (pathname === '/v1/jobs') {
-          const body = JSON.parse(String(init.body))
-          operations.push({ ...body, host: hostname })
-          return Response.json({ job_id: body.operation })
-        }
-        await endDownload
-        const end = Object.entries(ends).find(([operation]) => pathname.includes(operation))?.[1]
-        return new Response(`data: ${JSON.stringify(end)}\n\n`)
-      },
-      () => protocol,
-    ),
-  )
+  ;({ one, two } = fakeHives('one', 'two'))
+  for (const hive of [one, two]) hive.state = { ...STATE, models: [], workers: [] }
 })
 afterEach(() => {
   cleanup()
+  delete (window as { statsfor?: unknown }).statsfor
   vi.useRealTimers()
   vi.unstubAllGlobals()
 })
 
 const show = (model: Partial<HuggingFaceModel> = {}, files: GgufFiles | null = FILES) =>
   render(<InstallPanel model={{ ...MODEL, ...model }} files={files} />)
-const installButton = () => screen.findByRole('button', { name: /^Install on/ })
+const button = (name: string | RegExp) => screen.findByRole('button', { name })
+const cancels = (hive: FakeHive) => hive.requests.filter((name) => name.startsWith('DELETE'))
+/** Until what the hives sent has been read */
+const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 20)))
+
+/** Presses Install, and waits until the page follows the download. */
+async function install(hive: FakeHive, name = 'one') {
+  fireEvent.click(await button(`Install on ${name}`))
+  await vi.waitFor(() => expect(hive.requests).toContain('GET /v1/jobs/model_download/stream'))
+  hive.tell({ models: [DOWNLOADING] })
+}
+/** The machine answers again, and the page does not wait for its next try. */
+function goOnline(hive: FakeHive, name = 'one') {
+  hive.online = true
+  act(() => reconnect(`http://${name}:7835`))
+}
+const failures = () => {
+  const { statsfor } = window as unknown as { statsfor?: { q: unknown[][] } }
+  return (statsfor?.q ?? []).filter(([name]) => String(name).endsWith('_fail'))
+}
+async function finish(hive: FakeHive) {
+  hive.job('model_download', { type: 'done' })
+  hive.tell({ models: [READY] })
+}
 
 it('downloads the file with its folder, and starts it only when asked', async () => {
   show()
-  fireEvent.click(await installButton())
-  const start = await screen.findByRole('button', { name: 'Start it' })
-  expect(operations).toEqual([{ operation: 'model_download', model: `a/b:${FILE}`, host: 'one' }])
+  await install(one)
+  one.job('model_download', { type: 'progress', message: 'Downloading', percent: 12.4 })
+  expect(await screen.findByText('Downloading (12%)')).toBeTruthy()
+  await finish(one)
+  const start = await button('Start it')
+  expect(one.operations).toEqual([{ operation: 'model_download', model: ID }])
   fireEvent.click(start)
-  await screen.findByText(/Running on one/)
+  await screen.findByText(/Starting on one/)
   // No worker or backend is named: that is the choice of the hive.
-  expect(operations[1]).toEqual({ operation: 'worker_spawn', model: `a/b:${FILE}`, host: 'one' })
+  expect(one.operations[1]).toEqual({ operation: 'worker_spawn', model: ID })
+  one.job('worker_spawn', { type: 'done' })
+  one.tell({ workers: [WORKER] })
+  await screen.findByText(/Running on one/)
+  expect(two.operations).toEqual([])
+})
+
+it('lets the download go on when the page is left, and shows it again after that', async () => {
+  const { unmount } = show()
+  await install(one)
+  await screen.findByText(/Downloading to one… 12%/)
+  unmount()
+  await settle()
+  expect(cancels(one)).toEqual([])
+
+  show()
+  await screen.findByText(/Downloading to one… 12%/)
+  expect(one.operations).toHaveLength(1)
+  one.tell({ models: [READY] })
+  expect(await button('Start it')).toBeTruthy()
+  expect(cancels(one)).toEqual([])
+})
+
+it('cancels the download when Cancel is pressed, also one that somebody else started', async () => {
+  show()
+  await install(one)
+  fireEvent.click(await button('Cancel'))
+  await vi.waitFor(() => expect(cancels(one)).toEqual(['DELETE /v1/jobs/model_download']))
+  one.job('model_download', { type: 'cancelled' })
+  one.tell({ models: [] })
+  expect(await button('Install on one')).toBeTruthy()
+  expect(screen.queryByRole('alert')).toBeNull()
+
+  one.tell({ models: [{ ...DOWNLOADING, job_id: 'of-the-cli' }] })
+  fireEvent.click(await button('Cancel'))
+  await vi.waitFor(() => expect(cancels(one)).toHaveLength(2))
+  expect(cancels(one)[1]).toBe('DELETE /v1/jobs/of-the-cli')
+})
+
+it('says when a download could not be cancelled', async () => {
+  one.answers['DELETE /v1/jobs/model_download'] = () => new Response('no', { status: 500 })
+  show()
+  await install(one)
+  fireEvent.click(await button('Cancel'))
+  expect((await screen.findByRole('alert')).textContent).toContain('did not cancel')
+  expect(await button('Cancel')).toBeTruthy()
+  // It says nothing of another download.
+  one.job('model_download', { type: 'done' })
+  one.tell({ models: [{ ...DOWNLOADING, job_id: 'of-the-cli' }] })
+  await vi.waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
 })
 
 it('does not start a worker after a failed download', async () => {
-  ends.model_download = { type: 'failed', code: 'internal', message: 'disk is full' }
   show()
-  fireEvent.click(await installButton())
+  await install(one)
+  one.job('model_download', { type: 'failed', code: 'internal', message: 'disk is full' })
+  one.tell({ models: [] })
   expect((await screen.findByRole('alert')).textContent).toContain('disk is full')
   expect(screen.queryByRole('button', { name: 'Start it' })).toBeNull()
-  expect(operations.map((o) => o.operation)).toEqual(['model_download'])
+  expect(await button('Install on one')).toBeTruthy()
+  expect(one.operations.map((o) => o.operation)).toEqual(['model_download'])
 })
 
-it('does not offer to start what another machine or version has', async () => {
+it('claims no progress of a machine that was lost during a download, and shows the end when it answers again', async () => {
+  two.online = false
   show()
-  fireEvent.click(await installButton())
-  await screen.findByRole('button', { name: 'Start it' })
+  await install(one)
+  await screen.findByText(/Downloading to one… 12%/)
+  one.goOffline()
+  expect((await screen.findByRole('alert')).textContent).toMatch(/^Lost the connection to one\./)
+  expect(screen.queryByText(/Downloading/)).toBeNull()
+  expect(screen.queryByRole('button')).toBeNull()
+
+  one.state = { ...one.state, models: [{ ...DOWNLOADING, percent: 40 }] }
+  goOnline(one)
+  await screen.findByText(/Downloading to one… 40%/)
+  expect(await button('Cancel')).toBeTruthy()
+  expect(screen.queryByRole('alert')).toBeNull()
+  one.tell({ models: [READY] })
+  expect(await button('Start it')).toBeTruthy()
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(failures()).toEqual([])
+})
+
+it('claims no progress of a machine that was lost during a start, also when another is online', async () => {
+  one.state = { ...one.state, models: [READY] }
+  show()
+  fireEvent.click(await button('Start it'))
+  await vi.waitFor(() => expect(one.requests).toContain('GET /v1/jobs/worker_spawn/stream'))
+  one.tell({ workers: [{ ...WORKER, state: 'starting' }] })
+  await settle()
+  one.goOffline()
+  expect((await screen.findByRole('alert')).textContent).toMatch(/^Lost the connection to one\./)
+  expect(screen.getByRole('radio', { name: /two/ })).toBeTruthy()
+  expect(screen.queryByText(/Starting/)).toBeNull()
+
+  one.state = { ...one.state, workers: [WORKER] }
+  goOnline(one)
+  await screen.findByText(/Running on one/)
+  expect(screen.queryByRole('alert')).toBeNull()
+  one.tell({ workers: [] })
+  expect(await button('Start it')).toBeTruthy()
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(failures()).toEqual([])
+})
+
+it('forgets why a download failed once the machine got the model from another place', async () => {
+  show()
+  await install(one)
+  await screen.findByText(/Downloading to one… 12%/)
+  one.job('model_download', { type: 'failed', code: 'internal', message: 'disk is full' })
+  // The end of the job can come before the machine tells that the model is gone.
+  await vi.waitFor(() => expect(failures()).toHaveLength(1))
+  await settle()
+  one.tell({ models: [] })
+  expect((await screen.findByRole('alert')).textContent).toBe('disk is full')
+  one.tell({ models: [{ ...DOWNLOADING, job_id: 'of-the-cli' }] })
+  await screen.findByText(/Downloading to one… 12%/)
+  // The other place cancels it, and tries again.
+  one.tell({ models: [] })
+  expect(await button('Install on one')).toBeTruthy()
+  expect(screen.queryByRole('alert')).toBeNull()
+  one.tell({ models: [READY] })
+  expect(await button('Start it')).toBeTruthy()
+  expect(screen.queryByRole('alert')).toBeNull()
+})
+
+it('lets a start that failed be tried again, and offers it again after the worker stopped', async () => {
+  one.state = { ...one.state, models: [READY] }
+  show()
+  fireEvent.click(await button('Start it'))
+  await vi.waitFor(() => expect(one.requests).toContain('GET /v1/jobs/worker_spawn/stream'))
+  one.job('worker_spawn', { type: 'failed', code: 'internal', message: 'memory is full' })
+  expect((await screen.findByRole('alert')).textContent).toContain('memory is full')
+  expect(await button('Start it')).toBeTruthy()
+  one.tell({ workers: [WORKER] })
+  await screen.findByText(/Running on one/)
+  expect(screen.queryByRole('alert')).toBeNull()
+  one.tell({ workers: [] })
+  expect(await button('Start it')).toBeTruthy()
+  expect(screen.queryByRole('alert')).toBeNull()
+})
+
+it('says of each machine and version what that one has', async () => {
+  one.state = { ...one.state, models: [READY] }
+  show()
+  await button('Start it')
   fireEvent.click(screen.getByRole('radio', { name: /two/ }))
+  expect(await button('Install on two')).toBeTruthy()
   expect(screen.queryByRole('button', { name: 'Start it' })).toBeNull()
   fireEvent.click(screen.getByRole('radio', { name: /one/ }))
-  expect(screen.getByRole('button', { name: 'Start it' })).toBeTruthy()
+  expect(await button('Start it')).toBeTruthy()
   fireEvent.change(screen.getByRole('combobox'), { target: { value: 'model-Q2_K.gguf' } })
   expect(screen.queryByRole('button', { name: 'Start it' })).toBeNull()
 })
 
-/** Until the machines have been asked again */
-const nextPoll = () => act(() => vi.advanceTimersByTimeAsync(15_000))
-
 it('keeps the outcome on screen when machines come and go', async () => {
-  vi.useFakeTimers({ shouldAdvanceTime: true })
-  let end = () => {}
-  endDownload = new Promise((resolve) => {
-    end = resolve
-  })
-  offline = ['one']
+  one.online = false
   show()
-  fireEvent.click(await screen.findByRole('button', { name: 'Install on two' }))
+  await install(two, 'two')
   await screen.findByText(/Downloading to two/)
-  offline = []
-  await nextPoll()
-  expect(screen.getByRole('radio', { name: /one/ })).toBeTruthy()
-  end()
+  one.online = true
+  expect(await screen.findByRole('radio', { name: /one/ }, { timeout: 4000 })).toBeTruthy()
+  await finish(two)
   await screen.findByText(/Downloaded to two/)
-  expect(screen.getByRole('button', { name: 'Start it' })).toBeTruthy()
 
-  offline = ['two']
-  await nextPoll()
-  expect(screen.queryByRole('radio', { name: /two/ })).toBeNull()
-  expect(screen.getByText(/Downloaded to two/)).toBeTruthy()
-  offline = ['one', 'two']
-  await nextPoll()
+  two.goOffline()
+  await vi.waitFor(() => expect(screen.queryByRole('radio', { name: /two/ })).toBeNull())
   expect(screen.getByText(/Downloaded to two/)).toBeTruthy()
   // Another choice ends it.
-  offline = ['two']
-  await nextPoll()
   fireEvent.click(screen.getByRole('radio', { name: /one/ }))
   expect(screen.queryByText(/Downloaded to two/)).toBeNull()
-  expect(screen.getByRole('button', { name: 'Install on one' })).toBeTruthy()
+  expect(await button('Install on one')).toBeTruthy()
 })
 
-it('keeps the version that was downloaded when the machine tells other memory, or none', async () => {
-  vi.useFakeTimers({ shouldAdvanceTime: true })
+it('keeps the version that was downloaded when the machine tells other memory', async () => {
   show()
-  fireEvent.click(await installButton())
-  await screen.findByRole('button', { name: 'Start it' })
-  devicesFail = true
-  await nextPoll()
-  expect(screen.getByRole('button', { name: 'Start it' })).toBeTruthy()
-  expect(screen.queryByText(/Too big/)).toBeNull()
-  devicesFail = false
-  devices = [{ ...capabilities.devices[1], vram_gb: 4 }]
-  await nextPoll()
-  expect(screen.getByText(/Too big for one/)).toBeTruthy()
+  await install(one)
+  await finish(one)
+  await button('Start it')
+  one.tell({ devices: [{ ...(DEVICES[1] as Device), vram_gb: 4 }] })
+  expect(await screen.findByText(/Too big for one/)).toBeTruthy()
   expect((screen.getByRole('combobox') as HTMLSelectElement).value).toBe(FILE)
-  expect(screen.getByRole('button', { name: 'Start it' })).toBeTruthy()
+  expect(await button('Start it')).toBeTruthy()
+})
+
+it('says nothing of the memory of a machine that did not tell its devices', async () => {
+  one.state = { ...one.state, devices: [] }
+  show()
+  await button('Install on one')
+  const machine = screen.getByRole('radio', { name: /one/ }).parentElement
+  expect(machine?.textContent).toBe('one')
+  expect((screen.getByRole('combobox') as HTMLSelectElement).value).toBe(FILE)
 })
 
 it('gives a reason instead of a button', () => {
@@ -186,22 +306,27 @@ it('gives a reason instead of a button', () => {
 
 it('names the versions that are not offered and the terms of a gated model', async () => {
   show({ gated: true }, ggufFilesOf(recorded.coder.tree))
-  await installButton()
+  await button(/^Install on/)
   expect(screen.getByText(/Not offered: Q5_0/)).toBeTruthy()
   expect(screen.getByText(/This model is gated/)).toBeTruthy()
 })
 
 it('says when no released worker fits the GPU', async () => {
-  devices = [{ ...capabilities.devices[0], compute_capability: '6.1' }, capabilities.devices[1] as object]
+  one.state = {
+    ...one.state,
+    devices: [{ ...(DEVICES[0] as Device), compute_capability: '6.1' }, DEVICES[1] as Device],
+  }
   show()
-  await installButton()
+  await button(/^Install on/)
   expect(screen.getByText(/no released worker runs on its NVIDIA GeForce RTX 3090/)).toBeTruthy()
 })
 
-it('orders nothing from a machine that speaks another protocol, and says which side to update', async () => {
-  protocol = PROTOCOL - 1
+it('orders nothing from a machine that takes no orders, and says why', async () => {
+  one.protocol = PROTOCOL - 1
+  two.answers['GET /v1/state/stream'] = () => refuse(refusals.origin_not_allowed)
   show()
   expect(await screen.findByText(/^one: .*too old for this page/)).toBeTruthy()
+  expect(await screen.findByText(/^two: .*does not accept requests from this website/)).toBeTruthy()
   expect(screen.queryByRole('button', { name: /^Install on/ })).toBeNull()
   expect(screen.queryByText(/None of your machines are online/)).toBeNull()
 })

@@ -3,39 +3,38 @@
 import type { ErrorCode, HiveOperation, JobAccepted, JobEvent } from './generated'
 import { CANCEL_WAIT_MS } from './generated'
 import { send, throwIfRefused } from './http'
-import { LOST_CONNECTION, readEvents } from './sse'
+import { LostConnectionError, readEvents } from './sse'
 
-export type JobOutcome =
-  | { end: 'done'; value?: unknown }
-  | { end: 'failed'; code: ErrorCode; message: string }
-  | { end: 'cancelled' }
+export type JobOutcome = { end: 'done' } | { end: 'failed'; code: ErrorCode; message: string } | { end: 'cancelled' }
 
 export type OnProgress = (message: string, percent?: number) => void
 
-/** Start a job and follow it to its end. Aborting the signal cancels the job on the machine. */
-export async function runJob(
-  hiveUrl: string,
-  operation: HiveOperation,
-  onProgress?: OnProgress,
-  signal?: AbortSignal,
-): Promise<JobOutcome> {
-  // Not tied to the signal: without the job id from the answer the job could not be cancelled.
+/** Start a job. It runs to its end also when nobody follows it; only `cancelJob` with its id stops it. */
+export async function startJob(hiveUrl: string, operation: HiveOperation): Promise<string> {
   const res = await send(
     hiveUrl,
     '/v1/jobs',
     { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(operation) },
     8000,
   )
-  await throwIfRefused(hiveUrl, res, 'The machine rejected the request')
-  const { job_id } = (await res.json()) as JobAccepted
-  if (signal?.aborted) {
-    await cancelJob(hiveUrl, job_id)
-    return { end: 'cancelled' }
-  }
-  return followJob(hiveUrl, job_id, onProgress, signal)
+  await throwIfRefused(res, 'The machine rejected the request')
+  return ((await res.json()) as JobAccepted).job_id
 }
 
-/** Follow a job to its end. Aborting the signal cancels it on the machine; the end then says what became of it. */
+/** Start a job and follow it to its end. */
+export async function runJob(
+  hiveUrl: string,
+  operation: HiveOperation,
+  onProgress?: OnProgress,
+  signal?: AbortSignal,
+): Promise<JobOutcome> {
+  return followJob(hiveUrl, await startJob(hiveUrl, operation), onProgress, signal)
+}
+
+/**
+ * Follow a job to its end. Aborting the signal only stops following it: this throws then, and the job runs on.
+ * A `LostConnectionError` says nothing of the job either.
+ */
 export async function followJob(
   hiveUrl: string,
   jobId: string,
@@ -43,11 +42,10 @@ export async function followJob(
   signal?: AbortSignal,
 ): Promise<JobOutcome> {
   const stream = new AbortController()
-  const cancel = () => {
-    cancelJob(hiveUrl, jobId).catch((error) => stream.abort(error))
-  }
-  signal?.addEventListener('abort', cancel)
+  const leave = () => stream.abort()
+  signal?.addEventListener('abort', leave)
   try {
+    signal?.throwIfAborted()
     const res = await send(
       hiveUrl,
       `/v1/jobs/${encodeURIComponent(jobId)}/stream`,
@@ -55,10 +53,9 @@ export async function followJob(
       15_000,
       stream,
     )
-    await throwIfRefused(hiveUrl, res, 'The machine did not show the job')
-    if (!res.body) throw new Error(LOST_CONNECTION)
+    await throwIfRefused(res, 'The machine did not show the job')
+    if (!res.body) throw new LostConnectionError()
 
-    let value: unknown
     for await (const data of readEvents(res.body)) {
       if (data === null) continue
       const event = JSON.parse(data) as JobEvent
@@ -66,26 +63,21 @@ export async function followJob(
         case 'progress':
           onProgress?.(event.message, event.percent ?? undefined)
           break
-        case 'result':
-          value = event.value
-          break
         case 'done':
-          return { end: 'done', value }
+          return { end: 'done' }
         case 'failed':
           return { end: 'failed', code: event.code, message: event.message }
         case 'cancelled':
-          return signal?.aborted
-            ? { end: 'cancelled' }
-            : { end: 'failed', code: 'unavailable', message: 'The job was stopped on the machine.' }
+          return { end: 'cancelled' }
       }
     }
-    throw new Error(LOST_CONNECTION)
+    throw new LostConnectionError()
   } catch (error) {
     // fetch and stream reads fail with a different text in every browser, and a timeout with AbortError.
     const lost = error instanceof TypeError || (error instanceof Error && error.name === 'AbortError')
-    throw lost ? new Error(LOST_CONNECTION) : error
+    throw lost ? new LostConnectionError() : error
   } finally {
-    signal?.removeEventListener('abort', cancel)
+    signal?.removeEventListener('abort', leave)
   }
 }
 
@@ -93,5 +85,5 @@ export async function followJob(
 export async function cancelJob(hiveUrl: string, jobId: string): Promise<void> {
   const res = await send(hiveUrl, `/v1/jobs/${encodeURIComponent(jobId)}`, { method: 'DELETE' }, CANCEL_WAIT_MS + 5000)
   if (res.status === 404) return
-  await throwIfRefused(hiveUrl, res, 'The machine did not cancel the job')
+  await throwIfRefused(res, 'The machine did not cancel the job')
 }

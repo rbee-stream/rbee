@@ -1,12 +1,15 @@
 // Markdown written for AI agents, for the pages whose HTML is mostly cards, filters and browser-only
 // controls: the model catalog, model pages and worker pages. Built from the same data as the pages.
 // Every other page is converted from its HTML (lib/agent-markdown.ts). See worker.ts.
+import { frontMatter, markdownPath } from '@rbee/client/markdown'
 import { htmlFragmentToMarkdown } from '@/lib/agent-markdown'
 import { type CatalogModel, KIND_LABEL, loadCatalog, modelHref } from '@/lib/catalog'
-import { civitaiId, fetchCivitAIModel, fetchCivitAIModels, mainFile } from '@/lib/civitai'
+import { fetchCivitAIModels, loadCivitAIModel, mainFile } from '@/lib/civitai'
+import { modelCommands, shellWord } from '@/lib/commands'
 import { CIVITAI_URL, DOCS_URL } from '@/lib/constants'
-import { formatBytes } from '@/lib/format-bytes'
+import { formatBytes } from '@/lib/format'
 import {
+  GATED_NOTE,
   type GgufFiles,
   isSupported,
   memoryForGb,
@@ -15,26 +18,28 @@ import {
   pickGgufFile,
   SUPPORTED_FAMILIES,
 } from '@/lib/gguf'
-import {
-  fetchGgufFiles,
-  fetchModel,
-  fetchModels,
-  fetchReadme,
-  type HuggingFaceModel,
-  huggingFaceId,
-  modelsUrl,
-} from '@/lib/huggingface'
+import { fetchModels, type HuggingFaceModel, loadModelPage, modelsUrl } from '@/lib/huggingface'
 import { readSearch, SORTS, writeSearch } from '@/lib/huggingface-search'
-import { SITE } from '@/lib/seo'
-import { isMissing } from '@/lib/upstream'
+import * as pages from '@/lib/pages'
+import { fitTitle, SITE } from '@/lib/seo'
 import { BACKENDS, WORKERS, workerById } from '@/lib/workers'
 
 export interface MarkdownPage {
-  title: string
-  description: string
   /** Canonical HTML URL of the page. */
   url: string
-  body: string
+  /** With the front matter */
+  markdown: string
+  /** Whether something is missing that may be there a minute later */
+  incomplete?: boolean
+}
+
+/** `query` is of the address of a list with a search. */
+function toPage({ title, description, path }: pages.PageInfo, body: string[], query = ''): MarkdownPage {
+  const url = `${SITE.url}${path}${query}`
+  return {
+    url,
+    markdown: `${frontMatter({ title: fitTitle(title), description, url })}\n\n${body.join('\n').trim()}\n`,
+  }
 }
 
 const cell = (s: string | number | undefined) =>
@@ -48,12 +53,7 @@ const table = (header: string[], rows: (string | number | undefined)[][]) =>
     ...rows.map((r) => `| ${r.map(cell).join(' | ')} |`),
   ].join('\n')
 const day = (date?: string) => date?.slice(0, 10)
-/** What a request found, or null when there is no such thing. An outage stays an error. */
-const orMissing = (error: unknown) => {
-  if (isMissing(error)) return null
-  throw error
-}
-const mdUrl = (path: string) => `${SITE.url}${path}.md`
+const mdUrl = (path: string) => `${SITE.url}${markdownPath(path)}`
 
 /** A README's headings move down two levels, under the page's `## Model card` / `## README`. */
 function nestReadme(readme: string): string {
@@ -73,42 +73,37 @@ function nestReadme(readme: string): string {
 // --- /models ----------------------------------------------------------------------------------
 
 async function modelsPage(): Promise<MarkdownPage> {
-  const { models, failed } = await loadCatalog()
+  const { models, failed, incomplete } = await loadCatalog()
   const row = (m: CatalogModel) => [
     `[${m.name}](${mdUrl(modelHref(m.id))})`,
     m.org,
     KIND_LABEL[m.kind],
-    m.size && `\`${m.size.file}\``,
+    m.size && `\`${shellWord(`${m.id}:${m.size.file}`)}\``,
     m.size && formatBytes(m.size.bytes),
     m.size && `${m.size.memoryGb} GB`,
     m.gated ? 'yes' : 'no',
   ]
-  return {
-    title: 'Models · rbee stream',
-    description: 'Chat and code models from HuggingFace that rbee stream can run on your own machines.',
-    url: `${SITE.url}/models`,
-    body: [
-      '# Models',
-      '',
-      `Chat and code models in GGUF format, from HuggingFace. rbee stream runs ${SUPPORTED_FAMILIES}. Hand-picked models ` +
-        'come first, then the most downloaded. Sizes are of the recommended file; each model page lists every file. ' +
-        'A gated model asks you to accept its terms on HuggingFace first.',
-      '',
-      ...(failed ? ['> [!WARNING]\n> HuggingFace could not be reached, so models are missing.', ''] : []),
-      table(['Model', 'By', 'Type', 'Recommended file', 'Download', 'Memory needed', 'Gated'], models.map(row)),
-      '',
-      '## Install a model',
-      '',
-      'Name the repository and the file. Without `--hive`, this machine does the work.',
-      '',
-      '```bash',
-      'rbee model --hive <hive> download <org>/<repo>:<file>',
-      'rbee worker --hive <hive> spawn --model <org>/<repo>:<file>',
-      '```',
-      '',
-      `More models: [all HuggingFace GGUF models](${mdUrl('/models/huggingface')}).`,
-    ].join('\n'),
-  }
+  const page = toPage(pages.MODELS_PAGE, [
+    '# Models',
+    '',
+    `Chat and code models in GGUF format, from HuggingFace. rbee stream runs ${SUPPORTED_FAMILIES}. Hand-picked models ` +
+      'come first, then the most downloaded. Sizes are of the recommended file; each model page lists every file. ' +
+      'A gated model asks you to accept its terms on HuggingFace first.',
+    '',
+    ...(failed ? ['> [!WARNING]\n> HuggingFace could not be reached, so models are missing.', ''] : []),
+    table(['Model', 'By', 'Type', 'Recommended model and file', 'Download', 'Memory needed', 'Gated'], models.map(row)),
+    '',
+    '## Install a model',
+    '',
+    'Put a recommended model and file of the list in the place of `<model>`. Without `--hive`, this machine does the work.',
+    '',
+    '```bash',
+    ...modelCommands('<model>'),
+    '```',
+    '',
+    `More models: [all HuggingFace GGUF models](${mdUrl('/models/huggingface')}).`,
+  ])
+  return { ...page, incomplete }
 }
 
 // --- /models/huggingface and /models/civitai ---------------------------------------------------
@@ -118,11 +113,9 @@ async function huggingFaceListPage(params: URLSearchParams): Promise<MarkdownPag
   const words = search.search.trim()
   const { models } = await fetchModels(modelsUrl(search))
   const shown = models.filter((model) => !model.adult)
-  return {
-    title: 'HuggingFace models · rbee stream',
-    description: 'Repositories with GGUF files on HuggingFace, and whether rbee stream can run them.',
-    url: `${SITE.url}/models/huggingface${writeSearch(search)}`,
-    body: [
+  return toPage(
+    pages.HUGGINGFACE_PAGE,
+    [
       words ? `# HuggingFace GGUF models matching "${words}"` : '# HuggingFace GGUF models',
       '',
       `Repositories with GGUF files, the format rbee installs. Sorted by: ${SORTS[search.sort].toLowerCase()}. ` +
@@ -140,8 +133,9 @@ async function huggingFaceListPage(params: URLSearchParams): Promise<MarkdownPag
             ]),
           )
         : 'No models found.',
-    ].join('\n'),
-  }
+    ],
+    writeSearch(search),
+  )
 }
 
 async function civitAIListPage(query: string): Promise<MarkdownPage> {
@@ -151,11 +145,9 @@ async function civitAIListPage(query: string): Promise<MarkdownPage> {
     ...(query && { query }),
   })
   const shown = models.filter((model) => !model.nsfw)
-  return {
-    title: 'CivitAI models · rbee stream',
-    description: 'Stable Diffusion checkpoints on CivitAI. rbee stream cannot run image models yet.',
-    url: `${SITE.url}/models/civitai${query ? `?query=${encodeURIComponent(query)}` : ''}`,
-    body: [
+  return toPage(
+    pages.CIVITAI_PAGE,
+    [
       query ? `# CivitAI checkpoints matching "${query}"` : '# CivitAI checkpoints',
       '',
       'Stable Diffusion checkpoints, most downloaded first. rbee stream cannot run image models yet. ' +
@@ -175,8 +167,9 @@ async function civitAIListPage(query: string): Promise<MarkdownPage> {
             }),
           )
         : 'No models found.',
-    ].join('\n'),
-  }
+    ],
+    query && `?query=${encodeURIComponent(query)}`,
+  )
 }
 
 // --- /models/huggingface/<org>/<repo> -----------------------------------------------------------
@@ -192,18 +185,11 @@ function runSection(model: HuggingFaceModel, files: GgufFiles | null): string[] 
     ]
   }
   return [
-    ...(model.gated
-      ? [
-          `This model is gated: accept its terms at ${model.url} first, and start rbee-hive with a token of that ` +
-            'account in `HF_TOKEN`.',
-          '',
-        ]
-      : []),
+    ...(model.gated ? [`${GATED_NOTE} Its terms: ${model.url}`, ''] : []),
     `Download the recommended file (${pick.quant ?? pick.path}, ${formatBytes(pick.size)}, needs about ${memoryForGb(pick)} GB of memory) and start a worker:`,
     '',
     '```bash',
-    `rbee model --hive <hive> download ${model.id}:${pick.path}`,
-    `rbee worker --hive <hive> spawn --model ${model.id}:${pick.path}`,
+    ...modelCommands(shellWord(`${model.id}:${pick.path}`)),
     '```',
     '',
     'Pick a smaller file if the GPU has less memory. Every file that rbee can load:',
@@ -218,152 +204,127 @@ function runSection(model: HuggingFaceModel, files: GgufFiles | null): string[] 
   ]
 }
 
-async function huggingFaceModelPage(id: string): Promise<MarkdownPage | null> {
-  const model = await fetchModel(id).catch(orMissing)
-  if (!model) return null
-  const [readme, files] = await Promise.all([
-    fetchReadme(model.id),
-    fetchGgufFiles(model.id).catch((error: unknown) => {
-      console.error(`[HuggingFace] files of ${model.id}:`, error)
-      return null
-    }),
+async function huggingFaceModelPage(slug: string): Promise<MarkdownPage | null> {
+  const loaded = await loadModelPage(slug)
+  if (!loaded) return null
+  const { model, readme, files, incomplete } = loaded
+  const page = toPage(pages.huggingFaceModelPage(model), [
+    `# ${model.id}`,
+    '',
+    table(
+      ['', ''],
+      [
+        ['Author', model.author],
+        ['Downloads', model.downloads.toLocaleString('en-US')],
+        ['Likes', model.likes.toLocaleString('en-US')],
+        ['Task', model.task],
+        ['Architecture', model.architecture],
+        ['License', model.license],
+        ['Gated', model.gated ? 'yes' : 'no'],
+        ['Last modified', day(model.updatedAt)],
+        ['On HuggingFace', model.url],
+      ],
+    ),
+    '',
+    '## Run it with rbee stream',
+    '',
+    ...runSection(model, files),
+    ...(readme ? ['', '## Model card', '', nestReadme(readme)] : []),
   ])
-
-  return {
-    title: `${model.repo} · rbee stream`,
-    description: `${model.repo} by ${model.author}: GGUF files, memory needs and whether rbee stream can run it.`,
-    url: `${SITE.url}${modelHref(model.id)}`,
-    body: [
-      `# ${model.id}`,
-      '',
-      table(
-        ['', ''],
-        [
-          ['Author', model.author],
-          ['Downloads', model.downloads.toLocaleString('en-US')],
-          ['Likes', model.likes.toLocaleString('en-US')],
-          ['Task', model.task],
-          ['Architecture', model.architecture],
-          ['License', model.license],
-          ['Gated', model.gated ? 'yes' : 'no'],
-          ['Last modified', day(model.updatedAt)],
-          ['On HuggingFace', model.url],
-        ],
-      ),
-      '',
-      '## Run it with rbee stream',
-      '',
-      ...runSection(model, files),
-      ...(readme ? ['', '## Model card', '', nestReadme(readme)] : []),
-    ].join('\n'),
-  }
+  return { ...page, incomplete }
 }
 
 // --- /models/civitai/<id> -----------------------------------------------------------------------
 
-async function civitAIModelPage(id: number): Promise<MarkdownPage | null> {
-  const model = await fetchCivitAIModel(id).catch(orMissing)
+async function civitAIModelPage(slug: string): Promise<MarkdownPage | null> {
+  const model = await loadCivitAIModel(slug)
   if (!model) return null
-  const url = `${SITE.url}/models/civitai/${model.id}`
+  const info = pages.civitAIModelPage(model)
+  const url = `${SITE.url}${info.path}`
   const versions = model.modelVersions ?? []
   const latest = versions[0]
 
-  return {
-    title: `${model.name}: image model · rbee stream`,
-    description: `${model.name}, ${latest?.baseModel ? `a ${latest.baseModel}` : 'an'} image model from CivitAI: its versions and files.`,
-    url,
-    body: [
-      `# ${model.name}`,
+  return toPage(info, [
+    `# ${model.name}`,
+    '',
+    table(
+      ['', ''],
+      [
+        ['Type', model.type],
+        ['Base model', latest?.baseModel],
+        ['By', model.creator?.username],
+        ['Downloads', (model.stats?.downloadCount ?? 0).toLocaleString('en-US')],
+        ['Commercial use', model.allowCommercialUse?.join(', ') || undefined],
+        ['On CivitAI', `${CIVITAI_URL}/models/${model.id}`],
+      ],
+    ),
+    '',
+    'rbee stream cannot run image models yet.',
+    '',
+    '## Versions',
+    '',
+    ...versions.slice(0, 10).flatMap((v) => [
+      `### ${v.name}${v.baseModel ? ` (${v.baseModel})` : ''}`,
       '',
+      ...(v.trainedWords?.length ? [`Trigger words: ${v.trainedWords.map((w) => `\`${w}\``).join(', ')}`, ''] : []),
       table(
-        ['', ''],
-        [
-          ['Type', model.type],
-          ['Base model', latest?.baseModel],
-          ['By', model.creator?.username],
-          ['Downloads', (model.stats?.downloadCount ?? 0).toLocaleString('en-US')],
-          ['Commercial use', model.allowCommercialUse?.join(', ') || undefined],
-          ['On CivitAI', `${CIVITAI_URL}/models/${model.id}`],
-        ],
+        ['File', 'Size', 'Download'],
+        (v.files ?? []).map((f) => [
+          `\`${f.name}\`${f.primary ? ' (primary)' : ''}`,
+          formatBytes(f.sizeKB * 1024),
+          f.downloadUrl,
+        ]),
       ),
       '',
-      'rbee stream cannot run image models yet.',
-      '',
-      '## Versions',
-      '',
-      ...versions.slice(0, 10).flatMap((v) => [
-        `### ${v.name}${v.baseModel ? ` (${v.baseModel})` : ''}`,
-        '',
-        ...(v.trainedWords?.length ? [`Trigger words: ${v.trainedWords.map((w) => `\`${w}\``).join(', ')}`, ''] : []),
-        table(
-          ['File', 'Size', 'Download'],
-          (v.files ?? []).map((f) => [
-            `\`${f.name}\`${f.primary ? ' (primary)' : ''}`,
-            formatBytes(f.sizeKB * 1024),
-            f.downloadUrl,
-          ]),
-        ),
-        '',
-      ]),
-      ...(versions.length > 10 ? [`And ${versions.length - 10} older versions on CivitAI.`, ''] : []),
-      ...(model.description ? ['## Description', '', htmlFragmentToMarkdown(model.description, new URL(url))] : []),
-    ].join('\n'),
-  }
+    ]),
+    ...(versions.length > 10 ? [`And ${versions.length - 10} older versions on CivitAI.`, ''] : []),
+    ...(model.description ? ['## Description', '', htmlFragmentToMarkdown(model.description, new URL(url))] : []),
+  ])
 }
 
 // --- /workers ------------------------------------------------------------------------------------
 
 function workersPage(): MarkdownPage {
-  return {
-    title: 'Workers · rbee stream',
-    description: 'Workers are the programs that run models on your machines, for CUDA, Metal or CPU.',
-    url: `${SITE.url}/workers`,
-    body: [
-      '# Workers',
-      '',
-      'A worker is a separate process that runs one model on one device. A hive downloads the build for the device by ' +
-        'itself when you start a worker.',
-      '',
-      table(
-        ['Worker', 'Backends', 'What it runs'],
-        WORKERS.map((w) => [
-          `[${w.name}](${mdUrl(`/workers/${w.id}`)})`,
-          w.builds.map(({ backend }) => BACKENDS[backend].label).join(', '),
-          w.description,
-        ]),
-      ),
-    ].join('\n'),
-  }
+  return toPage(pages.WORKERS_PAGE, [
+    '# Workers',
+    '',
+    'A worker is a separate process that runs one model on one device. A hive downloads the build for the device by ' +
+      'itself when you start a worker.',
+    '',
+    table(
+      ['Worker', 'Backends', 'What it runs'],
+      WORKERS.map((w) => [
+        `[${w.name}](${mdUrl(`/workers/${w.id}`)})`,
+        w.builds.map(({ backend }) => BACKENDS[backend].label).join(', '),
+        w.description,
+      ]),
+    ),
+  ])
 }
 
 function workerPage(id: string): MarkdownPage | null {
   const worker = workerById(id)
   if (!worker) return null
-  return {
-    title: `${worker.name} · rbee stream`,
-    description: worker.description,
-    url: `${SITE.url}/workers/${id}`,
-    body: [
-      `# ${worker.name}`,
-      '',
-      worker.description,
-      '',
-      table(
-        ['Backend', 'Platforms', 'Needs'],
-        worker.builds.map((build) => [BACKENDS[build.backend].label, build.platforms, build.needs]),
-      ),
-      '',
-      `Model formats: ${worker.formats.join(', ')}. License: ${worker.license}. Source: ${worker.source}`,
-      '',
-      '## Install',
-      '',
-      'A start of a worker does this too. For another machine, add `--hive <name>` after `worker`.',
-      '',
-      '```bash',
-      ...worker.builds.map((build) => build.install),
-      '```',
-    ].join('\n'),
-  }
+  return toPage(pages.workerPage(worker), [
+    `# ${worker.name}`,
+    '',
+    worker.description,
+    '',
+    table(
+      ['Backend', 'Platforms', 'Needs'],
+      worker.builds.map((build) => [BACKENDS[build.backend].label, build.platforms, build.needs]),
+    ),
+    '',
+    `Model formats: ${worker.formats.join(', ')}. License: ${worker.license}. Source: ${worker.source}`,
+    '',
+    '## Install',
+    '',
+    'A start of a worker does this too. For another machine, add `--hive <name>` after `worker`.',
+    '',
+    '```bash',
+    ...worker.builds.map((build) => build.install),
+    '```',
+  ])
 }
 
 // --- routing -------------------------------------------------------------------------------------
@@ -377,28 +338,10 @@ export async function renderMarkdownPage(url: URL): Promise<MarkdownPage | null>
   if (path === '/models/civitai') return civitAIListPage(url.searchParams.get('query')?.trim() ?? '')
   const slug = path.match(/^\/models\/(huggingface|civitai)\/(.+)$/)
   if (slug?.[1] === 'huggingface') {
-    const id = huggingFaceId(slug[2] ?? '')
-    return id ? huggingFaceModelPage(id) : null
+    return huggingFaceModelPage(slug[2] ?? '')
   }
-  if (slug) {
-    const id = civitaiId(slug[2] ?? '')
-    return id === null ? null : civitAIModelPage(id)
-  }
+  if (slug) return civitAIModelPage(slug[2] ?? '')
   const worker = path.match(/^\/workers\/([^/]+)$/)
   if (worker?.[1]) return workerPage(worker[1])
   return null
-}
-
-export function pageToMarkdown(page: MarkdownPage): string {
-  const yaml = (s: string) => JSON.stringify(s)
-  return [
-    '---',
-    `title: ${yaml(page.title)}`,
-    `description: ${yaml(page.description)}`,
-    `url: ${page.url}`,
-    '---',
-    '',
-    page.body.trim(),
-    '',
-  ].join('\n')
 }

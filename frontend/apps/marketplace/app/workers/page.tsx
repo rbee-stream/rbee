@@ -1,15 +1,10 @@
 import type { Metadata } from 'next'
 import { WorkerListCard } from '@/components/workers/WorkerListCard'
+import { WORKERS_PAGE } from '@/lib/pages'
 import { pageMetadata } from '@/lib/seo'
 import { WORKERS } from '@/lib/workers'
 
-export const metadata: Metadata = pageMetadata({
-  title: 'Workers',
-  description:
-    'Workers are the programs that run models on your machines. A hive installs the one for your device by itself: CUDA, Metal or CPU.',
-  path: '/workers',
-  image: 'workers',
-})
+export const metadata: Metadata = pageMetadata(WORKERS_PAGE)
 
 export default function WorkersPage() {
   return (

@@ -85,8 +85,16 @@ async function withSize(entry: CatalogEntry): Promise<CatalogModel | null> {
 /** Each model costs a request for its files, and a Worker may make only so many for one page. */
 const MOST_POPULAR = 24
 
-/** Hand-picked models, then the most downloaded. `failed` when the second part is missing. */
-export async function loadCatalog(): Promise<{ models: CatalogModel[]; failed: boolean }> {
+export interface Catalog {
+  /** Hand-picked models, then the most downloaded */
+  models: CatalogModel[]
+  /** The most downloaded are missing. */
+  failed: boolean
+  /** Whether something is missing that may be there a minute later */
+  incomplete: boolean
+}
+
+export async function loadCatalog(): Promise<Catalog> {
   const popular = await fetchModels(modelsUrl(EVERYTHING, 100)).catch((error: unknown) => {
     console.error('[models]', error)
     return null
@@ -95,6 +103,7 @@ export async function loadCatalog(): Promise<{ models: CatalogModel[]; failed: b
   const runs = (model: HuggingFaceModel) => model.architecture !== undefined && isSupported(model.architecture)
   const found = (popular?.models ?? []).filter((model) => runs(model) && !model.adult && !featured.has(model.id))
   const entries = [...FEATURED_MODELS, ...found.slice(0, MOST_POPULAR).map(toEntry)]
-  const models = await Promise.all(entries.map(withSize))
-  return { models: models.filter((model) => model !== null), failed: popular === null }
+  const models = (await Promise.all(entries.map(withSize))).filter((model) => model !== null)
+  const failed = popular === null
+  return { models, failed, incomplete: failed || models.some((model) => !model.size) }
 }

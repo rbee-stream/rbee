@@ -5,6 +5,7 @@
 //   data-md="skip"  dropped from the Markdown (visual-only or browser-only UI)
 //   data-md="only"  kept in the Markdown even though the element is hidden on the site
 // Elements hidden on the site (`hidden`, aria-hidden) are dropped unless they carry data-md="only".
+import { frontMatter, markdownPath } from '@rbee/client/markdown'
 import type { Element, Nodes as HastNodes, Root as HastRoot } from 'hast'
 import { fromHtml } from 'hast-util-from-html'
 import { toMdast } from 'hast-util-to-mdast'
@@ -12,6 +13,7 @@ import type { Root as MdastRoot } from 'mdast'
 import { gfmToMarkdown } from 'mdast-util-gfm'
 import { toMarkdown } from 'mdast-util-to-markdown'
 import { SKIP, visit } from 'unist-util-visit'
+import { DOCS_URL, INSTALL_PATHS, SITE_URL } from './constants'
 
 const DROP_TAGS = new Set([
   'script',
@@ -29,9 +31,7 @@ const DROP_TAGS = new Set([
 ])
 
 /** Hosts whose pages are also served as Markdown at `<path>.md`. */
-const MARKDOWN_HOSTS = new Set(['rbee.stream', 'docs.rbee.stream'])
-/** rbee.stream paths that aren't pages (redirects to files). */
-const NOT_PAGES = new Set(['/install'])
+const MARKDOWN_HOSTS = [SITE_URL, DOCS_URL].map((url) => new URL(url).host)
 
 function find(node: HastNodes, test: (el: Element) => boolean): Element | undefined {
   if (node.type === 'element' && test(node)) return node
@@ -59,12 +59,10 @@ function markdownUrl(href: string, base: URL): string {
     return href
   }
   if (url.protocol !== 'https:' && url.protocol !== 'http:') return href
-  const sameSite = url.host === base.host || MARKDOWN_HOSTS.has(url.hostname)
-  const isPage = !/\.[a-z0-9]+$/i.test(url.pathname) && !NOT_PAGES.has(url.pathname)
-  if (sameSite && isPage) {
-    const path = url.pathname.replace(/\/$/, '')
-    url.pathname = `${path || '/index'}.md`
-  }
+  const sameSite = url.host === base.host || MARKDOWN_HOSTS.includes(url.host)
+  // A model can have a version number at its end, which is no ending of a file.
+  const isPage = !/\.[a-z][a-z0-9]*$/i.test(url.pathname) && !INSTALL_PATHS.includes(url.pathname)
+  if (sameSite && isPage) url.pathname = markdownPath(url.pathname)
   return url.href
 }
 
@@ -190,14 +188,8 @@ export function htmlFragmentToMarkdown(html: string, base: URL): string {
   return elementToMarkdown(h('div', {}, root.children as Element['children']), base)
 }
 
-export interface PageMarkdown {
-  title: string
-  description: string
-  url: string
-  markdown: string
-}
-
-export function htmlToMarkdown(html: string, pageUrl: URL): PageMarkdown {
+/** The Markdown of a page, with its canonical address */
+export function htmlToMarkdown(html: string, pageUrl: URL): { url: string; markdown: string } {
   const doc = fromHtml(html) as HastRoot
   const titleEl = find(doc, (el) => el.tagName === 'title')
   const descEl = find(doc, (el) => el.tagName === 'meta' && el.properties.name === 'description')
@@ -213,14 +205,5 @@ export function htmlToMarkdown(html: string, pageUrl: URL): PageMarkdown {
 
   const body = main ? elementToMarkdown(main, pageUrl) : ''
 
-  const yaml = (s: string) => JSON.stringify(s)
-  const frontmatter = [
-    '---',
-    `title: ${yaml(title)}`,
-    ...(description ? [`description: ${yaml(description)}`] : []),
-    `url: ${url}`,
-    '---',
-  ].join('\n')
-
-  return { title, description, url, markdown: `${frontmatter}\n\n${body}\n` }
+  return { url, markdown: `${frontMatter({ title, description, url })}\n\n${body}\n` }
 }

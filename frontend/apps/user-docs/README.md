@@ -6,6 +6,7 @@ Cloudflare Worker (`worker.ts`) that also gives each page as Markdown.
 ```bash
 pnpm --filter @rbee/user-docs dev      # http://localhost:7824
 pnpm --filter @rbee/user-docs build    # out/, with the Markdown versions, and a check of all links
+pnpm --filter @rbee/user-docs test     # of worker.ts
 ```
 
 The pages say what the programs do now. Tests keep them so:

@@ -1,19 +1,18 @@
 'use client'
 
-// The user's connected machines, kept in this browser.
-// rbee.stream has no accounts: the list of machines lives in localStorage, and live
-// status comes straight from each machine's rbee-hive.
+// The user's connected machines, and what is known of each. rbee.stream has no accounts: the list lives in the
+// localStorage of this browser, and the state comes straight from the rbee-hive of each machine, which tells every
+// change. All components read this one store, so each machine has one connection per page.
 
 import {
-  checkHealth,
-  getDevices,
-  type HiveDevice,
+  subscribe as follow,
   HivePairingError,
-  type HivePairingReason,
+  type HiveSnapshot,
+  needsPairing,
   OtherVersionError,
   unpairHive,
 } from '@rbee/client'
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
+import { useSyncExternalStore } from 'react'
 
 export interface Machine {
   id: string
@@ -22,21 +21,34 @@ export interface Machine {
   addedAt: string
 }
 
-export interface MachineStatus {
-  online: boolean | null // null = not checked yet
-  devices: HiveDevice[]
-  /** Set when the machine is online but won't take orders from this browser until it pairs. */
-  pairing?: HivePairingReason
-  /** Set when the machine is online but speaks another protocol than this page: which of them to update. */
-  otherVersion?: string
+export type MachineState =
+  | { kind: 'checking' }
+  | { kind: 'offline' }
+  /** Online, but takes no orders from this browser until it pairs. `again`: it was paired, and the token is gone. */
+  | { kind: 'needs-pairing'; again: boolean }
+  /** Online, but takes no orders from this website */
+  | { kind: 'refused'; message: string }
+  /** Online, but speaks another protocol than this page. The message says which of them to update. */
+  | { kind: 'other-version'; message: string }
+  /** Online, takes orders, and has told its state */
+  | { kind: 'ready' }
+
+interface Known {
+  state: MachineState
+  /** The last that the machine told of itself. Absent until it did. */
+  snapshot?: HiveSnapshot
 }
 
-/** Whether a machine is online and takes orders from this page. */
-export const isUsable = (status: MachineStatus | undefined) =>
-  Boolean(status?.online && !status.pairing && !status.otherVersion)
+export type KnownMachine = Machine & Known
+
+export interface Machines {
+  machines: KnownMachine[]
+  ready: KnownMachine[]
+}
+
+// The list
 
 const STORAGE_KEY = 'rbee.machines.v1'
-const CHANGE_EVENT = 'rbee:machines'
 const EMPTY: Machine[] = []
 
 let cachedRaw: string | null = null
@@ -47,7 +59,7 @@ function readMachines(): Machine[] {
   try {
     raw = window.localStorage.getItem(STORAGE_KEY)
   } catch {
-    return EMPTY
+    return cachedList
   }
   if (raw === cachedRaw) return cachedList
   cachedRaw = raw
@@ -68,28 +80,13 @@ function writeMachines(machines: Machine[]) {
     cachedRaw = null
     cachedList = machines
   }
-  window.dispatchEvent(new Event(CHANGE_EVENT))
+  update()
 }
 
-function subscribe(onChange: () => void) {
-  window.addEventListener('storage', onChange)
-  window.addEventListener(CHANGE_EVENT, onChange)
-  return () => {
-    window.removeEventListener('storage', onChange)
-    window.removeEventListener(CHANGE_EVENT, onChange)
-  }
-}
-
-export function addMachine(name: string, url: string): Machine {
+export function addMachine(name: string, url: string) {
   const machines = readMachines()
-  const existing = machines.find((m) => m.url === url)
-  if (existing) {
-    writeMachines(machines.map((m) => (m.url === url ? { ...m, name } : m)))
-    return { ...existing, name }
-  }
-  const machine: Machine = { id: crypto.randomUUID(), name, url, addedAt: new Date().toISOString() }
-  writeMachines([...machines, machine])
-  return machine
+  if (machines.some((m) => m.url === url)) writeMachines(machines.map((m) => (m.url === url ? { ...m, name } : m)))
+  else writeMachines([...machines, { id: crypto.randomUUID(), name, url, addedAt: new Date().toISOString() }])
 }
 
 /** Take a machine off the list, after it revoked this browser's token. Throws when it could not. */
@@ -98,49 +95,143 @@ export async function removeMachine({ id, url }: Machine): Promise<void> {
   writeMachines(readMachines().filter((m) => m.id !== id))
 }
 
-/** Saved machines, re-rendering when they change (in this tab or another). */
-export function useMachineList(): Machine[] {
-  return useSyncExternalStore(subscribe, readMachines, () => EMPTY)
+// What is known of the machines on it, by address
+
+const CHECKING: Known = { state: { kind: 'checking' } }
+const NONE: Machines = { machines: [], ready: [] }
+
+const known = new Map<string, Known>()
+/** Ends the connection to a machine */
+const connections = new Map<string, () => void>()
+const listeners = new Set<() => void>()
+let current = NONE
+
+/** The state of a machine that does not tell it, from the reason that the request gave */
+function stateAfter(error: unknown, before: MachineState): MachineState {
+  if (needsPairing(error)) {
+    // The refused token is forgotten, so the next request has none and gets another reason.
+    const again = error.reason === 'invalid_token' || (before.kind === 'needs-pairing' && before.again)
+    return { kind: 'needs-pairing', again }
+  }
+  if (error instanceof HivePairingError) return { kind: 'refused', message: error.message }
+  if (error instanceof OtherVersionError) return { kind: 'other-version', message: error.message }
+  return { kind: 'offline' }
 }
 
-const POLL_MS = 15000
+function publish() {
+  const machines = readMachines().map((machine) => ({ ...machine, ...(known.get(machine.url) ?? CHECKING) }))
+  current = { machines, ready: machines.filter((machine) => machine.state.kind === 'ready') }
+  for (const listener of listeners) listener()
+}
 
-/** Saved machines plus live status, polled while the page is open. */
-export function useMachines() {
-  const machines = useMachineList()
-  const [status, setStatus] = useState<Record<string, MachineStatus>>({})
+function connect(url: string) {
+  const learn = (now: Known) => {
+    known.set(url, now)
+    publish()
+  }
+  return follow(
+    url,
+    (snapshot: HiveSnapshot) => learn({ state: { kind: 'ready' }, snapshot }),
+    (connected, error) => {
+      if (connected) return
+      const before = known.get(url) ?? CHECKING
+      learn({ ...before, state: stateAfter(error, before.state) })
+    },
+  )
+}
 
-  const refresh = useCallback(async (list: Machine[]) => {
-    await Promise.all(
-      list.map(async (m) => {
-        const online = await checkHealth(m.url)
-        let devices: HiveDevice[] | undefined
-        const refusal: Pick<MachineStatus, 'pairing' | 'otherVersion'> = {}
-        if (online) {
-          try {
-            devices = await getDevices(m.url)
-          } catch (error) {
-            if (error instanceof HivePairingError) refusal.pairing = error.reason
-            if (error instanceof OtherVersionError) refusal.otherVersion = error.message
-          }
-        }
-        setStatus((prev) => ({
-          ...prev,
-          // One failed request does not mean that the devices are gone.
-          [m.id]: { online, devices: devices ?? prev[m.id]?.devices ?? [], ...refusal },
-        }))
-      }),
-    )
-  }, [])
+/**
+ * Follow the machines on the list, and no other. A page in the background follows none, because a browser opens only
+ * about six connections to one address, over all its pages.
+ */
+function update() {
+  const listed = new Set(readMachines().map((machine) => machine.url))
+  const wanted = listeners.size > 0 && document.visibilityState !== 'hidden' ? listed : new Set<string>()
+  for (const [url, disconnect] of connections) {
+    if (wanted.has(url)) continue
+    disconnect()
+    connections.delete(url)
+  }
+  for (const url of known.keys()) if (!listed.has(url)) known.delete(url)
+  for (const url of wanted) if (!connections.has(url)) connections.set(url, connect(url))
+  publish()
+}
 
-  useEffect(() => {
-    void refresh(machines)
-    const timer = setInterval(() => void refresh(machines), POLL_MS)
-    return () => clearInterval(timer)
-  }, [machines, refresh])
+/** Ask a machine again now, such as after a pairing. */
+export function reconnect(url: string) {
+  connections.get(url)?.()
+  connections.delete(url)
+  known.delete(url)
+  update()
+}
 
-  const onlineCount = machines.filter((m) => status[m.id]?.online).length
-  // Stable between renders, so callers can list it as an effect dependency.
-  const refreshAll = useCallback(() => refresh(machines), [machines, refresh])
-  return { machines, status, onlineCount, refresh: refreshAll }
+function subscribe(listener: () => void) {
+  listeners.add(listener)
+  if (listeners.size === 1) {
+    window.addEventListener('storage', update)
+    document.addEventListener('visibilitychange', update)
+    update()
+  }
+  return () => {
+    listeners.delete(listener)
+    if (listeners.size > 0) return
+    window.removeEventListener('storage', update)
+    document.removeEventListener('visibilitychange', update)
+    known.clear()
+    update()
+  }
+}
+
+/** The machines of this browser with their state, also when another tab changes the list. */
+export function useMachines(): Machines {
+  return useSyncExternalStore(
+    subscribe,
+    () => current,
+    () => NONE,
+  )
+}
+
+// What a machine says of one model
+
+export interface ModelOnMachine {
+  /** `absent`: the machine has no such model */
+  stage: 'absent' | 'downloading' | 'ready' | 'starting' | 'running'
+  percent?: number
+  /** The job that downloads it */
+  jobId?: string
+  /** Why its last worker failed */
+  failure?: string
+}
+
+export function modelOn(snapshot: HiveSnapshot | undefined, id: string): ModelOnMachine {
+  const model = snapshot?.models.find((model) => model.id === id)
+  if (!snapshot || !model) return { stage: 'absent' }
+  if (model.state === 'downloading') {
+    return {
+      stage: 'downloading',
+      ...(model.percent != null && { percent: Math.round(model.percent) }),
+      ...(model.job_id && { jobId: model.job_id }),
+    }
+  }
+  const workers = snapshot.workers.filter((worker) => worker.model === id)
+  if (workers.some((worker) => worker.state === 'ready')) return { stage: 'running' }
+  if (workers.some((worker) => worker.state === 'starting')) return { stage: 'starting' }
+  const failure = workers.find((worker) => worker.state === 'failed')?.reason
+  return { stage: 'ready', ...(failure && { failure }) }
+}
+
+/** A request of this page that failed */
+export interface Failure {
+  doing: 'download' | 'start'
+  /** Of a download that the machine had accepted */
+  jobId?: string | undefined
+  message: string
+}
+
+/** Whether the machine has gone on with the model since the request failed, from here or from another place. */
+export function isOvertaken({ doing, jobId }: Failure, on: ModelOnMachine): boolean {
+  if (on.stage === 'absent') return false
+  if (on.stage === 'ready') return doing === 'download'
+  // The end of a job can arrive before the machine tells that the download is gone.
+  return on.stage !== 'downloading' || on.jobId !== jobId
 }

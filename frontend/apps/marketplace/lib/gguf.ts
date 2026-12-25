@@ -86,6 +86,10 @@ export function obstacleTo(architecture: string | undefined, files: GgufFiles | 
   }
 }
 
+/** Shown above a link to the terms */
+export const GATED_NOTE =
+  'This model is gated: accept its terms first, and start rbee-hive with a token of that account in HF_TOKEN.'
+
 /** Address of a search for other repositories of the same model */
 export function otherVersionsHref(modelId: string): string {
   const name = nameOf(modelId).replace(/-GGUF$/i, '')

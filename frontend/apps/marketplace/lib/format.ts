@@ -11,3 +11,10 @@ export function formatBytes(bytes: number): string {
   const digits = unit < 3 ? 0 : value < 10 ? 2 : 1
   return `${value.toFixed(digits)} ${UNITS[unit]}`
 }
+
+/** "12", "3.4K", "1.2M" */
+export function formatNumber(count: number): string {
+  if (count >= 1_000_000) return `${(count / 1_000_000).toFixed(1)}M`
+  if (count >= 1000) return `${(count / 1000).toFixed(1)}K`
+  return String(count)
+}

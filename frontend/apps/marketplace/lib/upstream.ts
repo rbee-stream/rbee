@@ -4,6 +4,9 @@
 /** In every page that lacks something because HuggingFace did not give it. Such a page is not kept at the edge. */
 export const INCOMPLETE = 'UPSTREAM_INCOMPLETE'
 
+/** The same for Markdown, as a header of its answer */
+export const INCOMPLETE_HEADER = 'x-upstream-incomplete'
+
 /** The digest that Next puts in the page of an UpstreamError, where the message is left out. */
 export const UNAVAILABLE = 'UPSTREAM_UNAVAILABLE'
 
@@ -24,6 +27,12 @@ export class UpstreamError extends Error {
 /** Whether the thing that was asked for does not exist. HuggingFace answers 401 for an unknown or private repository. */
 export function isMissing(error: unknown): boolean {
   return error instanceof UpstreamError && [400, 401, 404, 410].includes(error.status ?? 0)
+}
+
+/** For `catch`: null for a thing that does not exist. An outage stays an error. */
+export function nullIfMissing(error: unknown): null {
+  if (isMissing(error)) return null
+  throw error
 }
 
 /** GET an address; an answer that is not ok is an UpstreamError. Kept for an hour where Next has a cache. */

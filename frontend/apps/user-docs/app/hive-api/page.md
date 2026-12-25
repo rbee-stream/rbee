@@ -286,6 +286,15 @@ A program, and the page of the hive itself, get `token_required` (401) when the 
 
 ### From HTTPS pages
 
-Chrome, Edge and Firefox let a page with HTTPS call `http://localhost:7835`, and refuse `http://` on other machines. Safari refuses
-both. To control another machine
-from a website, its hive needs an address with HTTPS, from a [proxy](/settings#behind-a-proxy).
+What a page with HTTPS, such as rbee.stream, can call on `http://` depends on the browser:
+
+| Browser | Its own computer | Other machines on your network |
+|---|---|---|
+| Chrome, Edge | Yes, after it asks the person | Yes, after it asks the person |
+| Firefox | Yes | No |
+| Safari, and every browser on an iPhone or iPad | No | No |
+
+For another machine, Chrome and Edge need `targetAddressSpace: 'local'` in the options of `fetch`, unless its address is an IP
+address or ends in `.local`.
+
+A hive with an HTTPS address, from a [proxy](/settings#behind-a-proxy), can be called from every browser.

@@ -1,7 +1,8 @@
 // Every action on a hive is a job: POST /v1/jobs with {"operation": "...", ...fields}, then read the
 // job's server-sent event stream until its one end event.
 import type { ErrorCode, HiveOperation, JobAccepted, JobEvent } from './generated'
-import { authHeaders, fetchWithTimeout, throwIfRefused } from './http'
+import { CANCEL_WAIT_MS } from './generated'
+import { send, throwIfRefused } from './http'
 import { LOST_CONNECTION, readEvents } from './sse'
 
 export type JobOutcome =
@@ -19,13 +20,10 @@ export async function runJob(
   signal?: AbortSignal,
 ): Promise<JobOutcome> {
   // Not tied to the signal: without the job id from the answer the job could not be cancelled.
-  const res = await fetchWithTimeout(
-    `${hiveUrl}/v1/jobs`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...authHeaders(hiveUrl) },
-      body: JSON.stringify(operation),
-    },
+  const res = await send(
+    hiveUrl,
+    '/v1/jobs',
+    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(operation) },
     8000,
   )
   await throwIfRefused(hiveUrl, res, 'The machine rejected the request')
@@ -50,9 +48,10 @@ export async function followJob(
   }
   signal?.addEventListener('abort', cancel)
   try {
-    const res = await fetchWithTimeout(
-      `${hiveUrl}/v1/jobs/${encodeURIComponent(jobId)}/stream`,
-      { headers: { Accept: 'text/event-stream', ...authHeaders(hiveUrl) } },
+    const res = await send(
+      hiveUrl,
+      `/v1/jobs/${encodeURIComponent(jobId)}/stream`,
+      { headers: { Accept: 'text/event-stream' } },
       15_000,
       stream,
     )
@@ -92,11 +91,7 @@ export async function followJob(
 
 /** Ask the machine to stop a job. No error when it no longer knows the job: then there is nothing to stop. */
 export async function cancelJob(hiveUrl: string, jobId: string): Promise<void> {
-  const res = await fetchWithTimeout(
-    `${hiveUrl}/v1/jobs/${encodeURIComponent(jobId)}`,
-    { method: 'DELETE', headers: authHeaders(hiveUrl) },
-    15_000,
-  )
+  const res = await send(hiveUrl, `/v1/jobs/${encodeURIComponent(jobId)}`, { method: 'DELETE' }, CANCEL_WAIT_MS + 5000)
   if (res.status === 404) return
   await throwIfRefused(hiveUrl, res, 'The machine did not cancel the job')
 }

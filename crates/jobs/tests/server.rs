@@ -2,7 +2,7 @@ mod common;
 
 use anyhow::{anyhow, Context};
 use common::*;
-use rbee_contract::{ErrorCode, JobError, JobEvent};
+use rbee_contract::{ErrorCode, JobError, JobEvent, PROTOCOL};
 use rbee_jobs::{sse, sse_events, Jobs, Policy};
 use serde_json::{json, Value};
 use std::process::Stdio;
@@ -340,6 +340,45 @@ async fn unknown_jobs_and_bad_requests_are_refused() {
         let answer = request.send().await.unwrap();
         assert_eq!(answer.status(), 404);
         assert_eq!(answer.json::<Value>().await.unwrap()["error"], "not_found");
+    }
+}
+
+/// Its sender takes the answer for a failure, so the work must not start.
+#[tokio::test]
+async fn a_request_of_another_protocol_starts_no_job() {
+    let jobs = Jobs::default();
+    let accepted = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let (starter, count) = (jobs.clone(), accepted.clone());
+    let client = daemon(&jobs, move |_| {
+        count.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        starter.start(Policy::ToEnd, |_| async { Ok(()) })
+    })
+    .await;
+    let http = reqwest::Client::new();
+    let post = |body: &'static str, protocol: Option<String>| {
+        let mut request = http.post(format!("{}/v1/jobs", client.base_url));
+        if let Some(protocol) = protocol {
+            request = request.header("x-rbee-protocol", protocol);
+        }
+        let request = request.header("content-type", "application/json").body(body);
+        async move { request.send().await.unwrap() }
+    };
+    for protocol in [(PROTOCOL - 1).to_string(), (PROTOCOL + 1).to_string(), "x".into()] {
+        // A body that this version can not read does not change the reason.
+        for body in ["{}", "{"] {
+            let answer = post(body, Some(protocol.clone())).await;
+            assert_eq!(answer.status(), 400);
+            assert_eq!(answer.headers()["x-rbee-version"], "0.2.0");
+            let answer = answer.json::<Value>().await.unwrap();
+            assert_eq!(answer["error"], "invalid_request");
+            let message = answer["message"].as_str().unwrap();
+            assert!(message.contains(&format!("of protocol {protocol} and this program of {PROTOCOL}")), "{message}");
+        }
+    }
+    assert_eq!(accepted.load(std::sync::atomic::Ordering::SeqCst), 0);
+    // curl and other clients send no number.
+    for protocol in [None, Some(PROTOCOL.to_string())] {
+        assert_eq!(post("{}", protocol).await.status(), 200);
     }
 }
 

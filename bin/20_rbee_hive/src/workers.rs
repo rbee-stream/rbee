@@ -9,7 +9,7 @@ use nix::sys::signal::{kill, Signal};
 use nix::unistd::Pid;
 use rbee_contract::{
     Backend, Device, ErrorCode, InferRequest, InstalledWorker, InstalledWorkers, JobError, WorkerHealth, WorkerInfo,
-    WorkerKind, WorkerRequest, WorkerSpawned, WorkerState, EXIT_PORT_TAKEN,
+    WorkerKind, WorkerRequest, WorkerSpawned, WorkerState, EXIT_PORT_TAKEN, LAST_ANSWER,
 };
 use rbee_daemon::Source;
 use rbee_jobs::{JobClient, JobCtx, Jobs, Policy};
@@ -38,7 +38,7 @@ struct Limits {
     look_ready: Duration,
     /// How long the work of a worker may get no step further
     stuck: Duration,
-    /// How long a stopped worker may go on. It gives its running answer 10 s.
+    /// How long a stopped worker may go on
     stop: Duration,
     /// Between two messages that a worker still loads
     still: Duration,
@@ -48,9 +48,11 @@ const LIMITS: Limits = Limits {
     look_starting: Duration::from_millis(500),
     look_ready: Duration::from_secs(5),
     stuck: Duration::from_secs(3 * 60),
-    stop: Duration::from_secs(15),
+    stop: LAST_ANSWER.saturating_add(Duration::from_secs(5)),
     still: Duration::from_secs(10),
 };
+/// How much longer a stop of all workers waits for them, when even their kill takes time
+const KILL_TIME: Duration = Duration::from_secs(3);
 
 /// The settings of the hive that are for its workers
 pub(crate) struct WorkerSettings {
@@ -311,7 +313,7 @@ impl Workers {
         });
         let mut table = self.table.subscribe();
         let ended = table.wait_for(|workers| !workers.iter().any(Worker::runs));
-        if timeout(self.limits.stop * 2, ended).await.is_err() {
+        if timeout(self.limits.stop + KILL_TIME, ended).await.is_err() {
             tracing::warn!("Some workers did not end in time");
         }
     }

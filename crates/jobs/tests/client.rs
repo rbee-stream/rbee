@@ -1,7 +1,7 @@
 mod common;
 
 use common::*;
-use rbee_contract::{ErrorCode, JobError, JobEvent};
+use rbee_contract::{AccessCode, ErrorCode, JobError, JobEvent, RefusalCode, PROTOCOL};
 use rbee_jobs::{Cancel, ClientError, Jobs, Policy};
 use serde_json::{json, Value};
 use std::future::Future;
@@ -424,9 +424,60 @@ async fn a_refusal_shows_what_the_server_said() {
     let message = "This hive requires RBEE_TOKEN as a bearer token.";
     assert_eq!(
         error,
-        ClientError::Refused { name: "hive 'pc'".into(), status: 401, message: message.into() }
+        ClientError::Refused {
+            name: "hive 'pc'".into(),
+            status: 401,
+            code: RefusalCode::Access(AccessCode::TokenRequired),
+            message: message.into()
+        }
     );
     assert_eq!(error.to_string(), format!("hive 'pc' refused the request (401): {message}"));
+}
+
+#[tokio::test]
+async fn a_refusal_has_its_code_or_that_of_its_status() {
+    let refused = |status: u16, body: &'static str| async move {
+        let client = raw_server(move |_, mut connection| async move {
+            let head = head(&format!("{status} X"));
+            send(&mut connection, &format!("{head}content-length: {}\r\n\r\n{body}", body.len())).await;
+        })
+        .await;
+        let error = client.start(&json!({})).await.err().unwrap();
+        (error.code(), error.to_string())
+    };
+    for code in ErrorCode::ALL {
+        let status = code.http_status();
+        let message = format!("hive 'pc' refused the request ({status}): no");
+        assert_eq!(refused(status, "no").await, (code, message));
+    }
+    assert_eq!(refused(418, r#"{"error":"conflict","message":"in use"}"#).await.0, ErrorCode::Conflict);
+    assert_eq!(refused(401, "no").await.0, ErrorCode::Internal);
+}
+
+#[tokio::test]
+async fn every_request_has_the_number_of_the_protocol() {
+    let seen = Seen::default();
+    let log = seen.clone();
+    let client = raw_server(move |request, mut connection| {
+        let number = request.lines().find_map(|line| line.strip_prefix("x-rbee-protocol: "));
+        log.lock().unwrap().push(format!("{} {number:?}", first_line(&request)));
+        async move {
+            match first_line(&request).as_str() {
+                "POST /v1/jobs" => accept_job(&mut connection).await,
+                "DELETE /v1/jobs/job-1" => send(&mut connection, &head("500 X")).await,
+                _ => {
+                    open_stream(&mut connection).await;
+                    sleep(Duration::from_secs(5)).await;
+                }
+            }
+        }
+    })
+    .await;
+    let mut job = client.start(&json!({})).await.unwrap();
+    job.cancel().await.unwrap_err();
+    let number = Some(PROTOCOL.to_string());
+    let requests = ["POST /v1/jobs", "GET /v1/jobs/job-1/stream", "DELETE /v1/jobs/job-1"];
+    assert_eq!(*seen.lock().unwrap(), requests.map(|request| format!("{request} {number:?}")));
 }
 
 #[tokio::test]

@@ -47,7 +47,7 @@ pub async fn main(args: Args, env: HashMap<String, String>) -> Result<i32> {
 /// Runs the queen until it is told to stop.
 async fn run(args: RunArgs, env: HashMap<String, String>) -> Result<()> {
     let source = Source::read(&QUEEN, env.clone())?;
-    rbee_daemon::log_to_stderr(&source)?;
+    rbee_jobs::log_to_stderr(source.parse("RUST_LOG")?);
     let settings = Settings::read(&QUEEN, &source, args.port)?;
     let machines = Machines::follow(move || rbee_daemon::machines::load(&Source::read(&QUEEN, env.clone())?))?;
 
@@ -55,7 +55,7 @@ async fn run(args: RunArgs, env: HashMap<String, String>) -> Result<()> {
     let (jobs, stopping) = (Jobs::default(), CancellationToken::new());
     let app = app(&settings, QueenState::new(machines, stopping.clone()), jobs.clone());
 
-    rbee_daemon::stop_on_signals(stopping.clone())?;
+    rbee_jobs::stop_on_signals(stopping.clone())?;
     rbee_daemon::serve(listener, app, &jobs, async {}, stopping).await
 }
 

@@ -21,5 +21,19 @@
       "error": "origin_not_allowed",
       "message": "Origin https://evil.example may not use this hive. Add it to RBEE_ALLOWED_ORIGINS to allow it."
     }
+  },
+  "invalid_code": {
+    "status": 401,
+    "body": {
+      "error": "invalid_code",
+      "message": "That pairing code is wrong or was already used. Check the code the hive printed."
+    }
+  },
+  "host_not_allowed": {
+    "status": 403,
+    "body": {
+      "error": "host_not_allowed",
+      "message": "This hive does not know the name 'evil.example'. If it is yours, set RBEE_TRUSTED_HOSTS=evil.example"
+    }
   }
 }

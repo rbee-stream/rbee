@@ -170,11 +170,10 @@ async fn health_tells_loading_ready_and_the_time_without_progress() {
 
     worker.load.send(Load::Ready).unwrap();
     sleep(Duration::from_millis(50)).await;
-    let (status, WorkerHealth::Ready { busy, model, version, .. }) = worker.health().await else {
+    let (status, WorkerHealth::Ready { busy, model, .. }) = worker.health().await else {
         panic!("not ready")
     };
     assert_eq!((status, busy, model.as_str()), (200, false, MODEL));
-    assert_eq!(version, env!("CARGO_PKG_VERSION"));
 
     // An answer starts the time anew, and it grows while the engine blocks
     sleep(Duration::from_millis(300)).await;

@@ -35,7 +35,7 @@ impl HiveState {
             release_url: "http://127.0.0.1:1".into(),
             platform: crate::worker_builds::Platform { os: "linux", arch: "x86_64", avx2: true },
             library_path: "/made/up".into(),
-            http: rbee_jobs::JobClient::http(),
+            http: crate::download::client().build().unwrap(),
             locks: Default::default(),
         }
     }

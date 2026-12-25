@@ -35,7 +35,10 @@ fn generated_types_are_current() {
         .register::<JobAccepted>()
         .register::<JobEvent>()
         .register::<ModelList>()
+        .register::<PairRequest>()
+        .register::<Paired>()
         .register::<QueenSnapshot>()
+        .register::<Refusal>()
         .register::<WorkerList>()
         .register::<WorkerSpawned>();
     let mut expected = Typescript::default()
@@ -43,6 +46,11 @@ fn generated_types_are_current() {
         .bigint(BigIntExportBehavior::Number)
         .export(&types)
         .unwrap();
+    expected += &constant("PROTOCOL", PROTOCOL);
+    expected += &constant("PROTOCOL_HEADER", PROTOCOL_HEADER);
+    expected += &constant("VERSION_HEADER", VERSION_HEADER);
+    expected += &constant("PULSE_MS", PULSE.as_millis() as u64);
+    expected += &constant("CANCEL_WAIT_MS", CANCEL_WAIT.as_millis() as u64);
     expected += &constant("QUEEN_PORT", QUEEN_PORT);
     expected += &constant("HIVE_PORT", HIVE_PORT);
     expected += &constant("RELEASED_BUILDS", RELEASED_BUILDS);

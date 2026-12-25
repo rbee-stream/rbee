@@ -8,9 +8,11 @@ import type {
   InstalledWorkers,
   ModelInfo,
   ModelList,
+  Paired,
+  PairRequest,
 } from './generated'
 import { HIVE_PORT } from './generated'
-import { authHeaders, fetchWithTimeout, forgetHiveToken, setHiveToken, throwIfRefused } from './http'
+import { authHeaders, forgetHiveToken, send, setHiveToken, throwIfRefused } from './http'
 import { type JobOutcome, type OnProgress, runJob } from './jobs'
 
 export const DEFAULT_HIVE_URL = `http://localhost:${HIVE_PORT}`
@@ -51,16 +53,18 @@ export class HiveBadCodeError extends Error {}
  * dashes and spaces don't matter). Stores the token for later requests.
  */
 export async function pairHive(hiveUrl: string, code: string): Promise<void> {
-  const res = await fetchWithTimeout(
-    `${hiveUrl}/v1/pair`,
-    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) },
+  const request: PairRequest = { code }
+  const res = await send(
+    hiveUrl,
+    '/v1/pair',
+    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(request) },
     8000,
   )
   if (res.status === 401) {
     throw new HiveBadCodeError('That pairing code is wrong or was already used. Check the code the machine printed.')
   }
   await throwIfRefused(hiveUrl, res, 'Pairing failed')
-  const { token } = (await res.json()) as { token: string }
+  const { token } = (await res.json()) as Paired
   setHiveToken(hiveUrl, token)
 }
 
@@ -70,7 +74,7 @@ export async function unpairHive(hiveUrl: string): Promise<void> {
   forgetHiveToken(hiveUrl)
   if (!headers.Authorization) return
   try {
-    await fetchWithTimeout(`${hiveUrl}/v1/pair`, { method: 'DELETE', headers }, 4000)
+    await send(hiveUrl, '/v1/pair', { method: 'DELETE', headers }, 4000)
   } catch {
     // Offline machine: the token is gone from this browser either way.
   }
@@ -80,10 +84,10 @@ export async function unpairHive(hiveUrl: string): Promise<void> {
 // The machine
 // ---------------------------------------------------------------------------------------------
 
-/** True when a hive answers at this address. */
+/** True when a hive answers at this address, of whatever version. */
 export async function checkHealth(hiveUrl: string): Promise<boolean> {
   try {
-    const res = await fetchWithTimeout(`${hiveUrl}/health`, {}, 2500)
+    const res = await fetch(`${hiveUrl}/health`, { signal: AbortSignal.timeout(2500) })
     return res.ok && (await res.text()).trim() === 'ok'
   } catch {
     return false
@@ -91,7 +95,7 @@ export async function checkHealth(hiveUrl: string): Promise<boolean> {
 }
 
 export async function getDevices(hiveUrl: string): Promise<HiveDevice[]> {
-  const res = await fetchWithTimeout(`${hiveUrl}/v1/capabilities`, { headers: authHeaders(hiveUrl) }, 8000)
+  const res = await send(hiveUrl, '/v1/capabilities', {}, 8000)
   await throwIfRefused(hiveUrl, res, 'Capabilities request failed')
   return ((await res.json()) as Capabilities).devices
 }

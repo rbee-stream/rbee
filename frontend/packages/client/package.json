@@ -9,6 +9,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./generated": "./src/generated.ts",
+    "./fake-answer": "./src/fake-answer.ts",
     "./markdown": "./src/markdown.ts",
     "./fixtures/*": "./fixtures/*"
   },

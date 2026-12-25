@@ -10,7 +10,7 @@ import { modelFamily, track } from '@/lib/analytics'
 import { formatBytes } from '@/lib/format-bytes'
 import { type GgufFile, type GgufFiles, memoryForGb, obstacleTo, otherVersionsHref, pickGgufFile } from '@/lib/gguf'
 import type { HuggingFaceModel } from '@/lib/huggingface'
-import { type Machine, useMachines } from '@/lib/useMachines'
+import { isUsable, type Machine, useMachines } from '@/lib/useMachines'
 import { modelMemory, workerWarning } from '@/lib/workers'
 
 /** What was asked of which machine. `model` is "org/repo:file.gguf". */
@@ -40,8 +40,9 @@ export function InstallPanel({
   const obstacle = obstacleTo(model.architecture, files)
   const { machines, status } = useMachines()
   // Machines that are up and accept orders from this browser.
-  const online = machines.filter((m) => status[m.id]?.online && !status[m.id]?.pairing)
+  const online = machines.filter((m) => isUsable(status[m.id]))
   const unpaired = machines.filter((m) => status[m.id]?.online && status[m.id]?.pairing)
+  const otherVersions = machines.filter((m) => status[m.id]?.otherVersion)
   const [chosenId, setChosenId] = useState<string | null>(null)
   const [chosenPath, setChosenPath] = useState<string | null>(null) // null = pick for the machine
   const [phase, setPhase] = useState<Phase>(IDLE)
@@ -188,8 +189,15 @@ export function InstallPanel({
         </p>
       )}
 
+      {otherVersions.map((m) => (
+        <p key={m.id} className="text-sm text-muted-foreground">
+          {m.name}: {status[m.id]?.otherVersion}
+        </p>
+      ))}
+
       {online.length === 0 ? (
-        unpaired.length === 0 && (
+        unpaired.length === 0 &&
+        otherVersions.length === 0 && (
           <p className="text-sm text-muted-foreground">
             None of your machines are online right now.{' '}
             <Link href="/machines" className="text-amber-400 hover:text-amber-300">

@@ -9,13 +9,11 @@ use axum::{
     extract::Request,
     http::StatusCode,
     middleware::{from_fn, Next},
-    response::{IntoResponse, Response},
     routing::get,
     Json, Router,
 };
-use rbee_contract::{resolve, ErrorCode, JobError, WorkerHealth, WorkerRequest};
-use rbee_jobs::{bearer, protocol_layer, same_secret, Jobs, Policy};
-use serde_json::json;
+use rbee_contract::{resolve, AccessCode, ErrorCode, JobError, Refusal, WorkerHealth, WorkerRequest};
+use rbee_jobs::{bearer, protocol_layer, refusal, same_secret, Jobs, Policy};
 use tokio_util::sync::CancellationToken;
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -39,11 +37,11 @@ pub(crate) fn routes(worker: Worker, token: String) -> Router {
     let mut jobs = rbee_jobs::routes(worker.jobs.clone(), move |request| worker.accept(request));
     if !token.is_empty() {
         jobs = jobs.layer(from_fn(move |request: Request, next: Next| {
-            let refusal = refusal(&request, &token);
+            let known = check_token(&request, &token);
             async move {
-                match refusal {
-                    Some(refusal) => refusal,
-                    None => next.run(request).await,
+                match known {
+                    Ok(()) => next.run(request).await,
+                    Err(refused) => refusal(refused),
                 }
             }
         }));
@@ -51,15 +49,14 @@ pub(crate) fn routes(worker: Worker, token: String) -> Router {
     Router::new().route("/health", get(health)).merge(jobs).layer(protocol_layer(VERSION))
 }
 
-/// The answer to a request without the right token
-fn refusal(request: &Request, expected: &str) -> Option<Response> {
-    let (error, message) = match bearer(request.headers()) {
-        Some(token) if same_secret(token, expected) => return None,
-        Some(_) => ("invalid_token", "The bearer token is not this worker's RBEE_WORKER_TOKEN."),
-        None => ("token_required", "This worker requires RBEE_WORKER_TOKEN as a bearer token."),
+fn check_token(request: &Request, expected: &str) -> Result<(), Refusal> {
+    let (code, message) = match bearer(request.headers()) {
+        Some(token) if same_secret(token, expected) => return Ok(()),
+        Some(_) => (AccessCode::InvalidToken, "The bearer token is not this worker's RBEE_WORKER_TOKEN."),
+        None => (AccessCode::TokenRequired, "This worker requires RBEE_WORKER_TOKEN as a bearer token."),
     };
-    tracing::warn!("Refused a request: {error}");
-    Some((StatusCode::UNAUTHORIZED, Json(json!({"error": error, "message": message}))).into_response())
+    tracing::warn!("Refused a request: {message}");
+    Err(Refusal::new(code, message))
 }
 
 impl Worker {
@@ -69,8 +66,8 @@ impl Worker {
         match phase {
             Phase::Loading => (StatusCode::SERVICE_UNAVAILABLE, Json(WorkerHealth::Loading { idle_ms })),
             Phase::Ready | Phase::Busy => {
-                let (model, version) = (self.model.clone(), VERSION.to_string());
-                (StatusCode::OK, Json(WorkerHealth::Ready { busy: phase == Phase::Busy, idle_ms, model, version }))
+                let model = self.model.clone();
+                (StatusCode::OK, Json(WorkerHealth::Ready { busy: phase == Phase::Busy, idle_ms, model }))
             }
         }
     }

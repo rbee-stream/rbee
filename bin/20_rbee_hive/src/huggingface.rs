@@ -1,6 +1,6 @@
 //! The files of models on Hugging Face
 
-use crate::{download, VERSION};
+use crate::download;
 use anyhow::{Context, Result};
 use rbee_contract::{ErrorCode, JobError};
 use rbee_daemon::Source;
@@ -9,7 +9,6 @@ use reqwest::header::{HeaderMap, ACCEPT_ENCODING, CONTENT_LENGTH, ETAG, LOCATION
 use reqwest::{redirect, Client, Method, Response, StatusCode, Url};
 use serde::Deserialize;
 use std::path::PathBuf;
-use std::time::Duration;
 
 const REDIRECTS: u32 = 10;
 
@@ -58,12 +57,8 @@ impl HuggingFace {
             matches!(endpoint.scheme(), "http" | "https"),
             "HF_ENDPOINT={endpoint} is not valid: it is no address of a website"
         );
-        let http = Client::builder()
-            .user_agent(format!("rbee-hive/{VERSION}"))
-            .connect_timeout(Duration::from_secs(10))
-            // Followed here, because the first answer tells what the last one does not.
-            .redirect(redirect::Policy::none())
-            .build()?;
+        // Followed here, because the first answer tells what the last one does not.
+        let http = download::client().redirect(redirect::Policy::none()).build()?;
         Ok(Self { endpoint, token, login: None, http })
     }
 

@@ -9,6 +9,7 @@ import {
   HivePairingError,
   needsPairing,
   normalizeHiveUrl,
+  OtherVersionError,
   pairHive,
 } from '@rbee/client'
 import Link from 'next/link'
@@ -89,10 +90,12 @@ export function ConnectFlow() {
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
   const [blocked, setBlocked] = useState(false)
+  const [otherVersion, setOtherVersion] = useState<string | null>(null)
 
   const lookFor = async (candidate: string) => {
     setNotFound(false)
     setBlocked(false)
+    setOtherVersion(null)
     setSaveError(null)
     const target = normalizeHiveUrl(candidate)
     setBadAddress(target === null)
@@ -109,9 +112,11 @@ export function ConnectFlow() {
       } catch (error) {
         setDevices([])
         setNeedsCode(true)
-        if (error instanceof HivePairingError && !needsPairing(error)) {
+        const refused = error instanceof HivePairingError && !needsPairing(error)
+        if (refused || error instanceof OtherVersionError) {
           track('machine_pair_fail', 'error')
-          setBlocked(true)
+          setBlocked(refused)
+          if (!refused) setOtherVersion(error.message)
           setChecking(false)
           return
         }
@@ -293,6 +298,14 @@ export function ConnectFlow() {
                   <li>For another computer, its firewall must allow port {HIVE_PORT}.</li>
                 </ul>
               </div>
+            )}
+            {otherVersion && (
+              <p
+                role="alert"
+                className="rounded border border-[#5c2a2a] bg-[#2a1414] p-4 text-sm leading-relaxed text-red-200"
+              >
+                {otherVersion}
+              </p>
             )}
             {blocked && (
               <p

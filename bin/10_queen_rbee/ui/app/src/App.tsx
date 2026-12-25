@@ -1,4 +1,11 @@
-import { type MachineStatus, type QueenSnapshot, signInToQueen, subscribe } from '@rbee/client'
+import {
+  type MachineStatus,
+  needsPairing,
+  OtherVersionError,
+  type QueenSnapshot,
+  signInToQueen,
+  subscribe,
+} from '@rbee/client'
 import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Input, Label } from '@rbee/ui/atoms'
 import { type FormEvent, useEffect, useState } from 'react'
 
@@ -6,26 +13,31 @@ import { type FormEvent, useEffect, useState } from 'react'
 const QUEEN_URL = window.location.origin
 
 /**
- * The last state the queen sent (null before the first), whether it answers (null until that is known), and whether it
- * refuses because it asks for its key.
+ * The last state the queen sent (null before the first), whether it answers (null until that is known), and what keeps
+ * this page from it: the queen asks for its key, or was updated.
  */
 function useQueenState() {
   const [snapshot, setSnapshot] = useState<QueenSnapshot | null>(null)
   const [connected, setConnected] = useState<boolean | null>(null)
-  const [locked, setLocked] = useState(false)
+  const [error, setError] = useState<unknown>()
   useEffect(
     () =>
-      subscribe<QueenSnapshot>(QUEEN_URL, setSnapshot, (now, refused) => {
+      subscribe<QueenSnapshot>(QUEEN_URL, setSnapshot, (now, error) => {
         setConnected(now)
-        setLocked(refused)
+        setError(error)
       }),
     [],
   )
-  return { snapshot, connected, locked }
+  return {
+    snapshot,
+    connected,
+    locked: needsPairing(error),
+    otherVersion: error instanceof OtherVersionError ? error.message : undefined,
+  }
 }
 
 export default function App() {
-  const { snapshot, connected, locked } = useQueenState()
+  const { snapshot, connected, locked, otherVersion } = useQueenState()
   const machines = locked ? undefined : snapshot?.machines
   return (
     <div className="min-h-screen bg-background text-foreground font-sans p-6 space-y-6">
@@ -38,9 +50,10 @@ export default function App() {
       {locked && <KeyForm />}
       {connected === false && !locked && (
         <p role="alert" className="text-sm text-destructive">
-          {machines
-            ? 'Lost the connection to the queen. This is what it sent last. Trying again…'
-            : 'The queen does not answer. Trying again…'}
+          {otherVersion ??
+            (machines
+              ? 'Lost the connection to the queen. This is what it sent last. Trying again…'
+              : 'The queen does not answer. Trying again…')}
         </p>
       )}
       {machines?.length === 0 && <p className="text-muted-foreground">No machine is on the list of this queen.</p>}

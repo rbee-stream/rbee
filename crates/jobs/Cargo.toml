@@ -3,7 +3,7 @@ name = "rbee-jobs"
 version.workspace = true
 edition = "2021"
 license = "GPL-3.0-or-later"
-description = "Jobs over HTTP: how a daemon runs them and how another program follows them"
+description = "Jobs over HTTP: how a program runs them from its start to its end, and how another program follows them"
 
 [lints]
 workspace = true
@@ -18,11 +18,14 @@ rbee-contract = { path = "../contract" }
 reqwest = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
+socket2 = { version = "0.6", features = ["all"] }
 thiserror = "1.0"
 tokio = { workspace = true }
 tokio-util = "0.7"
 tower-http = { version = "0.6", features = ["set-header"] }
 tower-layer = "0.3"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 uuid = { workspace = true }
 
 [dev-dependencies]

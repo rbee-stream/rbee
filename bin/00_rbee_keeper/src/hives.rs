@@ -2,11 +2,11 @@
 //! the same for this machine and for others, where they run over ssh.
 
 use anyhow::{bail, Context, Result};
-use rbee_contract::MachineSource;
+use rbee_contract::{MachineSource, PairCode};
 use rbee_daemon::machines::{self, INSTALL, LOCALHOST};
 use rbee_daemon::{Machine, Shared, Source, Status, HIVE, QUEEN};
 use rbee_jobs::ClientError;
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use std::net::{IpAddr, SocketAddr};
 use std::path::Path;
 
@@ -167,11 +167,7 @@ pub(crate) async fn status(name: &str) -> Result<Status> {
 
 /// The code with which a browser gets a token of its own from the hive of a machine
 pub(crate) async fn pairing_code(name: &str) -> Result<String> {
-    #[derive(Deserialize)]
-    struct Pairing {
-        code: String,
-    }
-    Ok(hive_client(name)?.get::<Pairing>("/v1/pair/code").await?.code)
+    Ok(hive_client(name)?.get::<PairCode>("/v1/pair/code").await?.code)
 }
 
 /// The installer of the releases, which also runs for `curl https://rbee.stream/install`

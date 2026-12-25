@@ -1,7 +1,9 @@
+import { answering } from '@rbee/client/fake-answer'
 import capabilities from '@rbee/client/fixtures/capabilities.json'
 import hiveState from '@rbee/client/fixtures/hive_state.json'
 import modelList from '@rbee/client/fixtures/model_list.json'
 import installed from '@rbee/client/fixtures/worker_list_installed.json'
+import { PROTOCOL } from '@rbee/client/generated'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import App from './App'
@@ -20,6 +22,7 @@ let operations: Record<string, unknown>[]
 let send: (state: unknown) => void
 let drop: () => void
 let reachable: boolean
+let protocol: number
 /** The token that the hive asks for, when it does */
 let token: string | null
 
@@ -30,6 +33,7 @@ const button = (name: RegExp) => screen.getByRole<HTMLButtonElement>('button', {
 beforeEach(() => {
   operations = []
   reachable = true
+  protocol = PROTOCOL
   token = null
   const stored = new Map<string, string>()
   vi.stubGlobal('localStorage', {
@@ -40,39 +44,45 @@ beforeEach(() => {
     model_list: result({ models: [READY] }),
     worker_list_installed: result(installed),
   }
-  vi.stubGlobal('fetch', async (url: string, init: RequestInit = {}) => {
-    if (!reachable) throw new TypeError('Failed to fetch')
-    const { pathname, origin } = new URL(url)
-    expect(origin).toBe(window.location.origin)
-    if (pathname === '/v1/pair') {
-      if (JSON.parse(String(init.body)).code !== 'JX6H-3KY4') {
-        return Response.json({ error: 'invalid_code' }, { status: 401 })
-      }
-      token = 'rbee_1'
-      return Response.json({ token })
-    }
-    if (token && new Headers(init.headers).get('authorization') !== `Bearer ${token}`) {
-      return Response.json({ error: 'token_required', message: '' }, { status: 401 })
-    }
-    if (pathname === '/v1/capabilities') return Response.json(capabilities)
-    if (pathname === '/v1/state/stream') {
-      return new Response(
-        new ReadableStream({
-          start(controller) {
-            send = (state) => controller.enqueue(new TextEncoder().encode(stream(state)))
-            drop = () => controller.close()
-            send(hiveState)
-          },
-        }),
-      )
-    }
-    if (pathname === '/v1/jobs') {
-      operations.push(JSON.parse(String(init.body)))
-      return Response.json({ job_id: String(operations.length - 1) })
-    }
-    const job = operations[Number(pathname.split('/')[3])]
-    return new Response((await answers[String(job?.operation)]) ?? DONE)
-  })
+  vi.stubGlobal(
+    'fetch',
+    answering(
+      async (url: string, init: RequestInit = {}) => {
+        if (!reachable) throw new TypeError('Failed to fetch')
+        const { pathname, origin } = new URL(url)
+        expect(origin).toBe(window.location.origin)
+        if (pathname === '/v1/pair') {
+          if (JSON.parse(String(init.body)).code !== 'JX6H-3KY4') {
+            return Response.json({ error: 'invalid_code' }, { status: 401 })
+          }
+          token = 'rbee_1'
+          return Response.json({ token })
+        }
+        if (token && new Headers(init.headers).get('authorization') !== `Bearer ${token}`) {
+          return Response.json({ error: 'token_required', message: '' }, { status: 401 })
+        }
+        if (pathname === '/v1/capabilities') return Response.json(capabilities)
+        if (pathname === '/v1/state/stream') {
+          return new Response(
+            new ReadableStream({
+              start(controller) {
+                send = (state) => controller.enqueue(new TextEncoder().encode(stream(state)))
+                drop = () => controller.close()
+                send(hiveState)
+              },
+            }),
+          )
+        }
+        if (pathname === '/v1/jobs') {
+          operations.push(JSON.parse(String(init.body)))
+          return Response.json({ job_id: String(operations.length - 1) })
+        }
+        const job = operations[Number(pathname.split('/')[3])]
+        return new Response((await answers[String(job?.operation)]) ?? DONE)
+      },
+      () => protocol,
+    ),
+  )
 })
 afterEach(() => {
   cleanup()
@@ -178,4 +188,10 @@ it('pairs with a hive that asks for a token, and then shows it', async () => {
   expect(await screen.findByText('Connected', undefined, { timeout: 4000 })).toBeTruthy()
   expect(await region('Models').findByText(MODEL)).toBeTruthy()
   expect(screen.queryByLabelText('Pairing code')).toBeNull()
+})
+
+it('says to load the page again when the hive was updated', async () => {
+  protocol = PROTOCOL + 1
+  render(<App />)
+  expect((await screen.findByRole('alert')).textContent).toContain('Load the page again')
 })

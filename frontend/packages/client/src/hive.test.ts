@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { PROTOCOL } from './generated'
 import {
+  checkHealth,
   deleteModel,
   getDevices,
   listInstalledWorkers,
@@ -9,7 +11,7 @@ import {
   spawnWorker,
   stopWorker,
 } from './hive'
-import { authHeaders, type HivePairingError, needsPairing, takeTokenFromAddress } from './http'
+import { authHeaders, type HivePairingError, needsPairing, OtherVersionError, takeTokenFromAddress } from './http'
 import { eventStream, type FakeHive, fakeHive, fixture, jobStream } from './testing'
 
 const resultStream = (value: unknown) => eventStream({ type: 'result', value }) + jobStream('done')
@@ -157,12 +159,55 @@ describe('pairing', () => {
         seen.push(req.headers.authorization)
         res.end(resultStream({ models: [] }))
       },
-      { 'POST /v1/pair': (res) => res.end('{"token":"rbee_t","token_type":"Bearer","hive_id":"gpu"}') },
+      { 'POST /v1/pair': (res) => res.end(JSON.stringify(fixture('paired'))) },
     )
     await pairHive(hive.url, 'JX6H-3KY4')
+    expect(hive.posted).toEqual([fixture('pair_request')])
     expect(JSON.parse(stored[TOKENS] ?? '')).toEqual({ [hive.url]: 'rbee_t' })
     await listModels(hive.url)
     expect(seen).toEqual(['Bearer rbee_t'])
     expect(hive.requests.join()).not.toContain('rbee_t')
+  })
+})
+
+describe('the protocol', () => {
+  const versioned = async (protocol: number, version: string) => {
+    const sent: unknown[] = []
+    hive = await fakeHive((res, req) => {
+      sent.push(req.headers['x-rbee-protocol'])
+      res.setHeader('x-rbee-protocol', protocol).setHeader('x-rbee-version', version)
+      if (req.url === '/health') return void res.end('ok')
+      // Fields that this page does not know
+      res.end('{"gpus":[]}')
+    })
+    return sent
+  }
+
+  it.each([
+    [PROTOCOL - 1, '0.1.9', 'This machine has rbee 0.1.9. That is too old for this page. Install the newest version'],
+    [PROTOCOL + 1, '0.9.0', 'This machine has rbee 0.9.0. That is newer than this page. Load the page again.'],
+  ])('%i is not ours, so the error says which side to update', async (protocol, version, message) => {
+    const sent = await versioned(protocol, version)
+    const error = await getDevices(hive.url).catch((error) => error)
+    expect(error).toBeInstanceOf(OtherVersionError)
+    expect(error.message).toContain(message)
+    expect(sent).toEqual([String(PROTOCOL)])
+    expect(await checkHealth(hive.url)).toBe(true)
+  })
+
+  it('is also checked before a refusal is read', async () => {
+    hive = await fakeHive((res) => {
+      res.setHeader('x-rbee-protocol', PROTOCOL - 1)
+      res.writeHead(400).end('{"error":"invalid_request","message":"no"}')
+    })
+    await expect(getDevices(hive.url)).rejects.toBeInstanceOf(OtherVersionError)
+  })
+
+  it('is on every answer of rbee, so one without it is of something else', async () => {
+    hive = await fakeHive((res) => {
+      res.removeHeader('x-rbee-protocol')
+      res.writeHead(502).end('bad gateway')
+    })
+    await expect(getDevices(hive.url)).rejects.toThrow('Something else than rbee answers at this address (502).')
   })
 })

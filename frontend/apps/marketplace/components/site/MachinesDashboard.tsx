@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { useCallback, useEffect, useState } from 'react'
 import { formatBytes } from '@/lib/format-bytes'
 import { quantOf } from '@/lib/gguf'
-import { type Machine, type MachineStatus, removeMachine, useMachines } from '@/lib/useMachines'
+import { isUsable, type Machine, type MachineStatus, removeMachine, useMachines } from '@/lib/useMachines'
 import { workerWarning } from '@/lib/workers'
 import { PairForm } from './PairForm'
 
@@ -72,9 +72,9 @@ function MachineCard({
   status: MachineStatus | undefined
   onRefresh: () => void
 }) {
-  const pairing = status?.pairing
-  // "Online" here means online and willing to take orders from this browser.
-  const online = status?.online && !pairing
+  const { pairing, otherVersion } = status ?? {}
+  // "Online" here means online and willing to take orders from this page.
+  const online = isUsable(status)
   const [models, setModels] = useState<HiveModel[] | null>(null)
   const [modelsError, setModelsError] = useState<string | null>(null)
   const [starting, setStarting] = useState<Record<string, 'starting' | 'started' | string>>({})
@@ -132,11 +132,13 @@ function MachineCard({
           />
           {pairing
             ? 'Needs pairing'
-            : online === undefined || online === null
-              ? 'Checking…'
-              : online
-                ? 'Online'
-                : 'Offline'}
+            : otherVersion
+              ? 'Other version'
+              : status == null || status.online === null
+                ? 'Checking…'
+                : online
+                  ? 'Online'
+                  : 'Offline'}
         </span>
       </div>
 
@@ -212,6 +214,8 @@ function MachineCard({
             <PairForm hiveUrl={machine.url} reason={pairing} onPaired={onRefresh} />
           )}
         </div>
+      ) : otherVersion ? (
+        <p className="px-5 pb-5 text-sm leading-relaxed text-red-200">{otherVersion}</p>
       ) : (
         <div className="flex flex-col gap-2.5 px-5 pb-5 text-sm text-muted-foreground">
           {status?.online === false && (
@@ -246,7 +250,7 @@ export function MachinesDashboard() {
   const { machines, status, onlineCount, refresh } = useMachines()
 
   const totalGpuGb = machines
-    .filter((m) => status[m.id]?.online && !status[m.id]?.pairing)
+    .filter((m) => isUsable(status[m.id]))
     .flatMap((m) => status[m.id]?.devices ?? [])
     .filter((d) => d.device_type === 'gpu')
     .reduce((sum, d) => sum + (d.vram_gb ?? 0), 0)

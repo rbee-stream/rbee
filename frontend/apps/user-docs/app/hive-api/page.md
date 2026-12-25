@@ -37,7 +37,9 @@ If the hive has a [secret](/settings#the-two-secrets), each request to `/v1` nee
 Authorization: Bearer <token>
 ```
 
-Each answer has the header `x-rbee-protocol`, a number that changes when the messages do, and `x-rbee-version`.
+Each answer has the header `x-rbee-protocol`, a number that changes when the messages do, and `x-rbee-version`. Send the number that
+your program is made for in the same header, and a hive or queen with another one refuses to start a job or to pair, with status 400.
+Without the header it takes the request as it is.
 
 ## Jobs
 
@@ -259,8 +261,6 @@ The website keeps the token and sends it as `Authorization: Bearer <token>`. It 
 once; then there is a new one. After 10 wrong codes there is a new one too.
 
 `DELETE /v1/pair` with the token in the header ends the pairing and answers with status 204.
-
-The stream of a job also takes the token as `?token=`, for `EventSource` in browsers, which can not send headers.
 
 ### Which websites
 

@@ -1,8 +1,11 @@
-use crate::http::{PROTOCOL_HEADER, VERSION_HEADER};
 use crate::{Cancel, JobCtx};
 use eventsource_stream::{Event, EventStreamError, Eventsource};
 use futures::{stream, Stream, StreamExt};
-use rbee_contract::{ErrorCode, JobAccepted, JobError, JobEvent, PROTOCOL};
+use rbee_contract::{
+    ErrorCode, JobAccepted, JobError, JobEvent, Refusal, RefusalCode, CANCEL_WAIT, PROTOCOL,
+    PROTOCOL_HEADER, PULSE, VERSION_HEADER,
+};
+use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
 use reqwest::{RequestBuilder, Response, StatusCode};
 use serde::{de::DeserializeOwned, Serialize};
 use serde_json::Value;
@@ -14,10 +17,8 @@ use tokio::time::{sleep, timeout};
 const CONNECT_LIMIT: Duration = Duration::from_secs(5);
 /// For the answer to a POST, and for the headers of a stream
 const ANSWER_LIMIT: Duration = Duration::from_secs(15);
-/// The server may wait 10 s for the work to stop
-const CANCEL_LIMIT: Duration = Duration::from_secs(20);
-/// A server sends at least a comment every 10 s
-const SILENCE_LIMIT: Duration = Duration::from_secs(30);
+const CANCEL_LIMIT: Duration = CANCEL_WAIT.saturating_add(Duration::from_secs(10));
+const SILENCE_LIMIT: Duration = PULSE.saturating_mul(3);
 /// Attempts to go on with a cut stream before it counts as lost
 const RECONNECTS: u32 = 3;
 const RECONNECT_PAUSE: Duration = Duration::from_secs(1);
@@ -39,7 +40,7 @@ pub enum ClientError {
         update: String,
     },
     #[error("{name} refused the request ({status}): {message}")]
-    Refused { name: String, status: u16, message: String },
+    Refused { name: String, status: u16, code: RefusalCode, message: String },
     #[error("{0}")]
     Failed(JobError),
     #[error("Cancelled")]
@@ -55,11 +56,8 @@ impl ClientError {
     pub fn code(&self) -> ErrorCode {
         match self {
             Self::Failed(error) => error.code,
-            Self::Refused { status: 400, .. } => ErrorCode::InvalidRequest,
-            Self::Refused { status: 404, .. } => ErrorCode::NotFound,
-            Self::Refused { status: 409, .. } => ErrorCode::Conflict,
-            Self::Refused { status: 503, .. } => ErrorCode::Unavailable,
-            Self::Refused { .. } => ErrorCode::Internal,
+            Self::Refused { code: RefusalCode::Request(code), .. } => *code,
+            Self::Refused { code: RefusalCode::Access(_), .. } => ErrorCode::Internal,
             Self::CancelUnconfirmed { cause, .. } => cause.code(),
             Self::Unreachable { .. }
             | Self::OtherVersion { .. }
@@ -94,8 +92,14 @@ pub struct JobClient {
 }
 
 impl JobClient {
+    /// The client for calls between rbee programs
     pub fn http() -> reqwest::Client {
+        let protocol = (HeaderName::from_static(PROTOCOL_HEADER), HeaderValue::from(PROTOCOL));
         reqwest::Client::builder()
+            // One that the environment names is for the internet. It can not reach these addresses, and would get the
+            // secrets.
+            .no_proxy()
+            .default_headers(HeaderMap::from_iter([protocol]))
             .connect_timeout(CONNECT_LIMIT)
             .build()
             .expect("the TLS setup is fixed at build time")
@@ -171,14 +175,9 @@ impl JobClient {
         }
         let status = answer.status().as_u16();
         let body = answer.text().await.unwrap_or_default();
-        let message = serde_json::from_str::<Value>(&body)
-            .ok()
-            .and_then(|body| Some(body["message"].as_str()?.to_string()));
-        Err(ClientError::Refused {
-            name: self.name.clone(),
-            status,
-            message: message.unwrap_or(body),
-        })
+        let Refusal { error: code, message } =
+            serde_json::from_str(&body).unwrap_or_else(|_| unreadable_refusal(status, body));
+        Err(ClientError::Refused { name: self.name.clone(), status, code, message })
     }
 
     fn check_version(&self, answer: &Response) -> Result<(), ClientError> {
@@ -208,6 +207,12 @@ impl JobClient {
         };
         self.in_time(CANCEL_LIMIT, delete).await
     }
+}
+
+/// A refusal that the job routes did not write
+fn unreadable_refusal(status: u16, body: String) -> Refusal {
+    let code = ErrorCode::ALL.into_iter().find(|code| code.http_status() == status);
+    JobError::new(code.unwrap_or(ErrorCode::Internal), body).into()
 }
 
 fn header<'a>(answer: &'a Response, name: &str) -> Option<&'a str> {

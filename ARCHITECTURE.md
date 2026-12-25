@@ -23,7 +23,7 @@ Calls go one way, as the arrows do. A hive does not know the queen.
 | Folder | Has |
 |---|---|
 | `crates/contract` | All that crosses a process: operations, results, events, error codes, state, model ids, the released builds |
-| `crates/jobs` | How a job runs, its three routes, and the client for them |
+| `crates/jobs` | How a job runs, its three routes, the client for them, and what each program that runs jobs shares: log, signals, connections, refusals, drain |
 | `crates/daemon` | What queen and hive share: settings, access rule, instance record, list of machines, start and stop |
 | `bin/00_rbee_keeper` | `rbee` |
 | `bin/10_queen_rbee`, `bin/20_rbee_hive`, `bin/30_llm_worker_rbee` | The programs with those names |
@@ -58,8 +58,10 @@ Work is a job, in the hive, the queen and the worker alike. `POST /v1/jobs` star
 - An end of the stream without an end event, or 30 seconds without a byte, is a lost connection.
 - `unavailable` and `internal` mean that another worker may succeed. The queen then tries one, as long as no token was sent.
 - Queen and hive also have `GET /v1/state/stream`: their whole state at first and after each change. Nobody polls.
-- Each answer carries the number `PROTOCOL` from the contract. Programs with another number refuse each other and say which one to
-  update.
+- Each request and answer between programs of rbee carries the number `PROTOCOL` from the contract. A request with another number
+  starts no job, and the client says which of the two to update. A request without a number, as from curl, is taken.
+- Programs of rbee reach each other through one client (`JobClient::http`), never through a proxy that the environment names. Downloads
+  do use it.
 
 ## Access
 

@@ -12,13 +12,12 @@
 use crate::{Daemon, Settings, HIVE};
 use axum::{
     extract::{Request, State},
-    http::{header, HeaderMap, HeaderValue, Method, StatusCode},
+    http::{header, HeaderMap, HeaderValue},
     middleware::Next,
-    response::{IntoResponse, Response},
-    Json,
+    response::Response,
 };
-use rbee_jobs::{bearer, same_secret};
-use serde_json::json;
+use rbee_contract::{AccessCode, Refusal};
+use rbee_jobs::{bearer, refusal, same_secret};
 use std::collections::HashSet;
 use std::net::IpAddr;
 use std::sync::Arc;
@@ -68,7 +67,7 @@ enum Caller {
 
 /// Why a request is refused
 #[derive(Debug, PartialEq)]
-enum Refusal {
+enum Denied {
     Origin(String),
     OtherSite,
     Host(String),
@@ -123,19 +122,19 @@ impl Access {
             Caller::Website(_) => Ok(()),
             Caller::Local => self.check_local(headers),
         };
-        check().map_err(|refusal| self.refuse(refusal))
+        check().map_err(|denied| self.refuse(denied))
     }
 
     /// For routes that are never for a website, whatever token it sends
     pub fn refuse_websites(&self, headers: &HeaderMap) -> Result<(), Response> {
         match self.caller(headers) {
             Ok(Caller::Local) => Ok(()),
-            Ok(Caller::Website(origin)) => Err(self.refuse(Refusal::Origin(origin))),
-            Err(refusal) => Err(self.refuse(refusal)),
+            Ok(Caller::Website(origin)) => Err(self.refuse(Denied::Origin(origin))),
+            Err(denied) => Err(self.refuse(denied)),
         }
     }
 
-    fn caller(&self, headers: &HeaderMap) -> Result<Caller, Refusal> {
+    fn caller(&self, headers: &HeaderMap) -> Result<Caller, Denied> {
         let Some(origin) = headers.get(header::ORIGIN) else { return Ok(Caller::Local) };
         let origin = String::from_utf8_lossy(origin.as_bytes()).to_ascii_lowercase();
         if self.0.websites.contains(&origin) {
@@ -145,94 +144,79 @@ impl Access {
         if own_page || APP.contains(&origin.as_str()) {
             return Ok(Caller::Local);
         }
-        Err(Refusal::Origin(origin))
+        Err(Denied::Origin(origin))
     }
 
     /// The checks that a browser can not get around, for a caller that is not a website and shows no token
-    fn check_local(&self, headers: &HeaderMap) -> Result<(), Refusal> {
+    fn check_local(&self, headers: &HeaderMap) -> Result<(), Denied> {
         let host = host_of(headers).unwrap_or_default();
         let name = without_port(&host);
         let address = name.trim_start_matches('[').trim_end_matches(']');
         let known = address.parse::<IpAddr>().is_ok() || self.0.hosts.contains(name);
         if !known {
-            return Err(Refusal::Host(name.to_string()));
+            return Err(Denied::Host(name.to_string()));
         }
         // Without an Origin a browser still tells that another site asks, as for an image.
         let site = headers.get("sec-fetch-site").map(HeaderValue::as_bytes);
         if !headers.contains_key(header::ORIGIN) && matches!(site, Some(b"cross-site" | b"same-site")) {
-            return Err(Refusal::OtherSite);
+            return Err(Denied::OtherSite);
         }
         Ok(())
     }
 
-    fn check(&self, headers: &HeaderMap, token: Option<&str>) -> Result<(), Refusal> {
+    fn check(&self, headers: &HeaderMap, token: Option<&str>) -> Result<(), Denied> {
         let Rule { token: shared, paired, .. } = &*self.0;
         let valid = |token: &str| {
             shared.as_deref().is_some_and(|shared| same_secret(shared, token)) || paired(token)
         };
         match (self.caller(headers)?, token) {
-            (Caller::Website(_), None) => Err(Refusal::PairingRequired),
-            (Caller::Website(_), Some(token)) if !valid(token) => Err(Refusal::InvalidToken),
+            (Caller::Website(_), None) => Err(Denied::PairingRequired),
+            (Caller::Website(_), Some(token)) if !valid(token) => Err(Denied::InvalidToken),
             (Caller::Website(_), Some(_)) => Ok(()),
             (Caller::Local, _) if shared.is_none() => self.check_local(headers),
             (Caller::Local, Some(token)) if valid(token) => Ok(()),
-            (Caller::Local, _) => Err(Refusal::TokenRequired),
+            (Caller::Local, _) => Err(Denied::TokenRequired),
         }
     }
 
-    fn refuse(&self, refusal: Refusal) -> Response {
+    fn refuse(&self, denied: Denied) -> Response {
         let Daemon { name, token_var, .. } = self.0.daemon;
         let pairs = *self.0.daemon == HIVE;
-        let (status, error, message) = match refusal {
-            Refusal::Origin(origin) => (
-                StatusCode::FORBIDDEN,
-                "origin_not_allowed",
+        let (code, message) = match denied {
+            Denied::Origin(origin) => (
+                AccessCode::OriginNotAllowed,
                 format!("Origin {origin} may not use this {name}. Add it to RBEE_ALLOWED_ORIGINS to allow it."),
             ),
-            Refusal::OtherSite => (
-                StatusCode::FORBIDDEN,
-                "origin_not_allowed",
-                format!("Another website may not use this {name}."),
-            ),
-            Refusal::Host(host) => (
-                StatusCode::FORBIDDEN,
-                "host_not_allowed",
+            Denied::OtherSite => {
+                (AccessCode::OriginNotAllowed, format!("Another website may not use this {name}."))
+            }
+            Denied::Host(host) => (
+                AccessCode::HostNotAllowed,
                 format!(
                     "This {name} does not know the name '{host}'. If it is yours, set RBEE_TRUSTED_HOSTS={}",
                     [&self.0.trusted_hosts[..], std::slice::from_ref(&host)].concat().join(",")
                 ),
             ),
-            Refusal::TokenRequired => (
-                StatusCode::UNAUTHORIZED,
-                "token_required",
-                format!("This {name} requires {token_var} as a bearer token."),
-            ),
-            Refusal::PairingRequired if pairs => (
-                StatusCode::UNAUTHORIZED,
-                "pairing_required",
+            Denied::TokenRequired => {
+                (AccessCode::TokenRequired, format!("This {name} requires {token_var} as a bearer token."))
+            }
+            Denied::PairingRequired if pairs => (
+                AccessCode::PairingRequired,
                 format!("Pair this browser with the {name} first (POST /v1/pair)."),
             ),
-            Refusal::PairingRequired => (
-                StatusCode::UNAUTHORIZED,
-                "pairing_required",
+            Denied::PairingRequired => (
+                AccessCode::PairingRequired,
                 format!("A website must send {token_var} to this {name} as a bearer token."),
             ),
-            Refusal::InvalidToken if pairs => (
-                StatusCode::UNAUTHORIZED,
-                "invalid_token",
-                "This browser's pairing token is not valid. Pair again.".into(),
-            ),
-            Refusal::InvalidToken => (
-                StatusCode::UNAUTHORIZED,
-                "invalid_token",
+            Denied::InvalidToken if pairs => {
+                (AccessCode::InvalidToken, "This browser's pairing token is not valid. Pair again.".into())
+            }
+            Denied::InvalidToken => (
+                AccessCode::InvalidToken,
                 format!("The bearer token is not the {token_var} of this {name}."),
             ),
         };
-        let mut answer = (status, Json(json!({"error": error, "message": message}))).into_response();
-        if status == StatusCode::UNAUTHORIZED {
-            answer.headers_mut().insert(header::WWW_AUTHENTICATE, HeaderValue::from_static("Bearer"));
-        }
-        answer
+        refusal(Refusal::new(code, message))
     }
 }
 
@@ -244,25 +228,11 @@ pub(crate) fn is_api(path: &str) -> bool {
 pub(crate) async fn guard(State(access): State<Access>, request: Request, next: Next) -> Response {
     let path = request.uri().path();
     if is_api(path) && path != "/v1/pair" {
-        let query_token = token_in_query(&request);
-        let token = bearer(request.headers()).or(query_token.as_deref());
-        if let Err(refusal) = access.check(request.headers(), token) {
-            return access.refuse(refusal);
+        if let Err(denied) = access.check(request.headers(), bearer(request.headers())) {
+            return access.refuse(denied);
         }
     }
     next.run(request).await
-}
-
-/// `?token=` on the stream of a job, because a browser's EventSource can not send headers
-fn token_in_query(request: &Request) -> Option<String> {
-    let path = request.uri().path();
-    let is_stream = path.starts_with("/v1/jobs/") && path.ends_with("/stream");
-    if request.method() != Method::GET || !is_stream {
-        return None;
-    }
-    url::form_urlencoded::parse(request.uri().query()?.as_bytes())
-        .find(|(name, _)| name == "token")
-        .map(|(_, token)| token.into_owned())
 }
 
 /// What may show the pages in a frame, besides the page itself: the desktop app

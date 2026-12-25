@@ -77,7 +77,7 @@ pub async fn main(args: Args, env: HashMap<String, String>) -> Result<i32> {
 /// Runs the hive until it is told to stop.
 async fn run(args: RunArgs, env: HashMap<String, String>) -> Result<()> {
     let source = Source::read(&HIVE, env)?;
-    rbee_daemon::log_to_stderr(&source)?;
+    rbee_jobs::log_to_stderr(source.parse("RUST_LOG")?);
     let settings = Settings::read(&HIVE, &source, args.port)?;
 
     let listener = rbee_daemon::listen(&HIVE, &source, &settings, VERSION).await?;
@@ -90,7 +90,7 @@ async fn run(args: RunArgs, env: HashMap<String, String>) -> Result<()> {
     let (jobs, stopping) = (Jobs::default(), CancellationToken::new());
     let app = app(&settings, hive, pairing.clone(), jobs.clone(), stopping.clone());
 
-    rbee_daemon::stop_on_signals(stopping.clone())?;
+    rbee_jobs::stop_on_signals(stopping.clone())?;
     pairing.announce_code();
     workers.restore(&jobs);
     rbee_daemon::serve(listener, app, &jobs, workers.shutdown(), stopping).await

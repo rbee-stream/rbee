@@ -4,7 +4,9 @@ import {
   type JobOutcome,
   listInstalledWorkers,
   listModels,
+  needsPairing,
   type OnProgress,
+  OtherVersionError,
   subscribe,
   type WorkerInfo,
 } from '@rbee/client'
@@ -30,30 +32,34 @@ export const useInstalledWorkers = () =>
   useQuery({ queryKey: ['installed'], queryFn: () => listInstalledWorkers(HIVE_URL) })
 
 /**
- * Whether the hive answers (null until that is known), and whether it refuses because this browser is not paired. Keeps
- * the workers up to date, and reads the lists again after a loss.
+ * Whether the hive answers (null until that is known), and what keeps this page from it: this browser is not paired, or
+ * the hive was updated. Keeps the workers up to date, and reads the lists again after a loss.
  */
 export function useConnection() {
   const client = useQueryClient()
   const lost = useRef(false)
   const [connected, setConnected] = useState<boolean | null>(null)
-  const [unpaired, setUnpaired] = useState(false)
+  const [error, setError] = useState<unknown>()
 
   useEffect(
     () =>
       subscribe(
         HIVE_URL,
         ({ workers }: HiveSnapshot) => client.setQueryData(['workers'], workers),
-        (now, refused) => {
+        (now, error) => {
           setConnected(now)
-          setUnpaired(refused)
+          setError(error)
           if (now && lost.current) void client.invalidateQueries()
           lost.current = !now
         },
       ),
     [client],
   )
-  return { connected, unpaired }
+  return {
+    connected,
+    unpaired: needsPairing(error),
+    otherVersion: error instanceof OtherVersionError ? error.message : undefined,
+  }
 }
 
 /** One change of the hive at a time, sent once. All lists are read again when it ended, however it ended. */

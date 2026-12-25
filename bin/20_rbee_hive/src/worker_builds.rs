@@ -74,7 +74,7 @@ impl WorkerBuilds {
             release_url,
             platform: Platform::of_this_machine(),
             library_path: source.get("LD_LIBRARY_PATH").unwrap_or_default().to_string(),
-            http: rbee_jobs::JobClient::http(),
+            http: download::client().build()?,
             locks: Mutex::default(),
         })
     }

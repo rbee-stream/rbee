@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
+import { PROTOCOL, PROTOCOL_HEADER } from './generated'
 
 export function fixture<T = unknown>(name: string): T {
   return JSON.parse(readFileSync(new URL(`../fixtures/${name}.json`, import.meta.url), 'utf8')) as T
@@ -38,6 +39,7 @@ export async function fakeHive(stream: Answer, on: Record<string, Answer> = {}):
     const name = `${req.method} ${req.url}`
     requests.push(name)
     if (body) posted.push(JSON.parse(body))
+    res.setHeader(PROTOCOL_HEADER, PROTOCOL)
     const answer = on[name]
     if (answer) answer(res, req)
     else if (name === 'POST /v1/jobs') res.end(JSON.stringify(accepted))

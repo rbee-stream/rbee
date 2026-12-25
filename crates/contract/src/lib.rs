@@ -17,6 +17,7 @@ pub const DEFAULT_TEMPERATURE: f32 = 0.7;
 pub const DEFAULT_TOP_P: f32 = 0.9;
 pub const DEFAULT_TOP_K: u32 = 50;
 
+mod access;
 mod hive;
 mod infer;
 mod job;
@@ -25,11 +26,14 @@ mod queen;
 mod state;
 mod worker;
 
+pub use access::{AccessCode, PairCode, PairRequest, Paired, Refusal, RefusalCode};
 pub use hive::{
     HiveOperation, InstalledWorker, InstalledWorkers, ModelInfo, ModelList, ModelState, WorkerList, WorkerSpawned,
 };
 pub use infer::{ChatMessage, Finish, InferReport, InferRequest, Input, Sampling};
-pub use job::{ErrorCode, JobAccepted, JobError, JobEvent, PROTOCOL};
+pub use job::{
+    ErrorCode, JobAccepted, JobError, JobEvent, CANCEL_WAIT, PROTOCOL, PROTOCOL_HEADER, PULSE, VERSION_HEADER,
+};
 pub use model_id::{resolve, InvalidModelId, ModelId, NoSingleModel};
 pub use queen::QueenRequest;
 pub use state::{
@@ -38,5 +42,6 @@ pub use state::{
 };
 pub use worker::{
     worker_version, Backend, Build, UnknownBackend, WorkerHealth, WorkerKind, WorkerRequest, EXIT_PORT_TAKEN,
-    RELEASED_BUILDS, SUPPORTED_ARCHITECTURES, SUPPORTED_PRETOKENIZERS, SUPPORTED_ROPE_SCALING, SUPPORTED_TOKENIZERS,
+    LAST_ANSWER, RELEASED_BUILDS, SUPPORTED_ARCHITECTURES, SUPPORTED_PRETOKENIZERS, SUPPORTED_ROPE_SCALING,
+    SUPPORTED_TOKENIZERS,
 };

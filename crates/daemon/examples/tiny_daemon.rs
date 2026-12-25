@@ -1,6 +1,6 @@
 //! A daemon that does nothing, for the tests of its commands in tests/process.rs. TINY says how it behaves.
 
-use rbee_daemon::{control, environment, exit, listen, serve, stop_on_signals, Command, Daemon, Settings, Source};
+use rbee_daemon::{control, environment, exit, listen, serve, Command, Daemon, Settings, Source};
 use std::collections::HashMap;
 use std::time::Duration;
 use tokio_util::sync::CancellationToken;
@@ -53,7 +53,7 @@ async fn run(port: Option<u16>, env: HashMap<String, String>, version: &str) -> 
     let stopping = CancellationToken::new();
     // "deaf" gets the signal and does nothing with it.
     let told = if how == "deaf" { CancellationToken::new() } else { stopping.clone() };
-    stop_on_signals(told)?;
+    rbee_jobs::stop_on_signals(told)?;
     serve(listener, axum::Router::new(), &rbee_jobs::Jobs::default(), async {}, stopping).await?;
     Ok(0)
 }

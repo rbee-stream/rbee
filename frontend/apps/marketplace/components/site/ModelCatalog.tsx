@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { useMemo, useState } from 'react'
 import { type CatalogModel, KIND_LABEL, type ModelKind, modelHref } from '@/lib/catalog'
 import { formatBytes } from '@/lib/format-bytes'
-import { useMachines } from '@/lib/useMachines'
+import { isUsable, useMachines } from '@/lib/useMachines'
 import { modelMemory } from '@/lib/workers'
 
 type Tab = 'all' | ModelKind
@@ -35,7 +35,7 @@ export function ModelCatalog({ models, initialType }: { models: CatalogModel[]; 
   const capacity = useMemo(
     () =>
       machines
-        .filter((m) => status[m.id]?.online && !status[m.id]?.pairing)
+        .filter((m) => isUsable(status[m.id]))
         .map((m) => ({ name: m.name, gb: modelMemory(status[m.id]?.devices ?? []).gb })),
     [machines, status],
   )

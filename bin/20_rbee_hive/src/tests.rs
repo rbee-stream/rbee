@@ -103,18 +103,6 @@ async fn with_a_token_no_route_is_open_and_no_header_opens_one() {
 }
 
 #[tokio::test]
-async fn only_the_stream_of_a_job_takes_its_token_from_the_address() {
-    let hive = hive(Some("made-up"));
-    let app = &hive.app;
-    let status = |method, path| async move { ask(app, method, path, &[], "").await.0.as_u16() };
-    assert_eq!(status("GET", "/v1/jobs/none/stream?token=made-up").await, 404);
-    assert_eq!(status("GET", "/v1/jobs/none/stream?token=wrong").await, 401);
-    assert_eq!(status("GET", "/v1/state/stream?token=made-up").await, 401);
-    assert_eq!(status("DELETE", "/v1/jobs/none?token=made-up").await, 401);
-    assert_eq!(status("POST", "/v1/jobs?token=made-up").await, 401);
-}
-
-#[tokio::test]
 async fn without_a_token_only_programs_and_pages_of_this_machine_come_in() {
     let hive = hive(None);
     let app = &hive.app;
@@ -178,7 +166,7 @@ async fn a_website_pairs_and_then_uses_the_hive() {
         let preflight = [
             SITE,
             ("access-control-request-method", "POST"),
-            ("access-control-request-headers", "authorization,content-type"),
+            ("access-control-request-headers", "authorization,content-type,x-rbee-protocol"),
             ("access-control-request-private-network", "true"),
         ];
         for path in ["/v1/pair", "/v1/jobs"] {
@@ -186,7 +174,9 @@ async fn a_website_pairs_and_then_uses_the_hive() {
             assert_eq!((status.as_u16(), &headers["access-control-allow-origin"]), (200, &SITE.1.parse().unwrap()));
             assert_eq!(headers["access-control-allow-private-network"], "true");
             let allowed = headers["access-control-allow-headers"].to_str().unwrap();
-            assert!(allowed.contains("authorization") && allowed.contains("content-type"), "{allowed}");
+            for name in ["authorization", "content-type", "x-rbee-protocol"] {
+                assert!(allowed.contains(name), "{allowed}");
+            }
         }
         let evil = [("origin", "https://evil.example"), preflight[1]];
         assert!(!ask(app, "OPTIONS", "/v1/pair", &evil, "").await.1.contains_key("access-control-allow-origin"));
@@ -199,8 +189,13 @@ async fn a_website_pairs_and_then_uses_the_hive() {
         let answer = ask(app, "POST", "/v1/pair", &[SITE], r#"{"code": "AAAA-AAAA"}"#).await;
         assert_eq!(refusal(answer), (401, "invalid_code".into()));
 
+        // One that can not read the answer must not use up the code.
+        let answer = ask(app, "POST", "/v1/pair", &[SITE, ("x-rbee-protocol", "1")], &code).await;
+        assert_eq!(refusal(answer), (400, "invalid_request".into()));
+
         let (status, headers, body) = ask(app, "POST", "/v1/pair", &[SITE], &code).await;
         assert_eq!((status.as_u16(), &headers["access-control-allow-origin"]), (200, &SITE.1.parse().unwrap()));
+        assert_eq!(headers["access-control-expose-headers"], "x-rbee-protocol,x-rbee-version");
         let answer: Value = serde_json::from_str(&body).unwrap();
         assert_eq!(answer["hive_id"], json!(rbee_daemon::hostname().unwrap()));
         let token = answer["token"].as_str().unwrap().to_string();
@@ -211,8 +206,6 @@ async fn a_website_pairs_and_then_uses_the_hive() {
         assert_eq!(ask(app, "GET", "/v1/state/stream", &paired, "").await.0, 200);
         let through_proxy = [paired[0], paired[1], ("host", "gpu.proxy.example")];
         assert_eq!(ask(app, "GET", DATA, &through_proxy, "").await.0, 200);
-        let stream = format!("/v1/jobs/none/stream?token={token}");
-        assert_eq!(ask(app, "GET", &stream, &[SITE], "").await.0, 404);
         let answer = ask(app, "GET", "/v1/pair/code", &paired, "").await;
         assert_eq!(refusal(answer), (403, "origin_not_allowed".into()));
 

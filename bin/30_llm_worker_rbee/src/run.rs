@@ -6,23 +6,14 @@ use crate::http::{routes, Worker};
 use anyhow::{anyhow, Context, Result};
 use clap::builder::RangedU64ValueParser;
 use clap::Parser;
-use rbee_contract::{worker_version, Backend, DEFAULT_CONTEXT, EXIT_PORT_TAKEN};
+use rbee_contract::{worker_version, Backend, DEFAULT_CONTEXT, EXIT_PORT_TAKEN, LAST_ANSWER};
 use rbee_jobs::Jobs;
-use std::future::IntoFuture;
-use std::io::{ErrorKind, IsTerminal, Write};
+use std::io::{ErrorKind, Write};
 use std::net::Ipv4Addr;
 use std::path::PathBuf;
-use std::time::Duration;
 use tokio::net::TcpListener;
-use tokio::signal::unix::{signal, SignalKind};
 use tokio::time::timeout;
 use tokio_util::sync::CancellationToken;
-use tracing_subscriber::EnvFilter;
-
-/// How long a stop lets the running answer go on
-const LAST_ANSWER: Duration = Duration::from_secs(10);
-/// How long a stop waits for callers to take the end of their answer
-const DRAIN: Duration = Duration::from_secs(5);
 
 /// Loads one model and answers for it over HTTP. A hive starts it.
 #[derive(Parser, Debug)]
@@ -91,7 +82,9 @@ fn start<E: Engine>(
     backend: Backend,
     load: impl FnOnce(&Args, &Progress) -> Result<E> + Send + 'static,
 ) -> Result<()> {
-    log_to_stderr()?;
+    let filter = std::env::var("RUST_LOG").ok().filter(|filter| !filter.trim().is_empty());
+    let filter = filter.map(|filter| filter.parse()).transpose().context("RUST_LOG is not a log filter")?;
+    rbee_jobs::log_to_stderr(filter);
     if args.stop_with_parent {
         // Nobody can receive an answer any more, and the memory must be free for the next hive.
         std::thread::spawn(|| {
@@ -108,7 +101,7 @@ fn start<E: Engine>(
     let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
     runtime.block_on(async {
         let stopping = CancellationToken::new();
-        stop_on_signals(stopping.clone())?;
+        rbee_jobs::stop_on_signals(stopping.clone())?;
         let address = (Ipv4Addr::LOCALHOST, args.port);
         let listener = TcpListener::bind(address)
             .await
@@ -117,34 +110,6 @@ fn start<E: Engine>(
         let model = args.model_id.clone();
         serve(listener, model, token, move |progress| load(&args, progress), stopping).await
     })
-}
-
-/// Writes the log to stderr. `RUST_LOG` chooses what.
-fn log_to_stderr() -> Result<()> {
-    let filter = std::env::var("RUST_LOG").ok().filter(|filter| !filter.trim().is_empty());
-    let filter = EnvFilter::try_new(filter.as_deref().unwrap_or("info")).context("RUST_LOG is not a log filter")?;
-    tracing_subscriber::fmt()
-        .with_writer(std::io::stderr)
-        .with_ansi(std::io::stderr().is_terminal())
-        .with_env_filter(filter)
-        // It reports a failed write with eprintln!, which panics when stderr is a file on a full disk.
-        .log_internal_errors(false)
-        .init();
-    Ok(())
-}
-
-/// Fires `stopping` at SIGTERM and Ctrl-C.
-fn stop_on_signals(stopping: CancellationToken) -> Result<()> {
-    let mut terminate = signal(SignalKind::terminate())?;
-    let mut interrupt = signal(SignalKind::interrupt())?;
-    tokio::spawn(async move {
-        tokio::select! {
-            _ = terminate.recv() => {}
-            _ = interrupt.recv() => {}
-        }
-        stopping.cancel();
-    });
-    Ok(())
 }
 
 /// Answers on `listener` for `model` with the engine that `load` gives, from now on, so also while it loads. Returns
@@ -165,8 +130,7 @@ pub async fn serve<E: Engine>(
         Worker { model, progress: progress.clone(), queue, jobs: jobs.clone(), stopping: stopping.clone() };
     // Callers can cancel, read their answer and get a reason for a refusal until the last answer has ended.
     let close = CancellationToken::new();
-    let server = axum::serve(listener, routes(worker, token)).with_graceful_shutdown(close.clone().cancelled_owned());
-    let mut server = tokio::spawn(server.into_future());
+    let mut server = rbee_jobs::serve(listener, routes(worker, token), close.clone());
     tokio::select! {
         ended = &mut server => return Ok(ended??),
         error = &mut failure => return Err(error.unwrap_or_else(|_| anyhow!("The engine thread crashed"))),
@@ -178,11 +142,5 @@ pub async fn serve<E: Engine>(
     let _ = timeout(LAST_ANSWER, progress.until_free()).await;
     jobs.shutdown().await;
     close.cancel();
-    match timeout(DRAIN, &mut server).await {
-        Ok(ended) => Ok(ended??),
-        Err(_) => {
-            tracing::warn!("Some callers did not take their answer in time");
-            Ok(())
-        }
-    }
+    rbee_jobs::drain(&mut server).await
 }

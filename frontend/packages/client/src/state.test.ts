@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { HiveSnapshot } from './generated'
+import { PROTOCOL } from './generated'
+import { needsPairing, OtherVersionError } from './http'
 import { signInToQueen, subscribe } from './state'
 import { eventStream, type FakeHive, fakeHive, fixture } from './testing'
 
@@ -62,7 +64,10 @@ describe('subscribe', () => {
     const stop = subscribe(
       server.url,
       () => {},
-      (now, refused) => seen.at(-1) !== `${now} ${refused}` && seen.push(`${now} ${refused}`),
+      (now, error) => {
+        const state = `${now} ${needsPairing(error)}`
+        if (seen.at(-1) !== state) seen.push(state)
+      },
     )
     await vi.waitFor(() => expect(seen).toEqual(['false true']))
     await expect(signInToQueen(server.url, 'wrong')).rejects.toThrow('not the key')
@@ -71,6 +76,23 @@ describe('subscribe', () => {
     await vi.waitFor(() => expect(seen).toEqual(['false true', 'true false']), 4000)
     stop()
     vi.unstubAllGlobals()
+  })
+
+  it('tells that the program speaks another protocol, and reads nothing of it', async () => {
+    server = await fakeHive((res) => void res.setHeader('x-rbee-protocol', PROTOCOL + 1).write(STATE))
+    const snapshots: unknown[] = []
+    const error = await new Promise((resolve) => {
+      const stop = subscribe(
+        (server as FakeHive).url,
+        (snapshot) => snapshots.push(snapshot),
+        (connected, error) => {
+          stop()
+          resolve(connected ? undefined : error)
+        },
+      )
+    })
+    expect(error).toBeInstanceOf(OtherVersionError)
+    expect(snapshots).toEqual([])
   })
 
   it('stops for good', async () => {

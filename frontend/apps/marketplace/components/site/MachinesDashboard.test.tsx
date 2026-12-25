@@ -1,28 +1,40 @@
 // @vitest-environment jsdom
+
+import { answering } from '@rbee/client/fake-answer'
 import capabilities from '@rbee/client/fixtures/capabilities.json'
 import modelList from '@rbee/client/fixtures/model_list.json'
+import { PROTOCOL } from '@rbee/client/generated'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { MachinesDashboard } from './MachinesDashboard'
 
 const requests: { name: string; body: unknown }[] = []
 
+let protocol: number
+
 beforeEach(() => {
+  protocol = PROTOCOL
   requests.length = 0
   const machines = [{ id: 'm', name: 'gpu', url: 'http://gpu:7835', addedAt: '2026-12-24T00:00:00Z' }]
   // Not jsdom's own: newer Node versions put an unusable localStorage in front of it.
   const stored: Record<string, string> = { 'rbee.machines.v1': JSON.stringify(machines) }
   vi.stubGlobal('localStorage', { getItem: (key: string) => stored[key] ?? null })
-  vi.stubGlobal('fetch', async (url: string, init: RequestInit = {}) => {
-    const path = new URL(url).pathname
-    requests.push({ name: `${init.method ?? 'GET'} ${path}`, body: init.body && JSON.parse(String(init.body)) })
-    if (path === '/health') return new Response('ok')
-    if (path === '/v1/capabilities') return Response.json(capabilities)
-    if (path === '/v1/jobs') return Response.json({ job_id: 'job-1' })
-    if (init.method === 'DELETE') return Response.json({ state: 'cancelling' }, { status: 202 })
-    const events = [{ type: 'result', value: modelList }, { type: 'done' }]
-    return new Response(events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join(''))
-  })
+  vi.stubGlobal(
+    'fetch',
+    answering(
+      async (url: string, init: RequestInit = {}) => {
+        const path = new URL(url).pathname
+        requests.push({ name: `${init.method ?? 'GET'} ${path}`, body: init.body && JSON.parse(String(init.body)) })
+        if (path === '/health') return new Response('ok')
+        if (path === '/v1/capabilities') return Response.json(capabilities)
+        if (path === '/v1/jobs') return Response.json({ job_id: 'job-1' })
+        if (init.method === 'DELETE') return Response.json({ state: 'cancelling' }, { status: 202 })
+        const events = [{ type: 'result', value: modelList }, { type: 'done' }]
+        return new Response(events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join(''))
+      },
+      () => protocol,
+    ),
+  )
 })
 afterEach(() => {
   cleanup()
@@ -55,4 +67,12 @@ it('shows the percentage of a downloading model, with Cancel instead of Start', 
   await vi.waitFor(() =>
     expect(requests.map((r) => r.name)).toContain('DELETE /v1/jobs/job-8a1d3b4e-2f50-4c0b-8b57-0d6f5b2f9a10'),
   )
+})
+
+it('says which side to update when a machine speaks another protocol, and offers nothing there', async () => {
+  protocol = PROTOCOL + 1
+  render(<MachinesDashboard />)
+  expect(await screen.findByText(/newer than this page/)).toBeTruthy()
+  expect(screen.queryByText('Models on this machine')).toBeNull()
+  expect(requests.map((r) => r.name)).not.toContain('POST /v1/jobs')
 })

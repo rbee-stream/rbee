@@ -6,15 +6,15 @@
 use axum::{
     extract::State,
     http::{header, HeaderMap, StatusCode},
-    response::{IntoResponse, Response},
+    response::Response,
     routing::{get, post},
     Json, Router,
 };
 use rand::Rng;
+use rbee_contract::{AccessCode, PairCode, PairRequest, Paired, Refusal};
 use rbee_daemon::Access;
-use rbee_jobs::{bearer, same_secret};
+use rbee_jobs::{bearer, refusal, same_secret, Body};
 use serde::{Deserialize, Serialize};
-use serde_json::json;
 use sha2::{Digest, Sha256};
 use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
@@ -174,42 +174,32 @@ pub(crate) fn routes(pairing: Arc<Pairing>, access: Access) -> Router {
 
 type PairState = State<(Arc<Pairing>, Access)>;
 
-#[derive(Deserialize)]
-struct PairRequest {
-    /// Case, dashes and spaces do not matter.
-    code: String,
-}
-
 async fn pair(
     State((pairing, access)): PairState,
     headers: HeaderMap,
-    Json(PairRequest { code }): Json<PairRequest>,
-) -> Result<Response, Response> {
+    Body(PairRequest { code }): Body<PairRequest>,
+) -> Result<Json<Paired>, Response> {
     access.check_origin(&headers)?;
     let origin = headers.get(header::ORIGIN).and_then(|origin| origin.to_str().ok()).map(str::to_string);
     let token = pairing.pair(&code, origin).ok_or_else(|| {
         let message = "That pairing code is wrong or was already used. Check the code the hive printed.";
-        unauthorized("invalid_code", message)
+        refusal(Refusal::new(AccessCode::InvalidCode, message))
     })?;
-    Ok(Json(json!({"token": token, "token_type": "Bearer", "hive_id": rbee_daemon::hostname()})).into_response())
+    Ok(Json(Paired { token, token_type: "Bearer".into(), hive_id: rbee_daemon::hostname() }))
 }
 
 async fn unpair(State((pairing, access)): PairState, headers: HeaderMap) -> Result<StatusCode, Response> {
     access.check_origin(&headers)?;
     match bearer(&headers) {
         Some(token) if pairing.revoke(token) => Ok(StatusCode::NO_CONTENT),
-        _ => Err(unauthorized("invalid_token", "No valid pairing token was sent.")),
+        _ => Err(refusal(Refusal::new(AccessCode::InvalidToken, "No valid pairing token was sent."))),
     }
 }
 
-async fn code(State((pairing, access)): PairState, headers: HeaderMap) -> Result<Response, Response> {
+async fn code(State((pairing, access)): PairState, headers: HeaderMap) -> Result<Json<PairCode>, Response> {
     access.refuse_websites(&headers)?;
     let paired_tokens = pairing.tokens.read().expect("token lock").len();
-    Ok(Json(json!({"code": pairing.code(), "paired_tokens": paired_tokens})).into_response())
-}
-
-fn unauthorized(error: &str, message: &str) -> Response {
-    (StatusCode::UNAUTHORIZED, Json(json!({"error": error, "message": message}))).into_response()
+    Ok(Json(PairCode { code: pairing.code(), paired_tokens }))
 }
 
 fn sha256_hex(text: &str) -> String {

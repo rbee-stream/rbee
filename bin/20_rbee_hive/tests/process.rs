@@ -10,7 +10,9 @@ use rbee_jobs::JobClient;
 use serde_json::json;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::process::{Child, Command};
 use tokio::time::{sleep, timeout};
@@ -150,20 +152,80 @@ async fn list(client: &JobClient) -> Vec<WorkerInfo> {
     job.finish::<WorkerList>(|_| ()).await.unwrap().workers
 }
 
-#[tokio::test]
-async fn a_killed_hive_takes_its_worker_along_and_the_next_one_starts_it_again() {
-    let home = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
-    let model = home.path().join(".cache/rbee/models/org-a-a.gguf");
-    let programs = home.path().join("programs");
+/// Gives the hive of this home folder a worker program, and the model org/a whose file has the text `load`.
+fn add_worker(home: &Path, load: &str) {
+    let model = home.join(".cache/rbee/models/org-a-a.gguf");
+    let programs = home.join("programs");
     std::fs::create_dir_all(&model).unwrap();
     std::fs::create_dir_all(&programs).unwrap();
     let test = std::env::current_exe().unwrap();
     let mut paths = test.ancestors().map(|folder| folder.join("examples/fake_worker"));
     let program = paths.find(|path| path.is_file()).expect("first: cargo build -p llm-worker-rbee --example fake_worker");
     std::os::unix::fs::symlink(program, programs.join("llm-worker-rbee-cpu")).unwrap();
-    // Does not listen to SIGTERM
-    std::fs::write(model.join("model.gguf"), "deaf").unwrap();
+    std::fs::write(model.join("model.gguf"), load).unwrap();
     std::fs::write(model.join("metadata.json"), r#"{"id": "org/a:a.gguf"}"#).unwrap();
+}
+
+/// A proxy that lets nothing through, and the first line of each request that it got
+async fn proxy() -> (String, Arc<Mutex<Vec<String>>>) {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let log = seen.clone();
+    tokio::spawn(async move {
+        loop {
+            let mut connection = tokio::io::BufReader::new(listener.accept().await.unwrap().0);
+            let mut line = String::new();
+            connection.read_line(&mut line).await.unwrap();
+            log.lock().unwrap().push(line.trim().to_string());
+            let answer = b"HTTP/1.1 502 Bad Gateway\r\ncontent-length: 0\r\nconnection: close\r\n\r\n";
+            let _ = connection.write_all(answer).await;
+        }
+    });
+    (url, seen)
+}
+
+#[tokio::test]
+async fn a_proxy_gets_the_downloads_and_not_what_the_hive_says_to_its_worker() {
+    let home = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
+    let (proxy, seen) = proxy().await;
+    let env = [
+        ("http_proxy", proxy.as_str()),
+        ("RBEE_RELEASE_URL", "http://release.invalid/files"),
+        ("HF_ENDPOINT", "http://hub.invalid"),
+    ];
+    let mut process = hive(home.path(), &env).spawn().unwrap();
+    let client = client(home.path(), &mut process).await;
+    for download in [
+        json!({"operation": "worker_install", "backend": "cpu"}),
+        json!({"operation": "model_download", "model": "org/b:b.gguf"}),
+    ] {
+        client.start(&download).await.unwrap().finish::<serde_json::Value>(|_| ()).await.unwrap_err();
+    }
+    let requests = |host: &str| seen.lock().unwrap().iter().filter(|line| line.contains(host)).count();
+    assert!(requests("GET http://release.invalid/files/SHA256SUMS ") > 0, "{seen:?}");
+    assert!(requests(" http://hub.invalid/org/b/resolve/main/b.gguf ") > 0, "{seen:?}");
+    seen.lock().unwrap().clear();
+
+    add_worker(home.path(), "");
+    let spawn = json!({"operation": "worker_spawn", "model": "org/a", "worker": "cpu"});
+    let job = client.start(&spawn).await.unwrap();
+    let ready = timeout(Duration::from_secs(20), job.finish::<WorkerSpawned>(|_| ())).await;
+    let worker = ready.expect("the worker is not ready").unwrap().worker_id;
+    let request = json!({"model": "org/a", "prompt": "Hello"});
+    let job = client.start(&json!({"operation": "infer", "worker_id": worker, "request": request})).await.unwrap();
+    job.finish::<InferReport>(|_| ()).await.unwrap();
+    assert_eq!(*seen.lock().unwrap(), Vec::<String>::new());
+
+    stop(&process);
+    timeout(Duration::from_secs(25), process.wait()).await.expect("it still runs").unwrap();
+}
+
+#[tokio::test]
+async fn a_killed_hive_takes_its_worker_along_and_the_next_one_starts_it_again() {
+    let home = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
+    // Does not listen to SIGTERM
+    add_worker(home.path(), "deaf");
 
     let config = home.path().join(".config/rbee");
     std::fs::create_dir_all(&config).unwrap();

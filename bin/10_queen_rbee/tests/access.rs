@@ -95,18 +95,6 @@ async fn with_a_token_no_route_is_open_and_no_header_opens_one() {
 }
 
 #[tokio::test]
-async fn only_the_stream_of_a_job_takes_its_token_from_the_address() {
-    let queen = queen(Some("made-up"));
-    let app = &queen;
-    let status = |method, path| async move { ask(app, method, path, &[], "").await.0.as_u16() };
-    assert_eq!(status("GET", "/v1/jobs/none/stream?token=made-up").await, 404);
-    assert_eq!(status("GET", "/v1/jobs/none/stream?token=wrong").await, 401);
-    assert_eq!(status("GET", "/v1/state/stream?token=made-up").await, 401);
-    assert_eq!(status("DELETE", "/v1/jobs/none?token=made-up").await, 401);
-    assert_eq!(status("POST", "/v1/jobs?token=made-up").await, 401);
-}
-
-#[tokio::test]
 async fn without_a_token_only_programs_and_pages_of_this_machine_come_in() {
     let queen = queen(None);
     let app = &queen;

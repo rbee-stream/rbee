@@ -2,6 +2,7 @@ use crate::{InferRequest, PROTOCOL};
 use serde::{Deserialize, Serialize};
 use std::fmt;
 use std::str::FromStr;
+use std::time::Duration;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "operation", rename_all = "snake_case")]
@@ -11,6 +12,9 @@ pub enum WorkerRequest {
 
 /// Exit code of a worker whose port was taken before it could listen. Its hive tries another one.
 pub const EXIT_PORT_TAKEN: i32 = 98;
+
+/// How long a worker that is told to stop lets its running answer go on
+pub const LAST_ANSWER: Duration = Duration::from_secs(10);
 
 /// What a worker prints after its name for `--version`. Its hive starts only one of its own version and protocol.
 pub fn worker_version(version: &str) -> String {
@@ -32,7 +36,6 @@ pub enum WorkerHealth {
         idle_ms: u64,
         /// Id of the model it serves
         model: String,
-        version: String,
     },
 }
 

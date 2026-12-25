@@ -1,6 +1,6 @@
 use crate::ClientError;
 use futures::{future::join_all, FutureExt, Stream};
-use rbee_contract::{ErrorCode, JobError, JobEvent};
+use rbee_contract::{ErrorCode, JobError, JobEvent, CANCEL_WAIT};
 use serde::Serialize;
 use serde_json::Value;
 use std::any::Any;
@@ -14,8 +14,6 @@ use tokio::time::{sleep, sleep_until, timeout, Instant};
 use tokio_util::sync::CancellationToken;
 
 const PROGRESS_INTERVAL: Duration = Duration::from_secs(1);
-/// How long a cancel or a shutdown waits for the work to stop
-const STOP_LIMIT: Duration = Duration::from_secs(10);
 /// How long a [`Policy::WhileWatched`] job runs without a reader
 const UNWATCHED_LIMIT: Duration = Duration::from_secs(30);
 const KEEP_FINISHED: Duration = Duration::from_secs(10 * 60);
@@ -255,7 +253,7 @@ impl Jobs {
     pub async fn cancel(&self, id: &str) -> Option<Cancel> {
         let job = self.get(id)?;
         job.cancel.cancel();
-        let end = timeout(STOP_LIMIT, job.end()).await;
+        let end = timeout(CANCEL_WAIT, job.end()).await;
         Some(end.map_or(Cancel::Cancelling, Cancel::Ended))
     }
 
@@ -276,7 +274,7 @@ impl Jobs {
             job.log.send_modify(|log| log.stopping = !job.cancel.is_cancelled());
             job.cancel.cancel();
         }
-        let _ = timeout(STOP_LIMIT, join_all(jobs.iter().map(|job| job.end()))).await;
+        let _ = timeout(CANCEL_WAIT, join_all(jobs.iter().map(|job| job.end()))).await;
         for job in &jobs {
             job.log.send_modify(|log| log.push(JobEvent::Failed(stopped_before_done())));
         }

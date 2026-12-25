@@ -10,6 +10,7 @@ import {
   type HiveDevice,
   HivePairingError,
   type HivePairingReason,
+  OtherVersionError,
   unpairHive,
 } from '@rbee/client'
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
@@ -26,7 +27,13 @@ export interface MachineStatus {
   devices: HiveDevice[]
   /** Set when the machine is online but won't take orders from this browser until it pairs. */
   pairing?: HivePairingReason
+  /** Set when the machine is online but speaks another protocol than this page: which of them to update. */
+  otherVersion?: string
 }
+
+/** Whether a machine is online and takes orders from this page. */
+export const isUsable = (status: MachineStatus | undefined) =>
+  Boolean(status?.online && !status.pairing && !status.otherVersion)
 
 const STORAGE_KEY = 'rbee.machines.v1'
 const CHANGE_EVENT = 'rbee:machines'
@@ -109,18 +116,19 @@ export function useMachines() {
       list.map(async (m) => {
         const online = await checkHealth(m.url)
         let devices: HiveDevice[] | undefined
-        let pairing: HivePairingReason | undefined
+        const refusal: Pick<MachineStatus, 'pairing' | 'otherVersion'> = {}
         if (online) {
           try {
             devices = await getDevices(m.url)
           } catch (error) {
-            if (error instanceof HivePairingError) pairing = error.reason
+            if (error instanceof HivePairingError) refusal.pairing = error.reason
+            if (error instanceof OtherVersionError) refusal.otherVersion = error.message
           }
         }
         setStatus((prev) => ({
           ...prev,
           // One failed request does not mean that the devices are gone.
-          [m.id]: { online, devices: devices ?? prev[m.id]?.devices ?? [], ...(pairing ? { pairing } : {}) },
+          [m.id]: { online, devices: devices ?? prev[m.id]?.devices ?? [], ...refusal },
         }))
       }),
     )

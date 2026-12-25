@@ -1,7 +1,8 @@
+import { PULSE_MS } from './generated'
+
 export const LOST_CONNECTION = 'Lost the connection to the machine.'
 
-/** A server sends at least a comment every 10 s. */
-const SILENCE_MS = 30_000
+const SILENCE_MS = 3 * PULSE_MS
 
 /**
  * The data of the events of a server-sent event stream, and null for a comment line, until the server closes it.

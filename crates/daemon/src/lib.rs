@@ -16,7 +16,7 @@ pub use access::{hostname, Access};
 pub use instance::{local, read, state_dir, Address, Record, State};
 pub use machines::Machine;
 pub use process::{control, Command, Control, RunArgs, Status, OTHER_SETTINGS, STOPPED};
-pub use serve::{app, exit, listen, log_to_stderr, serve, stop_on_signals, Listener};
+pub use serve::{app, exit, listen, serve, Listener};
 pub use settings::{environment, Settings, Source};
 pub use share::{share, shared, Shared};
 
@@ -92,3 +92,21 @@ pub static QUEEN: Daemon = Daemon {
     start_limit: Duration::from_secs(30),
     stop_limit: Duration::from_secs(30),
 };
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn systemd_gives_a_daemon_as_long_to_stop_as_the_command_does() {
+        let units = [
+            (&HIVE, include_str!("../../../deploy/systemd/rbee-hive.service")),
+            (&QUEEN, include_str!("../../../deploy/systemd/rbee-queen.service")),
+        ];
+        for (daemon, unit) in units {
+            let limit = format!("\nTimeoutStopSec={}\n", daemon.stop_limit.as_secs());
+            assert!(unit.contains(&limit), "{}", daemon.unit());
+            assert!(rbee_contract::CANCEL_WAIT + rbee_jobs::DRAIN < daemon.stop_limit);
+        }
+    }
+}

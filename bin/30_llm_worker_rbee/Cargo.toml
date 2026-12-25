@@ -45,16 +45,14 @@ tokenizers = { version = "0.20", default-features = false, features = ["onig"] }
 # ASYNC RUNTIME
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 # CRITICAL: Single-threaded runtime for optimal CPU performance
-# TEAM-015: Added signal feature for graceful shutdown
 
-tokio = { version = "1", features = ["rt", "macros", "net", "sync", "time", "signal"] }
+tokio = { version = "1", features = ["rt", "macros", "net", "sync", "time"] }
 tokio-util = "0.7"
 
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 # OBSERVABILITY
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 tracing = "0.1"
-tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 # UTILITIES
@@ -62,7 +60,6 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 
 anyhow = "1.0"
 clap = { version = "4", features = ["derive"] }
-serde_json = "1.0"
 chrono = "0.4"
 libc = "0.2"
 # TEAM-014: Removed rand = "0.8" (no longer needed, using Candle's LogitsProcessor)
@@ -74,6 +71,7 @@ minijinja-contrib = { version = "2", features = ["pycompat"] }
 
 [dev-dependencies]
 # Testing utilities
+serde_json = "1.0"
 tempfile = "3.0"
 tokio = { version = "1", features = ["process", "test-util"] }
 

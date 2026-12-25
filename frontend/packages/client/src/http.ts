@@ -5,6 +5,8 @@
 // tokens: its page asks for the queen's own key. The desktop app gives a page its token in the address
 // (`#token=...`), which is kept for the tab only.
 // Protocol: frontend/apps/user-docs/app/hive-api/page.md.
+import type { AccessCode, Refusal } from './generated'
+import { PROTOCOL, PROTOCOL_HEADER, VERSION_HEADER } from './generated'
 
 const TOKENS_KEY = 'rbee.hiveTokens.v1'
 
@@ -56,7 +58,7 @@ export function authHeaders(hiveUrl: string): Record<string, string> {
 }
 
 /** Why the hive refused a request from this browser. */
-export type HivePairingReason = 'pairing_required' | 'invalid_token' | 'origin_not_allowed'
+export type HivePairingReason = Extract<AccessCode, 'pairing_required' | 'invalid_token' | 'origin_not_allowed'>
 
 /**
  * The hive needs this browser to pair first (`pairing_required`, `invalid_token`), or refuses
@@ -81,16 +83,16 @@ export function needsPairing(error: unknown): error is HivePairingError {
 export async function throwIfRefused(hiveUrl: string, res: Response, what: string): Promise<void> {
   if (res.ok) return
   const text = await res.text()
-  let body: { error?: string; message?: string } = {}
+  let body: Partial<Refusal> = {}
   try {
     body = JSON.parse(text) as typeof body
   } catch {
-    // Plain text: from a proxy.
+    // Plain text: not from the routes of rbee.
   }
-  if (res.status === 403 && body.error === 'origin_not_allowed') {
+  if (body.error === 'origin_not_allowed') {
     throw new HivePairingError('origin_not_allowed', 'This machine does not accept requests from this website.')
   }
-  if (res.status === 401 && body.error === 'invalid_token') {
+  if (body.error === 'invalid_token') {
     forgetHiveToken(hiveUrl)
     throw new HivePairingError(
       'invalid_token',
@@ -107,16 +109,44 @@ export async function throwIfRefused(hiveUrl: string, res: Response, what: strin
   throw new Error(`${what} (${res.status}): ${body.message ?? text}`)
 }
 
-/** A fetch that gives up when the answer does not start within `timeoutMs`. */
-export async function fetchWithTimeout(
-  url: string,
-  init: RequestInit,
+/** The hive or queen and this page speak another protocol. The message says which of them to update. */
+export class OtherVersionError extends Error {
+  constructor(protocol: number, version: string) {
+    const advice =
+      protocol < PROTOCOL
+        ? 'That is too old for this page. Install the newest version there and start it again.'
+        : 'That is newer than this page. Load the page again.'
+    super(`This machine has rbee ${version}. ${advice}`)
+    this.name = 'OtherVersionError'
+  }
+}
+
+function checkProtocol(res: Response) {
+  const protocol = res.headers.get(PROTOCOL_HEADER)
+  if (protocol === null) throw new Error(`Something else than rbee answers at this address (${res.status}).`)
+  if (Number(protocol) !== PROTOCOL) {
+    throw new OtherVersionError(Number(protocol), res.headers.get(VERSION_HEADER) ?? 'of another version')
+  }
+}
+
+/**
+ * Send a request to a hive or queen, with the token and the protocol of this page. Throws when the answer does not
+ * start within `timeoutMs`, or comes from a program that speaks another protocol. It can be a refusal: see
+ * `throwIfRefused`.
+ */
+export async function send(
+  baseUrl: string,
+  path: string,
+  init: RequestInit & { headers?: Record<string, string> },
   timeoutMs: number,
   controller = new AbortController(),
 ): Promise<Response> {
+  const headers = { [PROTOCOL_HEADER]: String(PROTOCOL), ...authHeaders(baseUrl), ...init.headers }
   const timer = setTimeout(() => controller.abort(), timeoutMs)
   try {
-    return await fetch(url, { ...init, signal: controller.signal })
+    const res = await fetch(`${baseUrl}${path}`, { ...init, headers, signal: controller.signal })
+    checkProtocol(res)
+    return res
   } finally {
     clearTimeout(timer)
   }

@@ -26,7 +26,7 @@ export default function App() {
 }
 
 function HivePage() {
-  const { connected, unpaired } = useConnection()
+  const { connected, unpaired, otherVersion } = useConnection()
   return (
     <div className="min-h-screen bg-background text-foreground font-sans p-6 space-y-6">
       <div className="flex items-center gap-4">
@@ -37,7 +37,7 @@ function HivePage() {
       </div>
       {connected === false && !unpaired && (
         <p role="alert" className="text-sm text-destructive">
-          Lost the connection to this hive. What you see may be old. Trying again…
+          {otherVersion ?? 'Lost the connection to this hive. What you see may be old. Trying again…'}
         </p>
       )}
       {unpaired ? (

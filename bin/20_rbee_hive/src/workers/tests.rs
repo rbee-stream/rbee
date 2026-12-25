@@ -169,6 +169,14 @@ async fn until_a_process(folder: &Path) {
     }
 }
 
+/// Or it is killed, and what it had to write at its end is lost
+#[test]
+fn the_hive_has_stopped_its_workers_before_it_must_end() {
+    assert!(LAST_ANSWER < LIMITS.stop);
+    let jobs = rbee_contract::CANCEL_WAIT.max(LIMITS.stop + KILL_TIME);
+    assert!(jobs + rbee_jobs::DRAIN < rbee_daemon::HIVE.stop_limit);
+}
+
 #[tokio::test]
 async fn a_worker_is_starting_and_then_ready_and_ends_with_a_stop() {
     let folder = tempfile::tempdir().unwrap();

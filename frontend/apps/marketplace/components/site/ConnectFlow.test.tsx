@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+
+import { answering } from '@rbee/client/fake-answer'
 import capabilities from '@rbee/client/fixtures/capabilities.json'
 import refusals from '@rbee/client/fixtures/refusals.json'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
@@ -20,8 +22,9 @@ it('says that text with a space is not an address, and lets the user try again',
 })
 
 /** Finds the hive on this computer, which answers a request for its devices with this. */
-const find = (devices: () => Response) => {
-  vi.stubGlobal('fetch', async (url: string) => (url.endsWith('/health') ? new Response('ok') : devices()))
+const find = (devices: () => Response, protocol?: () => number) => {
+  const fetch = async (url: string) => (url.endsWith('/health') ? new Response('ok') : devices())
+  vi.stubGlobal('fetch', answering(fetch, protocol))
   render(<ConnectFlow />)
   fireEvent.click(screen.getByRole('button', { name: /on this computer/ }))
 }
@@ -46,4 +49,14 @@ it('asks for the pairing code when the machine does not tell its devices', async
 it('tells how to let this website in when the machine refuses it', async () => {
   find(() => refuse(refusals.origin_not_allowed))
   expect((await screen.findByRole('alert')).textContent).toContain('RBEE_ALLOWED_ORIGINS')
+})
+
+it('says which side to update when the machine speaks another protocol, and asks for no code', async () => {
+  find(
+    () => Response.json({ gpus: [] }),
+    () => 1,
+  )
+  expect((await screen.findByRole('alert')).textContent).toContain('too old for this page')
+  expect(screen.queryByRole('button', { name: 'Pair and save' })).toBeNull()
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: /on this computer/ }).disabled).toBe(false)
 })

@@ -3167,7 +3167,6 @@ dependencies = [
  "tokio",
  "tokio-util",
  "tracing",
- "tracing-subscriber",
 ]
 
 [[package]]
@@ -4480,13 +4479,11 @@ dependencies = [
  "rust-embed",
  "serde",
  "serde_json",
- "socket2 0.6.5",
  "tempfile",
  "tokio",
  "tokio-util",
  "tower-http",
  "tracing",
- "tracing-subscriber",
  "url",
 ]
 
@@ -4533,11 +4530,14 @@ dependencies = [
  "reqwest 0.12.28",
  "serde",
  "serde_json",
+ "socket2 0.6.5",
  "thiserror 1.0.69",
  "tokio",
  "tokio-util",
  "tower-http",
  "tower-layer",
+ "tracing",
+ "tracing-subscriber",
  "uuid",
 ]
 

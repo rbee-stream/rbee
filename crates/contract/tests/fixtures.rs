@@ -2,7 +2,7 @@
 
 use rbee_contract::{
     Capabilities, ErrorCode, HiveSnapshot, InstalledWorkers, JobAccepted, JobError, JobEvent, ModelInfo, ModelList,
-    QueenSnapshot, WorkerList, WorkerSpawned,
+    PairRequest, Paired, QueenSnapshot, Refusal, WorkerList, WorkerSpawned,
 };
 use serde::{de::DeserializeOwned, Serialize};
 use serde_json::{json, Value};
@@ -24,6 +24,8 @@ fn results_are_what_the_client_expects() {
     assert_same::<JobAccepted>(fixture("job_accepted"));
     assert_same::<ModelInfo>(fixture("model_download"));
     assert_same::<ModelList>(fixture("model_list"));
+    assert_same::<PairRequest>(fixture("pair_request"));
+    assert_same::<Paired>(fixture("paired"));
     assert_same::<InstalledWorkers>(fixture("worker_list_installed"));
     assert_same::<QueenSnapshot>(fixture("queen_state"));
     assert_same::<WorkerList>(fixture("worker_list"));
@@ -47,6 +49,15 @@ fn job_events_are_what_the_client_expects() {
     for (name, event) in events {
         assert_eq!(serde_json::to_value(&event).unwrap(), expected[name]);
         assert_eq!(serde_json::from_value::<JobEvent>(expected[name].clone()).unwrap(), event);
+    }
+}
+
+#[test]
+fn refusals_are_what_the_client_expects() {
+    for (name, refusal) in fixture("refusals").as_object().unwrap() {
+        let body: Refusal = serde_json::from_value(refusal["body"].clone()).unwrap();
+        assert_eq!(serde_json::to_value(&body).unwrap(), refusal["body"]);
+        assert_eq!((&refusal["body"]["error"], &refusal["status"]), (&json!(name), &json!(body.error.http_status())));
     }
 }
 

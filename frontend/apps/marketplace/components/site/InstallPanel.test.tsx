@@ -1,5 +1,8 @@
 // @vitest-environment jsdom
+
+import { answering } from '@rbee/client/fake-answer'
 import capabilities from '@rbee/client/fixtures/capabilities.json'
+import { PROTOCOL } from '@rbee/client/generated'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import recorded from '@/lib/fixtures/huggingface.json'
@@ -34,6 +37,7 @@ let devices: object[]
 let offline: string[]
 /** Whether hives refuse to tell their devices */
 let devicesFail: boolean
+let protocol: number
 /** Lets a download that waits for it end */
 let endDownload: Promise<void> | undefined
 
@@ -43,26 +47,33 @@ beforeEach(() => {
   devices = capabilities.devices
   offline = []
   devicesFail = false
+  protocol = PROTOCOL
   endDownload = undefined
   const machines = ['one', 'two'].map((name) => ({ id: name, name, url: `http://${name}:7835`, addedAt: '' }))
   const stored: Record<string, string> = { 'rbee.machines.v1': JSON.stringify(machines) }
   vi.stubGlobal('localStorage', { getItem: (key: string) => stored[key] ?? null })
-  vi.stubGlobal('fetch', async (url: string, init: RequestInit = {}) => {
-    const { pathname, hostname } = new URL(url)
-    if (offline.includes(hostname)) throw new TypeError('no connection')
-    if (pathname === '/health') return new Response('ok')
-    if (pathname === '/v1/capabilities') {
-      return devicesFail ? new Response('', { status: 500 }) : Response.json({ devices })
-    }
-    if (pathname === '/v1/jobs') {
-      const body = JSON.parse(String(init.body))
-      operations.push({ ...body, host: hostname })
-      return Response.json({ job_id: body.operation })
-    }
-    await endDownload
-    const end = Object.entries(ends).find(([operation]) => pathname.includes(operation))?.[1]
-    return new Response(`data: ${JSON.stringify(end)}\n\n`)
-  })
+  vi.stubGlobal(
+    'fetch',
+    answering(
+      async (url: string, init: RequestInit = {}) => {
+        const { pathname, hostname } = new URL(url)
+        if (offline.includes(hostname)) throw new TypeError('no connection')
+        if (pathname === '/health') return new Response('ok')
+        if (pathname === '/v1/capabilities') {
+          return devicesFail ? new Response('', { status: 500 }) : Response.json({ devices })
+        }
+        if (pathname === '/v1/jobs') {
+          const body = JSON.parse(String(init.body))
+          operations.push({ ...body, host: hostname })
+          return Response.json({ job_id: body.operation })
+        }
+        await endDownload
+        const end = Object.entries(ends).find(([operation]) => pathname.includes(operation))?.[1]
+        return new Response(`data: ${JSON.stringify(end)}\n\n`)
+      },
+      () => protocol,
+    ),
+  )
 })
 afterEach(() => {
   cleanup()
@@ -185,4 +196,12 @@ it('says when no released worker fits the GPU', async () => {
   show()
   await installButton()
   expect(screen.getByText(/no released worker runs on its NVIDIA GeForce RTX 3090/)).toBeTruthy()
+})
+
+it('orders nothing from a machine that speaks another protocol, and says which side to update', async () => {
+  protocol = PROTOCOL - 1
+  show()
+  expect(await screen.findByText(/^one: .*too old for this page/)).toBeTruthy()
+  expect(screen.queryByRole('button', { name: /^Install on/ })).toBeNull()
+  expect(screen.queryByText(/None of your machines are online/)).toBeNull()
 })

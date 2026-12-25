@@ -1,9 +1,21 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use std::time::Duration;
 
-/// Number of the protocol between rbee programs, sent as `x-rbee-protocol`. Raise it in every commit that changes a
-/// message or a worker argument.
-pub const PROTOCOL: u32 = 7;
+/// Number of the protocol between rbee programs. Raise it in every commit that changes a message or a worker argument.
+pub const PROTOCOL: u32 = 8;
+
+/// Header with the [`PROTOCOL`] of the sender, in requests and answers. Other clients leave it out.
+pub const PROTOCOL_HEADER: &str = "x-rbee-protocol";
+
+/// Header with the version of the program that answers
+pub const VERSION_HEADER: &str = "x-rbee-version";
+
+/// A stream without an event gets a comment after this time, so that its reader can tell it from a lost connection.
+pub const PULSE: Duration = Duration::from_secs(10);
+
+/// How long the answer to a cancel waits for the work to stop
+pub const CANCEL_WAIT: Duration = Duration::from_secs(10);
 
 /// Answer to `POST /v1/jobs`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -88,6 +100,9 @@ pub enum ErrorCode {
 }
 
 impl ErrorCode {
+    pub const ALL: [Self; 5] =
+        [Self::InvalidRequest, Self::NotFound, Self::Conflict, Self::Unavailable, Self::Internal];
+
     /// (HTTP status, another worker may succeed)
     const fn meaning(self) -> (u16, bool) {
         match self {

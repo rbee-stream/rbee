@@ -1,7 +1,10 @@
 use crate::{Cancel, Jobs};
 use axum::{
-    extract::{rejection::JsonRejection, Path},
-    http::{HeaderMap, HeaderName, HeaderValue, StatusCode},
+    extract::{FromRequest, Path, Request},
+    http::{
+        header::{HeaderMap, HeaderName, HeaderValue, WWW_AUTHENTICATE},
+        StatusCode,
+    },
     response::{
         sse::{Event, KeepAlive, KeepAliveStream, Sse},
         IntoResponse, Response,
@@ -10,18 +13,37 @@ use axum::{
     Json, Router,
 };
 use futures::{Stream, StreamExt};
-use rbee_contract::{ErrorCode, JobAccepted, JobError, PROTOCOL};
+use rbee_contract::{
+    ErrorCode, JobAccepted, JobError, Refusal, PROTOCOL, PROTOCOL_HEADER, PULSE, VERSION_HEADER,
+};
 use serde::de::DeserializeOwned;
 use serde_json::json;
 use std::convert::Infallible;
-use std::time::Duration;
 use tower_http::set_header::SetResponseHeaderLayer;
 use tower_layer::Stack;
 
-pub(crate) const PROTOCOL_HEADER: &str = "x-rbee-protocol";
-pub(crate) const VERSION_HEADER: &str = "x-rbee-version";
+/// The JSON body of a request that changes something. When it is refused, the answer tells why.
+pub struct Body<T>(pub T);
 
-const PULSE: Duration = Duration::from_secs(10);
+impl<T: DeserializeOwned, S: Send + Sync> FromRequest<S> for Body<T> {
+    type Rejection = Response;
+
+    async fn from_request(request: Request, state: &S) -> Result<Self, Response> {
+        let invalid = |message| refusal(JobError::new(ErrorCode::InvalidRequest, message));
+        // A program of another protocol takes the answer for a failure, so the request may do nothing. Other clients
+        // send no number.
+        if let Some(theirs) = request.headers().get(PROTOCOL_HEADER) {
+            if *theirs != HeaderValue::from(PROTOCOL) {
+                let theirs = String::from_utf8_lossy(theirs.as_bytes());
+                return Err(invalid(format!(
+                    "The request is of protocol {theirs} and this program of {PROTOCOL}. Update the older one."
+                )));
+            }
+        }
+        let body = Json::from_request(request, state).await;
+        body.map(|Json(body)| Self(body)).map_err(|rejection| invalid(rejection.body_text()))
+    }
+}
 
 /// The three job routes. `accept` starts the job for a request, or returns the id of one that already does the same.
 /// The caller waits for it, so it must not do slow work itself.
@@ -30,14 +52,10 @@ where
     Op: DeserializeOwned + Send + 'static,
     A: Fn(Op) -> Result<String, JobError> + Clone + Send + Sync + 'static,
 {
-    let post_job = move |body: Result<Json<Op>, JsonRejection>| async move {
-        let accepted = match body {
-            Ok(Json(operation)) => accept(operation),
-            Err(rejection) => Err(JobError::new(ErrorCode::InvalidRequest, rejection.body_text())),
-        };
-        match accepted {
+    let post_job = move |Body(operation): Body<Op>| async move {
+        match accept(operation) {
             Ok(id) => Json(JobAccepted::new(id)).into_response(),
-            Err(error) => refusal(&error),
+            Err(error) => refusal(error),
         }
     };
     let cancelled = jobs.clone();
@@ -69,18 +87,22 @@ where
 }
 
 fn unknown_job(id: &str) -> Response {
-    refusal(&JobError::new(ErrorCode::NotFound, format!("Job '{id}' is not known here.")))
+    refusal(JobError::new(ErrorCode::NotFound, format!("Job '{id}' is not known here.")))
 }
 
 /// The answer to a request that is not accepted
-pub fn refusal(error: &JobError) -> Response {
+pub fn refusal(refusal: impl Into<Refusal>) -> Response {
+    let refusal = refusal.into();
     let status =
-        StatusCode::from_u16(error.code.http_status()).expect("ErrorCode has valid statuses");
-    (status, Json(json!({"error": error.code, "message": error.message}))).into_response()
+        StatusCode::from_u16(refusal.error.http_status()).expect("a code has a valid status");
+    let mut answer = (status, Json(refusal)).into_response();
+    if status == StatusCode::UNAUTHORIZED {
+        answer.headers_mut().insert(WWW_AUTHENTICATE, HeaderValue::from_static("Bearer"));
+    }
+    answer
 }
 
-/// Server-sent events with a comment every 10 s without one, so that the reader can tell a quiet stream from a lost
-/// connection.
+/// Server-sent events, with a comment for each [`PULSE`] without one
 pub fn sse<S>(events: S) -> Sse<KeepAliveStream<S>>
 where
     S: Stream<Item = Result<Event, Infallible>> + Send + 'static,

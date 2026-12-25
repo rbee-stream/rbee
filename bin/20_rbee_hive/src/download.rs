@@ -1,10 +1,11 @@
 //! Downloads that a job can follow and cancel
 
+use crate::VERSION;
 use anyhow::{bail, Context, Result};
 use axum::body::Bytes;
 use rbee_contract::{ErrorCode, JobError};
 use rbee_jobs::JobCtx;
-use reqwest::{RequestBuilder, Response};
+use reqwest::{Client, ClientBuilder, RequestBuilder, Response};
 use serde::de::DeserializeOwned;
 use std::future::Future;
 use std::time::Duration;
@@ -13,6 +14,11 @@ use tokio::time::timeout;
 
 /// How long a server may send nothing
 const STALL_LIMIT: Duration = Duration::from_secs(60);
+
+/// The client for the internet. It uses the proxy that the environment names, if any.
+pub(crate) fn client() -> ClientBuilder {
+    Client::builder().user_agent(format!("rbee-hive/{VERSION}")).connect_timeout(Duration::from_secs(10))
+}
 
 /// Send a request and wait for the start of its answer, whatever its status is.
 pub(crate) async fn send(request: RequestBuilder, job: &JobCtx) -> Result<Response> {

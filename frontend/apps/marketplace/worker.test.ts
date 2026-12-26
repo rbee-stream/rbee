@@ -63,7 +63,10 @@ async function visit(page: () => Promise<React.ReactNode>) {
 /** The app with the route of the hand-written Markdown, and one page without that */
 async function appFetch(request: Request): Promise<Response> {
   const { pathname } = new URL(request.url)
-  if (pathname.startsWith('/agent-md')) return GET(request)
+  // As Next does
+  if (pathname !== '/' && pathname.endsWith('/'))
+    return Response.redirect(new URL(pathname.slice(0, -1), request.url), 308)
+  if (pathname.startsWith('/agent-md/')) return GET(request)
   if (pathname !== '/') return new Response('', { status: 404, headers: { 'content-type': 'text/html' } })
   const html = '<html><head><title>Home</title></head><body><main><h1>Home</h1></main></body></html>'
   return new Response(html, { headers: { 'content-type': 'text/html', 'cache-control': 's-maxage=60', vary: 'rsc' } })

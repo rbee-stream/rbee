@@ -322,6 +322,16 @@ export default function HomePage() {
             <h3 className="font-semibold">Chat and code models</h3>
             <p className="text-sm leading-relaxed text-muted-foreground">{SUPPORTED_FAMILIES}, in GGUF format.</p>
           </div>
+          <div className="flex flex-col gap-1.5 rounded-md border border-border bg-card p-4">
+            <h3 className="font-semibold">Your AI assistant can run it</h3>
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              The queen has an MCP server. An assistant on the same computer, such as Claude Code, can download models
+              and start workers on all your machines.{' '}
+              <a href={`${DOCS_URL}/mcp`} className="text-amber-400 hover:text-amber-300">
+                Connect it →
+              </a>
+            </p>
+          </div>
         </div>
 
         <div className="flex min-w-0 flex-col overflow-hidden rounded-lg border border-border bg-card shadow-[0_30px_80px_-30px_rgba(245,158,11,0.25)]">

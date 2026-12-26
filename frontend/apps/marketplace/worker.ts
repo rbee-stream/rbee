@@ -140,7 +140,8 @@ async function renderMarkdown(
   headers.delete('accept')
 
   const written = new URL(pageUrl)
-  written.pathname = `/agent-md${pageUrl.pathname}`
+  // Next answers a path that ends in a slash with a redirect.
+  written.pathname = `/agent-md${pageUrl.pathname}`.replace(/\/$/, '')
   const writtenRes = await app.fetch(new Request(written, { headers }), env, ctx)
   // 404 is a page without hand-written Markdown. Another refusal is about the page itself.
   if (!writtenRes.ok && writtenRes.status !== 404) return writtenRes

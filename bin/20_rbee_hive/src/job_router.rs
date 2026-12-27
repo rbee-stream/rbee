@@ -17,7 +17,7 @@ pub(crate) struct HiveState {
 impl HiveState {
     /// A hive that keeps everything in `dir`
     pub(crate) fn in_folder(dir: &std::path::Path) -> Self {
-        let settings = crate::workers::WorkerSettings { path: dir.display().to_string(), log: None };
+        let settings = crate::workers::WorkerSettings { path: dir.display().to_string(), log: None, sleep_after: None };
         let builds = Self::builds_in_folder(dir);
         let hub = crate::huggingface::HuggingFace::new("http://127.0.0.1:1".parse().unwrap(), None).unwrap();
         let models = Models::new(dir.join("models"), hub).unwrap();

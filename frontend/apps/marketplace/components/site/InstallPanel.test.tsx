@@ -39,6 +39,7 @@ const WORKER: WorkerInfo = {
   device: 0,
   model: ID,
   state: 'ready',
+  asleep: false,
   active: 0,
 }
 const DEVICES = capabilities.devices as Device[]

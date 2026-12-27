@@ -83,7 +83,7 @@ async fn run(args: RunArgs, env: HashMap<String, String>) -> Result<()> {
     let listener = rbee_daemon::listen(&HIVE, &source, &settings).await?;
 
     let models = Models::new(source.cache_dir.join("rbee/models"), HuggingFace::read(&source)?)?;
-    let (builds, worker_settings) = (WorkerBuilds::new(&source)?, WorkerSettings::read(&source));
+    let (builds, worker_settings) = (WorkerBuilds::new(&source)?, WorkerSettings::read(&source)?);
     let workers = Workers::new(&source.state_dir, models.clone(), builds, worker_settings)?;
     let hive = HiveState { models, workers: workers.clone() };
     let pairing = Arc::new(Pairing::load(source.config_dir.join("hive-tokens.json"))?);

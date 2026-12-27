@@ -1,4 +1,4 @@
-import { stopWorker, type WorkerInfo } from '@rbee/client'
+import { stopWorker, type WorkerInfo, workerStatus } from '@rbee/client'
 import { Button } from '@rbee/ui/atoms'
 import { HIVE_URL, useChange, useInstalledWorkers, useWorkers } from '../useHive'
 import { Row, Section } from './Section'
@@ -22,7 +22,7 @@ function RunningWorker({ worker }: { worker: WorkerInfo }) {
   return (
     <Row
       title={worker.model}
-      detail={`${worker.id} · ${worker.state}`}
+      detail={`${worker.id} · ${workerStatus(worker)}`}
       error={stop.error ?? (worker.reason ? new Error(worker.reason) : null)}
     >
       <Button

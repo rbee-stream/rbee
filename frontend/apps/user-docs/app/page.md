@@ -78,8 +78,8 @@ each lists its steps: [rbee-queen.service](https://github.com/rbee-stream/rbee/r
 `rbee queen start`, `rbee hive start` and the commands to stop and restart go through systemd. Settings then have to be in
 [the settings files](/settings#where-settings-go).
 
-A hive starts its last workers again, and each holds its model in memory also when it is idle. On a machine that you also use
-for other work, start the hive when you need it.
+A hive has its last workers again when it starts. They [sleep](/first-model#when-nobody-asks) and use no memory of the graphics
+card until a request comes.
 
 ## Update and remove
 

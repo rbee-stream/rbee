@@ -105,8 +105,8 @@ To let systemd run the queen or a hive, use the user units of the release, [`rbe
 With the unit in place, `rbee queen start`, `rbee hive start` and the commands to stop and restart go through systemd.
 Settings then have to be in `queen.env` or `hive.env`, of which [`deploy/systemd/`](deploy/systemd/) has examples.
 
-The queen is light and can start at boot. On a machine that you also use for other work, start the hive when you need it:
-it starts its last workers again, and each holds its model in memory also when it is idle.
+Both are light and can start at boot. A worker takes memory of the graphics card while it has work and for 5 minutes after, and
+then sleeps until the next request. `RBEE_SLEEP_AFTER` in `hive.env` sets another number of minutes, or `never`.
 
 ## Security
 

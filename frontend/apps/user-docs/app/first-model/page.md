@@ -66,9 +66,21 @@ curl http://localhost:7833/v1/chat/completions --json '{
 }'
 ```
 
+## When nobody asks
+
+A worker that got no request for 5 minutes falls asleep: it gives all its memory back, also that of the graphics card, and
+`rbee worker list` shows it as `asleep`. The next request wakes it. That one waits until the model is loaded again, which takes
+seconds for a small model and can take minutes for a large one.
+
+When a model does not fit in the memory of a card, the hive lets the workers there that have nothing to do fall asleep at once,
+and tries again. So you can have more models ready than fit at the same time.
+
+`RBEE_SLEEP_AFTER` in [the settings of the hive](/settings#the-hive) changes the 5 minutes. With `never` each worker keeps its model
+in memory.
+
 ## Stop it
 
-A worker holds its model in memory until you stop it, and the hive starts it again when the hive itself starts.
+A worker stays, awake or asleep, until you stop it, also when the hive starts again.
 
 ```bash
 rbee worker stop <id>

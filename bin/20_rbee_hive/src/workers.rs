@@ -1,5 +1,8 @@
 //! The workers that run: each is a child process of this hive, with one record and one task that owns it from start to
-//! end. They end with the hive, and the next one starts them again.
+//! end. They end with the hive, and the next one has them again.
+//!
+//! A worker without requests falls asleep: its process ends, because only that gives back all memory of a card, and the
+//! record stays. The next request starts a process again.
 
 use crate::devices::{Devices, Look};
 use crate::models::Models;
@@ -19,10 +22,11 @@ use std::fs::File;
 use std::io::{ErrorKind, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
+use std::str::FromStr;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 use tokio::process::{Child, Command};
-use tokio::sync::watch;
+use tokio::sync::{watch, Notify};
 use tokio::time::{sleep, timeout, Instant};
 use tokio_util::sync::CancellationToken;
 
@@ -65,14 +69,41 @@ pub(crate) struct WorkerSettings {
     pub(crate) path: String,
     /// The hive's RUST_LOG, which can be in its file
     pub(crate) log: Option<String>,
+    /// How long a worker without requests keeps its model in memory. `None` is for ever
+    pub(crate) sleep_after: Option<Duration>,
+}
+
+/// The value of RBEE_SLEEP_AFTER
+#[derive(Debug, PartialEq)]
+struct SleepAfter(Option<Duration>);
+
+impl Default for SleepAfter {
+    fn default() -> Self {
+        Self(Some(Duration::from_secs(5 * 60)))
+    }
+}
+
+impl FromStr for SleepAfter {
+    type Err = &'static str;
+
+    fn from_str(text: &str) -> Result<Self, Self::Err> {
+        if text == "never" {
+            return Ok(Self(None));
+        }
+        let minutes = text.parse::<u32>().ok().filter(|minutes| *minutes > 0);
+        let minutes = minutes.ok_or("it must be a whole number of minutes from 1, or never")?;
+        Ok(Self(Some(Duration::from_secs(u64::from(minutes) * 60))))
+    }
 }
 
 impl WorkerSettings {
-    pub(crate) fn read(source: &Source) -> Self {
-        Self {
+    pub(crate) fn read(source: &Source) -> Result<Self> {
+        let SleepAfter(sleep_after) = source.parse("RBEE_SLEEP_AFTER")?.unwrap_or_default();
+        Ok(Self {
             path: source.get("PATH").unwrap_or_default().to_string(),
             log: source.get("RUST_LOG").map(str::to_string),
-        }
+            sleep_after,
+        })
     }
 }
 
@@ -100,8 +131,16 @@ struct Worker {
     stop: CancellationToken,
     /// The file that it runs, once that is known
     program: Option<PathBuf>,
-    /// Where it answers, once it has a process
+    /// Where it answers, while it has a process
     address: Option<Address>,
+    /// When it became ready or ended its last answer
+    used: Instant,
+    /// A request waits for it to wake up
+    wanted: bool,
+    /// How often it could not wake up. A request that waits sees by it that this time it did not
+    failed_wakes: u32,
+    /// Tells it to fall asleep now, if it is idle
+    rest: Arc<Notify>,
 }
 
 #[derive(Clone)]
@@ -118,6 +157,16 @@ impl Worker {
 
     fn runs(&self) -> bool {
         self.info.state != WorkerState::Failed
+    }
+
+    /// Its model is in memory and nobody uses it
+    fn is_idle(&self) -> bool {
+        self.info.state == WorkerState::Ready && !self.info.asleep && self.info.active == 0
+    }
+
+    /// It is loading its model, for the first time or again
+    fn is_loading(&self) -> bool {
+        self.info.state == WorkerState::Starting || (self.info.state == WorkerState::Ready && self.info.asleep)
     }
 }
 
@@ -173,6 +222,8 @@ struct Launch {
 
 enum End {
     Stopped,
+    /// It was idle, and the memory is free
+    Asleep,
     PortTaken,
     Failed(String),
 }
@@ -190,6 +241,7 @@ pub(crate) struct Workers {
     logs: PathBuf,
     http: reqwest::Client,
     limits: Limits,
+    sleep_after: Option<Duration>,
 }
 
 impl Workers {
@@ -213,6 +265,7 @@ impl Workers {
             devices: Arc::new(Devices::new(settings.path.clone())),
             models,
             builds: Arc::new(builds),
+            sleep_after: settings.sleep_after,
             settings: Arc::new(settings),
             logs,
             http: JobClient::http(),
@@ -288,7 +341,8 @@ impl Workers {
         table.iter().filter(uses).map(|worker| worker.info.id.clone()).collect()
     }
 
-    /// Start the workers of the list, each in its own job.
+    /// Start the workers of the list, each in its own job. Those that may fall asleep load their model only when they are
+    /// asked something.
     pub(crate) fn restore(&self, jobs: &Jobs) {
         for spec in self.list().specs.clone() {
             let workers = self.clone();
@@ -321,39 +375,57 @@ impl Workers {
 
     /// Let a worker answer.
     pub(crate) async fn infer(&self, id: &str, request: InferRequest, job: &JobCtx) -> Result<Value> {
-        let (worker, _active) = self.begin_answer(id)?;
+        let (_active, failed_wakes) = self.begin_answer(id)?;
+        let worker = self.awake(id, failed_wakes, job).await?;
         // The worker is told to stop together with this hive, and then lets its running answer go on for a while.
         worker.start(&WorkerRequest::Infer(request)).await?.relay(job).await
     }
 
-    fn begin_answer(&self, id: &str) -> Result<(JobClient, Active)> {
-        // It was there when the queen chose it, and another worker can answer.
-        let mut found = Err(JobError::new(ErrorCode::Unavailable, unknown(id).message));
+    /// Count an answer of a worker, which wakes one that is asleep. Also gives its `failed_wakes` of now.
+    fn begin_answer(&self, id: &str) -> Result<(Active, u32), JobError> {
+        let mut found = Err(unavailable(id, None));
         self.table.send_if_modified(|workers| {
             let Some(worker) = workers.iter_mut().find(|worker| worker.info.id == id) else { return false };
-            let ready = worker.address.clone().filter(|_| worker.info.state == WorkerState::Ready);
-            if let Some(address) = ready {
-                worker.info.active += 1;
-                found = Ok((address, worker.info.backend));
-                return true;
+            if worker.info.state != WorkerState::Ready {
+                found = Err(unavailable(id, Some(worker)));
+                return false;
             }
-            let state = match worker.info.state {
-                WorkerState::Starting => "is still starting",
-                WorkerState::Ready | WorkerState::Stopping => "is stopping",
-                WorkerState::Failed => "has failed",
-            };
-            found = Err(JobError::new(ErrorCode::Unavailable, format!("Worker '{id}' {state}")));
-            false
+            worker.info.active += 1;
+            worker.wanted = worker.info.asleep;
+            found = Ok(worker.failed_wakes);
+            true
         });
-        let (Address { url, token }, backend) = found?;
-        let client = JobClient {
-            http: self.http.clone(),
-            base_url: url,
-            token: Some(token),
-            name: format!("worker '{id}'"),
-            update: format!("rbee worker install {backend}, and start it again"),
+        let failed_wakes = found?;
+        Ok((Active { workers: self.clone(), id: id.to_string() }, failed_wakes))
+    }
+
+    /// Wait until a worker with an answer to give is awake. `failed_wakes` is from before the wait.
+    async fn awake(&self, id: &str, failed_wakes: u32, job: &JobCtx) -> Result<JobClient> {
+        let mut table = self.table.subscribe();
+        let waits = |workers: &[Worker]| {
+            let waits = |worker: &Worker| {
+                worker.info.state == WorkerState::Ready && worker.info.asleep && worker.failed_wakes == failed_wakes
+            };
+            find(workers, id).is_some_and(waits)
         };
-        Ok((client, Active { workers: self.clone(), id: id.to_string() }))
+        if waits(&table.borrow()) {
+            job.progress(format!("Worker '{id}' was asleep and loads its model again"));
+        }
+        let settled = table.wait_for(|workers| !waits(workers));
+        let Some(workers) = job.cancel.run_until_cancelled(settled).await else { bail!("Cancelled") };
+        let workers = workers.expect("this holds the sender");
+        let worker = find(&workers, id);
+        let awake = worker.filter(|worker| worker.info.state == WorkerState::Ready && !worker.info.asleep);
+        let Some((worker, address)) = awake.and_then(|worker| Some((worker, worker.address.clone()?))) else {
+            bail!(unavailable(id, worker));
+        };
+        Ok(JobClient {
+            http: self.http.clone(),
+            base_url: address.url,
+            token: Some(address.token),
+            name: format!("worker '{id}'"),
+            update: format!("rbee worker install {}, and start it again", worker.info.backend),
+        })
     }
 
     fn list(&self) -> MutexGuard<'_, List> {
@@ -391,12 +463,20 @@ impl Workers {
 
     /// Start a worker on what was chosen for it. One of the last hive has no choice yet, and is in the list.
     async fn start(&self, spec: Spec, choice: Option<Choice>, job: &JobCtx) -> Result<WorkerSpawned> {
+        let asleep = choice.is_none() && self.sleep_after.is_some();
         let (id, listed, stop) = self.register(&spec, choice.is_none(), job);
         match self.prepare(&spec, choice, job).await {
             _ if job.cancel.is_cancelled() => self.end(&id, None),
             Ok(launch) => {
-                self.change(&id, |worker| worker.program = Some(launch.program.clone()));
-                drop(tokio::spawn(self.clone().supervise(id.clone(), launch, stop.clone())));
+                self.change(&id, |worker| {
+                    worker.program = Some(launch.program.clone());
+                    if asleep && worker.info.state == WorkerState::Starting {
+                        worker.info.state = WorkerState::Ready;
+                        worker.info.asleep = true;
+                        worker.info.job_id = None;
+                    }
+                });
+                drop(tokio::spawn(self.clone().supervise(id.clone(), launch, stop.clone(), asleep)));
             }
             Err(error) => {
                 self.end(&id, Some(format!("{error:#}")));
@@ -453,6 +533,7 @@ impl Workers {
                     device: spec.device,
                     model: spec.model.clone(),
                     state: WorkerState::Starting,
+                    asleep: false,
                     active: 0,
                     job_id: Some(job.id.clone()),
                     reason: None,
@@ -463,6 +544,10 @@ impl Workers {
                 stop: stop.clone(),
                 program: None,
                 address: None,
+                used: Instant::now(),
+                wanted: false,
+                failed_wakes: 0,
+                rest: Arc::default(),
             });
         });
         if let Some(Err(error)) = replaced.map(|worker| list.replace(&worker.spec(), spec.clone())) {
@@ -509,25 +594,111 @@ impl Workers {
         job.cancel.run_until_cancelled(wait).await.unwrap_or_default()
     }
 
-    /// Run a worker until it ends, and tell so in its record.
-    async fn supervise(self, id: String, launch: Launch, stop: CancellationToken) {
-        let mut tries = 1;
-        let end = loop {
-            match self.run(&id, &launch, &stop).await {
-                Ok(End::PortTaken) if tries < PORT_TRIES => tries += 1,
-                end => break end,
+    /// Run a worker, one process after another when it sleeps in between, until it ends for good, and tell so in its
+    /// record.
+    async fn supervise(self, id: String, launch: Launch, stop: CancellationToken, mut asleep: bool) {
+        let mut made_room = false;
+        let reason = loop {
+            if asleep {
+                self.until_wanted(&id, &stop).await;
+            }
+            if stop.is_cancelled() {
+                break None;
+            }
+            let reason = match self.run_at_free_port(&id, &launch, &stop).await {
+                Ok(End::Stopped) => break None,
+                Ok(End::Asleep) => {
+                    tracing::info!("Worker '{id}' fell asleep");
+                    (asleep, made_room) = (true, false);
+                    continue;
+                }
+                Ok(End::PortTaken) => format!("Its port was taken, {PORT_TRIES} times"),
+                Ok(End::Failed(reason)) => reason,
+                Err(error) => format!("{error:#}"),
+            };
+            // Once for each load: what the others left may not be enough.
+            made_room = !made_room && lacks_memory(&reason) && self.make_room(&id, &stop).await;
+            if made_room {
+                asleep = false;
+            } else if self.sleep_on(&id, &reason) {
+                tracing::warn!("Worker '{id}' could not wake up: {reason}");
+                asleep = true;
+            } else {
+                tracing::error!("Worker '{id}' failed: {reason}");
+                break Some(reason);
             }
         };
-        let reason = match end {
-            Ok(End::Stopped) => None,
-            Ok(End::PortTaken) => Some(format!("Its port was taken, {PORT_TRIES} times")),
-            Ok(End::Failed(reason)) => Some(reason),
-            Err(error) => Some(format!("{error:#}")),
-        };
-        if let Some(reason) = &reason {
-            tracing::error!("Worker '{id}' failed: {reason}");
-        }
         self.end(&id, reason);
+    }
+
+    async fn run_at_free_port(&self, id: &str, launch: &Launch, stop: &CancellationToken) -> Result<End> {
+        for _ in 1..PORT_TRIES {
+            match self.run(id, launch, stop).await {
+                Ok(End::PortTaken) => {}
+                end => return end,
+            }
+        }
+        self.run(id, launch, stop).await
+    }
+
+    /// Wait until a request wants a worker that is asleep, or it is stopped.
+    async fn until_wanted(&self, id: &str, stop: &CancellationToken) {
+        let mut table = self.table.subscribe();
+        let wanted = table.wait_for(|workers| find(workers, id).is_some_and(|worker| worker.wanted));
+        let _ = stop.run_until_cancelled(wanted).await;
+    }
+
+    /// Let a worker that is ready count as asleep when it was idle for `time`. From then on its process gets no requests.
+    fn fall_asleep(&self, id: &str, time: Duration) -> bool {
+        self.table.send_if_modified(|workers| {
+            let worker = workers.iter_mut().find(|worker| worker.info.id == id);
+            let Some(worker) = worker.filter(|worker| worker.is_idle() && worker.used.elapsed() >= time) else {
+                return false;
+            };
+            worker.info.asleep = true;
+            true
+        })
+    }
+
+    /// Let a worker that could not wake up sleep on, and tell the requests that wait for it. False when it was not asleep.
+    fn sleep_on(&self, id: &str, reason: &str) -> bool {
+        self.table.send_if_modified(|workers| {
+            let worker = workers.iter_mut().find(|worker| worker.info.id == id);
+            let Some(worker) = worker.filter(|worker| worker.info.asleep) else { return false };
+            worker.info.reason = Some(reason.to_string());
+            worker.address = None;
+            worker.wanted = false;
+            worker.failed_wakes += 1;
+            true
+        })
+    }
+
+    /// For a worker whose model did not fit in memory: let the idle ones on its device fall asleep now, and wait until
+    /// their memory is free. False when there are none, or when it was not loading.
+    async fn make_room(&self, id: &str, stop: &CancellationToken) -> bool {
+        if self.sleep_after.is_none() {
+            return false;
+        }
+        let mut table = self.table.subscribe();
+        let mut idle = Vec::new();
+        {
+            let workers = table.borrow();
+            let Some(this) = find(&workers, id).filter(|worker| worker.is_loading()) else { return false };
+            let device = |worker: &Worker| (worker.info.backend, worker.info.device);
+            for worker in workers.iter().filter(|worker| worker.is_idle() && device(worker) == device(this)) {
+                worker.rest.notify_one();
+                idle.push(worker.info.id.clone());
+            }
+        }
+        if idle.is_empty() {
+            return false;
+        }
+        tracing::info!("Worker '{id}' needs the memory of {}", idle.join(", "));
+        // One that got a request in the meantime stays awake.
+        let keeps = |worker: &Worker| worker.address.is_some() && worker.info.active == 0;
+        let freed = table.wait_for(|workers| !idle.iter().any(|id| find(workers, id).is_some_and(keeps)));
+        let _ = stop.run_until_cancelled(timeout(self.limits.stop + KILL_TIME, freed)).await;
+        true
     }
 
     /// One process of a worker, from its start until it has ended
@@ -556,6 +727,7 @@ impl Workers {
             .with_context(|| format!("Could not start {}", launch.program.display()))?;
         // The system closes it when this hive is gone, and then the worker ends.
         let _stdin = child.stdin.take();
+        let rest = find(&self.table.borrow(), id).map(|worker| worker.rest.clone()).unwrap_or_default();
         let url = format!("http://127.0.0.1:{port}");
         self.change(id, |worker| worker.address = Some(Address { url: url.clone(), token }));
 
@@ -573,6 +745,9 @@ impl Workers {
                     stop_process(&mut child, if ready { self.limits.stop } else { Duration::ZERO }).await?;
                     return Ok(End::Stopped);
                 }
+                _ = rest.notified() => if self.fall_asleep(id, Duration::ZERO) {
+                    return self.put_to_sleep(id, &mut child).await;
+                },
                 status = child.wait() => {
                     let status = status?;
                     if status.code() == Some(EXIT_PORT_TAKEN) {
@@ -600,9 +775,19 @@ impl Workers {
                         ready = true;
                         self.became_ready(id);
                     }
+                    if self.sleep_after.is_some_and(|time| self.fall_asleep(id, time)) {
+                        return self.put_to_sleep(id, &mut child).await;
+                    }
                 }
             }
         }
+    }
+
+    /// End the process of a worker that counts as asleep, so that its memory is free.
+    async fn put_to_sleep(&self, id: &str, child: &mut Child) -> Result<End> {
+        stop_process(child, self.limits.stop).await?;
+        self.change(id, |worker| worker.address = None);
+        Ok(End::Asleep)
     }
 
     async fn health(&self, url: &str) -> Option<WorkerHealth> {
@@ -614,11 +799,15 @@ impl Workers {
         let mut list = self.list();
         let mut added = None;
         self.change(id, |worker| {
-            if worker.info.state != WorkerState::Starting {
+            if !worker.is_loading() {
                 return;
             }
             worker.info.state = WorkerState::Ready;
+            worker.info.asleep = false;
             worker.info.job_id = None;
+            worker.info.reason = None;
+            worker.wanted = false;
+            worker.used = Instant::now();
             if !std::mem::replace(&mut worker.listed, true) {
                 added = Some(worker.spec());
             }
@@ -669,6 +858,7 @@ impl Workers {
                 return;
             }
             worker.info.state = WorkerState::Failed;
+            worker.info.asleep = false;
             worker.info.reason = Some(reason.unwrap_or_else(|| "Its start was cancelled".into()));
             worker.info.job_id = None;
             worker.address = None;
@@ -713,12 +903,34 @@ struct Active {
 
 impl Drop for Active {
     fn drop(&mut self) {
-        self.workers.change(&self.id, |worker| worker.info.active -= 1);
+        self.workers.change(&self.id, |worker| {
+            worker.info.active -= 1;
+            worker.used = Instant::now();
+        });
     }
 }
 
 fn unknown(id: &str) -> JobError {
     JobError::new(ErrorCode::NotFound, format!("This machine has no worker '{id}'"))
+}
+
+/// Why a worker, if there is one, does not answer. The queen chose it when it could, and another one can answer.
+fn unavailable(id: &str, worker: Option<&Worker>) -> JobError {
+    let Some(Worker { info, .. }) = worker else {
+        return JobError::new(ErrorCode::Unavailable, unknown(id).message);
+    };
+    let state = match (info.state, &info.reason) {
+        (WorkerState::Starting, _) => "is still starting".into(),
+        (WorkerState::Ready, Some(reason)) => format!("could not load its model again: {reason}"),
+        (WorkerState::Ready, None) | (WorkerState::Stopping, _) => "is stopping".into(),
+        (WorkerState::Failed, _) => "has failed".into(),
+    };
+    JobError::new(ErrorCode::Unavailable, format!("Worker '{id}' {state}"))
+}
+
+/// Whether a worker ended because its device was full, by the end of its log. CUDA says "out of memory".
+fn lacks_memory(reason: &str) -> bool {
+    reason.to_ascii_lowercase().contains("out of memory")
 }
 
 /// The number of the device that the worker is told, and what goes into its environment

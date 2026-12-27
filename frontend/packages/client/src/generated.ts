@@ -113,8 +113,8 @@ export type HiveOperation =
 { operation: "model_delete"; id: string } | 
 /**
  * Start a worker with a model that is on the machine. Without `worker` the hive chooses the backend; without
- * `device` it takes the first of that backend that can run it. The worker runs until `worker_stop`: the hive starts
- * it again when it starts itself.
+ * `device` it takes the first of that backend that can run it. The hive keeps the worker until
+ * `worker_stop`, also when it starts again itself. One without requests falls asleep, as `RBEE_SLEEP_AFTER` says.
  */
 { operation: "worker_spawn"; model: string; worker?: Backend | null; device?: number | null; context?: number | null } | 
 /**
@@ -329,6 +329,10 @@ device: number;
  */
 model: string; state: WorkerState; 
 /**
+ * It is ready, but has no process and uses no memory. The next request loads its model again and waits for that.
+ */
+asleep?: boolean; 
+/**
  * Answers it works on, also those that wait for their turn
  */
 active: number; 
@@ -337,7 +341,7 @@ active: number;
  */
 job_id?: string | null; 
 /**
- * Why it failed
+ * Why it failed, or why one that is asleep could not load its model for the last request
  */
 reason?: string | null }
 

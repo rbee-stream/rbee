@@ -110,6 +110,16 @@ fn main() {
                         progress.mark();
                     }
                 }
+                // Takes a card that has room for one process. The file that is named after it has the one that is on it.
+                "card" => {
+                    let file = words.next().context("no file")?;
+                    let holder = std::fs::read_to_string(file).ok().and_then(|pid| pid.parse().ok());
+                    // SAFETY: signal 0 is not sent; it only tells whether the process is there.
+                    if holder.is_some_and(|pid| unsafe { libc::kill(pid, 0) } == 0) {
+                        bail!("DriverError(CUDA_ERROR_OUT_OF_MEMORY, \"out of memory\")");
+                    }
+                    std::fs::write(file, std::process::id().to_string())?;
+                }
                 other => bail!("The fake worker does not know '{other}'"),
             }
         }

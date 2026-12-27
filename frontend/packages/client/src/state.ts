@@ -1,5 +1,5 @@
 // The live state of a hive or a queen, from its /v1/state/stream.
-import type { HiveSnapshot, QueenSnapshot } from './generated'
+import type { HiveSnapshot, QueenSnapshot, WorkerInfo } from './generated'
 import { send, setHiveToken, throwIfRefused } from './http'
 import { readEvents } from './sse'
 
@@ -60,6 +60,12 @@ export function subscribe<Snapshot extends HiveSnapshot | QueenSnapshot>(
   void run()
 
   return () => stop.abort()
+}
+
+/** What a worker does now, for people: as `rbee worker list` calls it */
+export function workerStatus({ state, asleep, active }: WorkerInfo): string {
+  if (state !== 'ready' || !asleep) return state
+  return active > 0 ? 'waking up' : 'asleep'
 }
 
 /** Store the key of a queen (its RBEE_API_KEY) for later requests, if the queen accepts it. */

@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { HiveSnapshot } from './generated'
+import type { HiveSnapshot, WorkerList } from './generated'
 import { PROTOCOL } from './generated'
 import { needsPairing, OtherVersionError } from './http'
-import { signInToQueen, subscribe } from './state'
+import { signInToQueen, subscribe, workerStatus } from './state'
 import { eventStream, type FakeHive, fakeHive, fixture } from './testing'
 
 let server: FakeHive | undefined
@@ -12,6 +12,14 @@ afterEach(async () => {
 })
 
 const STATE = eventStream(fixture('hive_state'))
+
+it('says of a worker that it sleeps, or wakes up for a request', () => {
+  const { workers } = fixture<WorkerList>('worker_list')
+  const status = (active: number) =>
+    workers.map((worker) => workerStatus(worker.asleep ? { ...worker, active } : worker))
+  expect(status(0)).toEqual(['ready', 'asleep', 'starting', 'failed'])
+  expect(status(1)).toEqual(['ready', 'waking up', 'starting', 'failed'])
+})
 
 describe('subscribe', () => {
   it('reads what a hive sends, reports a loss and connects again', async () => {

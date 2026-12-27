@@ -119,6 +119,7 @@ async fn serve_hive(jobs: Router, ready: &[&str]) -> String {
         device: 0,
         model: MODEL.into(),
         state: WorkerState::Ready,
+        asleep: false,
         active: 0,
         job_id: None,
         reason: None,

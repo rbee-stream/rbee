@@ -17,8 +17,8 @@ pub enum HiveOperation {
         id: String,
     },
     /// Start a worker with a model that is on the machine. Without `worker` the hive chooses the backend; without
-    /// `device` it takes the first of that backend that can run it. The worker runs until `worker_stop`: the hive starts
-    /// it again when it starts itself.
+    /// `device` it takes the first of that backend that can run it. The hive keeps the worker until
+    /// `worker_stop`, also when it starts again itself. One without requests falls asleep, as `RBEE_SLEEP_AFTER` says.
     WorkerSpawn {
         model: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]

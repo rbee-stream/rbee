@@ -71,7 +71,7 @@ curl -N http://localhost:7835/v1/jobs/<job_id>/stream
 | `model_download` | `model: string`. "org/repo" or "org/repo:file.gguf" | Download a model. For one that is being downloaded the answer is the job that does it | `ModelInfo` |
 | `model_list` |  | The models on the machine, also those that are being downloaded and the parts that are left of downloads | `ModelList` |
 | `model_delete` | `id: string` | Delete a model. Also ends a download, and removes what is left of one | `null` |
-| `worker_spawn` | `model: string`<br>`worker?: Backend`<br>`device?: number`<br>`context?: number`. Most tokens of a prompt and its answer together. By default 8192, and never more than the model was made for | Start a worker with a model that is on the machine. Without `worker` the hive chooses the backend; without `device` it takes the first of that backend that can run it. The worker runs until `worker_stop`: the hive starts it again when it starts itself | `WorkerSpawned` |
+| `worker_spawn` | `model: string`<br>`worker?: Backend`<br>`device?: number`<br>`context?: number`. Most tokens of a prompt and its answer together. By default 8192, and never more than the model was made for | Start a worker with a model that is on the machine. Without `worker` the hive chooses the backend; without `device` it takes the first of that backend that can run it. The hive keeps the worker until `worker_stop`, also when it starts again itself. One without requests falls asleep, as `RBEE_SLEEP_AFTER` says | `WorkerSpawned` |
 | `worker_list` |  | The workers that the hive started | `WorkerList` |
 | `worker_stop` | `worker_id: string` | Stop a worker. Also takes one that failed off the list | `null` |
 | `infer` | `worker_id: string`<br>`request: InferRequest` | Let a worker answer. The text comes in `token` events | `InferReport` |
@@ -171,6 +171,10 @@ device: number;
  */
 model: string; state: WorkerState;
 /**
+ * It is ready, but has no process and uses no memory. The next request loads its model again and waits for that.
+ */
+asleep?: boolean;
+/**
  * Answers it works on, also those that wait for their turn
  */
 active: number;
@@ -179,7 +183,7 @@ active: number;
  */
 job_id?: string | null;
 /**
- * Why it failed
+ * Why it failed, or why one that is asleep could not load its model for the last request
  */
 reason?: string | null }
 

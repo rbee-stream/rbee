@@ -104,6 +104,8 @@ pub(super) fn workers(workers: &[WorkerInfo]) -> String {
 fn worker_row(worker: &WorkerInfo) -> Vec<String> {
     let state = match worker.state {
         WorkerState::Starting => "starting",
+        WorkerState::Ready if worker.asleep && worker.active > 0 => "waking up",
+        WorkerState::Ready if worker.asleep => "asleep",
         WorkerState::Ready => "ready",
         WorkerState::Stopping => "stopping",
         WorkerState::Failed => "failed",
@@ -161,12 +163,17 @@ mod tests {
             device: 0,
             model: "org/repo:a.gguf".into(),
             state,
+            asleep: false,
             active: 2,
             job_id: None,
             reason: reason.map(String::from),
         };
-        let workers =
-            vec![worker("cpu0-1", WorkerState::Ready, None), worker("cpu0-22", WorkerState::Failed, Some("no memory"))];
+        let workers = vec![
+            worker("cpu0-1", WorkerState::Ready, None),
+            worker("cpu0-22", WorkerState::Failed, Some("no memory")),
+            WorkerInfo { asleep: true, active: 0, ..worker("cpu0-3", WorkerState::Ready, None) },
+            WorkerInfo { asleep: true, ..worker("cpu0-4", WorkerState::Ready, None) },
+        ];
         let snapshot = HiveSnapshot { devices: Vec::new(), models: Vec::new(), workers, installed: Vec::new() };
         let mut state = QueenSnapshot {
             machines: vec![
@@ -179,9 +186,11 @@ MACHINE    ADDRESS       STATE
 gpu        http://gpu:1  online   version 0.2.0
 localhost  -             offline  not running
 
-MACHINE  WORKER   STATE   ANSWERS  MODEL
-gpu      cpu0-1   ready   2        org/repo:a.gguf
-gpu      cpu0-22  failed  2        org/repo:a.gguf  no memory";
+MACHINE  WORKER   STATE      ANSWERS  MODEL
+gpu      cpu0-1   ready      2        org/repo:a.gguf
+gpu      cpu0-22  failed     2        org/repo:a.gguf  no memory
+gpu      cpu0-3   asleep     0        org/repo:a.gguf
+gpu      cpu0-4   waking up  2        org/repo:a.gguf";
         assert_eq!(machines(&state), expected);
         state.machines.remove(0);
         assert_eq!(machines(&state).lines().count(), 2);

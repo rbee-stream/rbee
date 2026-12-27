@@ -29,6 +29,7 @@ Give a file with a secret the mode 600: `chmod 600 ~/.config/rbee/hive.env`.
 | `RBEE_ALLOWED_ORIGINS` | More websites that may use the hive after pairing: `https://a.example,https://b.example` | |
 | `RBEE_TRUSTED_HOSTS` | More names of this machine, such as that of a proxy: `gpu.example` | |
 | `RBEE_RELEASE_URL` | An address to download worker programs from in place of GitHub | |
+| `RBEE_SLEEP_AFTER` | After how many minutes without a request a worker [gives its memory back](/first-model#when-nobody-asks), or `never` | 5 |
 | `HF_TOKEN` | Your token for gated models on Hugging Face | that of `hf auth login` |
 | `HF_HOME` | Where `hf auth login` has put its token | `~/.cache/huggingface` |
 | `HF_ENDPOINT` | A mirror of Hugging Face | `https://huggingface.co` |

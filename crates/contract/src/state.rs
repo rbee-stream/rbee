@@ -65,13 +65,16 @@ pub struct WorkerInfo {
     /// Id of the model it serves
     pub model: String,
     pub state: WorkerState,
+    /// It is ready, but has no process and uses no memory. The next request loads its model again and waits for that.
+    #[serde(default)]
+    pub asleep: bool,
     /// Answers it works on, also those that wait for their turn
     pub active: u32,
     /// The job that starts it
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", specta(optional))]
     pub job_id: Option<String>,
-    /// Why it failed
+    /// Why it failed, or why one that is asleep could not load its model for the last request
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", specta(optional))]
     pub reason: Option<String>,

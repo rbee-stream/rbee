@@ -388,6 +388,7 @@ mod tests {
             device: 0,
             model: "m".into(),
             state: WorkerState::Ready,
+            asleep: false,
             active: 0,
             job_id: None,
             reason: None,

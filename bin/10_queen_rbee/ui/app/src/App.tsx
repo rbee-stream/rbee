@@ -5,6 +5,7 @@ import {
   type QueenSnapshot,
   signInToQueen,
   subscribe,
+  workerStatus,
 } from '@rbee/client'
 import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Input, Label } from '@rbee/ui/atoms'
 import { type FormEvent, useEffect, useState } from 'react'
@@ -138,7 +139,7 @@ function MachineCard({ machine }: { machine: MachineStatus }) {
               <li key={worker.id} className="p-3">
                 <div className="truncate text-sm font-medium">{worker.model}</div>
                 <div className="text-xs text-muted-foreground">
-                  {worker.id} · {worker.state}
+                  {worker.id} · {workerStatus(worker)}
                 </div>
               </li>
             ))}

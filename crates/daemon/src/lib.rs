@@ -71,6 +71,7 @@ pub static HIVE: Daemon = Daemon {
         "RBEE_ALLOWED_ORIGINS",
         "RBEE_TRUSTED_HOSTS",
         "RBEE_RELEASE_URL",
+        "RBEE_SLEEP_AFTER",
         "HF_ENDPOINT",
         "HF_HOME",
         "HF_TOKEN",

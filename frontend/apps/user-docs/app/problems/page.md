@@ -79,6 +79,14 @@ part as `stopped at …%`, and `rbee model remove <id>` deletes it.
 
 A failed worker stays on the list until you stop it: `rbee worker stop <id>`.
 
+## The first answer takes long
+
+The worker was [asleep](/first-model#when-nobody-asks) and loads its model again. Set `RBEE_SLEEP_AFTER` in
+[the settings of the hive](/settings#the-hive) to more minutes, or to `never`.
+
+If it **could not load its model again**, something else uses the memory of the card. The worker sleeps on, and the next request
+tries again.
+
 ## A request is refused
 
 - **No worker runs for model …** Start one: `rbee worker spawn --model <model>`.

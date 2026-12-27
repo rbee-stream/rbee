@@ -92,7 +92,8 @@ pub(crate) fn models(machines: &[MachineStatus]) -> BTreeSet<&str> {
     ready.map(|(_, worker)| worker.model.as_str()).collect()
 }
 
-/// The ready worker for what is wanted that has the fewest requests, and of those the first by name. The `excluded`
+/// The ready worker for what is wanted that has the fewest requests, of those one that is not asleep, and then the first
+/// by name. The `excluded`
 /// ones are left out.
 pub(crate) fn choose(
     machines: &[MachineStatus],
@@ -115,7 +116,7 @@ pub(crate) fn choose(
     match model_in(WorkerState::Ready) {
         Ok(model) => {
             let load = |(target, worker): &&(Target, &WorkerInfo)| {
-                (in_flight.get(target).copied().unwrap_or(0).max(worker.active), target.clone())
+                (in_flight.get(target).copied().unwrap_or(0).max(worker.active), worker.asleep, target.clone())
             };
             let serving = in_state(WorkerState::Ready).filter(|(_, worker)| worker.model == model);
             if let Some((target, _)) = serving.min_by_key(load) {
@@ -177,6 +178,7 @@ mod tests {
             device: 0,
             model: model.into(),
             state: WorkerState::Ready,
+            asleep: false,
             active,
             job_id: None,
             reason: None,
@@ -230,6 +232,15 @@ mod tests {
 
         let without_b = Excluded { machines: vec!["b".into()], ..Default::default() };
         assert_eq!(choose(&machines, &InFlight::new(), LLAMA, &without_b), Ok(target("a", "w")));
+    }
+
+    #[test]
+    fn a_worker_that_is_asleep_is_chosen_after_an_idle_one_and_before_a_busy_one() {
+        let asleep = || WorkerInfo { asleep: true, ..worker("a", "llama", 0) };
+        let with = |other| [online("m", vec![asleep(), other])];
+        assert_eq!(found(&with(worker("b", "llama", 0)), LLAMA), Ok(target("m", "b")));
+        assert_eq!(found(&with(worker("b", "llama", 1)), LLAMA), Ok(target("m", "a")));
+        assert_eq!(models(&[online("m", vec![asleep()])]), BTreeSet::from(["llama"]));
     }
 
     #[test]

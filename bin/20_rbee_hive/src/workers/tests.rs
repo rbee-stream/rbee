@@ -54,8 +54,12 @@ struct Hive {
 }
 
 impl Hive {
-    /// A hive that keeps everything in `folder`
+    /// A hive that keeps everything in `folder`, and whose workers do not fall asleep
     async fn new(folder: &Path) -> Self {
+        Self::whose_workers_sleep(folder, None).await
+    }
+
+    async fn whose_workers_sleep(folder: &Path, after: Option<Duration>) -> Self {
         let program = folder.join("nvidia-smi");
         if !program.exists() {
             put(&program, NVIDIA_SMI);
@@ -65,6 +69,7 @@ impl Hive {
             add_program(&folder.join("beside"), backend);
         }
         state.workers.limits = SHORT;
+        state.workers.sleep_after = after;
         let (workers, models, jobs) = (state.workers.clone(), folder.join("models"), Jobs::default());
 
         let (starter, all) = (jobs.clone(), state.clone());
@@ -130,16 +135,30 @@ impl Hive {
 
     /// Wait until the only worker is in this state.
     async fn until(&self, state: WorkerState) -> WorkerInfo {
+        let mut workers = self.until_workers(|workers| matches!(workers, [worker] if worker.state == state)).await;
+        workers.remove(0)
+    }
+
+    async fn until_workers(&self, met: impl Fn(&[WorkerInfo]) -> bool) -> Vec<WorkerInfo> {
         let mut changes = self.workers.changes();
         let found = async {
             loop {
-                match &changes.workers()[..] {
-                    [worker] if worker.state == state => return worker.clone(),
-                    _ => changes.next().await,
+                let workers = changes.workers();
+                if met(&workers) {
+                    return workers;
                 }
+                changes.next().await;
             }
         };
-        timeout(Duration::from_secs(20), found).await.unwrap_or_else(|_| panic!("not {state:?}: {:?}", self.infos()))
+        timeout(Duration::from_secs(20), found).await.unwrap_or_else(|_| panic!("not so: {:?}", self.infos()))
+    }
+
+    /// Wait until the worker is asleep and its process has ended.
+    async fn until_asleep(&self, id: &str) {
+        let mut table = self.workers.table.subscribe();
+        let asleep = |worker: &Worker| worker.info.asleep && worker.info.active == 0 && worker.address.is_none();
+        let asleep = table.wait_for(|workers| find(workers, id).is_some_and(asleep));
+        assert!(timeout(Duration::from_secs(20), asleep).await.is_ok(), "{:?}", self.infos());
     }
 }
 
@@ -783,9 +802,178 @@ async fn a_list_that_can_not_be_read_is_not_written_over() {
     let HiveState { models, .. } = HiveState::in_folder(folder.path());
     let path = folder.path().join("state/running-workers.json");
     std::fs::write(&path, "[{").unwrap();
-    let settings = WorkerSettings { path: String::new(), log: None };
+    let settings = WorkerSettings { path: String::new(), log: None, sleep_after: None };
     let builds = HiveState::builds_in_folder(folder.path());
     let error = Workers::new(&folder.path().join("state"), models, builds, settings).err().expect("it starts");
     assert!(format!("{error:#}").contains("running-workers.json. Repair or delete it"), "{error:#}");
     assert_eq!(std::fs::read_to_string(path).unwrap(), "[{");
+}
+
+/// Time in which a worker falls asleep in these tests, and one in which it does not
+const SOON: Option<Duration> = Some(Duration::from_millis(400));
+const LATE: Option<Duration> = Some(Duration::from_secs(600));
+
+#[test]
+fn the_time_until_sleep_is_in_minutes_or_never_comes() {
+    assert_eq!(SleepAfter::default(), SleepAfter(Some(Duration::from_secs(300))));
+    assert_eq!("30".parse(), Ok(SleepAfter(Some(Duration::from_secs(1800)))));
+    assert_eq!("never".parse(), Ok(SleepAfter(None)));
+    for wrong in ["0", "-1", "5m", "1.5", "off"] {
+        assert!(wrong.parse::<SleepAfter>().is_err(), "{wrong}");
+    }
+}
+
+#[tokio::test]
+async fn an_idle_worker_gives_its_memory_back_until_it_is_asked_something() {
+    let folder = tempfile::tempdir().unwrap();
+    let hive = Hive::whose_workers_sleep(folder.path(), SOON).await;
+    let id = hive.ready("a", "reading 200").await;
+    let ready = hive.infos();
+    assert!(!ready[0].asleep);
+
+    // Not while it answers, and that takes longer
+    assert!(hive.answer(&id, "for a second").await.starts_with("You said: for a second"));
+    assert_eq!(hive.infos(), ready);
+
+    for _ in 0..2 {
+        hive.until_asleep(&id).await;
+        assert!(processes(folder.path()).await.is_empty());
+        assert_eq!(hive.infos(), [WorkerInfo { asleep: true, ..ready[0].clone() }]);
+        assert_eq!(hive.listed(), [cpu("a")]);
+
+        // Requests that come together wake it once.
+        let answers = tokio::join!(hive.answer(&id, "Hello"), hive.answer(&id, "Bye"));
+        assert_eq!(answers, ("You said: Hello".into(), "You said: Bye".into()));
+        assert_eq!(processes(folder.path()).await.len(), 1);
+        assert_eq!(hive.infos(), ready);
+    }
+
+    // It is still there for all that uses its model and program, and a stop takes it off the list.
+    hive.until_asleep(&id).await;
+    let delete = json!({"operation": "model_delete", "id": "org/a"});
+    assert_eq!(failure(hive.start(delete).await).await.code, ErrorCode::Conflict);
+    timeout(Duration::from_secs(1), hive.stop(&id)).await.unwrap().unwrap();
+    assert_eq!((hive.infos(), hive.listed()), (vec![], vec![]));
+}
+
+#[tokio::test]
+async fn a_worker_that_may_not_sleep_stays_awake() {
+    let folder = tempfile::tempdir().unwrap();
+    let hive = Hive::new(folder.path()).await;
+    hive.ready("a", "").await;
+    sleep(SOON.unwrap() * 2).await;
+    assert!(!hive.infos()[0].asleep);
+    assert_eq!(processes(folder.path()).await.len(), 1);
+}
+
+#[tokio::test]
+async fn a_worker_of_the_last_hive_uses_no_memory_until_it_is_asked_something() {
+    let folder = tempfile::tempdir().unwrap();
+    let hive = Hive::whose_workers_sleep(folder.path(), LATE).await;
+    hive.ready("a", "").await;
+    tokio::join!(hive.jobs.shutdown(), hive.workers.clone().shutdown());
+
+    for _ in 0..2 {
+        let hive = Hive::whose_workers_sleep(folder.path(), LATE).await;
+        hive.workers.restore(&hive.jobs);
+        let worker = hive.until(WorkerState::Ready).await;
+        assert_eq!((worker.asleep, worker.job_id), (true, None));
+        assert!(processes(folder.path()).await.is_empty());
+        // Also when it ends before anybody asked
+        tokio::join!(hive.jobs.shutdown(), hive.workers.clone().shutdown());
+        assert_eq!(hive.listed(), [cpu("a")]);
+    }
+
+    let hive = Hive::whose_workers_sleep(folder.path(), LATE).await;
+    hive.workers.restore(&hive.jobs);
+    let id = hive.until(WorkerState::Ready).await.id;
+    assert_eq!(hive.answer(&id, "Hello").await, "You said: Hello");
+    assert!(!hive.infos()[0].asleep);
+}
+
+#[tokio::test]
+async fn a_worker_that_can_not_wake_up_fails_the_request_and_not_itself() {
+    let folder = tempfile::tempdir().unwrap();
+    let hive = Hive::whose_workers_sleep(folder.path(), SOON).await;
+    let card = folder.path().join("card");
+    let id = hive.ready("a", &format!("card {}", card.display())).await;
+    hive.until_asleep(&id).await;
+
+    // Another program, this one, has the card.
+    std::fs::write(&card, std::process::id().to_string()).unwrap();
+    let (first, second) = tokio::join!(hive.ask(&id, "Hello"), hive.ask(&id, "Hello"));
+    for error in [failure(first).await, failure(second).await] {
+        assert_eq!(error.code, ErrorCode::Unavailable);
+        assert!(error.message.contains("could not load its model again") && error.message.contains("out of memory"), "{error}");
+    }
+    let [worker] = &hive.infos()[..] else { panic!("{:?}", hive.infos()) };
+    assert_eq!((worker.state, worker.asleep, worker.active), (WorkerState::Ready, true, 0));
+    assert!(worker.reason.as_deref().unwrap().contains("out of memory"));
+    // Nobody asks, so it does not try.
+    sleep(Duration::from_millis(200)).await;
+    assert!(processes(folder.path()).await.is_empty());
+
+    std::fs::remove_file(&card).unwrap();
+    assert_eq!(hive.answer(&id, "Hello").await, "You said: Hello");
+    assert_eq!(hive.infos()[0].reason, None);
+    // One that crashes while it is awake did fail.
+    assert_eq!(failure(hive.ask(&id, "die").await).await.code, ErrorCode::Unavailable);
+    assert!(!hive.until(WorkerState::Failed).await.asleep);
+}
+
+#[tokio::test]
+async fn a_cancel_or_stop_during_the_wake_ends_the_wait() {
+    let folder = tempfile::tempdir().unwrap();
+    let hive = Hive::whose_workers_sleep(folder.path(), SOON).await;
+    let id = hive.ready("a", "").await;
+    hive.until_asleep(&id).await;
+    std::fs::write(folder.path().join("models/a/model.gguf"), "endless").unwrap();
+
+    let (mut cancelled, stopped) = (hive.ask(&id, "Hello").await, hive.ask(&id, "Hello").await);
+    until_a_process(folder.path()).await;
+    let since = Instant::now();
+    assert!(matches!(cancelled.cancel().await, Ok(Cancel::Ended(JobEvent::Cancelled))));
+    assert_eq!(hive.infos()[0].active, 1);
+    hive.stop(&id).await.unwrap();
+    assert_eq!(failure(stopped).await.code, ErrorCode::Unavailable);
+    assert!(since.elapsed() < SHORT.stuck, "{:?}", since.elapsed());
+    assert_eq!((hive.infos(), hive.listed(), processes(folder.path()).await), (vec![], vec![], vec![]));
+}
+
+#[tokio::test]
+async fn an_idle_worker_makes_room_for_one_that_does_not_fit() {
+    let folder = tempfile::tempdir().unwrap();
+    let hive = Hive::whose_workers_sleep(folder.path(), LATE).await;
+    let card = format!("card {}", folder.path().join("card").display());
+    let first = hive.ready("a", &card).await;
+    let asleep = |hive: &Hive| hive.infos().into_iter().map(|worker| worker.asleep).collect::<Vec<_>>();
+
+    // For a new worker, and then for one that wakes up
+    let second = hive.ready("b", &card).await;
+    assert_eq!(asleep(&hive), [true, false]);
+    assert_eq!(hive.answer(&first, "Hello").await, "You said: Hello");
+    assert_eq!(asleep(&hive), [false, true]);
+
+    // Not one that answers
+    let mut answer = hive.ask(&first, "for ever").await;
+    answer.next().await.unwrap();
+    let error = failure(hive.ask(&second, "Hello").await).await;
+    assert!(error.message.contains("out of memory"), "{error}");
+    assert!(answer.next().await.unwrap().is_some());
+    answer.cancel().await.unwrap();
+
+    // Nor for another reason than memory
+    let error = failure(hive.load("c", "broken").await).await;
+    assert!(error.message.contains("The model is broken"), "{error}");
+    assert_eq!(asleep(&hive)[..2], [false, true]);
+}
+
+#[tokio::test]
+async fn a_worker_that_may_not_sleep_makes_no_room() {
+    let folder = tempfile::tempdir().unwrap();
+    let hive = Hive::new(folder.path()).await;
+    let card = format!("card {}", folder.path().join("card").display());
+    hive.ready("a", &card).await;
+    assert!(failure(hive.load("b", &card).await).await.message.contains("out of memory"));
+    assert!(!hive.infos()[0].asleep);
 }

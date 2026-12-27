@@ -68,6 +68,7 @@ fn state_with(worker: &str, end: CancellationToken) -> Response {
         device: 0,
         model: "llama".into(),
         state: WorkerState::Ready,
+        asleep: false,
         active: 0,
         job_id: None,
         reason: None,

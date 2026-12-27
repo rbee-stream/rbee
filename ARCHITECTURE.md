@@ -46,7 +46,7 @@ No program depends on another one, except that the tests of the keeper read the 
 | Whether and where a daemon runs | that daemon | a file in `~/.local/state/rbee` that it keeps locked while it lives; the kernel tells who has the lock |
 | Models | hive | a folder each in `~/.cache/rbee/models` |
 | Worker programs | hive | `~/.local/share/rbee/workers/<version>`. The file is the record |
-| Running workers | hive, in memory | `starting`, `ready`, `stopping`, or `failed` with a reason |
+| Running workers | hive, in memory | `starting`, `ready`, `stopping`, or `failed` with a reason. One that is `ready` can be `asleep`, without a process |
 | Workers that a next hive starts | hive | `~/.local/state/rbee/running-workers.json` |
 | Jobs | the program that runs them, in memory | until 10 minutes after their end |
 
@@ -93,6 +93,10 @@ the hive and each worker. See [Settings and security](https://docs.rbee.stream/s
   worker answers `/health` with 503 while it loads.
 - **Inference.** The queen takes the ready worker with the fewest requests and starts a job at its hive, which starts one at the
   worker. Events pass through. A cancel or a lost caller cancels the next job in the chain.
+- **A worker has nothing to do.** After `RBEE_SLEEP_AFTER` the hive ends its process, because only that gives back all memory of a
+  card, and keeps its record, which stays `ready`. A request counts as an answer of the worker first, so none reaches a process that
+  ends. It wakes the worker and waits for it. When that fails, the request does, and the worker sleeps on. A model that does not fit
+  makes the idle workers on its device fall asleep, once for each load. The workers of the last hive begin asleep.
 - **A worker hangs or crashes.** The hive kills one that makes no progress. Either becomes `failed`, with a reason. The hive tries it
   again only at its own next start, or when the user does.
 - **The hive ends.** It stops its workers. When it is killed, their standard input closes and they end at once.

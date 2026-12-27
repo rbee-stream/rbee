@@ -39,7 +39,7 @@ candle-transformers = { path = "../../deps/candle/candle-transformers" }
 # Finds control tokens in a text, as tokenizers does
 aho-corasick = "1"
 # HuggingFace tokenizers (used by Candle examples)
-tokenizers = { version = "0.20", default-features = false, features = ["onig"] }
+tokenizers = { version = "1.0", default-features = false, features = ["bpe", "regex"] }
 
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 # ASYNC RUNTIME
@@ -66,8 +66,8 @@ libc = "0.2"
 
 rbee-contract = { path = "../../crates/contract" }
 rbee-jobs = { path = "../../crates/jobs" }
-minijinja = { version = "2", features = ["json", "loop_controls"] }
-minijinja-contrib = { version = "2", features = ["pycompat"] }
+minijinja = { version = "3", features = ["json", "loop_controls"] }
+minijinja-contrib = { version = "3", features = ["pycompat"] }
 
 [dev-dependencies]
 # Testing utilities

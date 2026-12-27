@@ -11,13 +11,13 @@ use aho_corasick::{AhoCorasick, MatchKind};
 use anyhow::{bail, Context, Result};
 use candle_core::quantized::gguf_file::Value;
 use rbee_contract::{SUPPORTED_PRETOKENIZERS, SUPPORTED_TOKENIZERS};
-use std::collections::HashMap;
-use tokenizers::models::bpe::BPE;
-use tokenizers::normalizers::{Prepend, Replace, Sequence as NormalizerSequence};
-use tokenizers::pre_tokenizers::byte_level::ByteLevel;
-use tokenizers::pre_tokenizers::sequence::Sequence as PreTokenizerSequence;
-use tokenizers::pre_tokenizers::split::{Split, SplitPattern};
-use tokenizers::{AddedToken, NormalizerWrapper, PreTokenizerWrapper, SplitDelimiterBehavior, Tokenizer};
+use std::collections::{BTreeMap, HashMap};
+use tokenizers::models::bpe::{BpeConfig, BPE};
+use tokenizers::normalizers::{Prepend, Replace};
+use tokenizers::pipeline::{Model, Normalizer, PostProcessor, PreTokenizer};
+use tokenizers::pre_tokenizers::{Sequence, Split, SplitPattern};
+use tokenizers::vocab::{AddedToken, AddedVocabulary};
+use tokenizers::{EncodeOptions, RegexPattern, RegexSyntax, SplitDelimiterBehavior, Tokenizer};
 
 const GPT2_PATTERN: &str = r"'s|'t|'re|'ve|'m|'ll|'d| ?\p{L}+| ?\p{N}+| ?[^\s\p{L}\p{N}]+|\s+(?!\S)|\s+";
 const LLAMA3_PATTERN: &str = r"(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\r\n\p{L}\p{N}]?\p{L}+|\p{N}{1,3}| ?[^\s\p{L}\p{N}]+[\r\n]*|\s*[\r\n]+|\s+(?!\S)|\s+";
@@ -67,6 +67,9 @@ const UNKNOWN: i32 = 2;
 const CONTROL: i32 = 3;
 const USER_DEFINED: i32 = 4;
 
+/// The token of a SentencePiece file for what it has no other token for
+const UNKNOWN_TEXT: &str = "<unk>";
+
 pub struct Vocabulary {
     /// Knows the text of user-defined tokens, but not that of control tokens.
     tokenizer: Tokenizer,
@@ -105,10 +108,10 @@ impl Vocabulary {
         }
 
         let pre = string(metadata, "tokenizer.ggml.pre");
-        let (mut tokenizer, bytes) = match model {
+        let ((bpe, pre_tokenizer), bytes) = match model {
             "llama" => {
                 let scores = floats(metadata, "tokenizer.ggml.scores")?.context("its tokenizer has no scores")?;
-                (sentencepiece_bpe(&tokens, &scores, &types)?, None)
+                ((sentencepiece_bpe(&tokens, &scores, &types)?, PreTokenizer::None), None)
             }
             "gpt2" => {
                 let merges = strings(metadata, "tokenizer.ggml.merges")?.context("its tokenizer has no merges")?;
@@ -120,12 +123,11 @@ impl Vocabulary {
         let space_prefix = flag(metadata, "tokenizer.ggml.add_space_prefix").unwrap_or(model == "llama");
         let mut normalizers = Vec::new();
         if space_prefix {
-            normalizers.push(NormalizerWrapper::Prepend(Prepend::new(" ".to_string())));
+            normalizers.push(Normalizer::Prepend(Prepend::new(" ".to_string())));
         }
         if model == "llama" {
-            normalizers.push(NormalizerWrapper::Replace(Replace::new(" ", "▁").map_err(tk_err)?));
+            normalizers.push(Normalizer::Replace(Replace::new(" ", "▁").map_err(tk_err)?));
         }
-        tokenizer.with_normalizer(Some(NormalizerSequence::new(normalizers)));
 
         let of_type = |wanted| {
             let all = (0..).zip(&tokens).zip(&types);
@@ -133,8 +135,24 @@ impl Vocabulary {
         };
         // They are found in the text as it is, not as the normalizer leaves it.
         let as_it_is = |(_, text): (u32, &String)| AddedToken::from(text.clone(), false).normalized(false);
-        let user_defined: Vec<_> = of_type(USER_DEFINED).map(as_it_is).collect();
-        tokenizer.add_tokens(&user_defined);
+        let ids: HashMap<&str, u32> = tokens.iter().map(String::as_str).zip(0..).collect();
+        let id = |text: &str| ids.get(text).copied();
+        let mut user_defined = AddedVocabulary::new();
+        user_defined
+            .add_tokens(of_type(USER_DEFINED).map(as_it_is), tokens.len(), id, None::<&Normalizer>)
+            .map_err(tk_err)?;
+        let tokenizer = Tokenizer::from_parts(
+            user_defined,
+            normalizers,
+            None,
+            pre_tokenizer,
+            Model::BPE(bpe),
+            PostProcessor::default(),
+            None,
+            BTreeMap::new(),
+            None,
+            None,
+        );
         let (control_ids, controls): (Vec<u32>, Vec<&String>) = of_type(CONTROL).unzip();
         // The tokenizer.json of Phi 3 says so, and a GGUF file can not. As llama.cpp has it.
         let is_phi3 = model == "llama" && string(metadata, "general.architecture") == Some("phi3");
@@ -194,9 +212,32 @@ impl Vocabulary {
     }
 
     fn encode_plain(&self, text: &mut String, ids: &mut Vec<u32>) -> Result<()> {
-        let encoding = self.tokenizer.encode(std::mem::take(text), false).map_err(tk_err)?;
-        ids.extend(encoding.get_ids());
+        let encodings = self.tokenizer.encode(std::mem::take(text), &EncodeOptions::default()).wait().map_err(tk_err)?;
+        encodings.iter().for_each(|encoding| self.push_known(encoding.ids(), ids));
         Ok(())
+    }
+
+    /// Add these tokens to `ids`. A character of which the file does not have every byte is unknown as a whole.
+    fn push_known(&self, tokens: &[u32], ids: &mut Vec<u32>) {
+        let count = self.size() as u32;
+        if tokens.iter().all(|id| *id < count) {
+            return ids.extend(tokens);
+        }
+        let unknown = self.tokens.iter().rposition(|text| text == UNKNOWN_TEXT).map(|id| id as u32);
+        let byte = |id: u32| id.checked_sub(count).map_or_else(|| byte_token(self.text(id)?), |byte| Some(byte as u8));
+        let (mut rest, mut after_unknown) = (tokens, false);
+        while let Some(first) = rest.first() {
+            let length = byte(*first).map_or(1, |byte| byte.leading_ones().max(1) as usize);
+            let (character, others) = rest.split_at(length.min(rest.len()));
+            let is_known = character.iter().all(|id| *id < count);
+            match unknown {
+                _ if is_known => ids.extend(character),
+                // One for all that follow each other
+                Some(unknown) if !after_unknown => ids.push(unknown),
+                _ => {}
+            }
+            (rest, after_unknown) = (others, !is_known);
+        }
     }
 
     /// Whether the encoder puts a space before a text after this token
@@ -224,8 +265,8 @@ impl Vocabulary {
 }
 
 /// SentencePiece-style BPE: merges come from scores, spaces are `▁`, bytes fall back to `<0xNN>`
-fn sentencepiece_bpe(tokens: &[String], scores: &[f32], types: &[i32]) -> Result<Tokenizer> {
-    let vocab: HashMap<String, u32> = tokens.iter().enumerate().map(|(i, t)| (t.clone(), i as u32)).collect();
+fn sentencepiece_bpe(tokens: &[String], scores: &[f32], types: &[i32]) -> Result<BPE> {
+    let mut vocab: HashMap<String, u32> = tokens.iter().enumerate().map(|(i, t)| (t.clone(), i as u32)).collect();
 
     // A merge (a, b) exists for every vocab token that is the concatenation of two other
     // vocab tokens; higher-scoring results merge first.
@@ -246,13 +287,19 @@ fn sentencepiece_bpe(tokens: &[String], scores: &[f32], types: &[i32]) -> Result
     merges.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)).then(a.2.cmp(&b.2)));
     let merges = merges.into_iter().map(|m| m.3).collect();
 
-    let unk = if vocab.contains_key("<unk>") { Some("<unk>".to_string()) } else { None };
-    let mut builder = BPE::builder().vocab_and_merges(vocab, merges).byte_fallback(true).fuse_unk(true);
-    if let Some(unk) = unk {
-        builder = builder.unk_token(unk);
+    // With a token for one byte there must be one for each. Those that the file does not have get the numbers after its
+    // own.
+    let (known, missing): (Vec<_>, Vec<_>) =
+        (0..=255u8).map(|byte| (format!("<0x{byte:02X}>"), byte)).partition(|(text, _)| vocab.contains_key(text));
+    if !known.is_empty() {
+        vocab.extend(missing.into_iter().map(|(text, byte)| (text, tokens.len() as u32 + u32::from(byte))));
     }
-    let bpe = builder.build().map_err(|e| anyhow::anyhow!("Failed to build SentencePiece BPE: {e}"))?;
-    Ok(Tokenizer::new(bpe))
+
+    let mut config = BpeConfig::default();
+    config.unk_token = vocab.contains_key(UNKNOWN_TEXT).then(|| UNKNOWN_TEXT.to_string());
+    (config.vocab, config.merges) = (vocab, merges);
+    (config.byte_fallback, config.fuse_unk) = (true, true);
+    BPE::from_config(config).map_err(|e| anyhow::anyhow!("Failed to build SentencePiece BPE: {e}"))
 }
 
 /// The byte of "<0x0A>"
@@ -262,30 +309,30 @@ fn byte_token(token: &str) -> Option<u8> {
 }
 
 /// GPT-2 style byte-level BPE with the pre-tokenizer named by `tokenizer.ggml.pre`
-fn byte_level_bpe(tokens: &[String], merges: &[String], pre: &str) -> Result<Tokenizer> {
+fn byte_level_bpe(tokens: &[String], merges: &[String], pre: &str) -> Result<(BPE, PreTokenizer)> {
     let known = || SUPPORTED_PRETOKENIZERS.join(", ");
     let patterns =
         patterns(pre).with_context(|| format!("its pre-tokenizer is '{pre}', and rbee knows {}", known()))?;
-    let vocab: HashMap<String, u32> = tokens.iter().enumerate().map(|(i, t)| (t.clone(), i as u32)).collect();
+    // No text makes the others. As bytes they could be the same as one of these.
+    let bytes = byte_characters();
+    let of_bytes =
+        tokens.iter().zip(0..).filter(|(text, _)| text.chars().all(|character| bytes.contains_key(&character)));
+    let vocab: HashMap<String, u32> = of_bytes.map(|(text, id)| (text.clone(), id)).collect();
     let merges: Vec<(String, String)> = merges
         .iter()
         .filter_map(|m| m.split_once(' ').map(|(a, b)| (a.to_string(), b.to_string())))
         .collect();
-    let bpe = BPE::builder()
-        .vocab_and_merges(vocab, merges)
-        .ignore_merges(takes_whole_words(pre))
-        .build()
-        .map_err(|e| anyhow::anyhow!("Failed to build byte-level BPE: {e}"))?;
+    let mut config = BpeConfig::default();
+    (config.vocab, config.merges) = (vocab, merges);
+    (config.byte_level, config.ignore_merges) = (true, takes_whole_words(pre));
+    let bpe = BPE::from_config(config).map_err(|e| anyhow::anyhow!("Failed to build byte-level BPE: {e}"))?;
 
     let split = |pattern: &&str| {
-        let pattern = SplitPattern::Regex(pattern.to_string());
-        Split::new(pattern, SplitDelimiterBehavior::Isolated, false).map(PreTokenizerWrapper::Split).map_err(tk_err)
+        let pattern = SplitPattern::Regex(RegexPattern::new(pattern.to_string(), RegexSyntax::Oniguruma));
+        Split::new(pattern, SplitDelimiterBehavior::Isolated, false).map(PreTokenizer::Split).map_err(tk_err)
     };
-    let mut steps = patterns.iter().map(split).collect::<Result<Vec<_>>>()?;
-    steps.push(PreTokenizerWrapper::ByteLevel(ByteLevel::new(false, false, false)));
-    let mut tokenizer = Tokenizer::new(bpe);
-    tokenizer.with_pre_tokenizer(Some(PreTokenizerSequence::new(steps)));
-    Ok(tokenizer)
+    let steps = patterns.iter().map(split).collect::<Result<Vec<_>>>()?;
+    Ok((bpe, PreTokenizer::Sequence(Sequence::new(steps))))
 }
 
 /// How GPT-2 writes bytes: one that can be seen as itself, and the others as the characters from 256 on

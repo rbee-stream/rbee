@@ -3,7 +3,7 @@
 use super::gguf_tokenizer::{string, token_id, Vocabulary, ENDS_OF_TURN};
 use anyhow::{Context, Result};
 use candle_core::quantized::gguf_file::Value;
-use minijinja::{context, Environment, Error, ErrorKind};
+use minijinja::{context, syntax::SyntaxConfig, Environment, Error, ErrorKind};
 use rbee_contract::{ChatMessage, ErrorCode, Input, JobError, Role};
 use std::collections::HashMap;
 use std::error::Error as _;
@@ -171,8 +171,7 @@ impl ChatTemplate {
 
     fn new(source: &str, bos: String, eos: String) -> Result<Self> {
         let mut environment = Environment::new();
-        environment.set_trim_blocks(true);
-        environment.set_lstrip_blocks(true);
+        environment.set_syntax(SyntaxConfig::builder().trim_blocks(true).lstrip_blocks(true).build()?);
         environment.set_unknown_method_callback(minijinja_contrib::pycompat::unknown_method_callback);
         environment.add_function("raise_exception", |message: String| -> Result<String, Error> {
             let refusal = JobError::new(ErrorCode::InvalidRequest, message.clone());

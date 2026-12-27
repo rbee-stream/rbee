@@ -183,6 +183,8 @@ settings:
 
 overrides:
   vite: npm:rolldown-vite@7.1.14
+  nextra>zod: ~4.3.6
+  nextra-theme-docs>zod: ~4.3.6
 
 importers:
 
@@ -195,7 +197,7 @@ importers:
         specifier: ^24.10.1
         version: 24.19.5
       turbo:
-        specifier: ^2.6.1
+        specifier: ^2.11.17
         version: 2.11.17
       typescript:
         specifier: ^5.9.3
@@ -207,25 +209,25 @@ importers:
         specifier: workspace:*
         version: link:../../../frontend/packages/rbee-ui
       '@tanstack/react-query':
-        specifier: ^5.90.7
+        specifier: ^5.108.10
         version: 5.108.10(@types/react@19.3.4)(react@19.3.1)
       '@tauri-apps/api':
-        specifier: ^2.9.0
+        specifier: ^2.13.0
         version: 2.13.0
       lucide-react:
         specifier: ^0.553.0
         version: 0.553.0(react@19.3.1)
       react:
-        specifier: ^19.2.0
+        specifier: ^19.3.1
         version: 19.3.1
       react-dom:
-        specifier: ^19.2.0
+        specifier: ^19.3.1
         version: 19.3.1(react@19.3.1)
       react-resizable-panels:
         specifier: ^3.0.6
         version: 3.0.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react-router-dom:
-        specifier: ^7.9.5
+        specifier: ^7.18.8
         version: 7.18.8(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
     devDependencies:
       '@rbee/client':
@@ -238,16 +240,16 @@ importers:
         specifier: workspace:*
         version: link:../../../frontend/packages/vite-config
       '@testing-library/react':
-        specifier: ^16.3.0
+        specifier: ^16.3.3
         version: 16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@types/node':
         specifier: ^24.10.1
         version: 24.19.5
       '@types/react':
-        specifier: ^19.2.3
+        specifier: ^19.3.4
         version: 19.3.4
       '@types/react-dom':
-        specifier: ^19.2.3
+        specifier: ^19.3.0
         version: 19.3.0(@types/react@19.3.4)
       jsdom:
         specifier: ^27.2.0
@@ -271,10 +273,10 @@ importers:
         specifier: workspace:*
         version: link:../../../../frontend/packages/rbee-ui
       react:
-        specifier: ^19.2.0
+        specifier: ^19.3.1
         version: 19.3.1
       react-dom:
-        specifier: ^19.2.0
+        specifier: ^19.3.1
         version: 19.3.1(react@19.3.1)
     devDependencies:
       '@repo/typescript-config':
@@ -284,16 +286,16 @@ importers:
         specifier: workspace:*
         version: link:../../../../frontend/packages/vite-config
       '@testing-library/react':
-        specifier: ^16.3.0
+        specifier: ^16.3.3
         version: 16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@types/node':
         specifier: ^24.10.1
         version: 24.19.5
       '@types/react':
-        specifier: ^19.2.3
+        specifier: ^19.3.4
         version: 19.3.4
       '@types/react-dom':
-        specifier: ^19.2.3
+        specifier: ^19.3.0
         version: 19.3.0(@types/react@19.3.4)
       jsdom:
         specifier: ^27.2.0
@@ -317,13 +319,13 @@ importers:
         specifier: workspace:*
         version: link:../../../../frontend/packages/rbee-ui
       '@tanstack/react-query':
-        specifier: ^5.90.7
+        specifier: ^5.108.10
         version: 5.108.10(@types/react@19.3.4)(react@19.3.1)
       react:
-        specifier: ^19.2.0
+        specifier: ^19.3.1
         version: 19.3.1
       react-dom:
-        specifier: ^19.2.0
+        specifier: ^19.3.1
         version: 19.3.1(react@19.3.1)
     devDependencies:
       '@repo/typescript-config':
@@ -333,16 +335,16 @@ importers:
         specifier: workspace:*
         version: link:../../../../frontend/packages/vite-config
       '@testing-library/react':
-        specifier: ^16.3.0
+        specifier: ^16.3.3
         version: 16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@types/node':
         specifier: ^24.10.1
         version: 24.19.5
       '@types/react':
-        specifier: ^19.2.3
+        specifier: ^19.3.4
         version: 19.3.4
       '@types/react-dom':
-        specifier: ^19.2.3
+        specifier: ^19.3.0
         version: 19.3.0(@types/react@19.3.4)
       jsdom:
         specifier: ^27.2.0
@@ -704,8 +706,8 @@ importers:
   frontend/apps/marketplace:
     dependencies:
       '@opennextjs/cloudflare':
-        specifier: ^1.12.0
-        version: 1.21.2(next@16.0.1(@babel/core@7.29.21(supports-color@10.2.2))(@playwright/test@1.66.1)(react-dom@19.2.0(react@19.2.0))(react@19.2.0))(supports-color@10.2.2)(wrangler@4.177.0(@types/node@24.19.5)(@vitest/coverage-v8@4.1.12)(@vitest/ui@4.1.12)(rolldown-vite@7.1.14(@emnapi/core@1.11.0)(@emnapi/runtime@1.11.3)(@types/node@24.19.5)(esbuild@0.25.12)(jiti@2.7.0)(terser@5.46.0)(yaml@2.9.1))(vitest@4.1.12))
+        specifier: ^1.21.2
+        version: 1.21.2(next@16.5.3(@babel/core@7.29.21(supports-color@10.2.2))(@playwright/test@1.66.1)(@types/node@24.19.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@10.2.2)(wrangler@4.177.0(@types/node@24.19.5)(@vitest/coverage-v8@4.1.12)(@vitest/ui@4.1.12)(rolldown-vite@7.1.14(@emnapi/core@1.11.0)(@emnapi/runtime@1.11.3)(@types/node@24.19.5)(esbuild@0.25.12)(jiti@2.7.0)(terser@5.46.0)(yaml@2.9.1))(vitest@4.1.12))
       '@rbee/client':
         specifier: workspace:*
         version: link:../../packages/client
@@ -713,32 +715,32 @@ importers:
         specifier: workspace:*
         version: link:../../packages/rbee-ui
       hast-util-from-html:
-        specifier: 2.0.3
-        version: 2.0.3
+        specifier: 2.1.0
+        version: 2.1.0
       hast-util-to-mdast:
-        specifier: 10.1.2
-        version: 10.1.2
+        specifier: 10.1.4
+        version: 10.1.4
       lucide-react:
         specifier: ^0.553.0
-        version: 0.553.0(react@19.2.0)
+        version: 0.553.0(react@19.3.1)
       mdast-util-gfm:
         specifier: 3.1.0
         version: 3.1.0(supports-color@10.2.2)
       mdast-util-to-markdown:
-        specifier: 2.1.2
-        version: 2.1.2
+        specifier: 2.2.6
+        version: 2.2.6
       next:
-        specifier: 16.0.1
-        version: 16.0.1(@babel/core@7.29.21(supports-color@10.2.2))(@playwright/test@1.66.1)(react-dom@19.2.0(react@19.2.0))(react@19.2.0)
+        specifier: 16.5.3
+        version: 16.5.3(@babel/core@7.29.21(supports-color@10.2.2))(@playwright/test@1.66.1)(@types/node@24.19.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react:
-        specifier: 19.2.0
-        version: 19.2.0
+        specifier: 19.3.1
+        version: 19.3.1
       react-dom:
-        specifier: 19.2.0
-        version: 19.2.0(react@19.2.0)
+        specifier: 19.3.1
+        version: 19.3.1(react@19.3.1)
       unist-util-visit:
-        specifier: 5.0.0
-        version: 5.0.0
+        specifier: 5.2.0
+        version: 5.2.0
     devDependencies:
       '@biomejs/biome':
         specifier: ^2.3.5
@@ -747,14 +749,14 @@ importers:
         specifier: workspace:*
         version: link:../../packages/typescript-config
       '@tailwindcss/postcss':
-        specifier: ^4.1.17
+        specifier: ^4.3.5
         version: 4.3.5
       '@testing-library/react':
-        specifier: ^16.3.0
-        version: 16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.2.0(react@19.2.0))(react@19.2.0)
+        specifier: ^16.3.3
+        version: 16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@types/hast':
-        specifier: 3.0.4
-        version: 3.0.4
+        specifier: 3.0.5
+        version: 3.0.5
       '@types/mdast':
         specifier: 4.0.4
         version: 4.0.4
@@ -762,10 +764,10 @@ importers:
         specifier: ^24.10.1
         version: 24.19.5
       '@types/react':
-        specifier: ^19.2.3
+        specifier: ^19.3.4
         version: 19.3.4
       '@types/react-dom':
-        specifier: ^19.2.3
+        specifier: ^19.3.0
         version: 19.3.0(@types/react@19.3.4)
       '@vitejs/plugin-react':
         specifier: ^5.1.1
@@ -783,7 +785,7 @@ importers:
         specifier: ^4.0.8
         version: 4.1.12(@types/node@24.19.5)(@vitest/coverage-v8@4.1.12)(@vitest/ui@4.1.12)(happy-dom@20.14.6)(jsdom@27.4.0(supports-color@10.2.2))(rolldown-vite@7.1.14(@emnapi/core@1.11.0)(@emnapi/runtime@1.11.3)(@types/node@24.19.5)(esbuild@0.25.12)(jiti@2.7.0)(terser@5.46.0)(yaml@2.9.1))
       wrangler:
-        specifier: ^4.47.0
+        specifier: ^4.177.0
         version: 4.177.0(@types/node@24.19.5)(@vitest/coverage-v8@4.1.12)(@vitest/ui@4.1.12)(rolldown-vite@7.1.14(@emnapi/core@1.11.0)(@emnapi/runtime@1.11.3)(@types/node@24.19.5)(esbuild@0.25.12)(jiti@2.7.0)(terser@5.46.0)(yaml@2.9.1))(vitest@4.1.12)
 
   frontend/apps/user-docs:
@@ -796,25 +798,25 @@ importers:
         version: link:../../packages/rbee-ui
       lucide-react:
         specifier: ^0.553.0
-        version: 0.553.0(react@19.2.0)
+        version: 0.553.0(react@19.3.1)
       next:
-        specifier: 16.0.1
-        version: 16.0.1(@babel/core@7.29.21(supports-color@10.2.2))(@playwright/test@1.66.1)(react-dom@19.2.0(react@19.2.0))(react@19.2.0)
+        specifier: 16.5.3
+        version: 16.5.3(@babel/core@7.29.21(supports-color@10.2.2))(@playwright/test@1.66.1)(@types/node@24.19.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       next-themes:
         specifier: ^0.4.6
-        version: 0.4.6(react-dom@19.2.0(react@19.2.0))(react@19.2.0)
+        version: 0.4.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       nextra:
-        specifier: ^4.6.0
-        version: 4.6.1(@types/react@19.3.4)(next@16.0.1(@babel/core@7.29.21(supports-color@10.2.2))(@playwright/test@1.66.1)(react-dom@19.2.0(react@19.2.0))(react@19.2.0))(react-dom@19.2.0(react@19.2.0))(react@19.2.0)(supports-color@10.2.2)(typescript@5.9.3)
+        specifier: ^4.6.1
+        version: 4.6.1(@types/react@19.3.4)(next@16.5.3(@babel/core@7.29.21(supports-color@10.2.2))(@playwright/test@1.66.1)(@types/node@24.19.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)(typescript@5.9.3)
       nextra-theme-docs:
-        specifier: ^4.6.0
-        version: 4.6.1(@types/react@19.3.4)(immer@11.2.26)(next@16.0.1(@babel/core@7.29.21(supports-color@10.2.2))(@playwright/test@1.66.1)(react-dom@19.2.0(react@19.2.0))(react@19.2.0))(nextra@4.6.1(@types/react@19.3.4)(next@16.0.1(@babel/core@7.29.21(supports-color@10.2.2))(@playwright/test@1.66.1)(react-dom@19.2.0(react@19.2.0))(react@19.2.0))(react-dom@19.2.0(react@19.2.0))(react@19.2.0)(supports-color@10.2.2)(typescript@5.9.3))(react-dom@19.2.0(react@19.2.0))(react@19.2.0)(use-sync-external-store@1.7.0(react@19.2.0))
+        specifier: ^4.6.1
+        version: 4.6.1(@types/react@19.3.4)(immer@11.2.26)(next@16.5.3(@babel/core@7.29.21(supports-color@10.2.2))(@playwright/test@1.66.1)(@types/node@24.19.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(nextra@4.6.1(@types/react@19.3.4)(next@16.5.3(@babel/core@7.29.21(supports-color@10.2.2))(@playwright/test@1.66.1)(@types/node@24.19.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)(typescript@5.9.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
       react:
-        specifier: 19.2.0
-        version: 19.2.0
+        specifier: 19.3.1
+        version: 19.3.1
       react-dom:
-        specifier: 19.2.0
-        version: 19.2.0(react@19.2.0)
+        specifier: 19.3.1
+        version: 19.3.1(react@19.3.1)
     devDependencies:
       '@biomejs/biome':
         specifier: ^2.3.5
@@ -823,19 +825,19 @@ importers:
         specifier: workspace:*
         version: link:../../packages/typescript-config
       '@tailwindcss/postcss':
-        specifier: ^4.1.17
+        specifier: ^4.3.5
         version: 4.3.5
       '@testing-library/react':
-        specifier: ^16.3.0
-        version: 16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.2.0(react@19.2.0))(react@19.2.0)
+        specifier: ^16.3.3
+        version: 16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@types/node':
         specifier: ^24.10.1
         version: 24.19.5
       '@types/react':
-        specifier: ^19.2.3
+        specifier: ^19.3.4
         version: 19.3.4
       '@types/react-dom':
-        specifier: ^19.2.3
+        specifier: ^19.3.0
         version: 19.3.0(@types/react@19.3.4)
       '@vitejs/plugin-react':
         specifier: ^5.1.1
@@ -850,7 +852,7 @@ importers:
         specifier: ^4.0.8
         version: 4.1.12(@types/node@24.19.5)(@vitest/coverage-v8@4.1.12)(@vitest/ui@4.1.12)(happy-dom@20.14.6)(jsdom@27.4.0(supports-color@10.2.2))(rolldown-vite@7.1.14(@emnapi/core@1.11.0)(@emnapi/runtime@1.11.3)(@types/node@24.19.5)(esbuild@0.25.12)(jiti@2.7.0)(terser@5.46.0)(yaml@2.9.1))
       wrangler:
-        specifier: ^4.47.0
+        specifier: ^4.177.0
         version: 4.177.0(@types/node@24.19.5)(@vitest/coverage-v8@4.1.12)(@vitest/ui@4.1.12)(rolldown-vite@7.1.14(@emnapi/core@1.11.0)(@emnapi/runtime@1.11.3)(@types/node@24.19.5)(esbuild@0.25.12)(jiti@2.7.0)(terser@5.46.0)(yaml@2.9.1))(vitest@4.1.12)
 
   frontend/packages/client:
@@ -892,61 +894,61 @@ importers:
         specifier: ^5.2.7
         version: 5.3.1
       '@radix-ui/react-accordion':
-        specifier: ^1.2.12
+        specifier: ^1.3.7
         version: 1.3.7(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@radix-ui/react-avatar':
-        specifier: ^1.1.11
+        specifier: ^1.3.6
         version: 1.3.6(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@radix-ui/react-checkbox':
-        specifier: ^1.3.3
+        specifier: ^1.4.7
         version: 1.4.7(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@radix-ui/react-dialog':
-        specifier: ^1.1.15
+        specifier: ^1.3.7
         version: 1.3.7(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@radix-ui/react-dropdown-menu':
-        specifier: ^2.1.16
+        specifier: ^2.3.2
         version: 2.3.2(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@radix-ui/react-label':
-        specifier: ^2.1.8
+        specifier: ^2.1.22
         version: 2.1.22(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@radix-ui/react-navigation-menu':
-        specifier: ^1.2.14
+        specifier: ^1.4.7
         version: 1.4.7(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@radix-ui/react-popover':
-        specifier: ^1.1.15
+        specifier: ^1.5.0
         version: 1.5.0(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@radix-ui/react-progress':
-        specifier: ^1.1.8
+        specifier: ^1.2.6
         version: 1.2.6(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@radix-ui/react-scroll-area':
-        specifier: ^1.2.10
+        specifier: ^1.4.6
         version: 1.4.6(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@radix-ui/react-select':
-        specifier: ^2.2.6
+        specifier: ^2.5.2
         version: 2.5.2(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@radix-ui/react-separator':
-        specifier: ^1.1.8
+        specifier: ^1.2.5
         version: 1.2.5(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@radix-ui/react-slider':
-        specifier: ^1.3.6
+        specifier: ^1.7.2
         version: 1.7.2(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@radix-ui/react-slot':
-        specifier: ^1.2.4
+        specifier: ^1.5.5
         version: 1.5.5(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@radix-ui/react-tabs':
-        specifier: ^1.1.13
+        specifier: ^1.2.7
         version: 1.2.7(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@radix-ui/react-toast':
-        specifier: ^1.2.15
+        specifier: ^1.3.7
         version: 1.3.7(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@radix-ui/react-toggle':
-        specifier: ^1.1.10
+        specifier: ^1.2.6
         version: 1.2.6(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@radix-ui/react-toggle-group':
-        specifier: ^1.1.11
+        specifier: ^1.2.7
         version: 1.2.7(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@radix-ui/react-tooltip':
-        specifier: ^1.2.8
+        specifier: ^1.5.2
         version: 1.5.2(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@rbee/env-config':
         specifier: workspace:*
@@ -964,8 +966,8 @@ importers:
         specifier: ^8.6.0
         version: 8.6.0(react@19.3.1)
       geist:
-        specifier: 1.5.1
-        version: 1.5.1(next@16.5.3(@babel/core@7.29.21(supports-color@10.2.2))(@playwright/test@1.66.1)(@types/node@24.19.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))
+        specifier: 1.10.0
+        version: 1.10.0(next@16.5.3(@babel/core@7.29.21(supports-color@10.2.2))(@playwright/test@1.66.1)(@types/node@24.19.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))
       lucide-react:
         specifier: ^0.553.0
         version: 0.553.0(react@19.3.1)
@@ -988,16 +990,16 @@ importers:
         specifier: ^4.0.1
         version: 4.0.1(supports-color@10.2.2)
       tailwind-merge:
-        specifier: ^3.4.0
+        specifier: ^3.7.3
         version: 3.7.3
       tailwindcss:
-        specifier: ^4.1.17
+        specifier: ^4.3.5
         version: 4.3.5
       tw-animate-css:
-        specifier: ^1.4.0
+        specifier: ^1.5.0
         version: 1.5.0
       unist-util-visit:
-        specifier: ^5.0.0
+        specifier: ^5.2.0
         version: 5.2.0
     devDependencies:
       '@biomejs/biome':
@@ -1013,28 +1015,28 @@ importers:
         specifier: ^10.0.7
         version: 10.6.11(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(rolldown-vite@7.1.14(@emnapi/core@1.11.0)(@emnapi/runtime@1.11.3)(@types/node@24.19.5)(esbuild@0.25.12)(jiti@2.7.0)(terser@5.46.0)(yaml@2.9.1))(storybook@10.6.11(@types/react@19.3.4)(react@19.3.1))(supports-color@10.2.2)(typescript@5.9.3)
       '@tailwindcss/postcss':
-        specifier: ^4.1.17
+        specifier: ^4.3.5
         version: 4.3.5
       '@tailwindcss/vite':
-        specifier: ^4.1.17
+        specifier: ^4.3.5
         version: 4.3.5(rolldown-vite@7.1.14(@emnapi/core@1.11.0)(@emnapi/runtime@1.11.3)(@types/node@24.19.5)(esbuild@0.25.12)(jiti@2.7.0)(terser@5.46.0)(yaml@2.9.1))
       '@testing-library/jest-dom':
         specifier: ^6.9.1
         version: 6.9.1
       '@testing-library/react':
-        specifier: ^16.3.0
+        specifier: ^16.3.3
         version: 16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@types/hast':
-        specifier: ^3.0.4
+        specifier: ^3.0.5
         version: 3.0.5
       '@types/node':
         specifier: ^24.10.1
         version: 24.19.5
       '@types/react':
-        specifier: ^19.2.3
+        specifier: ^19.3.4
         version: 19.3.4
       '@types/react-dom':
-        specifier: ^19.2.3
+        specifier: ^19.3.0
         version: 19.3.0(@types/react@19.3.4)
       '@vitejs/plugin-react':
         specifier: ^5.1.1
@@ -1046,13 +1048,13 @@ importers:
         specifier: ^27.2.0
         version: 27.4.0(supports-color@10.2.2)
       next:
-        specifier: ^16.0.1
+        specifier: ^16.5.3
         version: 16.5.3(@babel/core@7.29.21(supports-color@10.2.2))(@playwright/test@1.66.1)(@types/node@24.19.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react:
-        specifier: ^19.2.0
+        specifier: ^19.3.1
         version: 19.3.1
       react-dom:
-        specifier: ^19.2.0
+        specifier: ^19.3.1
         version: 19.3.1(react@19.3.1)
       storybook:
         specifier: ^10.0.7
@@ -1070,10 +1072,10 @@ importers:
   frontend/packages/tailwind-config:
     devDependencies:
       postcss:
-        specifier: ^8.5.6
+        specifier: ^8.5.35
         version: 8.5.35
       tailwindcss:
-        specifier: ^4.1.17
+        specifier: ^4.3.5
         version: 4.3.5
 
   frontend/packages/typescript-config: {}
@@ -1081,7 +1083,7 @@ importers:
   frontend/packages/vite-config:
     dependencies:
       '@tailwindcss/vite':
-        specifier: ^4.1.17
+        specifier: ^4.3.5
         version: 4.3.5(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.46.0)(yaml@2.9.1))
       '@vitejs/plugin-react':
         specifier: ^5.1.1
@@ -5370,9 +5372,6 @@ packages:
   '@types/geojson@7946.0.16':
     resolution: {integrity: sha512-6C8nqWur3j98U6+lXDfTUWIfgvZU+EumvpHKcYjujKH7woYyLj2sUmff0tRhrqM7BohUw7Pz3ZB1jj2gW9Fvmg==}
 
-  '@types/hast@3.0.4':
-    resolution: {integrity: sha512-WPs+bbQw5aCj+x6laNGWLH3wviHtoCv/P3+otBhbOhJgG8qtpdAMlTCxLtsTWA7LH1Oh/bFCHsBn0TPS5m30EQ==}
-
   '@types/hast@3.0.5':
     resolution: {integrity: sha512-rp/ezSWaD1m44dPKICGhiskI13nVr7qTloFwDa/IYkhhf5nzwP+zIQcIJh3WIFSBOy/H1PzB40jPjMDksN4F+g==}
 
@@ -6165,10 +6164,6 @@ packages:
     resolution: {integrity: sha512-rRqJg/6gd538VHvR3PSrdRBb/1Vy2YfzHqzvbhGIQpDRKIa4FgV/54b5Q1xYSxOOwKvjXweS26E0Q+nAMwp2pQ==}
     engines: {node: '>=8.6'}
 
-  entities@6.0.1:
-    resolution: {integrity: sha512-aN97NXWF6AWBTahfVOIrB/NShkzi5H7F9r1s9mD3cDj4Ko5f2qhhVoYMibXF7GlLveb/D2ioWay8lxI97Ven3g==}
-    engines: {node: '>=0.12'}
-
   entities@7.0.1:
     resolution: {integrity: sha512-TWrgLOFUQTH994YUyl1yT4uyavY5nNB5muff+RtWaqNVCAK408b5ZnnbNAUEWLTCpum9w6arT70i1XdQ4UeOPA==}
     engines: {node: '>=0.12'}
@@ -6347,10 +6342,13 @@ packages:
   function-bind@1.1.2:
     resolution: {integrity: sha512-7XHNxH7qX9xG5mIwxkhumTox/MIRNcOgDrxWsMt2pAr23WHp6MrRlN7FBSFpCpr+oVO0F744iUgR82nJMfG2SA==}
 
-  geist@1.5.1:
-    resolution: {integrity: sha512-mAHZxIsL2o3ZITFaBVFBnwyDOw+zNLYum6A6nIjpzCGIO8QtC3V76XF2RnZTyLx1wlDTmMDy8jg3Ib52MIjGvQ==}
+  geist@1.10.0:
+    resolution: {integrity: sha512-se//HRh8eqvCv5jtWppNgmtAegg9tDHEfLJJcd7uJTDD0PLNwD3HcLQISGXzksmKGEEqSOK2mAxU3foHLI1fjQ==}
     peerDependencies:
       next: '>=13.2.0'
+    peerDependenciesMeta:
+      next:
+        optional: true
 
   gensync@1.0.0-beta.2:
     resolution: {integrity: sha512-3hN7NaskYvMDLQY55gnW3NQ+mesEAepTqlg+VEbj7zzqEMBVNhzcGYYeqFo/TlYz6eQiFcp1HcsCZO+nGgS8zg==}
@@ -6446,9 +6444,6 @@ packages:
   hast-util-from-html-isomorphic@2.0.0:
     resolution: {integrity: sha512-zJfpXq44yff2hmE0XmwEOzdWin5xwH+QIhMLOScpX91e/NSGPsAzNCvLQDIEPyO2TXi+lBmU6hjLIhV8MwP2kw==}
 
-  hast-util-from-html@2.0.3:
-    resolution: {integrity: sha512-CUSRHXyKjzHov8yKsQjGOElXy/3EKpyX56ELnkHH34vDVw1N1XSQ1ZcAvTyAPtGqLTuKP/uxM+aLkSPqF/EtMw==}
-
   hast-util-from-html@2.1.0:
     resolution: {integrity: sha512-873p9AuH93gBnATbH8rU3YvjTKxyrIeWd/M9tiLMzn3G82Os0xhQurctfnbYUSrDXoyjbJGpJ2qmTpefMw7ZaQ==}
 
@@ -6491,8 +6486,8 @@ packages:
   hast-util-to-jsx-runtime@2.3.7:
     resolution: {integrity: sha512-F7DNV2NMcTxA4GqPVHnXzX+mpoPHAIY9rJAVH3CZ1FdBZOcBUEjUuvMkMpHVs/sicEtznh9tMGj5WUR9S4E2rg==}
 
-  hast-util-to-mdast@10.1.2:
-    resolution: {integrity: sha512-FiCRI7NmOvM4y+f5w32jPRzcxDIz+PUqDwEqn1A+1q2cdp3B8Gx7aVrXORdOKjMNDQsD1ogOr896+0jJHW1EFQ==}
+  hast-util-to-mdast@10.1.4:
+    resolution: {integrity: sha512-BxnPC9vneFW17gQtB5YFV30rglJNtQ6KvcNOIUHBYn4E5OvyIm2jWzKQqcERezHq1TZh4RYCOiZgXjeU6qT4nw==}
 
   hast-util-to-parse5@8.0.2:
     resolution: {integrity: sha512-1FLe/5E9NkT4V3e3WtdHXaW4QF2M/YlOYw+3+QczSXVfozNo61JOjKW3BcbdF8eQhg+JkolcfyZU5yZ5X1kRDQ==}
@@ -6909,9 +6904,6 @@ packages:
   mdast-util-to-hast@13.2.2:
     resolution: {integrity: sha512-l2pnmOuqs+SGLVpTVXnRLQu5v1AzvDe181404fbXzzqObVxrAnnVxapAP27pUwzLBL/ABIkgUhGlPVU7QSvIFg==}
 
-  mdast-util-to-markdown@2.1.2:
-    resolution: {integrity: sha512-xj68wMTvGXVOKonmog6LwyJKrYXZPvlwabaryTjLh9LuvovB/KAH+kvi8Gjj+7rJjsFi23nkUxRQv1KqSroMqA==}
-
   mdast-util-to-markdown@2.2.6:
     resolution: {integrity: sha512-GDbyC4afP2aT/HEji0xCZw2EC3rx38tYMXPPM9nMPEVd9VF1876GjqxxIgne6IwrmywDRbMv4p1+uBNrmmAROA==}
 
@@ -7281,9 +7273,6 @@ packages:
 
   parse-numeric-range@1.3.0:
     resolution: {integrity: sha512-twN+njEipszzlMJd4ONUYgSfZPDxgHhT9Ahed5uTigpQn90FggW4SA/AIPq/6a149fTbE9qBEcSwE3FAEp6wQQ==}
-
-  parse5@7.3.0:
-    resolution: {integrity: sha512-IInvU7fabl34qmi9gY8XOVxhYyMyuH2xUNpb2q8/Y+7552KlejkRvqvD19nMoUW/uQGGbqNpA6Tufu5FL5BZgw==}
 
   parse5@8.1.1:
     resolution: {integrity: sha512-EcR/6WDcU7b2N3vQSxKALCk9lXGtUMQxXio008OEMBE0kavu/7JLfBEeFPzi43nMqVDSbEn3QCK+BMCc9zO//w==}
@@ -8273,9 +8262,6 @@ packages:
   unist-util-visit-parents@6.1.0:
     resolution: {integrity: sha512-vKXxz6O38sKDj1mtx/k2cWvkkFBuYGx6uGrlzBkVeWCRF/F8sdI0j3Wbkz/5rVNRRuVc8UrgRdbCxNhmYXgP3w==}
 
-  unist-util-visit@5.0.0:
-    resolution: {integrity: sha512-MR04uvD+07cwl/yhVuVWAtw+3GOR/knlL55Nd/wAdblk27GCVt3lqpTivy/tkJcZoNPzTwS1Y+KMojlLDhoTzg==}
-
   unist-util-visit@5.2.0:
     resolution: {integrity: sha512-fpsYs/VVoZxfGY9/j3FQpZmN8wdLJaV1Pt38AaJNZu9uKIHcFU3halCdBveEq1HGKO1OEfJY65w1zvoFV1b3qQ==}
 
@@ -8601,11 +8587,11 @@ packages:
   zod@4.1.12:
     resolution: {integrity: sha512-JInaHOamG8pt5+Ey8kGmdcAcg3OL9reK8ltczgHTAwNhMys/6ThXHityHxVV2p3fkw/c+MAvBHFVYHFZDmjMCQ==}
 
+  zod@4.3.6:
+    resolution: {integrity: sha512-rftlrkhHZOcjDwkGlnUtZZkvaPHCsDATp4pGpuOOMDaTdDDXF91wuVDJoWoPsKX/3YPQ5fHuF3STjcYyKr+Qhg==}
+
   zod@4.6.6:
     resolution: {integrity: sha512-4UmzQUF5fxvfcYHlbjBmejU+w+hbDnWFx4aS8kBx7nPBHcO2SqPbpAG8snbdg+Xse4pRefR98hgjFgIMCI/UhA==}
-
-  zod@4.6.7:
-    resolution: {integrity: sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg==}
 
   zustand@4.5.7:
     resolution: {integrity: sha512-CHOUy7mu3lbD6o6LJLfllpjkzhHXSBlX8B9+qPddUsIfeF5S/UZ5q0kmCsnRqT1UHFQZchNFDDzMbQsuesHWlw==}
@@ -9771,12 +9757,12 @@ snapshots:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
 
-  '@floating-ui/react@0.26.28(react-dom@19.2.0(react@19.2.0))(react@19.2.0)':
+  '@floating-ui/react@0.26.28(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@floating-ui/react-dom': 2.1.10(react-dom@19.2.0(react@19.2.0))(react@19.2.0)
+      '@floating-ui/react-dom': 2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@floating-ui/utils': 0.2.13
-      react: 19.2.0
-      react-dom: 19.2.0(react@19.2.0)
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
       tabbable: 6.5.3
 
   '@floating-ui/utils@0.2.13': {}
@@ -9787,15 +9773,15 @@ snapshots:
     dependencies:
       tslib: 2.9.1
 
-  '@headlessui/react@2.2.10(@types/react@19.3.4)(react-dom@19.2.0(react@19.2.0))(react@19.2.0)':
+  '@headlessui/react@2.2.10(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@floating-ui/react': 0.26.28(react-dom@19.2.0(react@19.2.0))(react@19.2.0)
-      '@react-aria/focus': 3.22.1(@types/react@19.3.4)(react-dom@19.2.0(react@19.2.0))(react@19.2.0)
-      '@react-aria/interactions': 3.28.1(@types/react@19.3.4)(react-dom@19.2.0(react@19.2.0))(react@19.2.0)
-      '@tanstack/react-virtual': 3.15.4(react-dom@19.2.0(react@19.2.0))(react@19.2.0)
-      react: 19.2.0
-      react-dom: 19.2.0(react@19.2.0)
-      use-sync-external-store: 1.7.0(react@19.2.0)
+      '@floating-ui/react': 0.26.28(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@react-aria/focus': 3.22.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@react-aria/interactions': 3.28.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@tanstack/react-virtual': 3.15.4(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
+      use-sync-external-store: 1.7.0(react@19.3.1)
     transitivePeerDependencies:
       - '@types/react'
 
@@ -10192,7 +10178,7 @@ snapshots:
     dependencies:
       '@types/estree': 1.0.11
       '@types/estree-jsx': 1.0.5
-      '@types/hast': 3.0.4
+      '@types/hast': 3.0.5
       '@types/mdx': 2.0.14
       acorn: 8.19.2
       collapse-white-space: 2.1.0
@@ -10213,7 +10199,7 @@ snapshots:
       unified: 11.0.5
       unist-util-position-from-estree: 2.0.0
       unist-util-stringify-position: 4.0.0
-      unist-util-visit: 5.0.0
+      unist-util-visit: 5.2.0
       vfile: 6.0.3
     transitivePeerDependencies:
       - supports-color
@@ -10458,6 +10444,29 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
+  '@opennextjs/aws@4.3.1(next@16.5.3(@babel/core@7.29.21(supports-color@10.2.2))(@playwright/test@1.66.1)(@types/node@24.19.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@10.2.2)':
+    dependencies:
+      '@ast-grep/napi': 0.45.3
+      '@aws-sdk/client-cloudfront': 3.984.0
+      '@aws-sdk/client-dynamodb': 3.984.0
+      '@aws-sdk/client-lambda': 3.984.0
+      '@aws-sdk/client-s3': 3.984.0
+      '@aws-sdk/client-sqs': 3.984.0
+      '@node-minify/core': 10.5.0
+      '@node-minify/terser': 10.5.0
+      '@tsconfig/node18': 18.2.8
+      aws4fetch: 1.0.20
+      chalk: 5.6.2
+      cookie: 1.1.1
+      esbuild: 0.28.2
+      express: 5.3.0(supports-color@10.2.2)
+      next: 16.5.3(@babel/core@7.29.21(supports-color@10.2.2))(@playwright/test@1.66.1)(@types/node@24.19.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      path-to-regexp: 6.3.0
+      urlpattern-polyfill: 10.1.0
+      yaml: 2.9.1
+    transitivePeerDependencies:
+      - supports-color
+
   '@opennextjs/cloudflare@1.21.2(next@16.0.1(@babel/core@7.29.21(supports-color@10.2.2))(@playwright/test@1.66.1)(react-dom@19.2.0(react@19.2.0))(react@19.2.0))(supports-color@10.2.2)(wrangler@4.177.0(@types/node@24.19.5)(@vitest/coverage-v8@4.1.12)(@vitest/ui@4.1.12)(rolldown-vite@7.1.14(@emnapi/core@1.11.0)(@emnapi/runtime@1.11.3)(@types/node@24.19.5)(esbuild@0.25.12)(jiti@2.7.0)(terser@5.46.0)(yaml@2.9.1))(vitest@4.1.12))':
     dependencies:
       '@ast-grep/napi': 0.45.3
@@ -10469,6 +10478,25 @@ snapshots:
       esbuild: 0.28.2
       glob: 14.0.9
       next: 16.0.1(@babel/core@7.29.21(supports-color@10.2.2))(@playwright/test@1.66.1)(react-dom@19.2.0(react@19.2.0))(react@19.2.0)
+      resolve.exports: 2.0.4
+      ts-tqdm: 0.8.6
+      wrangler: 4.177.0(@types/node@24.19.5)(@vitest/coverage-v8@4.1.12)(@vitest/ui@4.1.12)(rolldown-vite@7.1.14(@emnapi/core@1.11.0)(@emnapi/runtime@1.11.3)(@types/node@24.19.5)(esbuild@0.25.12)(jiti@2.7.0)(terser@5.46.0)(yaml@2.9.1))(vitest@4.1.12)
+      yargs: 18.2.1
+    transitivePeerDependencies:
+      - diff
+      - supports-color
+
+  '@opennextjs/cloudflare@1.21.2(next@16.5.3(@babel/core@7.29.21(supports-color@10.2.2))(@playwright/test@1.66.1)(@types/node@24.19.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@10.2.2)(wrangler@4.177.0(@types/node@24.19.5)(@vitest/coverage-v8@4.1.12)(@vitest/ui@4.1.12)(rolldown-vite@7.1.14(@emnapi/core@1.11.0)(@emnapi/runtime@1.11.3)(@types/node@24.19.5)(esbuild@0.25.12)(jiti@2.7.0)(terser@5.46.0)(yaml@2.9.1))(vitest@4.1.12))':
+    dependencies:
+      '@ast-grep/napi': 0.45.3
+      '@dotenvx/dotenvx': 2.38.2
+      '@opennextjs/aws': 4.3.1(next@16.5.3(@babel/core@7.29.21(supports-color@10.2.2))(@playwright/test@1.66.1)(@types/node@24.19.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@10.2.2)
+      ci-info: 4.5.0
+      comment-json: 4.6.2
+      enquirer: 2.4.1
+      esbuild: 0.28.2
+      glob: 14.0.9
+      next: 16.5.3(@babel/core@7.29.21(supports-color@10.2.2))(@playwright/test@1.66.1)(@types/node@24.19.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       resolve.exports: 2.0.4
       ts-tqdm: 0.8.6
       wrangler: 4.177.0(@types/node@24.19.5)(@vitest/coverage-v8@4.1.12)(@vitest/ui@4.1.12)(rolldown-vite@7.1.14(@emnapi/core@1.11.0)(@emnapi/runtime@1.11.3)(@types/node@24.19.5)(esbuild@0.25.12)(jiti@2.7.0)(terser@5.46.0)(yaml@2.9.1))(vitest@4.1.12)
@@ -11969,28 +11997,28 @@ snapshots:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
 
-  '@react-aria/focus@3.22.1(@types/react@19.3.4)(react-dom@19.2.0(react@19.2.0))(react@19.2.0)':
+  '@react-aria/focus@3.22.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@swc/helpers': 0.5.24
-      react: 19.2.0
-      react-aria: 3.54.0(@types/react@19.3.4)(react-dom@19.2.0(react@19.2.0))(react@19.2.0)
-      react-dom: 19.2.0(react@19.2.0)
+      react: 19.3.1
+      react-aria: 3.54.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      react-dom: 19.3.1(react@19.3.1)
     transitivePeerDependencies:
       - '@types/react'
 
-  '@react-aria/interactions@3.28.1(@types/react@19.3.4)(react-dom@19.2.0(react@19.2.0))(react@19.2.0)':
+  '@react-aria/interactions@3.28.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@react-types/shared': 3.37.1(@types/react@19.3.4)(react@19.2.0)
+      '@react-types/shared': 3.37.1(@types/react@19.3.4)(react@19.3.1)
       '@swc/helpers': 0.5.24
-      react: 19.2.0
-      react-aria: 3.54.0(@types/react@19.3.4)(react-dom@19.2.0(react@19.2.0))(react@19.2.0)
-      react-dom: 19.2.0(react@19.2.0)
+      react: 19.3.1
+      react-aria: 3.54.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      react-dom: 19.3.1(react@19.3.1)
     transitivePeerDependencies:
       - '@types/react'
 
-  '@react-types/shared@3.37.1(@types/react@19.3.4)(react@19.2.0)':
+  '@react-types/shared@3.37.1(@types/react@19.3.4)(react@19.3.1)':
     dependencies:
-      react: 19.2.0
+      react: 19.3.1
     optionalDependencies:
       '@types/react': 19.3.4
 
@@ -12613,11 +12641,11 @@ snapshots:
     optionalDependencies:
       '@types/react': 19.3.4
 
-  '@tanstack/react-virtual@3.15.4(react-dom@19.2.0(react@19.2.0))(react@19.2.0)':
+  '@tanstack/react-virtual@3.15.4(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@tanstack/virtual-core': 3.22.2
-      react: 19.2.0
-      react-dom: 19.2.0(react@19.2.0)
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
 
   '@tanstack/virtual-core@3.22.2': {}
 
@@ -12667,16 +12695,16 @@ snapshots:
     dependencies:
       '@testing-library/dom': 10.4.2
 
-  '@theguild/remark-mermaid@0.3.0(react@19.2.0)':
+  '@theguild/remark-mermaid@0.3.0(react@19.3.1)':
     dependencies:
       mermaid: 11.17.2
-      react: 19.2.0
-      unist-util-visit: 5.0.0
+      react: 19.3.1
+      unist-util-visit: 5.2.0
 
   '@theguild/remark-npm2yarn@0.3.3':
     dependencies:
       npm-to-yarn: 3.2.0
-      unist-util-visit: 5.0.0
+      unist-util-visit: 5.2.0
 
   '@ts-morph/common@0.28.1':
     dependencies:
@@ -12869,10 +12897,6 @@ snapshots:
   '@types/estree@1.0.11': {}
 
   '@types/geojson@7946.0.16': {}
-
-  '@types/hast@3.0.4':
-    dependencies:
-      '@types/unist': 3.0.3
 
   '@types/hast@3.0.5':
     dependencies:
@@ -13214,10 +13238,10 @@ snapshots:
 
   baseline-browser-mapping@2.11.46: {}
 
-  better-react-mathjax@2.3.0(react@19.2.0):
+  better-react-mathjax@2.3.0(react@19.3.1):
     dependencies:
       mathjax-full: 3.2.2
-      react: 19.2.0
+      react: 19.3.1
 
   bidi-js@1.1.0:
     dependencies:
@@ -13743,8 +13767,6 @@ snapshots:
       ansi-colors: 4.1.3
       strip-ansi: 6.0.1
 
-  entities@6.0.1: {}
-
   entities@7.0.1: {}
 
   entities@9.0.0: {}
@@ -13998,8 +14020,8 @@ snapshots:
 
   function-bind@1.1.2: {}
 
-  geist@1.5.1(next@16.5.3(@babel/core@7.29.21(supports-color@10.2.2))(@playwright/test@1.66.1)(@types/node@24.19.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)):
-    dependencies:
+  geist@1.10.0(next@16.5.3(@babel/core@7.29.21(supports-color@10.2.2))(@playwright/test@1.66.1)(@types/node@24.19.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)):
+    optionalDependencies:
       next: 16.5.3(@babel/core@7.29.21(supports-color@10.2.2))(@playwright/test@1.66.1)(@types/node@24.19.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
 
   gensync@1.0.0-beta.2: {}
@@ -14094,34 +14116,25 @@ snapshots:
 
   hast-util-embedded@3.0.0:
     dependencies:
-      '@types/hast': 3.0.4
+      '@types/hast': 3.0.5
       hast-util-is-element: 3.0.0
 
   hast-util-from-dom@5.0.1:
     dependencies:
-      '@types/hast': 3.0.4
+      '@types/hast': 3.0.5
       hastscript: 9.0.3
       web-namespaces: 2.0.1
 
   hast-util-from-html-isomorphic@2.0.0:
     dependencies:
-      '@types/hast': 3.0.4
+      '@types/hast': 3.0.5
       hast-util-from-dom: 5.0.1
       hast-util-from-html: 2.1.0
       unist-util-remove-position: 5.0.0
 
-  hast-util-from-html@2.0.3:
-    dependencies:
-      '@types/hast': 3.0.4
-      devlop: 1.1.0
-      hast-util-from-parse5: 8.0.4
-      parse5: 7.3.0
-      vfile: 6.0.3
-      vfile-message: 4.0.4
-
   hast-util-from-html@2.1.0:
     dependencies:
-      '@types/hast': 3.0.4
+      '@types/hast': 3.0.5
       devlop: 1.1.0
       hast-util-from-parse5: 8.0.4
       parse5: 8.1.1
@@ -14130,7 +14143,7 @@ snapshots:
 
   hast-util-from-parse5@8.0.4:
     dependencies:
-      '@types/hast': 3.0.4
+      '@types/hast': 3.0.5
       '@types/unist': 3.0.3
       devlop: 1.1.0
       hastscript: 9.0.3
@@ -14141,7 +14154,7 @@ snapshots:
 
   hast-util-has-property@3.0.0:
     dependencies:
-      '@types/hast': 3.0.4
+      '@types/hast': 3.0.5
 
   hast-util-heading-rank@3.0.0:
     dependencies:
@@ -14149,15 +14162,15 @@ snapshots:
 
   hast-util-is-body-ok-link@3.0.1:
     dependencies:
-      '@types/hast': 3.0.4
+      '@types/hast': 3.0.5
 
   hast-util-is-element@3.0.0:
     dependencies:
-      '@types/hast': 3.0.4
+      '@types/hast': 3.0.5
 
   hast-util-minify-whitespace@1.0.1:
     dependencies:
-      '@types/hast': 3.0.4
+      '@types/hast': 3.0.5
       hast-util-embedded: 3.0.0
       hast-util-is-element: 3.0.0
       hast-util-whitespace: 3.0.0
@@ -14165,11 +14178,11 @@ snapshots:
 
   hast-util-parse-selector@4.0.0:
     dependencies:
-      '@types/hast': 3.0.4
+      '@types/hast': 3.0.5
 
   hast-util-phrasing@3.0.1:
     dependencies:
-      '@types/hast': 3.0.4
+      '@types/hast': 3.0.5
       hast-util-embedded: 3.0.0
       hast-util-has-property: 3.0.0
       hast-util-is-body-ok-link: 3.0.1
@@ -14177,7 +14190,7 @@ snapshots:
 
   hast-util-raw@9.2.2:
     dependencies:
-      '@types/hast': 3.0.4
+      '@types/hast': 3.0.5
       '@types/unist': 3.0.3
       '@ungap/structured-clone': 1.4.1
       hast-util-from-parse5: 8.0.4
@@ -14186,7 +14199,7 @@ snapshots:
       mdast-util-to-hast: 13.2.2
       parse5: 8.1.1
       unist-util-position: 5.0.0
-      unist-util-visit: 5.0.0
+      unist-util-visit: 5.2.0
       vfile: 6.0.3
       web-namespaces: 2.0.1
       zwitch: 2.0.4
@@ -14201,7 +14214,7 @@ snapshots:
     dependencies:
       '@types/estree': 1.0.11
       '@types/estree-jsx': 1.0.5
-      '@types/hast': 3.0.4
+      '@types/hast': 3.0.5
       comma-separated-tokens: 2.0.3
       devlop: 1.1.0
       estree-util-attach-comments: 3.0.0
@@ -14220,7 +14233,7 @@ snapshots:
 
   hast-util-to-html@9.0.7:
     dependencies:
-      '@types/hast': 3.0.4
+      '@types/hast': 3.0.5
       '@types/unist': 3.0.3
       ccount: 2.0.1
       comma-separated-tokens: 2.0.3
@@ -14235,7 +14248,7 @@ snapshots:
   hast-util-to-jsx-runtime@2.3.7(supports-color@10.2.2):
     dependencies:
       '@types/estree': 1.0.11
-      '@types/hast': 3.0.4
+      '@types/hast': 3.0.5
       '@types/unist': 3.0.3
       comma-separated-tokens: 2.0.3
       devlop: 1.1.0
@@ -14252,11 +14265,12 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  hast-util-to-mdast@10.1.2:
+  hast-util-to-mdast@10.1.4:
     dependencies:
-      '@types/hast': 3.0.4
+      '@types/hast': 3.0.5
       '@types/mdast': 4.0.4
       '@ungap/structured-clone': 1.4.1
+      collapse-white-space: 2.1.0
       hast-util-phrasing: 3.0.1
       hast-util-to-html: 9.0.7
       hast-util-to-text: 4.0.5
@@ -14267,11 +14281,11 @@ snapshots:
       rehype-minify-whitespace: 6.0.2
       trim-trailing-lines: 2.1.0
       unist-util-position: 5.0.0
-      unist-util-visit: 5.0.0
+      unist-util-visit: 5.2.0
 
   hast-util-to-parse5@8.0.2:
     dependencies:
-      '@types/hast': 3.0.4
+      '@types/hast': 3.0.5
       comma-separated-tokens: 2.0.3
       devlop: 1.1.0
       property-information: 7.2.0
@@ -14285,15 +14299,15 @@ snapshots:
 
   hast-util-to-text@4.0.5:
     dependencies:
-      '@types/hast': 3.0.4
+      '@types/hast': 3.0.5
 
   hast-util-whitespace@3.0.0:
     dependencies:
-      '@types/hast': 3.0.4
+      '@types/hast': 3.0.5
 
   hastscript@9.0.3:
     dependencies:
-      '@types/hast': 3.0.4
+      '@types/hast': 3.0.5
       comma-separated-tokens: 2.0.3
       hast-util-parse-selector: 4.0.0
       property-information: 7.2.0
@@ -14628,7 +14642,7 @@ snapshots:
       devlop: 1.1.0
       escape-string-regexp: 5.0.0
       mdast-util-from-markdown: 2.1.0(supports-color@10.2.2)
-      mdast-util-to-markdown: 2.1.2
+      mdast-util-to-markdown: 2.2.6
       micromark-extension-frontmatter: 2.0.0
     transitivePeerDependencies:
       - supports-color
@@ -14646,7 +14660,7 @@ snapshots:
       '@types/mdast': 4.0.4
       devlop: 1.1.0
       mdast-util-from-markdown: 2.1.0(supports-color@10.2.2)
-      mdast-util-to-markdown: 2.1.2
+      mdast-util-to-markdown: 2.2.6
       micromark-util-normalize-identifier: 2.0.1
     transitivePeerDependencies:
       - supports-color
@@ -14655,7 +14669,7 @@ snapshots:
     dependencies:
       '@types/mdast': 4.0.4
       mdast-util-from-markdown: 2.1.0(supports-color@10.2.2)
-      mdast-util-to-markdown: 2.1.2
+      mdast-util-to-markdown: 2.2.6
     transitivePeerDependencies:
       - supports-color
 
@@ -14665,9 +14679,9 @@ snapshots:
       devlop: 1.1.0
       markdown-table: 3.1.0
       mdast-util-from-markdown: 2.1.0(supports-color@10.2.2)
-      mdast-util-to-markdown: 2.1.2
+      mdast-util-to-markdown: 2.2.6
       mdast-util-to-string: 4.0.0
-      unist-util-visit: 5.0.0
+      unist-util-visit: 5.2.0
     transitivePeerDependencies:
       - supports-color
 
@@ -14676,7 +14690,7 @@ snapshots:
       '@types/mdast': 4.0.4
       devlop: 1.1.0
       mdast-util-from-markdown: 2.1.0(supports-color@10.2.2)
-      mdast-util-to-markdown: 2.1.2
+      mdast-util-to-markdown: 2.2.6
     transitivePeerDependencies:
       - supports-color
 
@@ -14688,13 +14702,13 @@ snapshots:
       mdast-util-gfm-strikethrough: 2.0.1(supports-color@10.2.2)
       mdast-util-gfm-table: 2.0.1(supports-color@10.2.2)
       mdast-util-gfm-task-list-item: 2.0.1(supports-color@10.2.2)
-      mdast-util-to-markdown: 2.1.2
+      mdast-util-to-markdown: 2.2.6
     transitivePeerDependencies:
       - supports-color
 
   mdast-util-math@3.0.0(supports-color@10.2.2):
     dependencies:
-      '@types/hast': 3.0.4
+      '@types/hast': 3.0.5
       '@types/mdast': 4.0.4
       devlop: 1.1.0
       longest-streak: 3.1.0
@@ -14707,24 +14721,24 @@ snapshots:
   mdast-util-mdx-expression@2.0.1(supports-color@10.2.2):
     dependencies:
       '@types/estree-jsx': 1.0.5
-      '@types/hast': 3.0.4
+      '@types/hast': 3.0.5
       '@types/mdast': 4.0.4
       devlop: 1.1.0
       mdast-util-from-markdown: 2.1.0(supports-color@10.2.2)
-      mdast-util-to-markdown: 2.1.2
+      mdast-util-to-markdown: 2.2.6
     transitivePeerDependencies:
       - supports-color
 
   mdast-util-mdx-jsx@3.2.2(supports-color@10.2.2):
     dependencies:
       '@types/estree-jsx': 1.0.5
-      '@types/hast': 3.0.4
+      '@types/hast': 3.0.5
       '@types/mdast': 4.0.4
       '@types/unist': 3.0.3
       ccount: 2.0.1
       devlop: 1.1.0
       mdast-util-from-markdown: 2.1.0(supports-color@10.2.2)
-      mdast-util-to-markdown: 2.1.2
+      mdast-util-to-markdown: 2.2.6
       parse-entities: 4.0.2
       stringify-entities: 4.0.5
       unist-util-stringify-position: 4.0.0
@@ -14738,18 +14752,18 @@ snapshots:
       mdast-util-mdx-expression: 2.0.1(supports-color@10.2.2)
       mdast-util-mdx-jsx: 3.2.2(supports-color@10.2.2)
       mdast-util-mdxjs-esm: 2.0.1(supports-color@10.2.2)
-      mdast-util-to-markdown: 2.1.2
+      mdast-util-to-markdown: 2.2.6
     transitivePeerDependencies:
       - supports-color
 
   mdast-util-mdxjs-esm@2.0.1(supports-color@10.2.2):
     dependencies:
       '@types/estree-jsx': 1.0.5
-      '@types/hast': 3.0.4
+      '@types/hast': 3.0.5
       '@types/mdast': 4.0.4
       devlop: 1.1.0
       mdast-util-from-markdown: 2.1.0(supports-color@10.2.2)
-      mdast-util-to-markdown: 2.1.2
+      mdast-util-to-markdown: 2.2.6
     transitivePeerDependencies:
       - supports-color
 
@@ -14760,27 +14774,15 @@ snapshots:
 
   mdast-util-to-hast@13.2.2:
     dependencies:
-      '@types/hast': 3.0.4
+      '@types/hast': 3.0.5
       '@types/mdast': 4.0.4
       '@ungap/structured-clone': 1.4.1
       devlop: 1.1.0
       micromark-util-sanitize-uri: 2.0.1
       trim-lines: 3.0.1
       unist-util-position: 5.0.0
-      unist-util-visit: 5.0.0
+      unist-util-visit: 5.2.0
       vfile: 6.0.3
-
-  mdast-util-to-markdown@2.1.2:
-    dependencies:
-      '@types/mdast': 4.0.4
-      '@types/unist': 3.0.3
-      longest-streak: 3.1.0
-      mdast-util-phrasing: 4.1.0
-      mdast-util-to-string: 4.0.0
-      micromark-util-classify-character: 2.0.1
-      micromark-util-decode-string: 2.0.1
-      unist-util-visit: 5.0.0
-      zwitch: 2.0.4
 
   mdast-util-to-markdown@2.2.6:
     dependencies:
@@ -14793,7 +14795,7 @@ snapshots:
       micromark-util-classify-character: 2.0.1
       micromark-util-decode-string: 2.0.1
       micromark-util-html-tag-name: 2.0.1
-      unist-util-visit: 5.0.0
+      unist-util-visit: 5.2.0
       zwitch: 2.0.4
 
   mdast-util-to-string@4.0.0:
@@ -15211,6 +15213,11 @@ snapshots:
       react: 19.2.0
       react-dom: 19.2.0(react@19.2.0)
 
+  next-themes@0.4.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
+    dependencies:
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
+
   next@16.0.1(@babel/core@7.29.21(supports-color@10.2.2))(@playwright/test@1.66.1)(react-dom@19.2.0(react@19.2.0))(react@19.2.0):
     dependencies:
       '@next/env': 16.0.1
@@ -15263,34 +15270,34 @@ snapshots:
       - '@types/node'
       - babel-plugin-macros
 
-  nextra-theme-docs@4.6.1(@types/react@19.3.4)(immer@11.2.26)(next@16.0.1(@babel/core@7.29.21(supports-color@10.2.2))(@playwright/test@1.66.1)(react-dom@19.2.0(react@19.2.0))(react@19.2.0))(nextra@4.6.1(@types/react@19.3.4)(next@16.0.1(@babel/core@7.29.21(supports-color@10.2.2))(@playwright/test@1.66.1)(react-dom@19.2.0(react@19.2.0))(react@19.2.0))(react-dom@19.2.0(react@19.2.0))(react@19.2.0)(supports-color@10.2.2)(typescript@5.9.3))(react-dom@19.2.0(react@19.2.0))(react@19.2.0)(use-sync-external-store@1.7.0(react@19.2.0)):
+  nextra-theme-docs@4.6.1(@types/react@19.3.4)(immer@11.2.26)(next@16.5.3(@babel/core@7.29.21(supports-color@10.2.2))(@playwright/test@1.66.1)(@types/node@24.19.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(nextra@4.6.1(@types/react@19.3.4)(next@16.5.3(@babel/core@7.29.21(supports-color@10.2.2))(@playwright/test@1.66.1)(@types/node@24.19.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)(typescript@5.9.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1)):
     dependencies:
-      '@headlessui/react': 2.2.10(@types/react@19.3.4)(react-dom@19.2.0(react@19.2.0))(react@19.2.0)
+      '@headlessui/react': 2.2.10(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       clsx: 2.1.1
-      next: 16.0.1(@babel/core@7.29.21(supports-color@10.2.2))(@playwright/test@1.66.1)(react-dom@19.2.0(react@19.2.0))(react@19.2.0)
-      next-themes: 0.4.6(react-dom@19.2.0(react@19.2.0))(react@19.2.0)
-      nextra: 4.6.1(@types/react@19.3.4)(next@16.0.1(@babel/core@7.29.21(supports-color@10.2.2))(@playwright/test@1.66.1)(react-dom@19.2.0(react@19.2.0))(react@19.2.0))(react-dom@19.2.0(react@19.2.0))(react@19.2.0)(supports-color@10.2.2)(typescript@5.9.3)
-      react: 19.2.0
-      react-compiler-runtime: 19.1.0-rc.3(react@19.2.0)
-      react-dom: 19.2.0(react@19.2.0)
+      next: 16.5.3(@babel/core@7.29.21(supports-color@10.2.2))(@playwright/test@1.66.1)(@types/node@24.19.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      next-themes: 0.4.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      nextra: 4.6.1(@types/react@19.3.4)(next@16.5.3(@babel/core@7.29.21(supports-color@10.2.2))(@playwright/test@1.66.1)(@types/node@24.19.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)(typescript@5.9.3)
+      react: 19.3.1
+      react-compiler-runtime: 19.1.0-rc.3(react@19.3.1)
+      react-dom: 19.3.1(react@19.3.1)
       scroll-into-view-if-needed: 3.2.1
-      zod: 4.6.7
-      zustand: 5.1.1(@types/react@19.3.4)(immer@11.2.26)(react@19.2.0)(use-sync-external-store@1.7.0(react@19.2.0))
+      zod: 4.3.6
+      zustand: 5.1.1(@types/react@19.3.4)(immer@11.2.26)(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
     transitivePeerDependencies:
       - '@types/react'
       - immer
       - use-sync-external-store
 
-  nextra@4.6.1(@types/react@19.3.4)(next@16.0.1(@babel/core@7.29.21(supports-color@10.2.2))(@playwright/test@1.66.1)(react-dom@19.2.0(react@19.2.0))(react@19.2.0))(react-dom@19.2.0(react@19.2.0))(react@19.2.0)(supports-color@10.2.2)(typescript@5.9.3):
+  nextra@4.6.1(@types/react@19.3.4)(next@16.5.3(@babel/core@7.29.21(supports-color@10.2.2))(@playwright/test@1.66.1)(@types/node@24.19.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)(typescript@5.9.3):
     dependencies:
       '@formatjs/intl-localematcher': 0.6.2
-      '@headlessui/react': 2.2.10(@types/react@19.3.4)(react-dom@19.2.0(react@19.2.0))(react@19.2.0)
+      '@headlessui/react': 2.2.10(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@mdx-js/mdx': 3.1.1(supports-color@10.2.2)
       '@napi-rs/simple-git': 0.1.22
       '@shikijs/twoslash': 3.23.0(supports-color@10.2.2)(typescript@5.9.3)
-      '@theguild/remark-mermaid': 0.3.0(react@19.2.0)
+      '@theguild/remark-mermaid': 0.3.0(react@19.3.1)
       '@theguild/remark-npm2yarn': 0.3.3
-      better-react-mathjax: 2.3.0(react@19.2.0)
+      better-react-mathjax: 2.3.0(react@19.3.1)
       clsx: 2.1.1
       estree-util-to-js: 2.0.0
       estree-util-value-to-estree: 3.5.0
@@ -15302,11 +15309,11 @@ snapshots:
       mdast-util-gfm: 3.1.0(supports-color@10.2.2)
       mdast-util-to-hast: 13.2.2
       negotiator: 1.1.0
-      next: 16.0.1(@babel/core@7.29.21(supports-color@10.2.2))(@playwright/test@1.66.1)(react-dom@19.2.0(react@19.2.0))(react@19.2.0)
-      react: 19.2.0
-      react-compiler-runtime: 19.1.0-rc.3(react@19.2.0)
-      react-dom: 19.2.0(react@19.2.0)
-      react-medium-image-zoom: 5.4.9(react-dom@19.2.0(react@19.2.0))(react@19.2.0)
+      next: 16.5.3(@babel/core@7.29.21(supports-color@10.2.2))(@playwright/test@1.66.1)(@types/node@24.19.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      react: 19.3.1
+      react-compiler-runtime: 19.1.0-rc.3(react@19.3.1)
+      react-dom: 19.3.1(react@19.3.1)
+      react-medium-image-zoom: 5.4.9(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       rehype-katex: 7.0.1
       rehype-pretty-code: 0.14.1(shiki@3.23.0)
       rehype-raw: 7.0.0
@@ -15321,10 +15328,10 @@ snapshots:
       title: 4.0.1
       ts-morph: 27.0.2
       unist-util-remove: 4.0.0
-      unist-util-visit: 5.0.0
+      unist-util-visit: 5.2.0
       unist-util-visit-children: 3.0.0
       yaml: 2.9.1
-      zod: 4.6.7
+      zod: 4.3.6
     transitivePeerDependencies:
       - '@types/react'
       - supports-color
@@ -15446,10 +15453,6 @@ snapshots:
       vfile: 6.0.3
 
   parse-numeric-range@1.3.0: {}
-
-  parse5@7.3.0:
-    dependencies:
-      entities: 6.0.1
 
   parse5@8.1.1:
     dependencies:
@@ -15575,25 +15578,25 @@ snapshots:
       iconv-lite: 0.7.3
       unpipe: 1.0.0
 
-  react-aria@3.54.0(@types/react@19.3.4)(react-dom@19.2.0(react@19.2.0))(react@19.2.0):
+  react-aria@3.54.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
     dependencies:
       '@internationalized/date': 3.12.4
       '@internationalized/number': 3.6.10
       '@internationalized/string': 3.2.10
-      '@react-types/shared': 3.37.1(@types/react@19.3.4)(react@19.2.0)
+      '@react-types/shared': 3.37.1(@types/react@19.3.4)(react@19.3.1)
       '@swc/helpers': 0.5.24
       aria-hidden: 1.2.6
       clsx: 2.1.1
-      react: 19.2.0
-      react-dom: 19.2.0(react@19.2.0)
-      react-stately: 3.52.0(@types/react@19.3.4)(react@19.2.0)
-      use-sync-external-store: 1.7.0(react@19.2.0)
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
+      react-stately: 3.52.0(@types/react@19.3.4)(react@19.3.1)
+      use-sync-external-store: 1.7.0(react@19.3.1)
     optionalDependencies:
       '@types/react': 19.3.4
 
-  react-compiler-runtime@19.1.0-rc.3(react@19.2.0):
+  react-compiler-runtime@19.1.0-rc.3(react@19.3.1):
     dependencies:
-      react: 19.2.0
+      react: 19.3.1
 
   react-day-picker@9.11.1(react@19.2.0):
     dependencies:
@@ -15658,10 +15661,10 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  react-medium-image-zoom@5.4.9(react-dom@19.2.0(react@19.2.0))(react@19.2.0):
+  react-medium-image-zoom@5.4.9(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
     dependencies:
-      react: 19.2.0
-      react-dom: 19.2.0(react@19.2.0)
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
 
   react-redux@9.3.3(@types/react@19.3.4)(react@19.2.0)(redux@5.0.1):
     dependencies:
@@ -15737,15 +15740,15 @@ snapshots:
       '@types/react': 19.3.4
       react-dom: 19.3.1(react@19.3.1)
 
-  react-stately@3.52.0(@types/react@19.3.4)(react@19.2.0):
+  react-stately@3.52.0(@types/react@19.3.4)(react@19.3.1):
     dependencies:
       '@internationalized/date': 3.12.4
       '@internationalized/number': 3.6.10
       '@internationalized/string': 3.2.10
-      '@react-types/shared': 3.37.1(@types/react@19.3.4)(react@19.2.0)
+      '@react-types/shared': 3.37.1(@types/react@19.3.4)(react@19.3.1)
       '@swc/helpers': 0.5.24
-      react: 19.2.0
-      use-sync-external-store: 1.7.0(react@19.2.0)
+      react: 19.3.1
+      use-sync-external-store: 1.7.0(react@19.3.1)
     optionalDependencies:
       '@types/react': 19.3.4
 
@@ -15851,7 +15854,7 @@ snapshots:
 
   rehype-katex@7.0.1:
     dependencies:
-      '@types/hast': 3.0.4
+      '@types/hast': 3.0.5
       '@types/katex': 0.16.8
       hast-util-from-html-isomorphic: 2.0.0
       hast-util-to-text: 4.0.5
@@ -15861,7 +15864,7 @@ snapshots:
 
   rehype-minify-whitespace@6.0.2:
     dependencies:
-      '@types/hast': 3.0.4
+      '@types/hast': 3.0.5
       hast-util-minify-whitespace: 1.0.1
 
   rehype-parse@9.0.1:
@@ -15878,18 +15881,18 @@ snapshots:
       rehype-parse: 9.0.1
       shiki: 3.23.0
       unified: 11.0.5
-      unist-util-visit: 5.0.0
+      unist-util-visit: 5.2.0
 
   rehype-raw@7.0.0:
     dependencies:
-      '@types/hast': 3.0.4
+      '@types/hast': 3.0.5
       hast-util-raw: 9.2.2
       vfile: 6.0.3
 
   rehype-recma@1.0.0(supports-color@10.2.2):
     dependencies:
       '@types/estree': 1.0.11
-      '@types/hast': 3.0.4
+      '@types/hast': 3.0.5
       hast-util-to-estree: 3.1.4(supports-color@10.2.2)
     transitivePeerDependencies:
       - supports-color
@@ -15957,11 +15960,11 @@ snapshots:
       estree-util-is-identifier-name: 3.0.0
       estree-util-value-to-estree: 3.5.0
       reading-time: 1.5.0
-      unist-util-visit: 5.0.0
+      unist-util-visit: 5.2.0
 
   remark-rehype@11.1.2:
     dependencies:
-      '@types/hast': 3.0.4
+      '@types/hast': 3.0.5
       '@types/mdast': 4.0.4
       mdast-util-to-hast: 13.2.2
       unified: 11.0.5
@@ -15972,12 +15975,12 @@ snapshots:
       retext: 9.0.0
       retext-smartypants: 6.2.0
       unified: 11.0.5
-      unist-util-visit: 5.0.0
+      unist-util-visit: 5.2.0
 
   remark-stringify@11.0.0:
     dependencies:
       '@types/mdast': 4.0.4
-      mdast-util-to-markdown: 2.1.2
+      mdast-util-to-markdown: 2.2.6
       unified: 11.0.5
 
   require-directory@2.1.1: {}
@@ -16007,7 +16010,7 @@ snapshots:
     dependencies:
       '@types/nlcst': 2.0.3
       nlcst-to-string: 4.0.0
-      unist-util-visit: 5.0.0
+      unist-util-visit: 5.2.0
 
   retext-stringify@4.0.0:
     dependencies:
@@ -16676,7 +16679,7 @@ snapshots:
   unist-util-remove-position@5.0.0:
     dependencies:
       '@types/unist': 3.0.3
-      unist-util-visit: 5.0.0
+      unist-util-visit: 5.2.0
 
   unist-util-remove@4.0.0:
     dependencies:
@@ -16696,12 +16699,6 @@ snapshots:
     dependencies:
       '@types/unist': 3.0.3
       unist-util-is: 6.0.1
-
-  unist-util-visit@5.0.0:
-    dependencies:
-      '@types/unist': 3.0.3
-      unist-util-is: 6.0.1
-      unist-util-visit-parents: 6.1.0
 
   unist-util-visit@5.2.0:
     dependencies:
@@ -17069,9 +17066,9 @@ snapshots:
 
   zod@4.1.12: {}
 
-  zod@4.6.6: {}
+  zod@4.3.6: {}
 
-  zod@4.6.7: {}
+  zod@4.6.6: {}
 
   zustand@4.5.7(@types/react@19.3.4)(immer@11.2.26)(react@19.2.0):
     dependencies:
@@ -17081,11 +17078,11 @@ snapshots:
       immer: 11.2.26
       react: 19.2.0
 
-  zustand@5.1.1(@types/react@19.3.4)(immer@11.2.26)(react@19.2.0)(use-sync-external-store@1.7.0(react@19.2.0)):
+  zustand@5.1.1(@types/react@19.3.4)(immer@11.2.26)(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1)):
     optionalDependencies:
       '@types/react': 19.3.4
       immer: 11.2.26
-      react: 19.2.0
-      use-sync-external-store: 1.7.0(react@19.2.0)
+      react: 19.3.1
+      use-sync-external-store: 1.7.0(react@19.3.1)
 
   zwitch@2.0.4: {}

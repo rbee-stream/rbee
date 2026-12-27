@@ -14,6 +14,9 @@ const contentSecurityPolicy = [
 ].join('; ')
 
 const nextConfig: NextConfig = {
+  // `next dev` would write an AGENTS.md here.
+  agentRules: false,
+  experimental: { agentUpgrade: false },
   async headers() {
     return [{ source: '/:path*', headers: [{ key: 'Content-Security-Policy', value: contentSecurityPolicy }] }]
   },

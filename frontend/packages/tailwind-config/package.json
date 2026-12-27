@@ -8,7 +8,7 @@
     "./shared-styles.css": "./shared-styles.css"
   },
   "devDependencies": {
-    "postcss": "^8.5.6",
-    "tailwindcss": "^4.1.17"
+    "postcss": "^8.5.35",
+    "tailwindcss": "^4.3.5"
   }
 }

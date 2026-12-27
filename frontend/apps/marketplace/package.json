@@ -15,34 +15,34 @@
     "og": "node scripts/generate-og.mjs"
   },
   "dependencies": {
-    "@opennextjs/cloudflare": "^1.12.0",
+    "@opennextjs/cloudflare": "^1.21.2",
     "@rbee/client": "workspace:*",
     "@rbee/ui": "workspace:*",
-    "hast-util-from-html": "2.0.3",
-    "hast-util-to-mdast": "10.1.2",
+    "hast-util-from-html": "2.1.0",
+    "hast-util-to-mdast": "10.1.4",
     "lucide-react": "^0.553.0",
     "mdast-util-gfm": "3.1.0",
-    "mdast-util-to-markdown": "2.1.2",
-    "next": "16.0.1",
-    "react": "19.2.0",
-    "react-dom": "19.2.0",
-    "unist-util-visit": "5.0.0"
+    "mdast-util-to-markdown": "2.2.6",
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "unist-util-visit": "5.2.0"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.3.5",
     "@repo/typescript-config": "workspace:*",
-    "@tailwindcss/postcss": "^4.1.17",
-    "@testing-library/react": "^16.3.0",
-    "@types/hast": "3.0.4",
+    "@tailwindcss/postcss": "^4.3.5",
+    "@testing-library/react": "^16.3.3",
+    "@types/hast": "3.0.5",
     "@types/mdast": "4.0.4",
     "@types/node": "^24.10.1",
-    "@types/react": "^19.2.3",
-    "@types/react-dom": "^19.2.3",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^5.1.1",
     "jsdom": "^27.2.0",
     "postcss-nesting": "^13.0.2",
     "typescript": "^5.9.3",
     "vitest": "^4.0.8",
-    "wrangler": "^4.47.0"
+    "wrangler": "^4.177.0"
   }
 }

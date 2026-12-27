@@ -1,11 +1,12 @@
 // The Vite and Vitest settings of the pages of the queen, the hive and the desktop app
+import babel from '@rolldown/plugin-babel'
 import tailwindcss from '@tailwindcss/vite'
-import react from '@vitejs/plugin-react'
-import compiler from 'babel-plugin-react-compiler'
+import react, { reactCompilerPreset } from '@vitejs/plugin-react'
 import type { ViteUserConfig } from 'vitest/config'
 
 export const page = {
-  plugins: [tailwindcss(), react({ babel: { plugins: [compiler] } })],
+  // With Babel 7: the compiler skips every component with a default value in its props when it runs in Babel 8.
+  plugins: [tailwindcss(), react(), babel({ presets: [reactCompilerPreset()] })],
   test: { environment: 'jsdom', include: ['src/**/*.test.{ts,tsx}'] },
 } satisfies ViteUserConfig
 

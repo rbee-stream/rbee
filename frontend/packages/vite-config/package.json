@@ -5,9 +5,12 @@
   "type": "module",
   "exports": "./index.ts",
   "dependencies": {
+    "@babel/core": "^7.29.21",
+    "@rolldown/plugin-babel": "^0.3.2",
     "@tailwindcss/vite": "^4.3.5",
-    "@vitejs/plugin-react": "^5.1.1",
-    "babel-plugin-react-compiler": "19.1.0-rc.3"
+    "@types/babel__core": "^7.20.5",
+    "@vitejs/plugin-react": "^6.4.0",
+    "babel-plugin-react-compiler": "1.0.0"
   },
   "peerDependencies": {
     "vite": "*",

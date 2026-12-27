@@ -4,7 +4,7 @@ Thank you for your interest in contributing! [ARCHITECTURE.md](ARCHITECTURE.md) 
 
 ## Build
 
-You need Rust, pnpm, Node 22.18 or newer and a C compiler with the OpenSSL headers. The desktop app also needs GTK and WebKit, on Debian and
+You need Rust, pnpm, Node 26 (or 24.15, or 22.22.2) and a C compiler with the OpenSSL headers. The desktop app also needs GTK and WebKit, on Debian and
 Ubuntu `libwebkit2gtk-4.1-dev`. The [README](README.md#build-from-source) tells how to get the submodules.
 
 ```bash

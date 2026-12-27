@@ -14,10 +14,9 @@ packages:
   - bin/20_rbee_hive/ui/app
 
 catalog:
-  vite: npm:rolldown-vite@7.1.14
+  vite: ^8.4.6
 
 overrides:
-  vite: "catalog:"
   # Nextra 4.6.1 refuses its own Layout with zod 4.4 and newer: "expected nonoptional, received undefined at children".
   nextra>zod: ~4.3.6
   nextra-theme-docs>zod: ~4.3.6

@@ -12,7 +12,7 @@ export default defineConfig({
   },
   resolve: {
     alias: {
-      '@rbee/ui': path.resolve(__dirname, './src'),
+      '@rbee/ui': path.resolve(import.meta.dirname, './src'),
     },
   },
 })

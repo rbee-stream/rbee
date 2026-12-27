@@ -9,7 +9,7 @@ const devPage = (config: ViteUserConfig) => `http://localhost:${config.server?.p
 
 export default defineConfig(({ command }) => ({
   ...page,
-  resolve: { alias: { '@': path.resolve(__dirname, './src') } },
+  resolve: { alias: { '@': path.resolve(import.meta.dirname, './src') } },
   server: {
     // Must be localhost and not 127.0.0.1, for the permissions that Tauri gives a page
     host: 'localhost',

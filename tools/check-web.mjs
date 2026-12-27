@@ -214,7 +214,7 @@ for (const [name, target] of Object.entries(uiExports)) {
 }
 
 const workspace = readFileSync(join(root, 'pnpm-workspace.yaml'), 'utf8')
-const folders = [...workspace.split('onlyBuilt')[0].matchAll(/^ +- (\S+)$/gm)].map(([, folder]) => folder)
+const folders = [...workspace.matchAll(/^ +- (\S+)$/gm)].map(([, folder]) => folder)
 const names = new Set(Object.keys(SUBMODULES))
 for (const folder of folders) {
   if (isFile(join(root, folder, 'package.json'))) names.add(readJson(join(root, folder, 'package.json')).name)

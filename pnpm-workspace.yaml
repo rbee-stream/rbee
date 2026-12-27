@@ -16,6 +16,12 @@ packages:
 catalog:
   vite: npm:rolldown-vite@7.1.14
 
-onlyBuiltDependencies:
-  - esbuild
-  - workerd
+overrides:
+  vite: "catalog:"
+
+# Which packages may run a script when they are installed. pnpm stops for one that is not here.
+allowBuilds:
+  "@clerk/shared": false
+  esbuild: true
+  sharp: false
+  workerd: true

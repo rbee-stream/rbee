@@ -9,14 +9,15 @@ use tokio::sync::Notify;
 
 use crate::queen;
 
-/// Let the queen answer. `on_text` gets each piece of the answer. The work ends when `cancelled` completes, or when
+/// Let the queen answer. `on_text` gets each piece of the answer, and `tell` what takes long before it. The work ends when `cancelled` completes, or when
 /// `on_text` fails, which is an error.
 pub(crate) async fn infer(
     request: QueenRequest,
     cancelled: impl Future<Output = ()>,
     on_text: impl FnMut(&str) -> io::Result<()>,
+    tell: impl FnMut(&str),
 ) -> Result<InferReport> {
-    infer_with(&queen::client()?, request, cancelled, on_text).await
+    infer_with(&queen::client()?, request, cancelled, on_text, tell).await
 }
 
 pub(crate) async fn infer_with(
@@ -24,6 +25,7 @@ pub(crate) async fn infer_with(
     request: QueenRequest,
     cancelled: impl Future<Output = ()>,
     mut on_text: impl FnMut(&str) -> io::Result<()>,
+    mut tell: impl FnMut(&str),
 ) -> Result<InferReport> {
     let mut taken = Ok(());
     let refused = Notify::new();
@@ -35,6 +37,7 @@ pub(crate) async fn infer_with(
                 refused.notify_one();
             }
         }
+        JobEvent::Progress { message, .. } => tell(&message),
         _ => {}
     };
     let ended = async {

@@ -291,8 +291,8 @@ impl Mcp {
         let state = self.state.clone();
         self.run(call, |job| async move {
             let machine = machine.map(|name| hives::own_name(&name)).transpose()?;
-            let on_text = |text| job.token(text);
-            Ok(state.infer(request, machine.as_deref(), worker_id.as_deref(), &job.cancel, on_text).await?)
+            let on_event = |event| crate::job_router::tell(&job, event);
+            Ok(state.infer(request, machine.as_deref(), worker_id.as_deref(), &job.cancel, on_event).await?)
         })
         .await
     }

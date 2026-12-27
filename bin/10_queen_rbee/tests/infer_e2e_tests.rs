@@ -586,6 +586,40 @@ async fn each_token_is_sent_at_once() {
     }
 }
 
+/// As while a worker wakes up
+#[tokio::test(start_paused = true)]
+async fn an_openai_stream_opens_and_is_kept_alive_before_the_first_token() {
+    let (queen, _hives) = setup([Answer(&[], Then::Waits)]).await;
+    let body = chat_body(true, json!({}));
+    let mut answer = timeout(Duration::from_secs(15), chat(&queen, &body)).await.expect("no headers");
+    assert_eq!(answer.status(), 200);
+    let mut text = String::new();
+    let comes = async {
+        while !text.contains("\n:") {
+            text.push_str(std::str::from_utf8(&answer.chunk().await.unwrap().unwrap()).unwrap());
+        }
+    };
+    timeout(Duration::from_secs(15), comes).await.expect("nothing comes");
+}
+
+#[tokio::test]
+async fn a_job_tells_what_the_hive_does_before_the_first_token() {
+    let jobs = Jobs::default();
+    let starter = jobs.clone();
+    let accept = move |_: HiveOperation| {
+        starter.start(Policy::WhileWatched, |ctx| async move {
+            ctx.progress("loads its model again");
+            Ok(REPORT)
+        })
+    };
+    let hive = serve_hive(routes(jobs, accept), &[WORKER]).await;
+    let queen = queen_of(&[&hive]).await;
+    let mut events = Vec::new();
+    let job = queen.start(&infer_on(None, None)).await.unwrap();
+    job.finish::<InferReport>(|event| events.push(event)).await.unwrap();
+    assert_eq!(events[0], JobEvent::Progress { message: "loads its model again".into(), percent: None });
+}
+
 #[tokio::test(start_paused = true)]
 async fn a_quiet_openai_stream_is_kept_alive() {
     let (queen, _hives) = setup([Answer(&["x"], Then::Waits)]).await;

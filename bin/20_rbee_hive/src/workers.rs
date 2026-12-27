@@ -139,6 +139,8 @@ struct Worker {
     wanted: bool,
     /// How often it could not wake up. A request that waits sees by it that this time it did not
     failed_wakes: u32,
+    /// It counts as asleep, but its process has not ended yet and still has the memory
+    ending: bool,
     /// Tells it to fall asleep now, if it is idle
     rest: Arc<Notify>,
 }
@@ -378,7 +380,13 @@ impl Workers {
         let (_active, failed_wakes) = self.begin_answer(id)?;
         let worker = self.awake(id, failed_wakes, job).await?;
         // The worker is told to stop together with this hive, and then lets its running answer go on for a while.
-        worker.start(&WorkerRequest::Infer(request)).await?.relay(job).await
+        let answer = worker.start(&WorkerRequest::Infer(request)).await?.relay(job).await;
+        // The memory for a conversation grows with it, so a model can fit and its answer not. A part of that can be sent
+        // already, so it is for the caller to try again, and then there is room.
+        if answer.as_ref().is_err_and(|error| lacks_memory(&format!("{error:#}"))) {
+            self.make_room(id, &job.cancel).await;
+        }
+        answer
     }
 
     /// Count an answer of a worker, which wakes one that is asleep. Also gives its `failed_wakes` of now.
@@ -547,6 +555,7 @@ impl Workers {
                 used: Instant::now(),
                 wanted: false,
                 failed_wakes: 0,
+                ending: false,
                 rest: Arc::default(),
             });
         });
@@ -616,8 +625,9 @@ impl Workers {
                 Ok(End::Failed(reason)) => reason,
                 Err(error) => format!("{error:#}"),
             };
+            let loading = find(&self.table.borrow(), &id).is_some_and(Worker::is_loading);
             // Once for each load: what the others left may not be enough.
-            made_room = !made_room && lacks_memory(&reason) && self.make_room(&id, &stop).await;
+            made_room = !made_room && loading && lacks_memory(&reason) && self.make_room(&id, &stop).await;
             if made_room {
                 asleep = false;
             } else if self.sleep_on(&id, &reason) {
@@ -656,6 +666,7 @@ impl Workers {
                 return false;
             };
             worker.info.asleep = true;
+            worker.ending = true;
             true
         })
     }
@@ -673,30 +684,34 @@ impl Workers {
         })
     }
 
-    /// For a worker whose model did not fit in memory: let the idle ones on its device fall asleep now, and wait until
-    /// their memory is free. False when there are none, or when it was not loading.
+    /// For a worker that has too little memory: let the idle ones on its device fall asleep now, and wait until their
+    /// memory is free, or `stop` fires. False when there are none.
     async fn make_room(&self, id: &str, stop: &CancellationToken) -> bool {
         if self.sleep_after.is_none() {
             return false;
         }
         let mut table = self.table.subscribe();
-        let mut idle = Vec::new();
+        let mut others = Vec::new();
         {
             let workers = table.borrow();
-            let Some(this) = find(&workers, id).filter(|worker| worker.is_loading()) else { return false };
+            let Some(this) = find(&workers, id) else { return false };
             let device = |worker: &Worker| (worker.info.backend, worker.info.device);
-            for worker in workers.iter().filter(|worker| worker.is_idle() && device(worker) == device(this)) {
-                worker.rest.notify_one();
-                idle.push(worker.info.id.clone());
+            for worker in workers.iter().filter(|worker| worker.info.id != id && device(worker) == device(this)) {
+                if worker.is_idle() {
+                    worker.rest.notify_one();
+                }
+                if worker.is_idle() || worker.ending {
+                    others.push(worker.info.id.clone());
+                }
             }
         }
-        if idle.is_empty() {
+        if others.is_empty() {
             return false;
         }
-        tracing::info!("Worker '{id}' needs the memory of {}", idle.join(", "));
-        // One that got a request in the meantime stays awake.
-        let keeps = |worker: &Worker| worker.address.is_some() && worker.info.active == 0;
-        let freed = table.wait_for(|workers| !idle.iter().any(|id| find(workers, id).is_some_and(keeps)));
+        tracing::info!("Worker '{id}' needs the memory of {}", others.join(", "));
+        // One that got a request before it fell asleep stays awake.
+        let keeps = |worker: &Worker| worker.ending || worker.is_idle();
+        let freed = table.wait_for(|workers| !others.iter().any(|id| find(workers, id).is_some_and(keeps)));
         let _ = stop.run_until_cancelled(timeout(self.limits.stop + KILL_TIME, freed)).await;
         true
     }
@@ -716,6 +731,8 @@ impl Workers {
             .arg("--stop-with-parent")
             .envs(launch.env.iter().map(|(name, value)| (name, value)))
             .env("RBEE_WORKER_TOKEN", &token)
+            // The errors of Candle have one, which would push the reason out of the end of the log.
+            .env("RUST_LIB_BACKTRACE", "0")
             .envs(self.settings.log.iter().map(|filter| ("RUST_LOG", filter)))
             .stdin(Stdio::piped())
             .stdout(log.try_clone()?)
@@ -785,9 +802,12 @@ impl Workers {
 
     /// End the process of a worker that counts as asleep, so that its memory is free.
     async fn put_to_sleep(&self, id: &str, child: &mut Child) -> Result<End> {
-        stop_process(child, self.limits.stop).await?;
-        self.change(id, |worker| worker.address = None);
-        Ok(End::Asleep)
+        let ended = stop_process(child, self.limits.stop).await;
+        self.change(id, |worker| {
+            worker.address = None;
+            worker.ending = false;
+        });
+        ended.map(|()| End::Asleep)
     }
 
     async fn health(&self, url: &str) -> Option<WorkerHealth> {
@@ -928,9 +948,12 @@ fn unavailable(id: &str, worker: Option<&Worker>) -> JobError {
     JobError::new(ErrorCode::Unavailable, format!("Worker '{id}' {state}"))
 }
 
-/// Whether a worker ended because its device was full, by the end of its log. CUDA says "out of memory".
+/// Whether an error of a worker, or the end of its log, says that its device was full: as CUDA does, and then as Metal
 fn lacks_memory(reason: &str) -> bool {
-    reason.to_ascii_lowercase().contains("out of memory")
+    let reason = reason.to_ascii_lowercase();
+    ["out of memory", "outofmemory", "insufficient memory", "failed to create metal resource: buffer"]
+        .iter()
+        .any(|words| reason.contains(words))
 }
 
 /// The number of the device that the worker is told, and what goes into its environment

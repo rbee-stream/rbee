@@ -39,7 +39,7 @@ pub(crate) async fn run(command: Command, json: bool) -> Result<ExitCode> {
             let hive_id = hive_id.map(|name| hives::own_name(&name)).transpose()?;
             let request = QueenRequest::Infer { request, hive_id, worker_id };
             let mut answer = Answer { json, text: String::new(), out: stdout() };
-            let outcome = infer::infer(request, interrupted(), |text| answer.add(text)).await;
+            let outcome = infer::infer(request, interrupted(), |text| answer.add(text), tell).await;
             answer.end(outcome, &mut tell)?;
         }
     }
@@ -291,7 +291,7 @@ mod tests {
         let mut tell = |text: &str| told.push(text.to_string());
         let mut answer = Answer { json, text: String::new(), out: &mut out };
         let never = std::future::pending();
-        let outcome = infer::infer_with(&queen, QueenRequest::Other, never, |text| answer.add(text)).await;
+        let outcome = infer::infer_with(&queen, QueenRequest::Other, never, |text| answer.add(text), |_| ()).await;
         let outcome = answer.end(outcome, &mut tell);
         (String::from_utf8(out).unwrap(), told, outcome)
     }
@@ -348,7 +348,7 @@ mod tests {
         .await;
         let mut answer = Answer { json: false, text: String::new(), out: Closes(8) };
         let never = std::future::pending();
-        let work = infer::infer_with(&queen, QueenRequest::Other, never, |text| answer.add(text));
+        let work = infer::infer_with(&queen, QueenRequest::Other, never, |text| answer.add(text), |_| ());
         let outcome = tokio::time::timeout(std::time::Duration::from_secs(10), work).await.expect("it goes on");
         assert_eq!(format!("{:#}", answer.end(outcome, &mut tell).unwrap_err()), "Could not write the answer: broken pipe");
     }

@@ -42,6 +42,7 @@ impl Engine for Echo {
         };
         let (count, pause) = match text.as_str() {
             "for a second" => (10, 100),
+            "for three seconds" => (30, 100),
             "for ever" => (u32::MAX, 100),
             _ => (3, 0),
         };
@@ -59,6 +60,7 @@ impl Engine for Echo {
             ctx.token(*words.get(index as usize).unwrap_or(&"."));
             progress.mark();
             match text.as_str() {
+                "too long" => bail!("DriverError(CUDA_ERROR_OUT_OF_MEMORY, \"out of memory\")"),
                 "block" => block(),
                 "die" => {
                     // Time for the token to reach the reader

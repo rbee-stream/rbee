@@ -93,7 +93,7 @@ pub(crate) fn models(machines: &[MachineStatus]) -> BTreeSet<&str> {
 }
 
 /// The ready worker for what is wanted that has the fewest requests, of those one that is not asleep, and then the first
-/// by name. The `excluded`
+/// by name. One that could not wake up for its last request comes after all others. The `excluded`
 /// ones are left out.
 pub(crate) fn choose(
     machines: &[MachineStatus],
@@ -116,7 +116,8 @@ pub(crate) fn choose(
     match model_in(WorkerState::Ready) {
         Ok(model) => {
             let load = |(target, worker): &&(Target, &WorkerInfo)| {
-                (in_flight.get(target).copied().unwrap_or(0).max(worker.active), worker.asleep, target.clone())
+                let requests = in_flight.get(target).copied().unwrap_or(0).max(worker.active);
+                (worker.reason.is_some(), requests, worker.asleep, target.clone())
             };
             let serving = in_state(WorkerState::Ready).filter(|(_, worker)| worker.model == model);
             if let Some((target, _)) = serving.min_by_key(load) {
@@ -241,6 +242,10 @@ mod tests {
         assert_eq!(found(&with(worker("b", "llama", 0)), LLAMA), Ok(target("m", "b")));
         assert_eq!(found(&with(worker("b", "llama", 1)), LLAMA), Ok(target("m", "a")));
         assert_eq!(models(&[online("m", vec![asleep()])]), BTreeSet::from(["llama"]));
+        // After a busy one too when its last wake failed, but it is still tried
+        let failed = || WorkerInfo { reason: Some("out of memory".into()), ..asleep() };
+        assert_eq!(found(&[online("m", vec![failed(), worker("b", "llama", 9)])], LLAMA), Ok(target("m", "b")));
+        assert_eq!(found(&[online("m", vec![failed()])], LLAMA), Ok(target("m", "a")));
     }
 
     #[test]

@@ -810,7 +810,7 @@ async fn a_list_that_can_not_be_read_is_not_written_over() {
 }
 
 /// Time in which a worker falls asleep in these tests, and one in which it does not
-const SOON: Option<Duration> = Some(Duration::from_millis(400));
+const SOON: Option<Duration> = Some(Duration::from_secs(2));
 const LATE: Option<Duration> = Some(Duration::from_secs(600));
 
 #[test]
@@ -832,7 +832,7 @@ async fn an_idle_worker_gives_its_memory_back_until_it_is_asked_something() {
     assert!(!ready[0].asleep);
 
     // Not while it answers, and that takes longer
-    assert!(hive.answer(&id, "for a second").await.starts_with("You said: for a second"));
+    assert!(hive.answer(&id, "for three seconds").await.starts_with("You said: for three seconds"));
     assert_eq!(hive.infos(), ready);
 
     for _ in 0..2 {
@@ -962,10 +962,47 @@ async fn an_idle_worker_makes_room_for_one_that_does_not_fit() {
     assert!(answer.next().await.unwrap().is_some());
     answer.cancel().await.unwrap();
 
+    // When there is no memory for the answer itself, the next one has it.
+    assert_eq!(hive.answer(&second, "Hello").await, "You said: Hello");
+    let third = hive.ready("d", "").await;
+    assert!(failure(hive.ask(&third, "too long").await).await.message.contains("out of memory"));
+    assert_eq!(asleep(&hive), [true, true, false]);
+    hive.stop(&third).await.unwrap();
+    assert_eq!(hive.answer(&first, "Hello").await, "You said: Hello");
+
     // Nor for another reason than memory
     let error = failure(hive.load("c", "broken").await).await;
     assert!(error.message.contains("The model is broken"), "{error}");
     assert_eq!(asleep(&hive)[..2], [false, true]);
+}
+
+/// One whose process has not ended yet still has its memory.
+#[tokio::test]
+async fn a_worker_that_is_falling_asleep_is_waited_for() {
+    let folder = tempfile::tempdir().unwrap();
+    let hive = Hive::whose_workers_sleep(folder.path(), LATE).await;
+    let card = format!("card {}", folder.path().join("card").display());
+    // Its process ends only after the time that a stop takes.
+    let first = hive.ready("a", &format!("deaf {card}")).await;
+    let rest = find(&hive.workers.table.borrow(), &first).unwrap().rest.clone();
+    rest.notify_one();
+    hive.until_workers(|workers| workers[0].asleep).await;
+    assert_eq!(processes(folder.path()).await.len(), 1);
+
+    hive.ready("b", &card).await;
+    assert!(hive.infos()[0].asleep);
+}
+
+#[test]
+fn a_full_device_is_known_by_the_words_of_its_driver() {
+    for full in [
+        r#"Error: Could not load the llama model: DriverError(CUDA_ERROR_OUT_OF_MEMORY, "out of memory")"#,
+        "Error: Metal error Failed to create metal resource: Buffer",
+        "Insufficient Memory (00000008:kIOGPUCommandBufferCallbackErrorOutOfMemory)",
+    ] {
+        assert!(lacks_memory(full), "{full}");
+    }
+    assert!(!lacks_memory("Error: The model is broken"));
 }
 
 #[tokio::test]

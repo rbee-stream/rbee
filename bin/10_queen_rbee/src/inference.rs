@@ -52,8 +52,8 @@ impl QueenState {
         Self { machines, in_flight: Arc::default(), stopping }
     }
 
-    /// Let a worker answer, one of the machine `machine` or with the id `worker` when these are given. `on_text` gets
-    /// the answer as it is generated.
+    /// Let a worker answer, one of the machine `machine` or with the id `worker` when these are given. `on_event` gets
+    /// the text of the answer as it is generated, and what the hive tells of its progress before that.
     ///
     /// Returns only after the work has ended, also when `cancel` fires. So do not drop it before.
     pub(crate) async fn infer(
@@ -62,7 +62,7 @@ impl QueenState {
         machine: Option<&str>,
         worker: Option<&str>,
         cancel: &CancellationToken,
-        mut on_text: impl FnMut(String),
+        mut on_event: impl FnMut(JobEvent),
     ) -> Result<InferReport, ClientError> {
         let model = request.model.clone();
         let want = Want { model: &model, machine, worker };
@@ -79,13 +79,13 @@ impl QueenState {
             let Target { machine, worker } = &slot.worker;
             tracing::info!("Worker '{worker}' on '{machine}' gets a request for '{model}'");
             let mut answers = false;
-            let on_event = |event| {
-                if let JobEvent::Token { text } = event {
-                    answers = true;
-                    on_text(text);
+            let pass_on = |event| {
+                answers |= matches!(event, JobEvent::Token { .. });
+                if matches!(event, JobEvent::Token { .. } | JobEvent::Progress { .. }) {
+                    on_event(event);
                 }
             };
-            let error = match self.ask(&slot.worker, request.clone(), cancel, on_event).await {
+            let error = match self.ask(&slot.worker, request.clone(), cancel, pass_on).await {
                 Ok(report) => return Ok(report),
                 Err(error) => error,
             };

@@ -10,13 +10,14 @@ use axum::{
     response::{sse::Event, IntoResponse, Response},
     Json,
 };
-use rbee_contract::{ChatMessage, ErrorCode, Finish, InferReport, InferRequest, Input, Role, Sampling};
+use rbee_contract::{ChatMessage, ErrorCode, Finish, InferReport, InferRequest, Input, JobEvent, Role, Sampling, PULSE};
 use rbee_jobs::{sse, ClientError};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::convert::Infallible;
 use std::time::{SystemTime, UNIX_EPOCH};
 use tokio::sync::mpsc;
+use tokio::time::timeout;
 use tokio_util::sync::CancellationToken;
 
 /// `GET /v1/models`: the models that a worker can answer with now
@@ -215,7 +216,9 @@ fn failure(error_of_job: &ClientError) -> (StatusCode, Json<Value>) {
     }
 }
 
-/// `POST /v1/chat/completions`. The answer starts at the first token, so that an earlier failure has its own status.
+/// `POST /v1/chat/completions`. The answer starts at the first token, so that an earlier failure has its own status. A
+/// stream does not wait longer than [`PULSE`] for that: a worker that wakes up can take minutes, and the client or a proxy
+/// would take the connection for dead.
 pub(crate) async fn handle_chat_completions(
     State(state): State<QueenState>,
     body: Result<Json<Value>, JsonRejection>,
@@ -240,8 +243,12 @@ pub(crate) async fn handle_chat_completions(
     let (sender, mut texts) = mpsc::unbounded_channel();
     let answer = tokio::spawn(async move {
         // Nobody listens any more after a cancel.
-        let on_text = |text| drop(sender.send(text));
-        state.infer(request, None, None, &cancel, on_text).await
+        let on_event = |event| {
+            if let JobEvent::Token { text } = event {
+                let _ = sender.send(text);
+            }
+        };
+        state.infer(request, None, None, &cancel, on_event).await
     });
     let end = async move { answer.await.expect("an inference does not panic") };
 
@@ -282,17 +289,20 @@ pub(crate) async fn handle_chat_completions(
     };
     let choice = |delta: Value, finish: Option<&str>| json!([{"index": 0, "delta": delta, "finish_reason": finish}]);
 
-    let first = texts.recv().await;
+    let first = timeout(PULSE, texts.recv()).await;
     // Without a text it has ended already.
     let mut end = Box::pin(end);
-    let ended = if first.is_none() { Some(end.as_mut().await) } else { None };
+    let ended = if let Ok(None) = first { Some(end.as_mut().await) } else { None };
     if let Some(Err(error)) = &ended {
         return failure(error).into_response();
     }
     sse(async_stream::stream! {
         let _client = client;
         yield chunk(choice(json!({"role": "assistant", "content": ""}), None), Value::Null);
-        let mut next = first;
+        let mut next = match first {
+            Ok(first) => first,
+            Err(_) => texts.recv().await,
+        };
         while let Some(text) = next {
             yield chunk(choice(json!({"content": text}), None), Value::Null);
             next = texts.recv().await;

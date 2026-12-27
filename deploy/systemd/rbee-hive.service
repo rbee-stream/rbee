@@ -1,6 +1,6 @@
 # The hive of rbee: manages models and workers on this machine (port 7835)
 #
-# Install as a user service and start it when you need it:
+# Install as a user service:
 #   curl -fsSL https://rbee.stream/install | sh
 #   mkdir -p ~/.config/systemd/user
 #   curl -fsSL https://github.com/rbee-stream/rbee/releases/latest/download/rbee-hive.service \
@@ -9,10 +9,10 @@
 #   rbee-hive share       # only to use it from other machines
 #   rbee-hive start       # with this unit, `start`, `stop` and `restart` go through systemd, also those of `rbee hive`
 #
-# Do not enable it at boot on a GPU machine you also use for other work: the hive
-# then starts its last workers again, which hold the machine (and VRAM) all the time.
-# Only if the machine is dedicated to rbee:
+# To start it at boot:
 #   loginctl enable-linger "$USER" && systemctl --user enable --now rbee-hive
+# Its last workers then sleep and take no memory of the graphics card until a request,
+# unless RBEE_SLEEP_AFTER in hive.env is never.
 #
 # A user service cannot wait for tailscaled (a system service). If the bind address
 # is not up yet, the hive exits and systemd retries until it is.

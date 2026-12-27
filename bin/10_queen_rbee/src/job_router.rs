@@ -1,8 +1,8 @@
 //! Starts the job of an operation that `POST /v1/jobs` takes
 
 use crate::QueenState;
-use rbee_contract::{ErrorCode, JobError, QueenRequest};
-use rbee_jobs::{Jobs, Policy};
+use rbee_contract::{ErrorCode, JobError, JobEvent, QueenRequest};
+use rbee_jobs::{JobCtx, Jobs, Policy};
 
 /// Start the job of an operation and return its id.
 pub(crate) fn accept(jobs: &Jobs, state: &QueenState, request: QueenRequest) -> Result<String, JobError> {
@@ -12,7 +12,15 @@ pub(crate) fn accept(jobs: &Jobs, state: &QueenState, request: QueenRequest) -> 
     };
     let state = state.clone();
     jobs.start(Policy::WhileWatched, |ctx| async move {
-        let on_text = |text| ctx.token(text);
-        Ok(state.infer(request, hive_id.as_deref(), worker_id.as_deref(), &ctx.cancel, on_text).await?)
+        Ok(state.infer(request, hive_id.as_deref(), worker_id.as_deref(), &ctx.cancel, |event| tell(&ctx, event)).await?)
     })
+}
+
+/// Tell in a job what an inference gives.
+pub(crate) fn tell(job: &JobCtx, event: JobEvent) {
+    match event {
+        JobEvent::Token { text } => job.token(text),
+        JobEvent::Progress { message, .. } => job.progress(message),
+        _ => {}
+    }
 }

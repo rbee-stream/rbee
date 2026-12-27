@@ -31,7 +31,7 @@ workspace = true
 anyhow = "1.0"
 clap = { version = "4", features = ["derive"] }
 futures = "0.3"
-nix = { version = "0.29", features = ["term"] } # Hides a token while it is typed
+nix = { version = "0.32", features = ["term"] } # Hides a token while it is typed
 rbee-contract = { path = "../../crates/contract" }
 rbee-control = { path = "../../crates/control" }
 rbee-daemon = { path = "../../crates/daemon" }

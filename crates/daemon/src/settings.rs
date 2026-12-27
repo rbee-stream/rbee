@@ -107,7 +107,7 @@ impl Source {
     fn other(&self, name: &str) -> Option<Other> {
         let environment = value(&self.env, name).filter(|_| !OF_SHELLS.contains(&name) && !self.supervised());
         let text = environment.or_else(|| value(&self.file, name))?;
-        Some(Other { hash: format!("{:x}", Sha256::digest(text)), from_environment: environment.is_some() })
+        Some(Other { hash: rbee_jobs::hex(Sha256::digest(text)), from_environment: environment.is_some() })
     }
 
     /// Where the value of a setting stands, for messages

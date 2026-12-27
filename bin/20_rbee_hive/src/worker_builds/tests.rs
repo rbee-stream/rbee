@@ -150,7 +150,7 @@ impl Test {
 const ONLY_OLD: [&str; 1] = ["0.0.1/llm-worker-rbee-cpu"];
 
 fn sums_of(archive: &[u8]) -> Served {
-    let sum = format!("{:x}", Sha256::digest(archive));
+    let sum = hex(Sha256::digest(archive));
     Served::Whole(format!("{}  other.tar.gz\n{sum}  {CPU_ARCHIVE}\n", "0".repeat(64)).into_bytes())
 }
 

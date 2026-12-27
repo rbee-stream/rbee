@@ -12,7 +12,6 @@ use serde::{Deserialize, Serialize};
 use std::fs::{File, OpenOptions, Permissions};
 use std::io::{ErrorKind, Read, Seek, Write};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
-use std::os::fd::AsRawFd;
 use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 
@@ -115,7 +114,7 @@ const READY: libc::off_t = 1;
 /// The process that has this byte locked, as the kernel tells it
 fn holder(file: &File, path: &Path, byte: libc::off_t) -> Result<Option<i32>> {
     let mut lock = lock_of(byte);
-    fcntl(file.as_raw_fd(), FcntlArg::F_GETLK(&mut lock))
+    fcntl(file, FcntlArg::F_GETLK(&mut lock))
         .with_context(|| format!("Could not ask for the lock on {}", path.display()))?;
     Ok((lock.l_type != libc::F_UNLCK as libc::c_short).then_some(lock.l_pid))
 }
@@ -150,7 +149,7 @@ impl Instance {
             .mode(0o600)
             .open(&path)
             .with_context(|| path.display().to_string())?;
-        match fcntl(file.as_raw_fd(), FcntlArg::F_SETLK(&lock_of(ALIVE))) {
+        match fcntl(&file, FcntlArg::F_SETLK(&lock_of(ALIVE))) {
             Ok(_) => {}
             Err(Errno::EAGAIN | Errno::EACCES) => bail!(AlreadyRuns(already_runs(state_dir, daemon))),
             Err(error) => {
@@ -172,7 +171,7 @@ impl Instance {
             file.write_all(text.as_bytes())
         };
         write(&mut self.file).with_context(|| self.path.display().to_string())?;
-        fcntl(self.file.as_raw_fd(), FcntlArg::F_SETLK(&lock_of(READY)))
+        fcntl(&self.file, FcntlArg::F_SETLK(&lock_of(READY)))
             .with_context(|| format!("Could not lock {}", self.path.display()))?;
         Ok(())
     }

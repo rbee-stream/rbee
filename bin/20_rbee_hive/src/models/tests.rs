@@ -46,7 +46,7 @@ struct Served {
 
 impl Served {
     fn new(bytes: Vec<u8>) -> Self {
-        Self { etag: format!("{:x}", Sha256::digest(&bytes)), size: bytes.len() as u64, bytes: bytes.into() }
+        Self { etag: hex(Sha256::digest(&bytes)), size: bytes.len() as u64, bytes: bytes.into() }
     }
 }
 

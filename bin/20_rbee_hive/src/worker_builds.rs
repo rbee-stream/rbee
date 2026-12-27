@@ -8,12 +8,12 @@ use rbee_contract::{
     RELEASED_BUILDS,
 };
 use rbee_daemon::Source;
-use rbee_jobs::JobCtx;
+use rbee_jobs::{hex, JobCtx};
 use reqwest::{Response, StatusCode};
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 use std::fs::{File, OpenOptions, Permissions};
-use std::io::{self, Seek};
+use std::io::{self, Read, Seek};
 use std::os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt};
 use std::path::{Component, Path, PathBuf};
 use std::process::Stdio;
@@ -490,8 +490,14 @@ fn sum_of<'a>(name: &str, sums: &'a str) -> Option<&'a str> {
 fn unpack(archive: &Path, sum: &str, program: &Path, to: &Path) -> Result<()> {
     let mut archive = File::open(archive)?;
     let mut hash = Sha256::new();
-    io::copy(&mut archive, &mut hash)?;
-    let found = format!("{:x}", hash.finalize());
+    let mut part = vec![0; 1 << 16];
+    loop {
+        match archive.read(&mut part)? {
+            0 => break,
+            length => hash.update(&part[..length]),
+        }
+    }
+    let found = hex(hash.finalize());
     ensure!(found.eq_ignore_ascii_case(sum), "its SHA-256 is {found} and not {sum}");
     archive.rewind()?;
 

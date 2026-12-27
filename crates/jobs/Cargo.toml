@@ -14,20 +14,21 @@ async-stream = "0.3"
 axum = { workspace = true }
 eventsource-stream = "0.2"
 futures = "0.3"
-rand = "0.8"
+rand = "0.10"
 rbee-contract = { path = "../contract" }
 reqwest = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 socket2 = { version = "0.6", features = ["all"] }
-thiserror = "1.0"
+thiserror = "2.0"
 tokio = { workspace = true }
 tokio-util = "0.7"
-tower-http = { version = "0.6", features = ["set-header"] }
+tower-http = { version = "0.7", features = ["set-header"] }
 tower-layer = "0.3"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 uuid = { workspace = true }
+webpki-root-certs = "1.0"
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["test-util"] }

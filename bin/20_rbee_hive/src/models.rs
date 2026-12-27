@@ -7,7 +7,7 @@ use anyhow::{ensure, Context, Result};
 use nix::sys::statvfs::statvfs;
 use rbee_contract::{is_split_part, resolve, ErrorCode, JobError, ModelId, ModelInfo, ModelList, ModelState, NoSingleModel};
 use rbee_daemon::write_private;
-use rbee_jobs::{JobCtx, Jobs, Policy};
+use rbee_jobs::{hex, JobCtx, Jobs, Policy};
 use reqwest::header::CONTENT_RANGE;
 use reqwest::{Response, StatusCode};
 use serde::de::DeserializeOwned;
@@ -313,7 +313,7 @@ impl Models {
                 let name = id.replace(['/', '\\', ':'], "-");
                 let plain = self.dir.join(&name);
                 // 'a/b-c' and 'a-b/c' have the same plain name.
-                let hash = format!("{:x}", Sha256::digest(id));
+                let hash = hex(Sha256::digest(id));
                 if plain.exists() {
                     self.dir.join(format!("{name}-{}", &hash[..8]))
                 } else {
@@ -559,7 +559,7 @@ impl Part {
         if self.length != remote.size {
             return Err(self.wrong(format!("{name} has {} bytes and should have {}", self.length, remote.size)));
         }
-        let found = format!("{:x}", self.hash.clone().finalize());
+        let found = hex(self.hash.clone().finalize());
         if let Some(sum) = remote.sha256().filter(|sum| !found.eq_ignore_ascii_case(sum)) {
             return Err(self.wrong(format!("The SHA-256 of {name} is {found} and should be {sum}")));
         }

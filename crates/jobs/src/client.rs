@@ -6,7 +6,7 @@ use rbee_contract::{
     PROTOCOL_HEADER, PULSE, VERSION_HEADER,
 };
 use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
-use reqwest::{RequestBuilder, Response, StatusCode};
+use reqwest::{Certificate, ClientBuilder, RequestBuilder, Response, StatusCode};
 use serde::{de::DeserializeOwned, Serialize};
 use serde_json::Value;
 use std::future::Future;
@@ -76,6 +76,14 @@ fn other_version(name: &str, protocol: u32, theirs: &str, ours: &str, update: &s
     format!("{name} is version {theirs} and this program {ours}; they do not understand each other. {advice}")
 }
 
+/// Every client of rbee starts here. It trusts the authorities that Mozilla does, which are inside of the program: those
+/// of the machine can be missing or old.
+pub fn client_builder() -> ClientBuilder {
+    let authorities = webpki_root_certs::TLS_SERVER_ROOT_CERTS.iter();
+    let certificates = authorities.map(|der| Certificate::from_der(der).expect("the crate has only certificates"));
+    reqwest::Client::builder().tls_certs_only(certificates)
+}
+
 /// Starts jobs on another rbee program
 #[derive(Debug, Clone)]
 pub struct JobClient {
@@ -93,7 +101,7 @@ impl JobClient {
     /// The client for calls between rbee programs
     pub fn http() -> reqwest::Client {
         let protocol = (HeaderName::from_static(PROTOCOL_HEADER), HeaderValue::from(PROTOCOL));
-        reqwest::Client::builder()
+        client_builder()
             // One that the environment names is for the internet. It can not reach these addresses, and would get the
             // secrets.
             .no_proxy()

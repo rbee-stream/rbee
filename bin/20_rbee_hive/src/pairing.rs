@@ -11,10 +11,10 @@ use axum::{
     routing::{get, post},
     Json, Router,
 };
-use rand::Rng;
+use rand::{rand_core::UnwrapErr, rngs::SysRng, RngExt};
 use rbee_contract::{AccessCode, ErrorCode, JobError, PairCode, PairRequest, Paired, Refusal};
 use rbee_daemon::{read_kept, write_private, Access};
-use rbee_jobs::{bearer, new_secret, refusal, same_secret, Body};
+use rbee_jobs::{bearer, hex, new_secret, refusal, same_secret, Body};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::io::Write;
@@ -35,8 +35,8 @@ struct PairingCode {
 
 impl PairingCode {
     fn new() -> Self {
-        let mut rng = rand::rngs::OsRng;
-        let letter = |_| CODE_ALPHABET[rng.gen_range(0..CODE_ALPHABET.len())] as char;
+        let mut rng = UnwrapErr(SysRng);
+        let letter = |_| CODE_ALPHABET[rng.random_range(0..CODE_ALPHABET.len())] as char;
         Self { code: (0..CODE_LEN).map(letter).collect(), failures: 0 }
     }
 }
@@ -188,7 +188,7 @@ async fn code(State((pairing, access)): PairState, headers: HeaderMap) -> Result
 }
 
 fn sha256_hex(text: &str) -> String {
-    format!("{:x}", Sha256::digest(text))
+    hex(Sha256::digest(text))
 }
 
 #[cfg(test)]

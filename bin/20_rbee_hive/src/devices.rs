@@ -150,9 +150,11 @@ fn devices(nvidia_smi: &str) -> Vec<Device> {
 }
 
 fn ram_gb() -> u32 {
-    let mut system = sysinfo::System::new();
-    system.refresh_memory();
-    (system.total_memory() >> 30) as u32
+    // It is an error only on a system that the crate does not know.
+    sysinfo::System::new().map_or(0, |mut system| {
+        system.refresh_memory();
+        (system.total_memory() >> 30) as u32
+    })
 }
 
 /// The devices of a machine with this answer of nvidia-smi. `apple` says whether it is an Apple Silicon Mac.

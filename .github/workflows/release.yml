@@ -10,6 +10,9 @@ name: Release
 # rbee-hive downloads the one it needs from the release of its own version. What it expects there
 # is RELEASED_BUILDS in crates/contract/src/worker.rs; crates/contract/tests/release.rs compares it
 # with this file.
+#
+# The Linux programs are built in a container of Ubuntu 22.04, whatever the machine around it has: a program needs
+# at least the glibc it was linked with, and the 2.35 of Ubuntu 22.04 also lets them run on Debian 12.
 
 on:
   push:
@@ -47,17 +50,31 @@ jobs:
     name: Build ${{ matrix.platform }}-${{ matrix.arch }}
     needs: check-version
     runs-on: ${{ matrix.os }}
+    # None for macOS
+    container: ${{ matrix.container }}
+    defaults:
+      run:
+        shell: bash
     strategy:
       fail-fast: false
       matrix:
         # worker_cpu: the oldest processor its worker runs on. x86-64-v3 has AVX2 and FMA, which make the CPU worker
         # several times faster; a hive checks for them (`avx2` in RELEASED_BUILDS).
         include:
-          - { platform: linux, arch: x86_64, os: ubuntu-22.04, worker: cpu, worker_cpu: x86-64-v3 }
-          - { platform: linux, arch: aarch64, os: ubuntu-22.04-arm, worker: cpu }
+          - { platform: linux, arch: x86_64, os: ubuntu-26.04, container: 'ubuntu:22.04', worker: cpu, worker_cpu: x86-64-v3 }
+          - { platform: linux, arch: aarch64, os: ubuntu-26.04-arm, container: 'ubuntu:22.04', worker: cpu }
           - { platform: macos, arch: aarch64, os: macos-26, worker: metal }
           - { platform: macos, arch: x86_64, os: macos-26-intel, worker: cpu, worker_cpu: x86-64-v3 }
     steps:
+      # Before the checkout, which only makes a git repository when there is git. The repository belongs to the user of
+      # the machine and not to root, who runs the steps here: without safe.directory git refuses it.
+      - name: Install the build tools
+        if: matrix.container
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends build-essential ca-certificates curl git python3 zstd
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
       - uses: actions/checkout@v7
         with:
           ref: ${{ env.TAG }}
@@ -111,7 +128,6 @@ jobs:
 
       - name: Package
         id: package
-        shell: bash
         run: |
           name="rbee-${{ matrix.platform }}-${{ matrix.arch }}"
           mkdir -p "dist/$name"
@@ -137,11 +153,22 @@ jobs:
   cuda-worker:
     name: Build linux-x86_64-cuda worker
     needs: check-version
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-26.04
+    container: ubuntu:22.04
+    defaults:
+      run:
+        shell: bash
     env:
       CUDA_COMPUTE_CAP: '80'
       CUDARC_CUDA_VERSION: '13000'
     steps:
+      # As in the job `build`
+      - name: Install the build tools
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends build-essential ca-certificates curl git zstd
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
       - uses: actions/checkout@v7
         with:
           ref: ${{ env.TAG }}
@@ -153,10 +180,10 @@ jobs:
 
       - name: Install the CUDA 13.0 toolkit
         run: |
-          wget -q https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2204/x86_64/cuda-keyring_1.1-1_all.deb
-          sudo dpkg -i cuda-keyring_1.1-1_all.deb
-          sudo apt-get update
-          sudo apt-get install -y cuda-nvcc-13-0 cuda-cudart-dev-13-0 cuda-driver-dev-13-0 \
+          curl -fsSLO https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2204/x86_64/cuda-keyring_1.1-1_all.deb
+          dpkg -i cuda-keyring_1.1-1_all.deb
+          apt-get update
+          apt-get install -y cuda-nvcc-13-0 cuda-cudart-dev-13-0 cuda-driver-dev-13-0 \
             cuda-nvrtc-dev-13-0 libcublas-dev-13-0 libcurand-dev-13-0
           echo "/usr/local/cuda-13.0/bin" >> "$GITHUB_PATH"
           echo "CUDA_ROOT=/usr/local/cuda-13.0" >> "$GITHUB_ENV"

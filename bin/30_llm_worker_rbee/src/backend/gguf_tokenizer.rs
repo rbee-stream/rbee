@@ -315,12 +315,13 @@ fn byte_level_bpe(tokens: &[String], merges: &[String], pre: &str) -> Result<(BP
         patterns(pre).with_context(|| format!("its pre-tokenizer is '{pre}', and rbee knows {}", known()))?;
     // No text makes the others. As bytes they could be the same as one of these.
     let bytes = byte_characters();
-    let of_bytes =
-        tokens.iter().zip(0..).filter(|(text, _)| text.chars().all(|character| bytes.contains_key(&character)));
+    let is_bytes = |text: &str| text.chars().all(|character| bytes.contains_key(&character));
+    let of_bytes = tokens.iter().zip(0..).filter(|(text, _)| is_bytes(text));
     let vocab: HashMap<String, u32> = of_bytes.map(|(text, id)| (text.clone(), id)).collect();
     let merges: Vec<(String, String)> = merges
         .iter()
         .filter_map(|m| m.split_once(' ').map(|(a, b)| (a.to_string(), b.to_string())))
+        .filter(|(a, b)| is_bytes(a) && is_bytes(b))
         .collect();
     let mut config = BpeConfig::default();
     (config.vocab, config.merges) = (vocab, merges);
@@ -604,6 +605,12 @@ pub(crate) mod tests {
             assert_eq!(plain(&metadata, "abc"), split, "{pre}");
             assert_eq!(plain(&metadata, "abcd"), ["a", "bc", "d"], "{pre}");
         }
+    }
+
+    #[test]
+    fn a_merge_that_no_text_can_need_is_left_out() {
+        let metadata = byte_level("gpt-2", &[], &["世", "界"], &["世 界", "b c"]);
+        assert_eq!(plain(&metadata, "abc"), ["a", "bc"]);
     }
 
     #[test]

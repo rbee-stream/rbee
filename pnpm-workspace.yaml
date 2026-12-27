@@ -21,6 +21,12 @@ overrides:
   nextra>zod: ~4.3.6
   nextra-theme-docs>zod: ~4.3.6
 
+packageExtensions:
+  # Twoslash, in Nextra, uses the programming interface that TypeScript 7 no longer has.
+  nextra:
+    dependencies:
+      typescript: ^6.0.3
+
 # Which packages may run a script when they are installed. pnpm stops for one that is not here.
 allowBuilds:
   "@clerk/shared": false

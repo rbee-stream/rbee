@@ -53,7 +53,7 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "storybook": "^10.0.7",
-    "typescript": "^5.9.3",
+    "typescript": "^7.1.2",
     "vite": "catalog:",
     "vitest": "^5.1.2"
   },

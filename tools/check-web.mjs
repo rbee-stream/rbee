@@ -10,7 +10,8 @@
 // ship them. What only they use is listed in only-for-submodule-apps.json of @rbee/ui, and goes with them.
 import { existsSync, globSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
-import ts from 'typescript'
+import * as ts from 'typescript/ast'
+import { API } from 'typescript/sync'
 
 const root = join(import.meta.dirname, '..')
 const SUBMODULES = { '@rbee/admin': 'frontend/apps/admin', '@rbee/commercial': 'frontend/apps/commercial' }
@@ -56,6 +57,7 @@ function resolve(specifier, from) {
     .find(isFile)
 }
 
+const typescript = new API()
 const parsed = new Map()
 
 /** What a file imports ({ file, names }, without names for all of it), and what it exports from others */
@@ -65,7 +67,7 @@ function parse(path) {
   parsed.set(path, result)
   if (!/\.(tsx?|mjs)$/.test(path)) return result
   const text = readFileSync(path, 'utf8')
-  const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, path.endsWith('.ts') ? 1 : 4)
+  const source = typescript.createSourceFile(path, text).sourceFile
   const use = (specifier, names) => {
     const file = resolve(specifier.text, path)
     if (file) result.imports.push({ file, names })
@@ -91,7 +93,7 @@ function parse(path) {
     } else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
       if (ts.isStringLiteral(node.arguments[0])) use(node.arguments[0])
     }
-    ts.forEachChild(node, visit)
+    node.forEachChild(visit)
   }
   visit(source)
   for (const statement of source.statements) {
@@ -99,7 +101,7 @@ function parse(path) {
       for (const { name } of statement.exportClause.elements) result.names.add(name.text)
     }
     if (!ts.canHaveModifiers(statement)) continue
-    if (!ts.getModifiers(statement)?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword)) continue
+    if (!statement.modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword)) continue
     if (ts.isVariableStatement(statement)) {
       for (const { name } of statement.declarationList.declarations) result.names.add(name.getText())
     } else if (statement.name) result.names.add(statement.name.text)
@@ -226,5 +228,6 @@ for (const [script, command] of Object.entries(readJson(join(root, 'package.json
   }
 }
 
+typescript.close()
 for (const problem of problems) console.error(problem)
 process.exitCode = problems.length > 0 ? 1 : 0

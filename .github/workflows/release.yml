@@ -32,7 +32,7 @@ jobs:
     name: Tag matches crate version
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           ref: ${{ env.TAG }}
       - name: Compare
@@ -55,10 +55,10 @@ jobs:
         include:
           - { platform: linux, arch: x86_64, os: ubuntu-22.04, worker: cpu, worker_cpu: x86-64-v3 }
           - { platform: linux, arch: aarch64, os: ubuntu-22.04-arm, worker: cpu }
-          - { platform: macos, arch: aarch64, os: macos-15, worker: metal }
-          - { platform: macos, arch: x86_64, os: macos-15-intel, worker: cpu, worker_cpu: x86-64-v3 }
+          - { platform: macos, arch: aarch64, os: macos-26, worker: metal }
+          - { platform: macos, arch: x86_64, os: macos-26-intel, worker: cpu, worker_cpu: x86-64-v3 }
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           ref: ${{ env.TAG }}
 
@@ -74,9 +74,9 @@ jobs:
         with:
           key: release-${{ matrix.platform }}-${{ matrix.arch }}
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
           node-version-file: package.json
           cache: pnpm
@@ -125,7 +125,7 @@ jobs:
           cp "target/release/$worker" dist/worker/
           tar -czf "dist/llm-worker-rbee-${{ matrix.platform }}-${{ matrix.arch }}-${{ matrix.worker }}.tar.gz" -C dist/worker .
 
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         with:
           name: rbee-${{ matrix.platform }}-${{ matrix.arch }}
           path: dist/*.tar.gz
@@ -142,7 +142,7 @@ jobs:
       CUDA_COMPUTE_CAP: '80'
       CUDARC_CUDA_VERSION: '13000'
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           ref: ${{ env.TAG }}
 
@@ -185,7 +185,7 @@ jobs:
           cp target/release/llm-worker-rbee-cuda dist/worker/
           tar -czf dist/llm-worker-rbee-linux-x86_64-cuda.tar.gz -C dist/worker .
 
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         with:
           name: llm-worker-rbee-linux-x86_64-cuda
           path: dist/llm-worker-rbee-linux-x86_64-cuda.tar.gz
@@ -209,11 +209,11 @@ jobs:
         llm-worker-rbee-macos-aarch64-metal.tar.gz
         llm-worker-rbee-macos-x86_64-cpu.tar.gz
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           ref: ${{ env.TAG }}
 
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true
@@ -240,7 +240,7 @@ jobs:
           cd dist && sha256sum $FILES install.sh *.service > SHA256SUMS && cat SHA256SUMS
 
       # Versions with a hyphen (v0.2.0-rc.1) are pre-releases, which "latest" skips.
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ env.TAG }}
           name: rbee stream ${{ env.TAG }}

@@ -13,7 +13,7 @@ jobs:
     name: Check and test workspace
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       # The worker crates name candle by path, so cargo needs the forks even for crates
       # that don't use them. The frontend submodules are private and not needed.
@@ -42,8 +42,8 @@ jobs:
           cargo machete --with-metadata --skip deps --skip bin/31_sd_worker_rbee
 
       # What the desktop app has inside. The queen and the hive too, so that their tests see a page.
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v5
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
           node-version-file: package.json
           cache: pnpm

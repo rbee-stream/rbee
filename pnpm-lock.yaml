@@ -191,7 +191,7 @@ importers:
   .:
     devDependencies:
       '@biomejs/biome':
-        specifier: ^2.3.5
+        specifier: ^2.6.12
         version: 2.6.12
       '@types/node':
         specifier: ^24.10.1
@@ -743,7 +743,7 @@ importers:
         version: 5.2.0
     devDependencies:
       '@biomejs/biome':
-        specifier: ^2.3.5
+        specifier: ^2.6.12
         version: 2.6.12
       '@repo/typescript-config':
         specifier: workspace:*
@@ -819,7 +819,7 @@ importers:
         version: 19.3.1(react@19.3.1)
     devDependencies:
       '@biomejs/biome':
-        specifier: ^2.3.5
+        specifier: ^2.6.12
         version: 2.6.12
       '@repo/typescript-config':
         specifier: workspace:*
@@ -858,7 +858,7 @@ importers:
   frontend/packages/client:
     devDependencies:
       '@biomejs/biome':
-        specifier: ^2.3.5
+        specifier: ^2.6.12
         version: 2.6.12
       '@repo/typescript-config':
         specifier: workspace:*
@@ -876,7 +876,7 @@ importers:
   frontend/packages/env-config:
     devDependencies:
       '@biomejs/biome':
-        specifier: ^2.3.5
+        specifier: ^2.6.12
         version: 2.6.12
       '@repo/typescript-config':
         specifier: workspace:*
@@ -1003,7 +1003,7 @@ importers:
         version: 5.2.0
     devDependencies:
       '@biomejs/biome':
-        specifier: ^2.3.5
+        specifier: ^2.6.12
         version: 2.6.12
       '@repo/typescript-config':
         specifier: workspace:*

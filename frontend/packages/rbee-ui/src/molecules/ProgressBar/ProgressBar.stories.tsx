@@ -170,25 +170,19 @@ export const AllStates: Story = {
 }
 
 export const Animated: Story = {
-  render: () => {
-    const ResourceMonitor = () => {
-      return (
-        <div className="w-full max-w-2xl p-6 bg-card rounded border">
-          <h3 className="text-lg font-semibold mb-4">Resource Utilization</h3>
-          <div className="space-y-4">
-            <ProgressBar label="GPU 1 (RTX 4090)" percentage={85} color="chart-1" size="md" />
-            <ProgressBar label="GPU 2 (RTX 3080)" percentage={62} color="chart-1" size="md" />
-            <ProgressBar label="CPU Usage" percentage={34} color="chart-2" size="md" />
-            <ProgressBar label="RAM Usage" percentage={58} color="chart-3" size="md" />
-            <ProgressBar label="VRAM (GPU 1)" percentage={92} color="chart-4" size="md" />
-            <ProgressBar label="VRAM (GPU 2)" percentage={71} color="chart-4" size="md" />
-          </div>
-        </div>
-      )
-    }
-
-    return <ResourceMonitor />
-  },
+  render: () => (
+    <div className="w-full max-w-2xl p-6 bg-card rounded border">
+      <h3 className="text-lg font-semibold mb-4">Resource Utilization</h3>
+      <div className="space-y-4">
+        <ProgressBar label="GPU 1 (RTX 4090)" percentage={85} color="chart-1" size="md" />
+        <ProgressBar label="GPU 2 (RTX 3080)" percentage={62} color="chart-1" size="md" />
+        <ProgressBar label="CPU Usage" percentage={34} color="chart-2" size="md" />
+        <ProgressBar label="RAM Usage" percentage={58} color="chart-3" size="md" />
+        <ProgressBar label="VRAM (GPU 1)" percentage={92} color="chart-4" size="md" />
+        <ProgressBar label="VRAM (GPU 2)" percentage={71} color="chart-4" size="md" />
+      </div>
+    </div>
+  ),
   parameters: {
     docs: {
       description: {

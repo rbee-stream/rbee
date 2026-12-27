@@ -21,7 +21,7 @@
     "a11y:theme": "node frontend/scripts/a11y/contrast-check.js"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.3.5",
+    "@biomejs/biome": "^2.6.12",
     "@types/node": "^24.10.1",
     "turbo": "^2.11.17",
     "typescript": "^5.9.3"

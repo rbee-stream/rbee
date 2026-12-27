@@ -34,7 +34,7 @@
     "react-dom": ">=18"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.3.5",
+    "@biomejs/biome": "^2.6.12",
     "@repo/typescript-config": "workspace:*",
     "@storybook/addon-themes": "^10.0.7",
     "@storybook/react-vite": "^10.0.7",

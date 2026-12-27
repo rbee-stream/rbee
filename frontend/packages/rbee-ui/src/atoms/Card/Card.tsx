@@ -85,4 +85,4 @@ const CardFooter = React.forwardRef<HTMLDivElement, CardProps>(({ className, ...
 })
 CardFooter.displayName = 'CardFooter'
 
-export { Card, CardHeader, CardFooter, CardTitle, CardAction, CardDescription, CardContent }
+export { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }

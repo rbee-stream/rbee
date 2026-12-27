@@ -122,4 +122,4 @@ export function BlogList({ variant = 'default', spacing, items, className }: Blo
   )
 }
 
-export { blogListVariants, blogListItemVariants }
+export { blogListItemVariants, blogListVariants }

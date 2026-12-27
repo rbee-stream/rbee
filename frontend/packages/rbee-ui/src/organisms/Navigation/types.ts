@@ -60,11 +60,7 @@ export interface TwoColumnDropdownSection {
 }
 
 export type NavigationSection =
-  | DropdownSection
-  | LinkGroupSection
-  | SeparatorSection
-  | DirectLinkSection
-  | TwoColumnDropdownSection
+  DropdownSection | LinkGroupSection | SeparatorSection | DirectLinkSection | TwoColumnDropdownSection
 
 export interface NavigationActions {
   docs?: {

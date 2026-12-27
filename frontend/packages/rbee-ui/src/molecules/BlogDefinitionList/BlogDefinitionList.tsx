@@ -101,4 +101,4 @@ export function BlogDefinitionList({ variant, itemVariant = 'default', items, cl
   )
 }
 
-export { blogDefinitionListVariants, blogDefinitionItemVariants }
+export { blogDefinitionItemVariants, blogDefinitionListVariants }

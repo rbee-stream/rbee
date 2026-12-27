@@ -236,11 +236,11 @@ export function FeatureInfoCard({
 }
 
 export {
+  bodyVariants,
+  contentPaddingVariants,
   featureInfoCardVariants,
   iconContainerVariants,
   iconVariants,
   tagVariants,
-  contentPaddingVariants,
   titleVariants,
-  bodyVariants,
 }

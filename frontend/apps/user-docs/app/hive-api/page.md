@@ -80,133 +80,100 @@ curl -N http://localhost:7835/v1/jobs/<job_id>/stream
 | `worker_remove` | `backend: Backend` | Delete a worker program | `null` |
 
 ```ts
-/**
- * What a worker computes on.
- */
-export type Backend = "cpu" | "cuda" | "metal" | "rocm"
+/**  What a worker computes on. */
+export type Backend = "cpu" | "cuda" | "metal" | "rocm";
 
 export type Finish =
-/**
- * The model ended its answer, or a stop text came up.
- */
+/**  The model ended its answer, or a stop text came up. */
 "stop" |
-/**
- * `max_tokens` or the context was used up.
- */
-"length"
+/**  `max_tokens` or the context was used up. */
+"length";
 
-/**
- * Result of `infer`: how the answer ended.
- */
-export type InferReport = { finish: Finish; prompt_tokens: number; completion_tokens: number }
+/**  Result of `infer`: how the answer ended. */
+export type InferReport = {
+	finish: Finish,
+	prompt_tokens: number,
+	completion_tokens: number,
+};
 
-/**
- * Result of `worker_install`: a worker program that this hive can start.
- */
-export type InstalledWorker = { kind: WorkerKind; backend: Backend;
-/**
- * That of the hive
- */
-version: string;
-/**
- * Bytes
- */
-size: number; path: string }
+/**  Result of `worker_install`: a worker program that this hive can start. */
+export type InstalledWorker = {
+	kind: WorkerKind,
+	backend: Backend,
+	/**  That of the hive */
+	version: string,
+	/**  Bytes */
+	size: number,
+	path: string,
+};
 
-/**
- * Result of `worker_list_installed`.
- */
-export type InstalledWorkers = { workers: InstalledWorker[] }
+/**  Result of `worker_list_installed`. */
+export type InstalledWorkers = {
+	workers: InstalledWorker[],
+};
 
-/**
- * Result of `model_download`.
- */
+/**  Result of `model_download`. */
 export type ModelInfo = {
-/**
- * "org/repo:file.gguf". A download has only "org/repo" while its file is being chosen.
- */
-id: string; name: string;
-/**
- * Bytes, also of a download when it is complete. 0 while that is not known.
- */
-size: number; state: ModelState;
-/**
- * How much of it is here, unless it is ready
- */
-percent?: number | null;
-/**
- * The job that downloads it.
- */
-job_id?: string | null;
-/**
- * Ids of the workers that serve it
- */
-used_by: string[] }
+	/**  "org/repo:file.gguf". A download has only "org/repo" while its file is being chosen. */
+	id: string,
+	name: string,
+	/**  Bytes, also of a download when it is complete. 0 while that is not known. */
+	size: number,
+	state: ModelState,
+	/**  How much of it is here, unless it is ready */
+	percent?: number | null,
+	/**  The job that downloads it. */
+	job_id?: string | null,
+	/**  Ids of the workers that serve it */
+	used_by: string[],
+};
 
-/**
- * Result of `model_list`.
- */
-export type ModelList = { models: ModelInfo[] }
+/**  Result of `model_list`. */
+export type ModelList = {
+	models: ModelInfo[],
+};
 
 export type ModelState = "ready" | "downloading" |
-/**
- * A part is here, and nobody downloads the rest. `model_download` goes on after it.
- */
-"partial"
+/**  A part is here, and nobody downloads the rest. `model_download` goes on after it. */
+"partial";
 
-/**
- * A worker that a hive started.
- */
+/**  A worker that a hive started. */
 export type WorkerInfo = {
-/**
- * "cuda0-7f3a"
- */
-id: string; kind: WorkerKind; backend: Backend;
-/**
- * Number of its device among those of its backend
- */
-device: number;
-/**
- * Id of the model it serves
- */
-model: string; state: WorkerState;
-/**
- * It is ready, but has no process and uses no memory. The next request loads its model again and waits for that.
- */
-asleep?: boolean;
-/**
- * Answers it works on, also those that wait for their turn
- */
-active: number;
-/**
- * The job that starts it
- */
-job_id?: string | null;
-/**
- * Why it failed, or why one that is asleep could not load its model for the last request
- */
-reason?: string | null }
+	/**  "cuda0-7f3a" */
+	id: string,
+	kind: WorkerKind,
+	backend: Backend,
+	/**  Number of its device among those of its backend */
+	device: number,
+	/**  Id of the model it serves */
+	model: string,
+	state: WorkerState,
+	/**  It is ready, but has no process and uses no memory. The next request loads its model again and waits for that. */
+	asleep?: boolean,
+	/**  Answers it works on, also those that wait for their turn */
+	active: number,
+	/**  The job that starts it */
+	job_id?: string | null,
+	/**  Why it failed, or why one that is asleep could not load its model for the last request */
+	reason?: string | null,
+};
 
-/**
- * What a worker does.
- */
-export type WorkerKind = "llm"
+/**  What a worker does. */
+export type WorkerKind = "llm";
 
-/**
- * Result of `worker_list`.
- */
-export type WorkerList = { workers: WorkerInfo[] }
+/**  Result of `worker_list`. */
+export type WorkerList = {
+	workers: WorkerInfo[],
+};
 
-/**
- * Result of `worker_spawn`.
- */
-export type WorkerSpawned = { worker_id: string }
+/**  Result of `worker_spawn`. */
+export type WorkerSpawned = {
+	worker_id: string,
+};
 
 export type WorkerState = "starting" | "ready" | "stopping" |
-/**
- * Its process is gone.
- */
-"failed"
+/**  Its process is gone. */
+"failed";
 ```
 
 <!-- /operations -->

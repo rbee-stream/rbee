@@ -49,7 +49,7 @@ pub enum JobEvent {
         text: String,
     },
     Result {
-        #[cfg_attr(feature = "ts", specta(type = Unknown))]
+        #[cfg_attr(feature = "ts", specta(type = specta_typescript::Unknown))]
         value: Value,
     },
     Done,
@@ -120,16 +120,5 @@ impl ErrorCode {
 
     pub const fn retry_elsewhere(self) -> bool {
         self.meaning().1
-    }
-}
-
-/// Any JSON, `unknown` in TypeScript
-#[cfg(feature = "ts")]
-struct Unknown;
-
-#[cfg(feature = "ts")]
-impl specta::Type for Unknown {
-    fn inline(_: &mut specta::TypeCollection, _: specta::Generics) -> specta::datatype::DataType {
-        specta::datatype::DataType::Unknown
     }
 }

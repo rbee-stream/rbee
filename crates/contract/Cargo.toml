@@ -7,7 +7,7 @@ description = "Everything that crosses a process: requests, results, events and 
 
 [features]
 # TypeScript types for frontend/packages/client/src/generated.ts, see tests/typescript.rs
-ts = ["dep:specta"]
+ts = ["dep:specta", "dep:specta-typescript"]
 
 [lints]
 workspace = true
@@ -15,8 +15,10 @@ workspace = true
 [dependencies]
 serde = { workspace = true }
 serde_json = { workspace = true }
-specta = { version = "=2.0.0-rc.22", features = ["derive"], optional = true }
+specta = { version = "=2.0.0-rc.29", features = ["derive"], optional = true }
+specta-typescript = { version = "=0.0.16", optional = true }
 
 [dev-dependencies]
 rbee-contract = { path = ".", features = ["ts"] }
-specta-typescript = "=0.0.9"
+specta-serde = "=0.0.16"
+specta-util = "=0.0.16"

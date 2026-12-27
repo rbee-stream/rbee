@@ -3,9 +3,10 @@
 
 use rbee_contract::*;
 use serde::Serialize;
-use specta::datatype::{DataType, EnumVariants, FunctionResultVariant};
-use specta::{NamedType, TypeCollection};
-use specta_typescript::{datatype, BigIntExportBehavior, Typescript};
+use specta::datatype::{DataType, Fields};
+use specta::Types;
+use specta_typescript::{primitives::reference, Exporter, Typescript};
+use specta_util::Remapper;
 
 /// Fails when a file of the repository does not have this text. With `UPDATE_BINDINGS` it gets it.
 fn check_file(path: &str, expected: &str) {
@@ -23,10 +24,14 @@ fn constant(name: &str, value: impl Serialize) -> String {
     format!("\nexport const {name} = {} as const\n", serde_json::to_string_pretty(&value).unwrap())
 }
 
+/// Large integers as `number`: none of them is too large for it.
+fn with_numbers(types: Types) -> Types {
+    Remapper::new().dangerous_bigints_as_number().remap_types(types)
+}
+
 #[test]
 fn generated_types_are_current() {
-    let mut types = TypeCollection::default();
-    types
+    let types = Types::default()
         .register::<Build>()
         .register::<Capabilities>()
         .register::<HiveOperation>()
@@ -43,8 +48,7 @@ fn generated_types_are_current() {
         .register::<WorkerSpawned>();
     let mut expected = Typescript::default()
         .header("// Written by crates/contract/tests/typescript.rs. Do not edit.\n")
-        .bigint(BigIntExportBehavior::Number)
-        .export(&types)
+        .export(&with_numbers(types), specta_serde::Format)
         .unwrap();
     expected += &constant("PROTOCOL", PROTOCOL);
     expected += &constant("PROTOCOL_HEADER", PROTOCOL_HEADER);
@@ -67,10 +71,7 @@ fn line(docs: &str) -> String {
 
 /// The table of all operations, and the types of their results and of the state
 fn operations() -> String {
-    let typescript =
-        Typescript::default().header("").framework_header("").bigint(BigIntExportBehavior::Number);
-    let mut results = TypeCollection::default();
-    results
+    let results = Types::default()
         .register::<InferReport>()
         .register::<InstalledWorkers>()
         .register::<ModelList>()
@@ -78,37 +79,40 @@ fn operations() -> String {
         .register::<WorkerSpawned>();
     let result_of = |operation: &str| {
         let is_result = |docs: &str| docs.trim().starts_with(&format!("Result of `{operation}`"));
-        let found = results.into_iter().find(|(_, result)| is_result(result.docs()));
-        found.map_or("`null`".to_string(), |(_, result)| format!("`{}`", result.name()))
+        let found = results.iter_sorted().find(|result| is_result(&result.docs));
+        found.map_or("`null`".to_string(), |result| format!("`{}`", result.name))
     };
 
-    let mut types = TypeCollection::default();
-    let operations = HiveOperation::definition_named_data_type(&mut types);
-    let DataType::Enum(operations) = operations.inner else { panic!("the operations are an enum") };
+    let types = with_numbers(Types::default().register::<HiveOperation>());
+    let types = types.format(&specta_serde::Format).unwrap();
+    let operations = types.iter_sorted().find(|named| named.name == "HiveOperation").unwrap();
+    let Some(DataType::Enum(operations)) = &operations.ty else {
+        panic!("the operations are an enum")
+    };
     let mut text =
         "| Operation | Fields | What it does | Result |\n|---|---|---|---|\n".to_string();
-    for (operation, variant) in operations.variants() {
-        let fields = match variant.inner() {
-            EnumVariants::Named(fields) => &fields.fields()[..],
-            _ => &[],
-        };
-        let fields = fields.iter().map(|(name, field)| {
-            let ty = FunctionResultVariant::Value(field.ty().unwrap().clone());
-            let ty = datatype(&typescript, &ty, &types).unwrap();
-            let (optional, ty) = ty.strip_suffix(" | null").map_or(("", &*ty), |ty| ("?", ty));
-            let docs = Some(line(field.docs()))
-                .filter(|docs| !docs.is_empty())
-                .map(|docs| format!(". {docs}"));
-            format!("`{name}{optional}: {ty}`{}", docs.unwrap_or_default())
-        });
+    for (operation, variant) in &operations.variants {
+        let Fields::Named(fields) = &variant.fields else { panic!("{operation} has no tag") };
+        let fields =
+            fields.fields.iter().filter(|(name, _)| name != "operation").map(|(name, field)| {
+                let ty =
+                    reference(&Typescript::default(), &types, field.ty.as_ref().unwrap()).unwrap();
+                let (optional, ty) = ty.strip_suffix(" | null").map_or(("", &*ty), |ty| ("?", ty));
+                let docs = Some(line(&field.docs))
+                    .filter(|docs| !docs.is_empty())
+                    .map(|docs| format!(". {docs}"));
+                format!("`{name}{optional}: {ty}`{}", docs.unwrap_or_default())
+            });
         let fields = fields.collect::<Vec<_>>().join("<br>");
         text += &format!(
             "| `{operation}` | {fields} | {} | {} |\n",
-            line(variant.docs()),
+            line(&variant.docs),
             result_of(operation)
         );
     }
-    let results = typescript.export(&results).unwrap().replace(" \n", "\n");
+    let results = with_numbers(results);
+    let plain = Exporter::from(Typescript::default()).framework_prelude("");
+    let results = plain.export(&results, specta_serde::Format).unwrap().replace(" \n", "\n");
     format!("{text}\n```ts\n{}\n```\n", results.trim())
 }
 

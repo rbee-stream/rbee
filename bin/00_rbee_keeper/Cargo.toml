@@ -38,9 +38,9 @@ rbee-daemon = { path = "../../crates/daemon" }
 rbee-jobs = { path = "../../crates/jobs" }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
-specta = { version = "=2.0.0-rc.22", optional = true }
+specta = { version = "=2.0.0-rc.29", optional = true }
 tauri = { version = "2", features = [], optional = true }
-tauri-specta = { version = "=2.0.0-rc.21", features = ["derive", "typescript"], optional = true }
+tauri-specta = { version = "=2.0.0-rc.30", features = ["derive", "typescript"], optional = true }
 tokio = { version = "1", features = ["full"] }
 tracing = { version = "0.1", optional = true }
 tracing-subscriber = { version = "0.3", features = ["env-filter", "registry"] }
@@ -53,7 +53,7 @@ axum = { workspace = true }
 queen-rbee = { path = "../10_queen_rbee" } # Its commands, for the docs
 rbee-control = { path = "../../crates/control", features = ["testing"] }
 rbee-hive = { path = "../20_rbee_hive" } # The same
-specta-typescript = "=0.0.9"
+specta-typescript = "=0.0.16"
 tempfile = "3.8"
 
 # Used by build.rs, which cargo-machete does not read.

@@ -11,7 +11,7 @@ use rbee_control::hives::{self, ListedMachine};
 use crate::queen;
 
 /// The commands and events of the window. The bindings for its page are made from the same list.
-fn window() -> Builder {
+fn window() -> Builder<tauri::Wry> {
     Builder::new()
         .commands(collect_commands![
             queen_status,
@@ -40,7 +40,7 @@ pub(crate) fn run() -> anyhow::Result<()> {
     tauri::Builder::default()
         .invoke_handler(window.invoke_handler())
         .setup(move |app| {
-            window.mount_events(app);
+            window.mount_events(app)?;
             let app = app.handle().clone();
             tracing_subscriber::registry()
                 .with(filter)
@@ -144,76 +144,64 @@ fn tell(text: &str) {
 }
 
 #[tauri::command]
-#[specta::specta]
 async fn queen_status() -> Result<ServiceState, String> {
     queen::status().await.map(ServiceState::from).map_err(message)
 }
 
 #[tauri::command]
-#[specta::specta]
 async fn queen_start() -> Result<(), String> {
     done(queen::start(&mut tell).await)
 }
 
 #[tauri::command]
-#[specta::specta]
 async fn queen_stop() -> Result<(), String> {
     done(queen::stop(&mut tell).await)
 }
 
 #[tauri::command]
-#[specta::specta]
 async fn queen_page() -> Result<Page, String> {
     queen::address().map(Page::from).map_err(message)
 }
 
 /// The machines whose hives the queen uses, of which this one is always one. Asks none of them.
 #[tauri::command]
-#[specta::specta]
 async fn machine_list() -> Result<Vec<ListedMachine>, String> {
     hives::list().map_err(message)
 }
 
 /// The names in the ssh configuration of machines that are not on the list. Asks none of them.
 #[tauri::command]
-#[specta::specta]
 async fn ssh_hosts() -> Result<Vec<String>, String> {
     hives::unlisted_hosts().map_err(message)
 }
 
 #[tauri::command]
-#[specta::specta]
 async fn hive_status(name: String) -> Result<ServiceState, String> {
     hives::status(&name).await.map(ServiceState::from).map_err(message)
 }
 
 #[tauri::command]
-#[specta::specta]
 async fn hive_start(name: String) -> Result<(), String> {
     done(hives::start(&name, &mut tell).await)
 }
 
 #[tauri::command]
-#[specta::specta]
 async fn hive_stop(name: String) -> Result<(), String> {
     done(hives::stop(&name, &mut tell).await)
 }
 
 #[tauri::command]
-#[specta::specta]
 async fn hive_restart(name: String) -> Result<(), String> {
     done(hives::restart(&name, &mut tell).await)
 }
 
 /// Install a hive and let it run, which puts its machine on the list.
 #[tauri::command]
-#[specta::specta]
 async fn hive_install(name: String) -> Result<(), String> {
     done(hives::install_and_start(&name, None, &mut tell).await)
 }
 
 #[tauri::command]
-#[specta::specta]
 async fn hive_uninstall(name: String) -> Result<(), String> {
     let left = done_with(hives::uninstall(&name, &mut tell).await)?;
     if !left.is_empty() {
@@ -223,21 +211,18 @@ async fn hive_uninstall(name: String) -> Result<(), String> {
 }
 
 #[tauri::command]
-#[specta::specta]
 async fn hive_page(name: String) -> Result<Page, String> {
     hives::address(&name).map(Page::from).map_err(message)
 }
 
 /// The code with which a browser can use a hive
 #[tauri::command]
-#[specta::specta]
 async fn hive_pairing_code(name: String) -> Result<String, String> {
     done_with(hives::pairing_code(&name).await)
 }
 
 /// Open a web page in the browser of the system.
 #[tauri::command]
-#[specta::specta]
 async fn open_url(url: String) -> Result<(), String> {
     done(open(&url).await)
 }
@@ -259,7 +244,8 @@ async fn open(url: &str) -> anyhow::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use specta_typescript::{BigIntExportBehavior, Typescript};
+    use specta_typescript::Typescript;
+    use tauri_specta::ErrorHandlingMode;
     use std::sync::{Arc, Mutex};
 
     #[tokio::test]
@@ -286,7 +272,14 @@ mod tests {
     /// After a change: UPDATE_BINDINGS=1 cargo test -p rbee-keeper
     #[test]
     fn the_bindings_are_current() {
-        let language = Typescript::default().bigint(BigIntExportBehavior::Number);
-        crate::check_file("ui/src/generated/bindings.ts", &window().export_str(language).unwrap());
+        let folder = tempfile::tempdir().unwrap();
+        let written = folder.path().join("bindings.ts");
+        let window = window().error_handling(ErrorHandlingMode::Result);
+        let window = window.dangerously_cast_bigints_to_number().disable_serde_phases();
+        // What each command answers. The page needs a name for it.
+        let result = r#"export type Result<T, E> = { status: "ok"; data: T } | { status: "error"; error: E };"#;
+        window.export(Typescript::default().with_raw(result), &written).unwrap();
+        let bindings = std::fs::read_to_string(written).unwrap();
+        crate::check_file("ui/src/generated/bindings.ts", &bindings);
     }
 }

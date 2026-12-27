@@ -150,6 +150,7 @@ jobs:
   # The CUDA worker, built against CUDA 13.0 for compute capability 8.0 and newer
   # (RTX 30-series and later). It links the CUDA runtime libraries, so the GPU machine
   # needs the CUDA 13 toolkit's cuBLAS, cuRAND and NVRTC, plus a driver for CUDA 13.
+  # Not a newer 13.x: its nvcc writes PTX (13.5: version 9.5) that the drivers of CUDA 13.0, which read up to 9.0, refuse.
   cuda-worker:
     name: Build linux-x86_64-cuda worker
     needs: check-version

@@ -6,7 +6,7 @@ on a Cloudflare Worker, through OpenNext. `worker.ts` goes around it, keeps page
 ```bash
 pnpm --filter @rbee/marketplace dev        # http://localhost:7823
 pnpm --filter @rbee/marketplace test
-pnpm --filter @rbee/marketplace preview    # as on Cloudflare; needs Node 22.19 or newer
+pnpm --filter @rbee/marketplace preview    # as on Cloudflare; needs Node 22.22.2, 24.15, or 26 and newer
 ```
 
 A hive accepts the development server as a website, so pairing works there too.

@@ -14,10 +14,10 @@
     "@rbee/ui": "workspace:*",
     "@tanstack/react-query": "^5.108.10",
     "@tauri-apps/api": "^2.13.0",
-    "lucide-react": "^0.553.0",
+    "lucide-react": "^1.96.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-resizable-panels": "^3.0.6",
+    "react-resizable-panels": "^4.28.1",
     "react-router-dom": "^7.18.8"
   },
   "devDependencies": {

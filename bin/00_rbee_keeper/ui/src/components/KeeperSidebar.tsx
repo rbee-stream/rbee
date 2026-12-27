@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { getVersion } from '@tauri-apps/api/app'
 import { CrownIcon, HelpCircleIcon, HomeIcon, type LucideIcon, ServerIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { Link, useLocation } from 'react-router'
 import { useMachines } from '@/services/services'
 import { ENTRY, OpenLink } from './OpenLink'
 

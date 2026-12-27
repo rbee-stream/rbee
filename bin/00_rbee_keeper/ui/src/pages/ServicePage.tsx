@@ -3,7 +3,7 @@
 import { Button } from '@rbee/ui/atoms'
 import { useMutation } from '@tanstack/react-query'
 import { Loader2, PlayCircle } from 'lucide-react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router'
 import { commands, type Page } from '@/generated/bindings'
 import { hive, queen, type Service, unwrap, useAction, usePage, useStatus } from '@/services/services'
 import { ErrorAlert } from '../components/ErrorAlert'

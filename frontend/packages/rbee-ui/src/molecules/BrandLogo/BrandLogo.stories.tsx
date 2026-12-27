@@ -36,7 +36,7 @@ import { BrandLogo } from '@rbee/ui/molecules'
 
 ### React Router (Tauri, Vite)
 \`\`\`tsx
-import { Link } from 'react-router-dom'
+import { Link } from 'react-router'
 import { BrandLogo } from '@rbee/ui/molecules'
 
 <Link to="/">

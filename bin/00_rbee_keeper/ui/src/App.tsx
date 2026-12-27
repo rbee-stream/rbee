@@ -1,4 +1,4 @@
-import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Route, Routes } from 'react-router'
 import { Shell } from './components/Shell'
 import HelpPage from './pages/HelpPage'
 import { MachinePage, QueenPage } from './pages/ServicePage'

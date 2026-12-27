@@ -73,21 +73,21 @@ candle-flash-attn = { path = "../../deps/candle/candle-flash-attn", optional = t
 # IMAGE PROCESSING
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
-base64 = "0.22"
+base64 = "0.23"
 
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 # HUGGINGFACE ECOSYSTEM
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-hf-hub = { version = "0.3", features = ["tokio"] }
-tokenizers = { version = "0.20", default-features = false, features = ["onig"] }
-safetensors = "0.4"
+hf-hub = { version = "1.0", features = ["blocking", "rustls-tls"] }
+tokenizers = { version = "1.0", features = ["regex"] }
+safetensors = "0.8"
 
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 # HTTP SERVER
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-axum = { version = "0.7", features = ["macros"] }
+axum = { version = "0.8", features = ["macros"] }
 tower = "0.5"
-tower-http = { version = "0.6", features = ["cors", "trace", "timeout"] }  # TEAM-394: Added timeout feature
+tower-http = { version = "0.7", features = ["cors", "trace", "timeout"] }  # TEAM-394: Added timeout feature
 
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 # ASYNC RUNTIME
@@ -118,12 +118,12 @@ thiserror = "2.0"
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 # UTILITIES
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-rand = "0.8"
+rand = "0.10"
 chrono = "0.4"  # TEAM-394: Timestamps for health/ready endpoints
 uuid = { version = "1.11", features = ["v4", "serde"] }  # TEAM-395: Job IDs
 
 [build-dependencies]
-shadow-rs = "0.35"
+shadow-rs = "2.0"
 
 [dev-dependencies]
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━

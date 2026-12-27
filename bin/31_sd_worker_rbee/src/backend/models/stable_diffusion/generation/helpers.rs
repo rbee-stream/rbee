@@ -7,7 +7,7 @@ use crate::error::{Error, Result};
 use candle_core::{DType, Device, Module, Tensor};
 use candle_transformers::models::stable_diffusion;
 use image::DynamicImage;
-use tokenizers::Tokenizer;
+use tokenizers::{EncodeOptions, Tokenizer};
 
 /// Parameters for text embedding generation
 ///
@@ -40,20 +40,19 @@ pub(super) fn text_embeddings(params: &TextEmbeddingParams<'_>) -> Result<Tensor
         use_guide_scale,
     } = *params;
     let pad_id = match &clip_config.pad_with {
-        Some(padding) => *tokenizer
-            .get_vocab(true)
-            .get(padding.as_str())
+        Some(padding) => tokenizer
+            .token_to_id(padding)
             .ok_or_else(|| Error::ModelLoading(format!("Pad token {padding} not found")))?,
-        None => *tokenizer
-            .get_vocab(true)
-            .get("</|endoftext|>")
+        None => tokenizer
+            .token_to_id("</|endoftext|>")
             .ok_or_else(|| Error::ModelLoading("Default pad token not found".to_string()))?,
     };
 
     let mut tokens = tokenizer
-        .encode(prompt, true)
-        .map_err(|e| Error::ModelLoading(format!("Tokenization failed: {e}")))?
-        .get_ids()
+        .encode(prompt, &EncodeOptions::default())
+        .wait()
+        .map_err(|e| Error::ModelLoading(format!("Tokenization failed: {e}")))?[0]
+        .ids()
         .to_vec();
 
     if tokens.len() > clip_config.max_position_embeddings {
@@ -75,9 +74,10 @@ pub(super) fn text_embeddings(params: &TextEmbeddingParams<'_>) -> Result<Tensor
 
     let text_embeddings = if use_guide_scale {
         let mut uncond_tokens = tokenizer
-            .encode(uncond_prompt, true)
-            .map_err(|e| Error::ModelLoading(format!("Tokenization failed: {e}")))?
-            .get_ids()
+            .encode(uncond_prompt, &EncodeOptions::default())
+            .wait()
+            .map_err(|e| Error::ModelLoading(format!("Tokenization failed: {e}")))?[0]
+            .ids()
             .to_vec();
 
         if uncond_tokens.len() > clip_config.max_position_embeddings {

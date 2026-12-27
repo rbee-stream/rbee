@@ -6,7 +6,7 @@ use crate::error::{Error, Result};
 use crate::narration::{log_model_loading_complete, log_model_loading_start};
 use candle_core::Device;
 use candle_nn::VarBuilder;
-use hf_hub::api::sync::Api;
+use hf_hub::{split_id, HFClientSync, HFError};
 use std::path::PathBuf;
 use std::time::Instant;
 
@@ -16,7 +16,7 @@ use crate::backend::models::{ModelFile, SDVersion};
 
 /// Model loader for downloading and caching models
 pub struct ModelLoader {
-    api: Api,
+    api: HFClientSync,
     version: SDVersion,
     use_f16: bool,
 }
@@ -24,8 +24,8 @@ pub struct ModelLoader {
 impl ModelLoader {
     /// Create a new model loader
     pub fn new(version: SDVersion, use_f16: bool) -> Result<Self> {
-        let api =
-            Api::new().map_err(|e| Error::ModelLoading(format!("Failed to create HF API: {e}")))?;
+        let api = HFClientSync::new()
+            .map_err(|e| Error::ModelLoading(format!("Failed to create HF API: {e}")))?;
         Ok(Self { api, version, use_f16 })
     }
 
@@ -38,13 +38,16 @@ impl ModelLoader {
 
         let path = file.path(self.version, self.use_f16);
 
-        let repo = self
-            .api
-            .model(repo.to_string())
-            .get(path)
-            .map_err(|e| Error::ModelLoading(format!("Failed to download {path}: {e}")))?;
+        let (owner, name) = split_id(repo);
+        let repo = self.api.model(owner, name);
 
-        Ok(repo)
+        // A file that is there is used as it is, without a question to the Hub.
+        let cached = repo.download_file().filename(path).local_files_only(true).send();
+        let file = match cached {
+            Err(HFError::LocalEntryNotFound { .. }) => repo.download_file().filename(path).send(),
+            cached => cached,
+        };
+        file.map_err(|e| Error::ModelLoading(format!("Failed to download {path}: {e}")))
     }
 
     /// Load all model components
@@ -70,7 +73,7 @@ impl ModelLoader {
         }
 
         // Load tokenizer
-        let tokenizer = tokenizers::Tokenizer::from_file(tokenizer_path)
+        let tokenizer = tokenizers::from_file(tokenizer_path)
             .map_err(|e| Error::ModelLoading(format!("Failed to load tokenizer: {e}")))?;
 
         // Get configs from version

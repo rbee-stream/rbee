@@ -63,7 +63,7 @@ pub fn create_router(state: AppState) -> Router {
         // Job endpoints
         // Same endpoints as LLM worker!
         .route("/v1/jobs", post(jobs::handle_create_job))
-        .route("/v1/jobs/:job_id/stream", get(stream::handle_stream_job))
+        .route("/v1/jobs/{job_id}/stream", get(stream::handle_stream_job))
         .with_state(job_state)
         // Middleware layers (applied in reverse order)
         .layer(TimeoutLayer::new(Duration::from_secs(300)))

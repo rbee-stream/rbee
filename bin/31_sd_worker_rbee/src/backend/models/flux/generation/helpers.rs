@@ -7,7 +7,7 @@ use crate::error::Result;
 use candle_core::{Device, Module, Tensor};
 // flux module is imported via parent module
 use image::DynamicImage;
-use tokenizers::Tokenizer;
+use tokenizers::{EncodeOptions, Tokenizer};
 
 /// Generate T5 text embeddings
 pub(super) fn t5_embeddings(
@@ -17,9 +17,10 @@ pub(super) fn t5_embeddings(
     device: &Device,
 ) -> Result<Tensor> {
     let mut tokens = tokenizer
-        .encode(prompt, true)
-        .map_err(|e| crate::error::Error::ModelLoading(format!("T5 tokenization failed: {e}")))?
-        .get_ids()
+        .encode(prompt, &EncodeOptions::default())
+        .wait()
+        .map_err(|e| crate::error::Error::ModelLoading(format!("T5 tokenization failed: {e}")))?[0]
+        .ids()
         .to_vec();
 
     // FLUX uses 256 tokens for T5
@@ -38,11 +39,12 @@ pub(super) fn clip_embeddings(
     model: &candle_transformers::models::clip::text_model::ClipTextTransformer,
     device: &Device,
 ) -> Result<Tensor> {
-    let tokens = tokenizer
-        .encode(prompt, true)
-        .map_err(|e| crate::error::Error::ModelLoading(format!("CLIP tokenization failed: {e}")))?
-        .get_ids()
-        .to_vec();
+    let tokens =
+        tokenizer.encode(prompt, &EncodeOptions::default()).wait().map_err(|e| {
+            crate::error::Error::ModelLoading(format!("CLIP tokenization failed: {e}"))
+        })?[0]
+            .ids()
+            .to_vec();
 
     let input_token_ids = Tensor::new(&tokens[..], device)?.unsqueeze(0)?;
     let embeddings = model.forward(&input_token_ids)?;

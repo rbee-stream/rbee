@@ -8,7 +8,6 @@ use candle_core::{DType, Device};
 use candle_nn::VarBuilder;
 use candle_transformers::models::{clip, flux, t5};
 use std::path::Path;
-use tokenizers::Tokenizer;
 
 use super::super::SDVersion;
 use super::components::{ModelComponents, SendFluxModel};
@@ -48,7 +47,7 @@ pub fn load_model(
     tracing::info!("Loading T5-XXL tokenizer and model...");
     let t5_tokenizer = {
         let tokenizer_path = model_path.join("tokenizer_2/tokenizer.json");
-        Tokenizer::from_file(tokenizer_path)
+        tokenizers::from_file(tokenizer_path)
             .map_err(|e| Error::ModelLoading(format!("Failed to load T5 tokenizer: {e}")))?
     };
 
@@ -79,7 +78,7 @@ pub fn load_model(
     tracing::info!("Loading CLIP tokenizer and model...");
     let clip_tokenizer = {
         let tokenizer_path = model_path.join("tokenizer/tokenizer.json");
-        Tokenizer::from_file(tokenizer_path)
+        tokenizers::from_file(tokenizer_path)
             .map_err(|e| Error::ModelLoading(format!("Failed to load CLIP tokenizer: {e}")))?
     };
 
